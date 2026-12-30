@@ -241,9 +241,12 @@ function placeEnds(nodes: SankeyNode[], ribbons: Ribbon[], end: 'source' | 'targ
  * MAX_FILL_W) so the tallest column uses the height under the headings, the columns spread over it. Pure and deterministic.
  */
 export function buildSankey(model: MatrixModel, filters: FlowFilters, size?: SankeySize | null, volume: SankeyVolume | null = null, measuredOnly = false): SankeyLayout {
-  const fill = !!size && size.width >= FILL_MIN_WIDTH
+  const fill = !!size && size.width >= (measuredOnly ? 270 : FILL_MIN_WIDTH)
   const width = fill ? size.width : COMPACT_W
-  const geometry = fill ? { width, ...columnsAt(width), fill } : { width, leftX: LABEL_W, rightX: COMPACT_W - LABEL_W - BAR_W, fill }
+  const labelSpace = Math.floor(width * 0.29)
+  const geometry = fill && width < FILL_MIN_WIDTH
+    ? { width, leftX: labelSpace, rightX: width - labelSpace - BAR_W, fill }
+    : fill ? { width, ...columnsAt(width), fill } : { width, leftX: LABEL_W, rightX: COMPACT_W - LABEL_W - BAR_W, fill }
   // 운영 지도에서는 관찰이나 수집량이 없는 허용 규칙에 띠를 만들지 않는다.
   const drafts = draftRibbons(model, filters, volume, measuredOnly).filter(d => !measuredOnly || d.hits > 0 || (d.bytes ?? 0) > 0)
   if (!drafts.length) return { sources: [], targets: [], ribbons: [], height: 0, byBytes: false, ...geometry }

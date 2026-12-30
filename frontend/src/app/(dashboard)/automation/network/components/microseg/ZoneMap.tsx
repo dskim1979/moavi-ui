@@ -114,7 +114,6 @@ const sameFlow = (a: MicrosegFlow, b: MicrosegFlow) => a.src_zone_id === b.src_z
 export default function ZoneMap(props: MicrosegSubTabProps) {
   const { connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, targetVm, pveNodes: nodeNames, pveNodeStatus, clusterIds, clusterName } = props
   const admin = useContext(AdminContext)
-  const nav = useTranslations('networkLayout')
   const t = useTranslations('microsegPilot.overview')
   const tObs = useTranslations('microsegPilot.observation')
   const other = useTranslations('microsegPilot.plan.cluster')('other')
@@ -561,7 +560,27 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
             />
           )}
   </> : null
-  const overview = admin && !monitorLink
+  const overview = !!admin
+  const closeMonitor = useCallback(() => setMonitorLink(false), [])
+  const monitor = {
+    connectionId, name: clusterName?.(connectionId), readIds, policy, filtered: filtering, partial: !!partial,
+    pending: suggestions.error ? null : suggestions.data?.length ?? null,
+    loading: suggestions.loading || guestsStatus === 'loading',
+    mapError: !!suggestions.error || guestsStatus === 'error' || Object.keys(guestErrors).length > 0,
+  }
+  useEffect(() => {
+    if (!admin || monitorLink) return
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.key.toLowerCase() !== 'f' && e.code !== 'KeyF') return
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select,[role=textbox]'))) return
+      if (document.querySelector('[role=dialog], [role=menu], [role=listbox]')) return
+      e.preventDefault()
+      setMonitorLink(true)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [admin, monitorLink])
   return (
     <Box sx={{ px: overview ? 0 : 3, pb: overview ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {!overview && (<Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1, flexWrap: 'wrap' }}>
@@ -615,7 +634,9 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
       <MapRangeContext.Provider value={rangeOfPeriod(seenPeriod)}>
       <TrafficClustersContext.Provider value={readIds}>
       <ExternalSourcesContext.Provider value={externals}>
-        {overview ? (
+        {admin && monitorLink && <MoaviFlowPulse input={shownInput} volume={volume} noc={monitor}
+          filters={filters} period={seenPeriod} now={now} onExitMonitor={closeMonitor} />}
+        {admin ? (
           <AdminOverview {...props} limit={PENDING_LIMIT} guests={guests} known={membersKnown && hiddenClusters === 0 && !Object.keys(guestErrors).length}
             edits={edits} readIds={readIds} seen={shownInput.suggestions} snapshot={revision?.snapshot}
             loading={suggestions.loading} failed={!!suggestions.error} reload={suggestions.reload}
@@ -716,12 +737,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
                 onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
             )}
             {!matrix && shown === 'pulse' && <MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}
-              noc={{
-                connectionId, name: clusterName?.(connectionId), readIds, policy, filtered: filtering, partial: !!partial,
-                pending: suggestions.error ? null : suggestions.data?.length ?? null,
-                loading: suggestions.loading || guestsStatus === 'loading',
-                mapError: !!suggestions.error || guestsStatus === 'error' || Object.keys(guestErrors).length > 0,
-              }}
+              noc={monitor}
               filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}
               activeZone={selectedZone?.id} emptyMessage={!zones.length ? t('empty') : filterEmpty ? t('target.empty') : undefined} targetKey={targetKey} targetZone={targetZone}
               onClearPanel={() => { clear(); hidePanel() }}
@@ -730,7 +746,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
                 <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>
                   {targetPicker}
                 </Box>
-                {admin ? <Button onClick={() => setMonitorLink(false)}>‹ {nav('map')}</Button> : <ViewSwitch view={view} onView={changeView} />}
+                <ViewSwitch view={view} onView={changeView} />
               </>}
               headerAction={!zones.length ? createZone : pathOpen ? null : (
               <Button size='small' variant='contained' disableElevation onClick={() => setPathOpen(true)} startIcon={<i className='ri-route-line' />} data-testid='path-open' sx={{ textTransform: 'none', flexShrink: 0 }}>

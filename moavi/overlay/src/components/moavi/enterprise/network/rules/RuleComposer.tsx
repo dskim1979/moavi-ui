@@ -34,7 +34,7 @@ import {
   exceptionServiceFlows,
   servicesToChoices,
 } from '@/app/(dashboard)/automation/network/components/microseg/exceptionModel'
-import { netCard, netDialog, netRow } from '../NetPanels'
+import { netBorder, netCard, netDialog, netRow } from '../NetPanels'
 import { addressMatches, listAddresses, matchingObservations, vmAddresses } from './addresses'
 import MoaviFlowAssist from './MoaviFlowAssist'
 
@@ -66,7 +66,7 @@ export default function RuleComposer({
   const { canWrite } = useMicrosegWrite()
   const { busy, error, run } = useDialogAction()
   const { policy, connectionId } = edits
-  const { guests, status } = useGroupGuests(clusterIds ?? [connectionId])
+  const { guests, status, errors: guestErrors } = useGroupGuests(clusterIds ?? [connectionId])
   const { clusters } = useExceptionScope(policy, connectionId, edits.clusterName)
   const hints = useZoneMembers(clusterIds)
   const pending = useMicrosegSuggestions(connectionId, { status: 'pending', limit: 200 })
@@ -310,7 +310,7 @@ export default function RuleComposer({
         <Box sx={{ p: { xs: 2, md: 6 }, fontSize: 14, minWidth: 0 }}>
           {side(src, dst, setSrc, 'src')}
           {side(dst, src, setDst, 'dst')}
-          <Box sx={{ ...netRow, my: 4, gap: 2 }}>
+          <Box sx={{ ...netRow, my: 4, gap: 2, alignItems: 'flex-start' }}>
             <TextField
               select
               label={a('service')}
@@ -382,12 +382,14 @@ export default function RuleComposer({
           <Box sx={{ ...netCard, p: 4, mb: 3, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
             <Box>
               {a('inventory')}
-              <Box sx={{ fontWeight: 750, fontSize: 22 }}>{invalid || status !== 'ready' ? '—' : format.number(affected.size)}</Box>
+              <Box sx={{ fontWeight: 750, fontSize: 22 }}>
+                {invalid || status !== 'ready' || Object.keys(guestErrors).length ? '—' : format.number(affected.size)}
+              </Box>
             </Box>
             <Box sx={{ borderLeft: netBorder, pl: 3 }}>
               {a('matching')}
               <Box sx={{ fontWeight: 750, fontSize: 22 }}>
-                {pending.error || !pending.data || invalid ? '—' : format.number(hits.length)}
+                {pending.error || !pending.data || invalid || (pair && invalidVM) ? '—' : format.number(hits.length)}
               </Box>
             </Box>
           </Box>

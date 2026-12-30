@@ -308,7 +308,7 @@ export default function NetworkShell({
                 )}
               </Box>
             )}
-            <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ minWidth: 0, overflowX: { xs: records ? 'auto' : 'visible', lg: 'visible' } }}>
               {!!options.length && (
                 <Box sx={{ ...netRow, mb: 1.5 }}>
                   {a('view')}

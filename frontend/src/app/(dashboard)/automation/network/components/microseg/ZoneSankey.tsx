@@ -46,13 +46,15 @@ type NodeBarProps = {
   color: string
   /** The label of the button that opens the zone panel; null for Unknown / External and Outside. */
   openLabel: string | null
+  stage?: string
+  maxChars?: number
   hitsLabel: string | null
   onOpen: (zoneId: string) => void
   onFocus: (focus: Focus) => void
 }
 
 /** A node: its bar (as tall as its ribbons), its dot and name, its hits under the name; a zone opens its panel. */
-function NodeBar({ node: n, side, at, name, color, openLabel, hitsLabel, onOpen, onFocus }: NodeBarProps) {
+function NodeBar({ node: n, side, at, name, color, openLabel, stage, maxChars, hitsLabel, onOpen, onFocus }: NodeBarProps) {
   const theme = useTheme()
   const y = HEAD + n.y
   const mid = y + n.height / 2
@@ -65,10 +67,16 @@ function NodeBar({ node: n, side, at, name, color, openLabel, hitsLabel, onOpen,
     <g data-node={`${side}:${n.id}`} {...button} onMouseEnter={lightUp} onMouseLeave={() => onFocus(null)} onFocus={lightUp} onBlur={() => onFocus(null)}>
       <title>{name}</title>
       <rect x={at.bar} y={y} width={BAR_W} height={Math.max(n.height, 2)} rx={2} fill={color} />
-      <circle cx={at.dot} cy={mid} r={5} fill={color} />
+      {stage === 'start' ? <>
+        <circle cx={at.dot} cy={mid} r={7} fill='none' stroke={color} strokeWidth={2} />
+        <circle cx={at.dot} cy={mid} r={4} fill={color} />
+      </> : stage ? <>
+        <circle cx={at.dot} cy={mid} r={9} fill={color} />
+        <text x={at.dot} y={mid} textAnchor='middle' dominantBaseline='central' fontSize={11} fontWeight={700} fill={theme.palette.getContrastText(color)}>{stage}</text>
+      </> : <circle cx={at.dot} cy={mid} r={5} fill={color} />}
       {/* The name, and under it the hits of a node that has some: the label column stays narrow. */}
       <text x={at.text} y={hitsLabel ? mid - 7 : mid} textAnchor={at.anchor} dominantBaseline='central' fontSize={13} fontWeight={600} fill={theme.palette.text.primary}>
-        {short(name)}
+        {maxChars && name.length > maxChars ? name.slice(0, maxChars - 1) + "…" : short(name)}
       </text>
       {hitsLabel && (
         <text x={at.text} y={mid + 9} textAnchor={at.anchor} dominantBaseline='central' fontSize={11} fill={theme.palette.text.secondary}>
@@ -139,7 +147,7 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
   // Hysteresis: the diagram starts filling the box at FILL_ENTER_WIDTH and keeps filling it down to FILL_MIN_WIDTH, so a
   // box that wavers around the threshold (a scrollbar appearing) does not flip between the two drawings.
   const [filling, setFilling] = useState(false)
-  const fillNow = !!size && size.width >= (filling ? FILL_MIN_WIDTH : FILL_ENTER_WIDTH)
+  const fillNow = !!size && size.width >= (paths !== undefined ? 270 : filling ? FILL_MIN_WIDTH : FILL_ENTER_WIDTH)
   if (fillNow !== filling) setFilling(fillNow)
   const layout = useMemo(() => buildSankey(model, filters, fillNow ? size : null, volume, paths !== undefined), [model, filters, size, fillNow, volume, paths])
   const lit = litRibbons(layout, focus, selectedCell, selectedZone)
@@ -171,20 +179,25 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
     return { title: `${from} → ${to}`, line, amount, aria: t('edge.aria', { from, to, services: `${line}, ${amount}` }) }
   }
 
-  const nodeBar = (n: SankeyNode, side: Side) => (
+  const nodeBar = (n: SankeyNode, side: Side) => {
+    const level = paths?.start.id === n.zone?.id && paths ? 0 : paths?.steps.find(s => s.zone.id === n.zone?.id)?.level
+    return (
     <NodeBar
       key={`${side}:${n.id}`}
       node={n}
       side={side}
       at={labelAt(side, layout)}
       name={nameOf(n, side)}
-      color={paths ? levelColor(paths.start.id===n.zone?.id ? 0 : paths.steps.find(s=>s.zone.id===n.zone?.id)?.level ?? -1) : n.zone?.color || theme.palette.text.disabled}
+      maxChars={paths !== undefined ? Math.max(3, Math.floor((layout.leftX - 25) / 12)) : undefined}
+      stage={level === undefined ? undefined : level === 0 ? 'start' : level >= 3 ? '3+' : String(level)}
+      color={paths ? levelColor(level ?? -1) : n.zone?.color || theme.palette.text.disabled}
       openLabel={n.zone ? t('matrix.openZone', { name: nameOf(n, side) }) : null}
-      hitsLabel={n.hits > 0 ? t('matrix.hits', { count: n.hits }) : null}
+      hitsLabel={n.hits > 0 ? paths !== undefined ? '×' + n.hits.toLocaleString() : t('matrix.hits', { count: n.hits }) : null}
       onOpen={onSelectZone}
       onFocus={setFocus}
     />
-  )
+    )
+  }
 
   if (!layout.ribbons.length) {
     return <Typography color='text.secondary' sx={{ p: 2 }}>{t('sankey.empty')}</Typography>
@@ -216,15 +229,16 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
                 const x0 = layout.leftX + BAR_W
                 const xm = (x0 + layout.rightX) / 2
                 const step = paths?.steps.find(s => 'zone:'+s.zone.id === r.target && 'zone:'+s.via.from === r.source)
-                const match = step && ([...r.flows, ...r.observed].some(o => step.via.services.some(service => {
+                const match = step && [...r.flows, ...r.observed].some(o => step.via.services.some(service => {
                   const [proto, dport = ''] = service.split('/')
-                  return matchesService({proto,dport},o)
-                })))
+                  return (proto === o.proto && dport === o.dport) || matchesService({proto,dport},o)
+                }))
                 const color = paths ? match ? levelColor(step!.level) : theme.palette.text.disabled
                   : paths === undefined ? EDGE_COLORS[r.kind] : r.kind === 'blocked' ? verdictColors.blocked : r.kind === 'unprotected' ? verdictColors.would : verdictColors.allow
                 const state = paths ? match ? 'target' : 'dim' : ribbonState(r, lit, target)
                 const on = state !== 'dim'
                 const tip = ribbonTip(r)
+                const service = r.services[0] || ''
                 const d = `M ${x0} ${ya} C ${xm} ${ya}, ${xm} ${yb}, ${layout.rightX} ${yb}`
                 return (
                   <Tooltip
@@ -245,7 +259,7 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
                         fill='none'
                         stroke={color}
                         strokeWidth={r.width}
-                        strokeOpacity={RIBBON_OPACITY[state]}
+                        strokeOpacity={paths && !match ? 0.34 : RIBBON_OPACITY[state]}
                         style={{ cursor: 'pointer', transition: 'stroke-opacity 150ms', outline: 'none' }}
                         onClick={() => onSelectCell(r.cell)}
                         onKeyDown={onKeys(() => onSelectCell(r.cell))}
@@ -254,7 +268,15 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
                         onFocus={() => setFocus({ ribbon: r.id })}
                         onBlur={() => setFocus(null)}
                       />
-                      {/* Unprotected traffic is dashed red, like in the legend of the toolbar. */}
+                      {match && <path d={d} fill='none' stroke={color} strokeWidth={2} strokeDasharray='6 4' pointerEvents='none' aria-hidden />}
+                      {paths !== undefined && r.width >= 22 && (
+                        <g pointerEvents='none' aria-hidden>
+                          <rect x={xm-45} y={(ya+yb)/2-10} width={90} height={20} rx={8} fill={theme.palette.background.paper} stroke={color} />
+                          <text x={xm} y={(ya+yb)/2+4} textAnchor='middle' fontSize={11} fill={theme.palette.text.primary}>
+                            {service.length > 11 ? service.slice(0,10)+'…' : service} →
+                          </text>
+                        </g>
+                      )}
                       {!paths && r.kind === 'unprotected' && (
                         <path data-dash={r.id} d={d} fill='none' stroke={color} strokeWidth={2} strokeDasharray='6 4' strokeOpacity={on ? 1 : 0.2} pointerEvents='none' aria-hidden />
                       )}

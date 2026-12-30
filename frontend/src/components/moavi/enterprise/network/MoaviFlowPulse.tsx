@@ -112,6 +112,7 @@ export type PulseText = Text
 type Props = {
   input: MapInput
   noc?: NocContext
+  onExitMonitor?: () => void
   volume?: MicrosegVolume | null
   headerAction?: ReactNode
   emptyMessage?: string
@@ -195,7 +196,7 @@ function pulseColors(dark: boolean) {
   return { C, tone }
 }
 
-function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
+function ZonePulse({ input, volume, noc, onExitMonitor, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
   targetZone, emptyMessage, headerAction, lead, hideSide, onClearPanel, onSelectZone, onSelectVm, onOpenObservation, onPickLink }: Props) {
   const tr = useNetText()
   const theme = useTheme()
@@ -222,7 +223,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix' | 'scan' | 'ungroup'>('flows')
   const [query, setQuery] = useState('')
-  const mode = useNocMode(!!noc)
+  const mode = useNocMode(!!noc, onExitMonitor)
   const [limit, setLimit] = useState(pageSize)
   const { guests, byKey } = useMemo(() => {
     const guests = [...(input.members?.values() ?? [])].flat().concat(input.unzoned ?? [])

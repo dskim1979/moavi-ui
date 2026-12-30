@@ -363,13 +363,13 @@ export default function AdminOverview(props: Props) {
           ) : origin && !result ? (
             <Alert severity='info'>{t('noStart')}</Alert>
           ) : matrix ? (
-            <Box sx={{ flex: 1, minHeight: 350, overflow: 'auto' }}>
+            <Box sx={{ flex: 1, minHeight: 350, height: { xs: 370, lg: 'auto' }, overflow: 'auto' }}>
               <ZoneSankey
                 model={matrix}
                 filters={origin ? { allowed: true, blocked: true, unprotected: true } : filters}
                 selectedCell={null}
                 selectedZone={start?.zone ? 'zone:' + start.zone : null}
-                names={{ end: (e) => e.zone?.name ?? t('unassigned') }}
+                names={{ end: (e) => e.zone?.name ?? t(e.kind === 'outside' ? 'rangeNode' : 'unassigned') }}
                 onSelectZone={(zone) => select({ zone })}
                 volume={admin.flowsLicensed ? props.volume : null}
                 paths={result}
@@ -378,7 +378,7 @@ export default function AdminOverview(props: Props) {
                   if (cell)
                     setEdge({
                       from: cell.source.replace(/^zone:/, ''),
-                      to: cell.target.replace(/^zone:/, ''),
+                      to: cell.target === 'outside' ? 'range' : cell.target.replace(/^zone:/, ''),
                       kind: 'allow',
                       rules: cell.flows,
                       seen: cell.observed,
