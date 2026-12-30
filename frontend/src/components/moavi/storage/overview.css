@@ -1,0 +1,227 @@
+/* A안. 페이지와 포털에 띄운 대화 상자는 같은 색을 쓰고 스크롤은 바깥에만 둔다. */
+.st-view {
+  --paper:#fff; --bg:#f3f6fb; --fg:#152742; --muted:#586b85; --edge:#e2e8f1;
+  --soft:#eef5ff; --track:#eaf0f7; --brand:#155fcf; --glow:#bed9ff; --color:var(--brand);
+  --teal:#00776e; --red:#c42a40; --amber:#ac5a00; --violet:#7747db; --indigo:#475ed6; --green:#057349;
+  --gap:16px; --shadow:0 2px 5px #0d315305;
+  font:500 14px/1.45 'Pretendard Variable',sans-serif; color:var(--fg);
+  font-variant-numeric:tabular-nums; letter-spacing:-.015em; word-break:keep-all; overflow-wrap:anywhere;
+  container-type:inline-size;
+}
+[data-dark] .st-view {
+  color-scheme:dark; --paper:#132644; --bg:#0a1830; --fg:#edf4ff; --muted:#b4c5df; --edge:#293e5c;
+  --track:#2c415e; --soft:#1b365d; --glow:#225291; --brand:#77b2ff; --teal:#45d3cb;
+  --red:#ff889a; --amber:#ffc06b; --violet:#bb9aff; --indigo:#a2b4ff; --green:#58dfad;
+}
+.st-page { width:100%; max-width:1740px; margin-inline:auto; flex:none; display:grid; gap:var(--gap); grid-template-columns:minmax(0,1fr) }
+.st-view .red { --color:var(--red) }
+.st-view .amber { --color:var(--amber) }
+.st-view .teal { --color:var(--teal) }
+.st-view .indigo { --color:var(--indigo) }
+.st-view .violet { --color:var(--violet) }
+.st-view .slate { --color:var(--muted) }
+.st-view :is(h1,h2,h3,p):not([class*='Mui']) { margin:0; color:inherit }
+.st-view h1 { font-size:26px; letter-spacing:-.045em; margin-right:8px; white-space:nowrap }
+.st-view h2,.st-view h3 { font-size:16px; letter-spacing:-.03em; font-weight:730 }
+.st-view small { font-size:12.5px; color:var(--muted); font-weight:500 }
+.st-view i[class^='ri-'] { font-size:17px; flex-shrink:0; vertical-align:middle }
+.st-view :is(button,select,input):not([class*='Mui']) { font:inherit; color:inherit; letter-spacing:inherit }
+.st-view button:not([class*='Mui']), .st-view a.st-btn {
+  border:0; background:none; padding:0; display:inline-flex; align-items:center; justify-content:center;
+  gap:6px; font-weight:600; cursor:pointer; min-width:0; text-decoration:none;
+}
+.st-view button:not([class*='Mui']):hover { background-color:var(--soft) }
+.st-view button:disabled { opacity:.5; cursor:not-allowed }
+.st-view :focus-visible { outline:2px solid var(--brand); outline-offset:-2px }
+.st-toolbar,.st-controls,.st-end,.st-head,.st-label,.st-number,.st-line,.st-task,.st-highlight,.st-legend,
+.st-dots,.st-search,.st-time,.st-metrics,.st-metrics>div,.st-tenant,.st-usage,.st-ok,.st-badges {
+  display:flex; align-items:center; gap:9px; min-width:0;
+}
+.st-toolbar { gap:20px; min-height:40px; margin-bottom:2px; white-space:nowrap }
+.st-end { margin-left:auto }
+.st-time { gap:5px }
+.st-controls { gap:8px }
+.st-view .st-btn:not([class*='Mui']),.st-view select:not([class*='Mui']),.st-search {
+  min-width:0; background:var(--paper); border:1px solid color-mix(in srgb,var(--edge),var(--muted) 16%);
+  height:37px; border-radius:8px; padding:0 10px; font-size:13.5px; box-shadow:var(--shadow); cursor:pointer;
+}
+.st-view select { max-width:100% }
+.st-controls select { max-width:143px }
+.st-search { width:199px; gap:5px; color:var(--muted); cursor:text }
+.st-view .st-search input:not([class*='Mui']) { min-width:0; background:none; border:0; height:32px; width:100%; padding:0; color:var(--fg) }
+.st-search input::placeholder { color:var(--muted) }
+.st-head>i,.st-btn>i { color:var(--brand) }
+.st-view button.st-refresh:not([class*='Mui']) { width:37px; padding:0 }
+.st-view button.st-compact:not([class*='Mui']) { display:none }
+.st-view button.st-btn.primary { background:linear-gradient(115deg,#1668e3,#195cce); color:white; border:0; padding:0 14px; box-shadow:0 3px 7px #1668e329 }
+.st-btn.primary>i { color:white }
+.st-btn.primary:hover { filter:brightness(1.1) }
+.st-card,.st-popup { background:var(--paper); border:1px solid var(--edge); border-radius:13px; box-shadow:var(--shadow); min-width:0 }
+.st-head { height:50px; padding:0 18px; border-bottom:1px solid var(--edge) }
+.st-head h2,.st-head>small { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.st-head>h2>button { max-width:100%; font-weight:750 }
+.st-head .st-end { flex-shrink:0 }
+.st-view button.st-link:not([class*='Mui']) { color:var(--brand); gap:2px; font-size:13px; min-height:30px; border-radius:5px }
+.st-summary {
+  display:grid; grid-template-columns:1.43fr repeat(4,1fr) .85fr;
+  background:linear-gradient(113deg,color-mix(in srgb,#9870ff 9%,var(--paper)),var(--paper) 32%,var(--paper) 64%,color-mix(in srgb,#20c99d 6%,var(--paper)));
+}
+.st-summary .st-cell:not([class*='Mui']) {
+  display:flex; position:relative; flex-direction:column; justify-content:flex-start; align-items:flex-start;
+  padding:15px 18px; gap:4px; border-radius:11px; text-align:left; min-width:0;
+}
+.st-cell+.st-cell:before { content:""; position:absolute; left:0; top:16%; height:68%; width:1px; background:var(--edge) }
+.st-symbol { flex:none; height:29px; width:29px; border-radius:9px; background:color-mix(in srgb,var(--color) 11%,var(--paper)); color:var(--color); display:grid; place-items:center }
+.st-label { font-weight:650; gap:8px }
+.st-label .st-symbol { width:32px; height:32px; border-radius:50% }
+.st-number { font-size:clamp(23px,2.55cqw,30px); line-height:1.25; font-weight:790; letter-spacing:-.042em; color:var(--color); gap:5px }
+.st-number small { font-size:15px; font-weight:650; align-self:flex-end; margin-bottom:4px }
+.st-number i { color:var(--muted); margin-left:5px }
+.st-cell>small { width:100%; min-height:19px; font-size:13px; display:flex; align-items:center }
+.st-meter,.st-meter span,.st-track span,.st-track i { display:block; border-radius:9px }
+.st-meter { background:var(--track); width:100%; height:7px }
+.st-meter span,.st-track i { height:100%; background:linear-gradient(100deg,#3b72ed,#37b3f9) }
+.st-meter.hot span { background:linear-gradient(100deg,#ed5665,#ff9380) }
+.st-meter.warm span { background:linear-gradient(90deg,#e9881d,#f9bf53) }
+.st-layout { display:grid; gap:var(--gap); grid-template-columns:minmax(0,1.97fr) minmax(0,1fr) }
+.st-column { display:flex; flex-direction:column; gap:var(--gap); min-width:0 }
+.st-tasks { padding:0 18px }
+.st-tasks>p { padding:20px 0 }
+.st-task { min-height:51px; gap:11px; padding-block:5px }
+.st-task+.st-task,.st-line+.st-line,.st-data+.st-data { border-top:1px solid var(--edge) }
+.st-task>strong { width:19%; color:var(--color) }
+.st-task>span:nth-child(3) { width:29% }
+.st-task b { margin-right:6px }
+.st-task .st-link { margin-left:auto; white-space:nowrap }
+.st-chip { display:inline-flex; align-items:center; justify-content:center; min-height:23px; font-size:12px; font-weight:720; padding:1px 7px; background:color-mix(in srgb,var(--color) 10%,var(--paper)); color:var(--color); border-radius:6px }
+.st-grid {
+  display:grid; grid-template-columns:minmax(150px,1.55fr) minmax(72px,.65fr) minmax(104px,.88fr) 1fr 1.33fr 23px;
+  align-items:center; gap:7px; padding:0 13px; min-height:57px; font-size:13px;
+}
+.st-labels { background:color-mix(in srgb,var(--bg) 74%,var(--paper)); color:var(--muted); font-size:12.5px; min-height:33px }
+.st-labels button { justify-self:start }
+.st-labels button:first-child { padding-left:25px }
+.st-labels button:last-child { justify-self:end }
+.st-labels button i[class^='ri-'] { font-size:13px }
+.st-data { cursor:pointer }
+.st-data:hover { background:var(--soft) }
+.st-view button.st-name:not([class*='Mui']) { text-align:left; justify-content:flex-start; gap:5px; padding:6px 0; font-size:14px }
+.st-name>i,.st-data>button:last-child,.st-local>i { color:var(--muted) }
+.st-name small { display:block; font-size:12px; margin-top:2px }
+.st-usage { gap:5px; white-space:nowrap }
+.st-usage b { text-align:right; min-width:45px; font-size:12.5px }
+.st-cap { text-align:right; font-size:12.5px; white-space:nowrap }
+.st-ok,.st-badges { gap:4px; font-weight:600; flex-wrap:wrap }
+.st-ok i { color:var(--green) }
+.st-view button.st-local:not([class*='Mui']) {
+  background:color-mix(in srgb,var(--bg) 60%,var(--paper)); min-height:45px; padding:6px 19px 6px 13px;
+  width:100%; border-radius:0 0 12px 12px; font-size:13px; border-top:1px solid var(--edge); flex-wrap:wrap;
+}
+.st-view button.st-local:not([class*='Mui']):hover { background:var(--soft) }
+.st-legend { font-size:12px; gap:5px }
+.st-legend i { height:9px; width:9px; border-radius:3px; background:#4189ee }
+.st-legend i+i { background:var(--glow); margin-left:4px }
+.st-plot { padding:10px 17px 11px }
+.st-plot button.st-bar:not([class*='Mui']),.st-axis {
+  display:grid; grid-template-columns:minmax(65px,24%) minmax(0,1fr) 52px; gap:10px; font-size:12.5px;
+  text-align:left; width:100%; min-height:27px; align-items:center;
+}
+.st-bar>span:first-child { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.st-bar b { text-align:right }
+.st-track { height:100%; display:flex; align-items:center; background:repeating-linear-gradient(to right,var(--edge) 0 1px,transparent 1px 25%); border-right:1px solid var(--edge) }
+.st-track span { background:var(--glow); height:11px }
+.st-types .st-track span,.st-types.st-legend i+i { background:color-mix(in srgb,#16c3ac 26%,var(--paper)) }
+.st-types .st-track i,.st-types.st-legend i:first-child { background:linear-gradient(95deg,#099c98,#3bd0b8) }
+.st-axis { font-size:11.5px; color:var(--muted); margin-top:2px; min-height:22px }
+.st-axis div { display:flex; justify-content:space-between }
+.st-axis div { margin-inline:-14px }
+.st-axis div span { width:28px; text-align:center; white-space:nowrap; font-size:11px }
+.st-pad { padding:10px 18px 15px }
+.st-line { min-height:38px; flex-wrap:wrap }
+.st-line>:last-child { margin-left:auto }
+.st-dots { gap:3px; flex-wrap:wrap }
+.st-dots i { width:18px; height:8px; border-radius:4px; background:linear-gradient(100deg,#0ca690,#39cab5) }
+.st-dots .bad { background:repeating-linear-gradient(120deg,#eb994a 0 3px,#ffd79b 3px 6px) }
+.st-breakdown { background:color-mix(in srgb,var(--soft) 54%,var(--paper)); padding:9px 20px 12px; border-block:1px solid var(--edge); font-size:13px }
+.st-breakdown>p { color:var(--muted); padding-block:3px }
+.st-nodes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:9px; margin:10px 0 3px }
+.st-nodes>div { background:var(--paper); border:1px solid var(--edge); padding:4px 12px 11px; border-radius:8px }
+.st-metrics,.st-highlight { flex-wrap:wrap }
+.st-highlight { padding:12px 15px; background:var(--soft); border-radius:8px; justify-content:space-between }
+.st-highlight b { color:var(--brand); font-size:19px }
+.st-empty { display:grid; gap:15px; justify-items:center; padding:40px }
+.st-popup>.st-head { padding:0 23px }
+.st-popup h2 { font-size:18px }
+.st-popup .st-head button { width:32px; height:32px; border-radius:7px }
+.st-body { padding:18px 23px; display:grid; gap:13px; grid-template-columns:minmax(0,1fr) }
+.st-body .st-controls { flex-wrap:wrap }
+.st-body>.st-breakdown { border:1px solid var(--edge); border-radius:9px }
+.st-body>table { border-spacing:0; font-size:13px; text-align:left }
+.st-body>table :is(td,th) { padding:9px; border-bottom:1px solid var(--edge) }
+.st-body>table th { background:var(--bg); color:var(--muted) }
+.st-body .MuiTableContainer-root { overflow:visible }
+.st-body .MuiTableCell-root { white-space:normal; overflow-wrap:anywhere; padding:6px 8px }
+.st-body .MuiBox-root,.st-body .MuiCard-root { min-width:0 }
+.st-files .MuiBox-root { max-height:none }
+.st-popup .MuiCardContent-root { padding:14px }
+.st-node-title { padding:12px 14px; cursor:pointer; background:var(--bg) }
+.st-node-title b { margin-right:18px }
+.st-body .MuiTableCell-root .MuiChip-root { max-width:100%; height:auto; min-height:20px }
+.st-body .MuiTableCell-root .MuiChip-label { white-space:normal; overflow-wrap:anywhere }
+@container (max-width:1130px) {
+  .st-toolbar { gap:10px }
+  .st-search { width:166px }
+  .st-time { display:none }
+  .st-summary .st-cell:not([class*='Mui']) { padding:13px }
+  .st-grid { gap:4px }
+  .st-task { gap:7px }
+}
+@container (max-width:1030px) {
+  .st-layout { grid-template-columns:1fr }
+  .st-column+.st-column { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
+  .st-toolbar>.st-controls { display:none }
+  .st-toolbar button.st-compact:not([class*='Mui']) { display:inline-flex }
+  .st-summary { grid-template-columns:1.4fr 1fr 1fr }
+}
+@container (max-width:760px) {
+  .st-task { flex-wrap:wrap }
+  .st-task>strong { width:auto }
+  .st-task>span:nth-child(3) { width:auto }
+  .st-column+.st-column { grid-template-columns:1fr }
+  .st-body { padding:12px }
+  .st-body .MuiTable-root,.st-body .MuiTableBody-root,.st-body .MuiTableRow-root { display:block }
+  .st-body .MuiTableHead-root { display:none }
+  .st-body .MuiTableRow-root+.MuiTableRow-root { border-top:1px solid var(--edge) }
+  .st-body .MuiTableCell-root { display:flex; gap:8px; align-items:center; padding:5px; font-size:12px; border:0; width:auto }
+  .st-body .MuiTableCell-root[data-label]::before { content:attr(data-label); color:var(--muted); flex:none; width:28%; font-family:'Pretendard Variable',sans-serif }
+  .st-body .MuiTableCell-root:has(>.MuiChip-root),.st-body .MuiTableCell-root:has(>.MuiBox-root) { flex-wrap:wrap }
+  .st-body .MuiTableCell-root:has(>.MuiBox-root)::before { width:100% }
+  .st-body .MuiTableCell-root[colspan] { display:block }
+  .st-body .MuiStepLabel-label { font-size:11px }
+  .st-body .MuiStep-root { min-width:0; padding-inline:1px }
+}
+@container (max-width:670px) {
+  .st-summary { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .st-cell:first-child,.st-cell:last-child { grid-column:1/-1 }
+  .st-cell>small { font-size:12px }
+  .st-grid { grid-template-columns:1fr 1fr 26px; padding-block:8px }
+  .st-labels,.st-cluster-total { display:none }
+  .st-grid>.st-name { grid-area:1/1/2/3 }
+  .st-grid>span:nth-child(2) { grid-area:2/1 }
+  .st-grid>span:nth-child(3) { grid-area:2/2/3/4 }
+  .st-grid>.st-usage { grid-area:3/1 }
+  .st-grid>.st-cap { grid-area:3/2/4/4; white-space:normal }
+  .st-data>button:last-child { grid-area:1/3 }
+  .st-head { padding-inline:11px }
+  .st-toolbar,.st-toolbar .st-end { gap:5px }
+  .st-toolbar h1 { font-size:20px }
+  .st-toolbar .st-btn:not([class*='Mui']) { padding:0 7px; font-size:12px }
+  .st-task>span:nth-child(3) { width:100% }
+  .st-body>table :is(td,th) { padding:4px }
+}
+@container (max-width:340px) {
+  .st-toolbar button span { display:none }
+  .st-body .st-controls>* { width:100%; max-width:100% }
+  .st-plot { padding-inline:10px }
+  .st-axis div span { font-size:10px }
+}
