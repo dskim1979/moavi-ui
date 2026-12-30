@@ -13,7 +13,7 @@ import { legendNote, legendTitle, topoLegend } from '@/lib/moavi/ipmac/topoLegen
 const KEY = 'moavi.topo.legend.open'
 
 export default function MoaviTopoLegend({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   // 처음엔 작은 단추로 접어 둠 (그림을 가리지 않게), 펼친 상태는 기억
   const [open, setOpen] = useState(false)
   useEffect(() => {

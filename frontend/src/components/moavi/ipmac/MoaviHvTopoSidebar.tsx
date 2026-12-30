@@ -49,7 +49,7 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
 const mono = (list: string[]) => list.length ? list.map(x => <Box key={x} sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{x}</Box>) : '—'
 
 export default function MoaviHvTopoSidebar({ type, data, onClose }: { type: string; data: any; onClose: () => void }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const T = en ? L.en : L.ko
   const router = useRouter()
   const kind = data.kind as IpMacKind
