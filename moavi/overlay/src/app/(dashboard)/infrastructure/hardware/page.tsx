@@ -58,10 +58,12 @@ function usePanel<T>(open: boolean, url: string, interval: number, update: (data
   }, [open, url, interval, update])
 }
 
-function focusCard(id: string, block: ScrollLogicalPosition = 'start') {
+function focusCard(id: string, inPlace = false) {
   const target = document.getElementById(id)
   target?.focus({ preventScroll: true })
-  target?.scrollIntoView({ block })
+  // MOAVI: 펼침·접기는 그 자리에서 — 펼친 칸의 머리가 화면 아래로 벗어났을 때만 스크롤
+  if (inPlace && target && target.getBoundingClientRect().top < window.innerHeight - 80) return
+  target?.scrollIntoView({ block: 'start' })
 }
 
 function HardwareOverview() {
@@ -148,8 +150,7 @@ function HardwareOverview() {
     const expand = panel === 'smart' ? !smart : !compare
     if (panel === 'smart') setSmart(expand)
     else setCompare(expand)
-    // MOAVI: 펼침·접기는 그 자리에서 — 안 보일 때만 조금 스크롤 (맨 위로 끌어올리지 않음)
-    requestAnimationFrame(() => focusCard(expand ? panel : panel === 'smart' ? 'disks' : 'ups', 'nearest'))
+    requestAnimationFrame(() => focusCard(expand ? panel : panel === 'smart' ? 'disks' : 'ups', true))
   }
 
   const fmt = (iso?: string | number | null) =>
