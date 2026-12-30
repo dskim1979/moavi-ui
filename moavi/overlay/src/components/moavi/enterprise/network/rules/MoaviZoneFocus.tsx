@@ -3,7 +3,7 @@
 // MOAVI 정책 > 허용 흐름 — 오른쪽: 고른 영역 한 장
 //  카드 하나: 머리(이름 · 적용됨 / 변경 대기 · 영역 고치기 · 더보기) · 상태 칩 줄(들어오기 ▾ 꺼짐 / 관찰 / 적용 | 나가기 ▾ | 구성원끼리)
 //  · 이 영역으로 막힌 통신 알림 · VM 목록 (칩, 빼기, VM 넣기) · 허용 흐름 표 (방향 · 상대 · 서비스 · 상태 · 설명, 허용 흐름 추가 ▾ · 전체 보기)
-//  상태 바꾸기 · 지우기 같은 쓰기는 원래 확인 창을 그대로 엶 (PolicyPanel 이 넘김). 새 요청 없음.
+//  상태 바꾸기 · 지우기 같은 쓰기는 원래 확인 창을 그대로 엶 (PolicyPanel 이 넘김).
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/rules/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useMemo, useState } from 'react'
@@ -18,10 +18,7 @@ import type { DiffKind } from '@/lib/microseg/pendingChanges'
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 import { pulseService } from '../flowPulse'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
-import type { ListSuggestionsParams } from '@/lib/microseg/api'
-
-/** 지도 · 현황 · 새 허용 흐름 창과 같은 읽기 (같은 열쇠라 한 번만 읽힘) */
-const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 }
+import { inboundQuery, INBOUND_LIMIT } from './flowAssist'
 
 export type FocusMember = { key: string; name: string; pending: boolean; leaving: boolean; onRemove?: () => void }
 
@@ -87,12 +84,14 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const hints = useTranslations('networkHints')
+  const range = useTranslations('networkRange')
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [stateMenu, setStateMenu] = useState<HTMLElement | null>(null)
   const [outMenu, setOutMenu] = useState<HTMLElement | null>(null)
   const [addMenu, setAddMenu] = useState<HTMLElement | null>(null)
-  const pending = useMicrosegSuggestions(p.connectionId, PENDING_OBSERVED)
+  const pending = useMicrosegSuggestions(p.connectionId, inboundQuery(z.id))
+  const limited = (pending.data?.length ?? 0) >= INBOUND_LIMIT
   // 이 영역으로 들어오다 막힌(또는 적용하면 막힐) 통신: 서비스 종류 수
   const blocked = useMemo(() => new Set((pending.data ?? []).filter(s => s.dst_zone_id === z.id && (s.direction ?? 'in') === 'in').map(s => `${s.src_zone_id || s.src_ip}>${s.proto}/${s.dport}`)).size, [pending.data, z.id])
   const out = zoneEgress(z)
@@ -161,7 +160,8 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           {sep}
           {stateChip(L.members, z.isolate_members ? 'enforce' : 'off', z.isolate_members ? L.isolateOn : L.isolateOff)}
           {/* 막힌(또는 막힐) 통신: 따로 줄을 두지 않고 이 줄 오른쪽에 */}
-          {blocked > 0 && (
+          {!pending.loading && limited && <Typography variant='caption'>{range('inbound', { n: INBOUND_LIMIT })}</Typography>}
+          {!pending.loading && blocked > 0 && (
             <ButtonBase data-testid='moavi-zone-blocked' onClick={() => p.onOpenBlocked(z)} sx={{ ml: 'auto', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 1.5, border: 1, borderColor: alpha(theme.palette.error.main, 0.35), bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.07), color: dark ? '#ff9ca6' : '#ae2334', fontSize: 12.5, fontWeight: 600 }}>
               <i className='ri-forbid-2-line' style={{ fontSize: 15 }} />{L.blocked(blocked)}
               <Box component='span' sx={{ fontWeight: 600 }}>· {L.openBlocked} →</Box>

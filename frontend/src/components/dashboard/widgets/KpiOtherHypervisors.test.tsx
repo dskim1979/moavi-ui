@@ -50,7 +50,7 @@ describe('dashboard cards with other hypervisors', () => {
     hv.data = undefined
     show()
     expect(screen.getByText('Proxmox 92/103 · Other loading')).toBeInTheDocument()
-    expect(screen.getByText(/2 crit .* Other loading/)).toBeInTheDocument()
+    expect(screen.getByText(/2 Critical .* Other loading/)).toBeInTheDocument()
   })
 
   it('keeps the usual line when there are none', () => {

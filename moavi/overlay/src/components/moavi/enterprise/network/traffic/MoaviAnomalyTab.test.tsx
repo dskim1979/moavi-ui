@@ -192,3 +192,21 @@ describe('MoaviAnomalyTab', () => {
     expect(body.rules.exclude).toEqual(['10.0.9.0/24'])
   })
 })
+
+it('labels both sFlow limits and expands the 12 VM rows to the full query', async () => {
+  vi.stubGlobal('fetch', async (url: string) => {
+    const q = new URL(url, 'http://test').searchParams
+    const items = q.get('endpoint') === 'top-talkers'
+      ? Array.from({ length: 110 }, (_, i) => ({ ...talkers(false)[1], vmid: i + 10, vm_name: 'vm-' + i, node: '' }))
+      : Array.from({ length: 1010 }, () => pairs[0])
+    return Response.json(items.slice(0, Number(q.get('n'))))
+  })
+  renderWithProviders(<SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+    <MoaviAnomalyTab connectionId='c' />
+  </SWRConfig>)
+  expect(await screen.findByText('Top 12 · 100 total')).toBeInTheDocument()
+  expect(screen.getByTestId('anomaly-tab')).toHaveTextContent('Limit of 1000 IP pairs · Top 100 VMs')
+  expect(screen.getAllByTestId(/^anomaly-row-/)).toHaveLength(12)
+  fireEvent.click(screen.getByText('View all'))
+  expect(screen.getAllByTestId(/^anomaly-row-/)).toHaveLength(100)
+})

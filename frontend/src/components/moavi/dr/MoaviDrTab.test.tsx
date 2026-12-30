@@ -681,3 +681,28 @@ describe('MoaviDrTab', () => {
     data.groups = keepG; data.replicas = keepR; data.dashboard = null
   })
 })
+
+it('combines retained rounds before taking the latest 50, including more than 12 per replica', async () => {
+  stub()
+  const make = (id: string, offset: number) => ({
+    ...replica, id, name: id, recent: Array.from({ length: 34 }, (_, i) => ({
+      at: ago(offset + i), kind: 'delta', ok: true, bytes: 1000, durationSec: 10, bps: 100,
+    })).reverse(),
+  })
+  const replicas = [make('older', 100), make('newer', 1)]
+  const keep = { groups: data.groups, replicas: data.replicas }
+  const group = data.groups[0]
+  data.groups = [{ ...group, members: replicas.map(r => ({ ...group.members[0], jobId: r.id, replica: r })) }] as any
+  data.replicas = replicas as any
+  try {
+    renderWithProviders(wrap('jobs'))
+    fireEvent.click(await screen.findByTestId('dr-job-card-g1'))
+    const logs = await screen.findByTestId('dr-job-logs')
+    expect(screen.getByText('Latest 50 · 68 total')).toBeTruthy()
+    expect(logs.children).toHaveLength(50)
+    expect(logs.children[33]).toHaveTextContent('newer')
+    expect(logs.children[34]).toHaveTextContent('older')
+  } finally {
+    Object.assign(data, keep)
+  }
+})

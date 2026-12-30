@@ -1,4 +1,194 @@
 {
+  "networkObserve": {
+    "any": "任意",
+    "observing": "观察中",
+    "dayN": "第 {n} 天",
+    "since": "{d} 开始",
+    "cancel": "取消",
+    "close": "关闭",
+    "toPlan": "加入草稿并打开应用窗口",
+    "plan": {
+      "title": "本次应用包含 {n} 项规则观察变更",
+      "closes": "应用后此流量将被阻止",
+      "ack": "我已确认将被阻止的流量"
+    },
+    "op": {
+      "start": "开始观察",
+      "pause": "暂停观察",
+      "resume": "继续观察",
+      "end": "结束观察",
+      "enforce": "切换为强制",
+      "revert": "恢复为观察",
+      "remove": "删除归档规则"
+    },
+    "opHint": {
+      "start": {
+        "allow": "观察此放行规则。流量照常通过，记录没有它时会被阻止的流量。",
+        "block": "在撤销此放行前先观察。流量继续通过，撤销后会被阻止的流量记入此规则。"
+      },
+      "revert": {
+        "allow": "将已强制的放行恢复为观察。记录在新一轮中从 0 开始。",
+        "block": "以相同条件恢复已撤销的放行并重新观察。被阻止的流量重新通过。"
+      },
+      "pause": {
+        "allow": "仅停止记录。放行、已有记录和天数保持不变。",
+        "block": "仅停止记录。流量继续通过，已有记录保持不变。"
+      },
+      "resume": {
+        "allow": "在同一轮中重新开始记录。",
+        "block": "在同一轮中重新开始记录。"
+      },
+      "end": {
+        "allow": "结束观察。为观察新建的临时放行会被撤销，流量可能再次被区域策略阻止。原有放行保持不变。",
+        "block": "结束观察。放行保持不变，不阻止任何流量。"
+      },
+      "enforce": {
+        "allow": "将其确认为普通放行并关闭观察日志。不会新阻止任何流量。",
+        "block": "撤销此放行。没有其他放行或例外的流量将被真正阻止。请在应用窗口中确认路径。"
+      },
+      "draft": "不会立即生效。变更先加入草稿，在应用窗口预览并确认后才写入 Proxmox。"
+    },
+    "stage": {
+      "label": "网络安全阶段",
+      "zones": "区域配置",
+      "observe": "观察中",
+      "review": "待审核",
+      "enforce": "已强制",
+      "operate": "运维与响应"
+    },
+    "next": {
+      "label": "下一步",
+      "createZone": "创建区域",
+      "reviewRules": "审核 {n} 条已过目标期的规则",
+      "applyPending": "预览并应用待处理变更",
+      "reviewRecords": "审核将被阻止的流量",
+      "startObserve": "开始观察区域",
+      "operate": "检查偏差与异常"
+    },
+    "help": {
+      "title": "观察如何工作？",
+      "1": "观察只记录不阻止。强制后会被阻止的流量汇集在观察记录中。",
+      "2": "观察天数由管理员决定。到期后不会自动阻止，只显示待审核标记。",
+      "3": "先用“创建放行流”放行需要的流量，再“切换为强制”，在应用窗口预览路径并确认后才会阻止。",
+      "4": "实际被阻止的流量在“被阻止的流量”中查看。出现问题时使用“恢复为观察”或上方的“紧急停止”。"
+    },
+    "zones": {
+      "title": "观察中的区域",
+      "note": "观察只记录不阻止。实际阻止记录请查看“被阻止的流量”。",
+      "empty": "没有观察中的区域。",
+      "goPolicy": "在策略中开始观察区域",
+      "records": "查看记录",
+      "enforceIn": "强制入站",
+      "enforceOut": "强制出站",
+      "end": "结束观察"
+    },
+    "zoneState": {
+      "disabled": "关闭",
+      "observe": "观察",
+      "enforce": "强制"
+    },
+    "egressState": {
+      "off": "关闭",
+      "observe": "观察",
+      "enforce": "强制"
+    },
+    "rules": {
+      "title": "观察中的规则",
+      "note": "仅观察此规则，其他规则和区域状态保持不变。",
+      "empty": "尚无观察的规则。请在“新建规则”第 4 步选择“开始观察”。"
+    },
+    "action": {
+      "allow": "观察放行",
+      "block": "观察阻止"
+    },
+    "ruleState": {
+      "observe": "观察中",
+      "paused": "已暂停",
+      "ended": "已结束",
+      "enforce": "已强制"
+    },
+    "goal": {
+      "passed": "已超过 {n} 天 · 待审核",
+      "days": "目标 {n} 天",
+      "none": "不设期限",
+      "noAuto": "不会自动强制",
+      "pickNone": "不设观察期限",
+      "pick": "目标观察期",
+      "unit": "天"
+    },
+    "col": {
+      "zone": "区域",
+      "in": "入站",
+      "out": "出站",
+      "actions": "管理",
+      "path": "规则",
+      "kind": "类型",
+      "state": "状态",
+      "goal": "目标期",
+      "wouldBlock": "将阻止次数",
+      "from": "源",
+      "to": "目标",
+      "service": "服务",
+      "hits": "次数",
+      "last": "最近"
+    },
+    "records": {
+      "title": "观察记录",
+      "note": "仅显示强制后会被阻止的流量。",
+      "ruleTitle": "此规则的观察记录",
+      "ruleEmpty": "尚无记录的流量。不要仅凭 0 条就判断强制是安全的。",
+      "shown": "最近 {n} 条 · 共 {total} 条",
+      "count": "{n} 条"
+    },
+    "rule": {
+      "startTitle": "开始方式",
+      "observe": "开始观察",
+      "now": "立即应用",
+      "observeHint": {
+        "allow": "放行并观察几天",
+        "block": "不阻止，记录阻止后会中断的流量"
+      },
+      "nowHint": {
+        "allow": "预览后立即放行",
+        "block": "预览后立即阻止"
+      },
+      "observeTag": "观察",
+      "observeNote": {
+        "allow": "以观察开始。流量通过，记录没有此放行时会被阻止的流量。通过应用窗口写入 Proxmox。",
+        "block": "以观察开始。现在不阻止，记录阻止后会中断的流量。阻止需另行“切换为强制”。"
+      }
+    }
+  },
+  "alertRange": {
+    "recent": "最近 {n} 条 · 共 {total} 条",
+    "all": "+{n} · 查看全部",
+    "open": "打开告警菜单",
+    "other": "其他通知 {n} 条",
+    "local": "仪表板检查",
+    "listLimited": "管理服务器告警已加载 {n} 条，共 {total} 条",
+    "limited": "列表及资源统计基于已查询的 {n} 条，共 {total} 条"
+  },
+  "jobRange": {
+    "pbs": "{names} · 每台服务器仅查询最近 {n} 条 PBS 任务。",
+    "more": "+{n} · 查看备份任务",
+    "recent": "最近 {n} 条 · 共 {total} 条"
+  },
+  "networkRange": {
+    "unmapped": "+{n} 未绘制（地址范围或未知区域）",
+    "multicast": "组播 {n}",
+    "total": "共 {n}",
+    "perKind": "每类最多统计 {n} 条记录",
+    "inbound": "此区域最近 {n} 条入站记录",
+    "noMatch": "目标区域最近 {n} 条入站记录中无这两个区域间已阻止或将被阻止的通信。",
+    "pairs": "IP 对上限 {n} 组",
+    "talkers": "流量前 {n} 台虚拟机",
+    "top": "前 {n} 项 · 共 {total} 项",
+    "all": "查看全部",
+    "collapse": "仅显示前 {n} 项",
+    "chords": "另有 {n} 条连线未显示",
+    "other": "另有 {n} 项",
+    "remainder": "其他（查询范围外）"
+  },
   "settingsIndex": {
     "host": "基础 URL",
     "sshUser": "SSH 用户",
@@ -11684,6 +11874,7 @@
     "history": "应用历史",
     "drifts": "配置偏差",
     "decide": "被拦截的通信",
+    "observe": "观察",
     "anomaly": "异常流量",
     "flowOverview": "sFlow 流量",
     "logs": "防火墙日志",
@@ -12010,6 +12201,13 @@
     "silent": "已 {duration} 未收到数据",
     "sourceRank": "优先显示累计排名前 {n} 的源区域及其他",
     "sourceAbsent": "此时段无排名第一的源区域数据",
+    "insideCount": "内部 {n}",
+    "policyCounts": "允许 {allowed} · 拦截 {blocked}",
+    "omitted": "另有 {n} 个",
+    "flowBasis": "连线包含 sFlow。流按方向和判定统计，包括区域内的流。总数包含未绘制的记录。",
+    "agentNode": "节点",
+    "agentIp": "IP 地址",
+    "agentSwitch": "虚拟交换机 (OVS)",
     "zoneLinks": "{n} 条区域连线",
     "vmLinks": "{n} 条虚拟机/IP 路径",
     "flowLinks": "{n} 条服务流",

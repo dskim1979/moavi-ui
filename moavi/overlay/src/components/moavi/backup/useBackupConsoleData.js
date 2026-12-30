@@ -54,9 +54,11 @@ async function loadPve(conn, manualName) {
   }
 }
 
+export const PBS_TASK_LIMIT = 200
+
 async function loadPbs(conn) {
   const base = `/api/v1/pbs/${encodeURIComponent(conn.id)}`
-  const [jobsJson, tasksJson] = await Promise.all([getJson(`${base}/jobs`), getJson(`${base}/tasks?running=0&limit=200`).catch(() => null)])
+  const [jobsJson, tasksJson] = await Promise.all([getJson(`${base}/jobs`), getJson(`${base}/tasks?running=0&limit=${PBS_TASK_LIMIT}`).catch(() => null)])
   const lists = jobsJson?.data?.jobs
   const rawJobs = Array.isArray(lists?.all) ? lists.all : []
   const tasks = tasksJson?.data || []
@@ -70,12 +72,12 @@ async function loadPbs(conn) {
     }),
   )
 
-  return { jobs: rawJobs.map(job => pbsJobRow(conn, job, runningIds)), sessions }
+  return { jobs: rawJobs.map(job => pbsJobRow(conn, job, runningIds)), sessions, limited: tasks.length >= PBS_TASK_LIMIT, tasksFailed: !tasksJson }
 }
 
 async function loadAll({ pve, pbs, withJobs, manualName }) {
   const errors = []
-  const out = { jobs: [], sessions: [], pve: {}, unreachable: [], truncated: [], days: 30, coverage: null, errors }
+  const out = { jobs: [], sessions: [], pve: {}, unreachable: [], truncated: [], limitedPbs: [], days: 30, coverage: null, errors }
 
   if (withJobs) {
     const [pveResults, pbsResults] = await Promise.all([
@@ -104,6 +106,9 @@ async function loadAll({ pve, pbs, withJobs, manualName }) {
       }
       out.jobs.push(...r.value.jobs)
       out.sessions.push(...r.value.sessions)
+      const name = pbs[i].name || pbs[i].id
+      if (r.value.limited) out.limitedPbs.push(name)
+      if (r.value.tasksFailed) errors.push(name)
     })
     out.sessions.sort((a, b) => b.start - a.start)
   }

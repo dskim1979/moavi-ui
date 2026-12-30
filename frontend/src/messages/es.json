@@ -1,4 +1,194 @@
 {
+  "networkObserve": {
+    "any": "Cualquiera",
+    "observing": "En observación",
+    "dayN": "Día {n}",
+    "since": "Desde {d}",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "toPlan": "Añadir al borrador y abrir Aplicar",
+    "plan": {
+      "title": "Esta aplicación incluye {n} cambio(s) de observación de reglas",
+      "closes": "al aplicarlo se bloquea este tráfico",
+      "ack": "He revisado el tráfico que se bloqueará"
+    },
+    "op": {
+      "start": "Iniciar observación",
+      "pause": "Pausar observación",
+      "resume": "Reanudar observación",
+      "end": "Terminar observación",
+      "enforce": "Pasar a aplicar",
+      "revert": "Volver a observar",
+      "remove": "Eliminar regla archivada"
+    },
+    "opHint": {
+      "start": {
+        "allow": "Observa este permiso. El tráfico pasa como ahora; se registra lo que se bloquearía sin él.",
+        "block": "Observa antes de quitar este permiso. El tráfico sigue pasando; lo que bloquearía quitarlo se registra para esta regla."
+      },
+      "revert": {
+        "allow": "Vuelve a poner en observación el permiso aplicado. El registro empieza en 0 en una nueva ronda.",
+        "block": "Restaura el permiso quitado con las mismas condiciones y vuelve a observar. El tráfico bloqueado vuelve a pasar."
+      },
+      "pause": {
+        "allow": "Solo se detiene el registro. El permiso, los registros y el conteo de días se mantienen.",
+        "block": "Solo se detiene el registro. El tráfico sigue pasando y los registros se mantienen."
+      },
+      "resume": {
+        "allow": "El registro se reanuda en la misma ronda.",
+        "block": "El registro se reanuda en la misma ronda."
+      },
+      "end": {
+        "allow": "Termina la observación. Un permiso temporal creado para ella se retira, así que la política de zona puede volver a bloquear. Un permiso que ya existía se mantiene.",
+        "block": "Termina la observación. El permiso se mantiene y no se bloquea nada."
+      },
+      "enforce": {
+        "allow": "Confirma esto como permiso normal y apaga su registro de observación. No se bloquea nada nuevo.",
+        "block": "Quita este permiso. El tráfico sin otro permiso o excepción se bloquea de verdad. Revise las rutas en la ventana Aplicar."
+      },
+      "draft": "No se aplica nada ahora. Se añade al borrador y llega a Proxmox solo tras previsualizar y confirmar en la ventana Aplicar."
+    },
+    "stage": {
+      "label": "Etapas de seguridad de red",
+      "zones": "Zonas",
+      "observe": "En observación",
+      "review": "Por revisar",
+      "enforce": "Aplicado",
+      "operate": "Operar y responder"
+    },
+    "next": {
+      "label": "Siguiente",
+      "createZone": "Crear una zona",
+      "reviewRules": "Revisar {n} regla(s) que superaron su objetivo",
+      "applyPending": "Previsualizar y aplicar cambios pendientes",
+      "reviewRecords": "Revisar tráfico que se bloquearía",
+      "startObserve": "Empezar a observar una zona",
+      "operate": "Revisar desviaciones y anomalías"
+    },
+    "help": {
+      "title": "¿Cómo funciona la observación?",
+      "1": "La observación registra sin bloquear. El tráfico que se bloquearía al aplicar se acumula en los registros de observación.",
+      "2": "Usted decide cuántos días observar. Al cumplirse el objetivo no se bloquea nada automáticamente; solo aparece una marca de revisión.",
+      "3": "Permita primero lo necesario con 'Crear flujo permitido'; 'Pasar a aplicar' bloquea solo tras previsualizar y confirmar en la ventana Aplicar.",
+      "4": "El tráfico realmente bloqueado está en 'Tráfico bloqueado'. Si algo falla use 'Volver a observar' o 'Parada de emergencia' arriba."
+    },
+    "zones": {
+      "title": "Zonas en observación",
+      "note": "La observación registra sin bloquear. Los bloqueos reales están en 'Tráfico bloqueado'.",
+      "empty": "Ninguna zona está en observación.",
+      "goPolicy": "Observar una zona en Política",
+      "records": "Registros",
+      "enforceIn": "Aplicar entrada",
+      "enforceOut": "Aplicar salida",
+      "end": "Terminar observación"
+    },
+    "zoneState": {
+      "disabled": "Apagado",
+      "observe": "Observar",
+      "enforce": "Aplicar"
+    },
+    "egressState": {
+      "off": "Apagado",
+      "observe": "Observar",
+      "enforce": "Aplicar"
+    },
+    "rules": {
+      "title": "Reglas en observación",
+      "note": "Solo se observa esta regla; las demás reglas y zonas no cambian.",
+      "empty": "Aún no se ha observado ninguna regla. Elija 'Iniciar observación' en el paso 4 de 'Nueva regla'."
+    },
+    "action": {
+      "allow": "Permiso observado",
+      "block": "Bloqueo observado"
+    },
+    "ruleState": {
+      "observe": "En observación",
+      "paused": "En pausa",
+      "ended": "Terminada",
+      "enforce": "Aplicada"
+    },
+    "goal": {
+      "passed": "Superó {n} días · revisar",
+      "days": "Objetivo {n} días",
+      "none": "Sin periodo",
+      "noAuto": "Nunca se aplica automáticamente",
+      "pickNone": "Sin periodo de observación",
+      "pick": "Objetivo de observación",
+      "unit": "días"
+    },
+    "col": {
+      "zone": "Zona",
+      "in": "Entrada",
+      "out": "Salida",
+      "actions": "Gestionar",
+      "path": "Regla",
+      "kind": "Tipo",
+      "state": "Estado",
+      "goal": "Objetivo",
+      "wouldBlock": "Bloquearía",
+      "from": "Origen",
+      "to": "Destino",
+      "service": "Servicio",
+      "hits": "Coincidencias",
+      "last": "Último"
+    },
+    "records": {
+      "title": "Registros de observación",
+      "note": "Solo tráfico que se bloquearía al aplicar.",
+      "ruleTitle": "Registros de observación de esta regla",
+      "ruleEmpty": "Aún no hay tráfico registrado. No tome 0 por sí solo como seguro para aplicar.",
+      "shown": "Últimos {n} · {total} en total",
+      "count": "{n}"
+    },
+    "rule": {
+      "startTitle": "Cómo empezar",
+      "observe": "Iniciar observación",
+      "now": "Aplicar ahora",
+      "observeHint": {
+        "allow": "Dejar pasar y observar unos días",
+        "block": "No bloquear; registrar lo que cortaría el bloqueo"
+      },
+      "nowHint": {
+        "allow": "Permitir tras previsualizar",
+        "block": "Bloquear tras previsualizar"
+      },
+      "observeTag": "Observar",
+      "observeNote": {
+        "allow": "Empieza en observación. El tráfico pasa y se registra lo que se bloquearía sin este permiso. Llega a Proxmox desde la ventana Aplicar.",
+        "block": "Empieza en observación. Ahora no se bloquea nada; se registra lo que cortaría el bloqueo. Bloquear es un 'Pasar a aplicar' aparte."
+      }
+    }
+  },
+  "alertRange": {
+    "recent": "Últimas {n} · {total} en total",
+    "all": "+{n} · Ver todo",
+    "open": "Abrir alertas",
+    "other": "Otros avisos {n}",
+    "local": "Comprobaciones del panel",
+    "listLimited": "Alertas del servidor de gestión: {n} de {total} cargadas",
+    "limited": "Lista y recuentos por recurso sobre {n} de {total} registros"
+  },
+  "jobRange": {
+    "pbs": "{names} · Solo se consultaron las últimas {n} tareas de PBS por servidor.",
+    "more": "+{n} · Ver ejecuciones de copia",
+    "recent": "Últimas {n} · {total} en total"
+  },
+  "networkRange": {
+    "unmapped": "+{n} sin asignar (rango o zona desconocida)",
+    "multicast": "Multidifusión {n}",
+    "total": "{n} en total",
+    "perKind": "Hasta {n} registros por tipo",
+    "inbound": "Últimas {n} entradas de esta zona",
+    "noMatch": "Sin tráfico bloqueado o que se bloquearía entre estas zonas en las últimas {n} entradas al destino.",
+    "pairs": "Límite de {n} pares IP",
+    "talkers": "Primeras {n} VM por tráfico",
+    "top": "Primeros {n} · {total} en total",
+    "all": "Ver todo",
+    "collapse": "Mostrar los primeros {n}",
+    "chords": "+{n} enlaces omitidos",
+    "other": "+{n} más",
+    "remainder": "Otros (fuera de la consulta)"
+  },
   "settingsIndex": {
     "host": "URL base",
     "sshUser": "Usuario SSH",
@@ -11684,6 +11874,7 @@
     "history": "Historial de aplicación",
     "drifts": "Discrepancias",
     "decide": "Tráfico bloqueado",
+    "observe": "Observación",
     "anomaly": "Anomalías",
     "flowOverview": "Volumen de sFlow",
     "logs": "Registros del cortafuegos",
@@ -12010,6 +12201,13 @@
     "silent": "Sin recibir datos durante {duration}",
     "sourceRank": "{n} orígenes según la clasificación acumulada y otros",
     "sourceAbsent": "Sin datos del primer origen en este período",
+    "insideCount": "Internos {n}",
+    "policyCounts": "Permitidos {allowed} · Bloqueados {blocked}",
+    "omitted": "{n} más",
+    "flowBasis": "Los enlaces incluyen sFlow. Los flujos se cuentan por sentido y decisión, incluidos los internos. Los totales incluyen registros sin asignar.",
+    "agentNode": "Nodo",
+    "agentIp": "Dirección IP",
+    "agentSwitch": "Conmutador virtual (OVS)",
     "zoneLinks": "{n} enlaces de zonas",
     "vmLinks": "{n} rutas VM/IP",
     "flowLinks": "{n} flujos de servicio",

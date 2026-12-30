@@ -210,6 +210,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
 
   const unprotected = p.coverage ? Math.max(0, p.coverage.total - p.coverage.enabled) : null
   const anomalyList = anomalies.data?.anomalies ?? []
+  const shownAnomalies = anomalyList.slice(0, 20)
   const noSamples = !anomalyList.length && !anomalies.data?.talkersNow?.length && !anomalies.data?.pairsNow?.length
   const anomalyError = !p.onOpenAnomaly ? t('unavailable') : anomalies.error ? read('traffic') : ''
   const anomalyHint = anomalyError || (anomalies.loading ? t('anomalyLoading') : noSamples ? read('empty') : t('anomalySub'))
@@ -312,7 +313,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       )}
       {!p.hero && <>
       <Box sx={{ display: 'grid', gap: '16px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1.12fr)' } }}>
-        <Panel title={t('zoneBars')} testid='board-zones' sx={{ height: { lg: 380 } }}
+        <Panel title={t('zoneBars') + (nz > b.zoneBars.length ? ' · +' + (nz - b.zoneBars.length) : '')} testid='board-zones' sx={{ height: { lg: 380 } }}
           sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{t('allowFlows')}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{t('blockedKinds')}</>}>
           {listError ? warning(listError) : p.loading ? skeleton : b.zoneBars.length === 0 ? empty(t('noZones')) : (
             <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
@@ -333,7 +334,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         <Panel title={t('dist')} testid='board-dist' sx={{ height: { lg: 380 } }}
           action={<Seg<'zone' | 'cat'> testid='board-dist-by' value={distBy} onChange={setDistBy} items={[['zone', t('byZone')], ['cat', t('byCat')]]} />}>
           {listError ? warning(listError) : p.loading ? skeleton : (distBy === 'zone' ? !b.byZone.length : !b.byCat.length) ? empty(t('none')) : distBy === 'zone'
-            ? <Donut slices={b.byZone} colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]} labelOf={s => s.label || t('other')} totalLabel={t('total')} />
+            ? <Donut slices={b.byZone} colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]} labelOf={s => s.key === '' ? one('unassigned') : s.label || t('other')} totalLabel={t('total')} />
             : <Donut slices={b.byCat} colorOf={s => CAT_COLORS[s.key] ?? '#94a3b8'} labelOf={s => t(s.key)} totalLabel={t('total')} />}
         </Panel>
       </Box>
@@ -346,12 +347,12 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               sx={{ px: 1.5, fontSize: 13, fontWeight: 700, color: tab === k ? blue : 'text.secondary', borderBottom: 2, borderColor: tab === k ? blue : 'transparent', gap: 0.6 }}>
               {k === 'live' && <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: red, '@keyframes moaviBlink': { '50%': { opacity: 0.25 } }, animation: 'moaviBlink 1.6s infinite', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />}
               {label}
-              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 12, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n == null ? '—' : k === 'live' && p.recent ? one('latest', { n }) : n}</Box>
+              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 12, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n == null ? '—' : k === 'live' ? one('latest', { n }) : n}</Box>
             </ButtonBase>
           ))}
           <Box sx={{ ml: 'auto', alignSelf: 'center', fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, alignItems: 'center' }}>
             {tab === 'live' && <><span>{p.recent ? [one(p.partial ? 'partial' : 'hour'), one('everyMinute')].join(' · ') : t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
-            {tab === 'anomaly' && <><span>{t('anomalySub')}</span>{p.onOpenAnomaly && <Button size='small' onClick={() => openFinding()} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('all')}</Button>}</>}
+            {tab === 'anomaly' && <><span>{t('anomalySub')}{anomalyList.length > shownAnomalies.length && ' · +' + (anomalyList.length - shownAnomalies.length)}</span>{p.onOpenAnomaly && <Button size='small' onClick={() => openFinding()} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('all')}</Button>}</>}
           </Box>
         </Box>
         <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
@@ -374,7 +375,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               </tbody>
             </Box>
           ))}
-          {tab === 'anomaly' && (anomalyError ? warning(anomalyError) : anomalies.loading ? empty(t('anomalyLoading')) : noSamples ? empty(read('empty')) : anomalyList.length === 0 ? empty(t('anomalyNone')) : anomalyList.slice(0, 20).map(a => (
+          {tab === 'anomaly' && (anomalyError ? warning(anomalyError) : anomalies.loading ? empty(t('anomalyLoading')) : noSamples ? empty(read('empty')) : anomalyList.length === 0 ? empty(t('anomalyNone')) : shownAnomalies.map(a => (
             <ButtonBase key={a.id} onClick={() => openFinding(a)} data-testid='board-anomaly-row' sx={{ width: '100%', display: 'flex', gap: 1, alignItems: 'flex-start', justifyContent: 'flex-start', px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', textAlign: 'left', '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
               <i className='ri-alarm-warning-line' style={{ color: a.level === 'danger' ? red : a.level === 'warn' ? amber : theme.palette.text.secondary, marginTop: 2, flexShrink: 0 }} />
               <Box sx={{ flex: 1, minWidth: 0 }}>

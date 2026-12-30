@@ -12,7 +12,7 @@ import {
 import { bareIp } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 import { serviceLabel, serviceTitle } from '@/lib/network/serviceNames'
 import { formatBytes } from '@/utils/format'
-import { pairKey, type Anomaly } from '../traffic/anomalyModel'
+import { pairKey } from '../traffic/anomalyModel'
 import { combine, isMulticast, type Endpoint, type paths, type Guest } from './model'
 import { unionPairs } from './sankeyFlows'
 import { Icon } from './Elements'
@@ -38,7 +38,6 @@ export function useFlowSearch({
   licensed,
   vm,
   graph,
-  issues,
   volume,
   trafficLoading,
   trafficFailed,
@@ -47,7 +46,6 @@ export function useFlowSearch({
   licensed: boolean
   vm: Guest[]
   graph: Graph
-  issues: Anomaly[]
   volume: boolean
   trafficLoading?: boolean
   trafficFailed?: boolean
@@ -132,7 +130,6 @@ export function useFlowSearch({
       .sort((a, b) => Number(label(b).toLowerCase() === q) - Number(label(a).toLowerCase() === q) || b.bytes - a.bytes)
       .slice(0, 8)
   }, [q, pairs, index, graph.logs, volume])
-  const keys = useMemo(() => new Set(issues.filter((a) => a.kind !== 'new' && a.kind !== 'drop').flatMap((a) => a.pairKeys)), [issues])
   const matched = q ? pairs.filter(pairMatches) : []
   const routes =
     !q || volume
@@ -147,7 +144,7 @@ export function useFlowSearch({
   return {
     index,
     pairs,
-    keys,
+    keys: graph.anomalyKeys,
     q,
     input,
     options,

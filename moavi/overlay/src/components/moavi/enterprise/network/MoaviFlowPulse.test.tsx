@@ -301,3 +301,25 @@ describe('MoaviFlowPulse', () => {
     expect(screen.queryByTestId('flow-pulse')).toBeNull()
   })
 })
+
+it('counts unmapped policy and observation rows once and lists internal services without a self-loop', () => {
+  const flows = [
+    { ...flow, src_cidr: '10.0.0.0/8', dst_cidr: '192.168.0.0/16' },
+    { ...flow, dst_zone_id: 'gone' }, { ...flow, src_zone_id: 'gone' },
+    { ...flow, dst_zone_id: 'web' }, { ...flow, dst_zone_id: 'web', dport: '80' },
+  ]
+  const suggestions = [{ ...blocked, dst_zone_id: '', pairs: [
+    { src_ip: '10.0.0.11', dst_ip: '10.1.0.1', hits: 4 },
+    { src_ip: '10.0.0.11', dst_ip: '10.1.0.2', hits: 5 },
+  ] }, { ...blocked, dst_zone_id: 'web' }]
+  const data = { ...input(), flows, suggestions }
+  const model = buildFlowPulse(data)
+  expect(model.totals).toMatchObject({ allowed: 5, blocked: 2 })
+  expect(model.unmapped).toBe(4)
+  expect(model.flowCount).toBe(2)
+  expect(pulseGrid(model, () => '').routes).toHaveLength(0)
+  renderWithProviders(<MoaviFlowPulse input={data} />)
+  expect(screen.getByTestId('pulse-zone-web')).toHaveTextContent('Internal 3')
+  expect(screen.getByTestId('pulse-flows')).toHaveTextContent('+4 unmapped')
+  expect(screen.getAllByTestId(/^pulse-flow-row-/)).toHaveLength(2)
+})

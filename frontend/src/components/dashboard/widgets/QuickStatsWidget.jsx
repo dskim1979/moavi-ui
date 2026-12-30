@@ -50,7 +50,7 @@ function QuickStatsWidget({ data, loading }) {
     },
     {
       label: t('dashboard.widgets.alerts'),
-      value: (alertsSummary.crit || 0) + (alertsSummary.warn || 0),
+      value: data?.inbox ? data.alertsTotal ?? '—' : (alertsSummary.crit || 0) + (alertsSummary.warn || 0),
       icon: 'ri-alarm-warning-line',
       color: alertsSummary.crit > 0 ? '#DC2626' : alertsSummary.warn > 0 ? '#D97706' : '#16A34A'
     },
@@ -60,9 +60,8 @@ function QuickStatsWidget({ data, loading }) {
     <Box
       sx={{
         height: '100%',
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid',
-        borderColor: c.borderLight,
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)',
         p: 1.5,
         display: 'flex',
@@ -71,10 +70,6 @@ function QuickStatsWidget({ data, loading }) {
         flexWrap: 'wrap',
         gap: 1,
         transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': {
-          borderColor: c.surfaceActive,
-          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',
-        },
       }}
     >
       {stats.map((stat, idx) => (

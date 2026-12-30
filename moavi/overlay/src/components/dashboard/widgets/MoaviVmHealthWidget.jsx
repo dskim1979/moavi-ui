@@ -123,7 +123,7 @@ function Ring({ k, pct, size = 64, L }) {
 function Lamp({ label, value, color, blink, c, unit, sub, icon }) {
   const hot = value && (blink || color === MOAVI_VM_COLORS['hang-suspect'])
   return (
-    <Box sx={{ flex: '1 1 0', minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1.5, bgcolor: hot ? alpha(color, 0.12) : c.surfaceHover, border: '1px solid', borderColor: hot ? alpha(color, 0.5) : 'transparent', borderTop: `3px solid ${value ? color : c.border}` }}>
+    <Box sx={{ flex: '1 1 0', minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1.5, bgcolor: 'transparent', border: 0 /* MOAVI: 상태는 숫자·아이콘 색으로만 */ }}>
       <Typography noWrap sx={{ fontSize: '0.72rem', fontWeight: 700, color: hot ? color : 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
         {icon && <i className={icon} style={{ fontSize: 14 }} />}{label}
       </Typography>

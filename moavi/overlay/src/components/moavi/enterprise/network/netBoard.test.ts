@@ -30,3 +30,15 @@ describe('netBoard', () => {
     expect(b.totals).toEqual({ kinds: 2, hits: 160 })
   })
 })
+
+it('includes traffic without a destination zone in both distributions even when slices are folded', () => {
+  const zones = Array.from({ length: 11 }, (_, i) => zone('z' + i))
+  const b = netBoard({ zones, flows: [], suggestions: [
+    ...zones.map(z => seen(z.id, 'web', z.id, '443', 300)),
+    seen('out', 'web', '', '22', 352549),
+  ] })
+  expect(b.byZone[0]).toMatchObject({ key: '', value: 352549 })
+  for (const distribution of [b.byZone, b.byCat]) {
+    expect(distribution.reduce((sum, s) => sum + s.value, 0)).toBe(b.totals.hits)
+  }
+})

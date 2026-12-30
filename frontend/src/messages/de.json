@@ -1,4 +1,194 @@
 {
+  "networkObserve": {
+    "any": "Alle",
+    "observing": "Wird beobachtet",
+    "dayN": "Tag {n}",
+    "since": "Seit {d}",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "toPlan": "In Entwurf übernehmen und Anwenden öffnen",
+    "plan": {
+      "title": "Diese Anwendung enthält {n} Änderung(en) der Regelbeobachtung",
+      "closes": "beim Anwenden wird dieser Verkehr blockiert",
+      "ack": "Ich habe den Verkehr geprüft, der blockiert wird"
+    },
+    "op": {
+      "start": "Beobachtung starten",
+      "pause": "Beobachtung pausieren",
+      "resume": "Beobachtung fortsetzen",
+      "end": "Beobachtung beenden",
+      "enforce": "Auf Durchsetzen umstellen",
+      "revert": "Zurück zur Beobachtung",
+      "remove": "Archivierte Regel löschen"
+    },
+    "opHint": {
+      "start": {
+        "allow": "Beobachtet diese Freigabe. Der Verkehr läuft wie bisher; was ohne sie blockiert würde, wird aufgezeichnet.",
+        "block": "Beobachtet vor dem Entfernen dieser Freigabe. Der Verkehr läuft weiter; was das Entfernen blockieren würde, wird dieser Regel zugeordnet."
+      },
+      "revert": {
+        "allow": "Stellt die durchgesetzte Freigabe wieder unter Beobachtung. Die Zählung beginnt in einer neuen Runde bei 0.",
+        "block": "Stellt die entfernte Freigabe mit denselben Bedingungen wieder her und beobachtet erneut. Blockierter Verkehr läuft wieder."
+      },
+      "pause": {
+        "allow": "Nur die Aufzeichnung stoppt. Freigabe, bisherige Einträge und Tageszählung bleiben.",
+        "block": "Nur die Aufzeichnung stoppt. Der Verkehr läuft weiter, bisherige Einträge bleiben."
+      },
+      "resume": {
+        "allow": "Die Aufzeichnung startet in derselben Runde neu.",
+        "block": "Die Aufzeichnung startet in derselben Runde neu."
+      },
+      "end": {
+        "allow": "Beendet die Beobachtung. Eine dafür angelegte temporäre Freigabe wird entfernt, der Verkehr kann daher nach Zonenrichtlinie wieder blockiert werden. Eine vorher vorhandene Freigabe bleibt.",
+        "block": "Beendet die Beobachtung. Die Freigabe bleibt, nichts wird blockiert."
+      },
+      "enforce": {
+        "allow": "Bestätigt dies als normale Freigabe und schaltet das Beobachtungsprotokoll aus. Nichts wird neu blockiert.",
+        "block": "Entfernt diese Freigabe. Verkehr ohne andere Freigabe oder Ausnahme wird tatsächlich blockiert. Prüfen Sie die Pfade im Anwenden-Fenster."
+      },
+      "draft": "Es wird nichts sofort angewendet. Die Änderung kommt in den Entwurf und erreicht Proxmox erst nach Vorschau und Bestätigung im Anwenden-Fenster."
+    },
+    "stage": {
+      "label": "Phasen der Netzwerksicherheit",
+      "zones": "Zonen",
+      "observe": "Beobachtung",
+      "review": "Zu prüfen",
+      "enforce": "Durchgesetzt",
+      "operate": "Betrieb & Reaktion"
+    },
+    "next": {
+      "label": "Als Nächstes",
+      "createZone": "Zone anlegen",
+      "reviewRules": "{n} Regel(n) nach Zielzeitraum prüfen",
+      "applyPending": "Ausstehende Änderungen prüfen und anwenden",
+      "reviewRecords": "Verkehr prüfen, der blockiert würde",
+      "startObserve": "Zone beobachten",
+      "operate": "Abweichungen und Anomalien prüfen"
+    },
+    "help": {
+      "title": "Wie funktioniert die Beobachtung?",
+      "1": "Beobachtung zeichnet auf, ohne zu blockieren. Verkehr, den das Durchsetzen blockieren würde, landet in den Beobachtungseinträgen.",
+      "2": "Sie entscheiden, wie viele Tage beobachtet wird. Nach Ablauf wird nichts automatisch blockiert, nur ein Prüfhinweis erscheint.",
+      "3": "Erlauben Sie Benötigtes zuerst mit 'Freigabe erstellen'; 'Auf Durchsetzen umstellen' blockiert erst nach Vorschau und Bestätigung im Anwenden-Fenster.",
+      "4": "Tatsächlich blockierter Verkehr steht unter 'Blockierter Verkehr'. Bei Problemen 'Zurück zur Beobachtung' oder oben 'Notstopp' verwenden."
+    },
+    "zones": {
+      "title": "Beobachtete Zonen",
+      "note": "Beobachtung zeichnet auf, ohne zu blockieren. Tatsächliche Sperren unter 'Blockierter Verkehr'.",
+      "empty": "Keine Zone wird beobachtet.",
+      "goPolicy": "Zone in Richtlinie beobachten",
+      "records": "Einträge",
+      "enforceIn": "Eingehend durchsetzen",
+      "enforceOut": "Ausgehend durchsetzen",
+      "end": "Beobachtung beenden"
+    },
+    "zoneState": {
+      "disabled": "Aus",
+      "observe": "Beobachten",
+      "enforce": "Durchsetzen"
+    },
+    "egressState": {
+      "off": "Aus",
+      "observe": "Beobachten",
+      "enforce": "Durchsetzen"
+    },
+    "rules": {
+      "title": "Beobachtete Regeln",
+      "note": "Nur diese Regel wird beobachtet; andere Regeln und Zonenzustände bleiben unverändert.",
+      "empty": "Noch keine Regel beobachtet. Wählen Sie in Schritt 4 von 'Neue Regel' 'Beobachtung starten'."
+    },
+    "action": {
+      "allow": "Freigabe beobachtet",
+      "block": "Sperre beobachtet"
+    },
+    "ruleState": {
+      "observe": "Beobachtung",
+      "paused": "Pausiert",
+      "ended": "Beendet",
+      "enforce": "Durchgesetzt"
+    },
+    "goal": {
+      "passed": "{n} Tage überschritten · prüfen",
+      "days": "Ziel {n} Tage",
+      "none": "Kein Zeitraum",
+      "noAuto": "Nie automatisch durchgesetzt",
+      "pickNone": "Kein Beobachtungszeitraum",
+      "pick": "Beobachtungsziel",
+      "unit": "Tage"
+    },
+    "col": {
+      "zone": "Zone",
+      "in": "Eingehend",
+      "out": "Ausgehend",
+      "actions": "Verwalten",
+      "path": "Regel",
+      "kind": "Art",
+      "state": "Status",
+      "goal": "Ziel",
+      "wouldBlock": "Würde blockieren",
+      "from": "Quelle",
+      "to": "Ziel",
+      "service": "Dienst",
+      "hits": "Treffer",
+      "last": "Zuletzt"
+    },
+    "records": {
+      "title": "Beobachtungseinträge",
+      "note": "Nur Verkehr, den das Durchsetzen blockieren würde.",
+      "ruleTitle": "Beobachtungseinträge dieser Regel",
+      "ruleEmpty": "Noch kein Verkehr aufgezeichnet. 0 allein bedeutet nicht, dass Durchsetzen sicher ist.",
+      "shown": "Neueste {n} · {total} insgesamt",
+      "count": "{n}"
+    },
+    "rule": {
+      "startTitle": "Start",
+      "observe": "Beobachtung starten",
+      "now": "Sofort anwenden",
+      "observeHint": {
+        "allow": "Durchlassen und einige Tage beobachten",
+        "block": "Nicht blockieren; aufzeichnen, was eine Sperre trennen würde"
+      },
+      "nowHint": {
+        "allow": "Nach Vorschau sofort erlauben",
+        "block": "Nach Vorschau sofort blockieren"
+      },
+      "observeTag": "Beobachten",
+      "observeNote": {
+        "allow": "Startet als Beobachtung. Der Verkehr läuft, was ohne diese Freigabe blockiert würde, wird aufgezeichnet. Proxmox wird über das Anwenden-Fenster erreicht.",
+        "block": "Startet als Beobachtung. Jetzt wird nichts blockiert; was eine Sperre trennen würde, wird aufgezeichnet. Blockieren erfolgt separat mit 'Auf Durchsetzen umstellen'."
+      }
+    }
+  },
+  "alertRange": {
+    "recent": "Letzte {n} · {total} insgesamt",
+    "all": "+{n} · Alle anzeigen",
+    "open": "Alarme öffnen",
+    "other": "{n} weitere Hinweise",
+    "local": "Dashboard-Prüfungen",
+    "listLimited": "Alarme des Verwaltungsservers: {n} von {total} geladen",
+    "limited": "Liste und Ressourcenzahlen für {n} von {total} Einträgen"
+  },
+  "jobRange": {
+    "pbs": "{names} · Nur die letzten {n} PBS-Aufgaben je Server wurden abgerufen.",
+    "more": "+{n} · Sicherungsläufe anzeigen",
+    "recent": "Letzte {n} · {total} insgesamt"
+  },
+  "networkRange": {
+    "unmapped": "+{n} ohne Zuordnung (Adressbereich oder unbekannte Zone)",
+    "multicast": "Multicast {n}",
+    "total": "{n} insgesamt",
+    "perKind": "Zahlen für bis zu {n} Einträge je Typ",
+    "inbound": "Letzte {n} Eingänge dieser Zone",
+    "noMatch": "Kein blockierter oder potenziell blockierter Verkehr zwischen den Zonen in den letzten {n} Eingängen der Zielzone.",
+    "pairs": "Limit von {n} IP-Paaren",
+    "talkers": "Top {n} VMs nach Verkehr",
+    "top": "Top {n} · {total} insgesamt",
+    "all": "Alle anzeigen",
+    "collapse": "Top {n} anzeigen",
+    "chords": "+{n} ausgeblendete Verbindungen",
+    "other": "+{n} weitere",
+    "remainder": "Sonstige (außerhalb der Abfrage)"
+  },
   "settingsIndex": {
     "host": "Basis-URL",
     "sshUser": "SSH-Benutzer",
@@ -11644,6 +11834,7 @@
     "history": "Anwendungsverlauf",
     "drifts": "Abweichungen",
     "decide": "Blockierter Verkehr",
+    "observe": "Beobachtung",
     "anomaly": "Anomalien",
     "flowOverview": "sFlow-Volumen",
     "logs": "Firewall-Protokolle",
@@ -11970,6 +12161,13 @@
     "silent": "Seit {duration} nichts empfangen",
     "sourceRank": "{n} Quellen nach Gesamtrang + sonstige",
     "sourceAbsent": "Keine Daten für die führende Quelle im Zeitraum",
+    "insideCount": "Intern {n}",
+    "policyCounts": "Erlaubt {allowed} · Blockiert {blocked}",
+    "omitted": "{n} weitere",
+    "flowBasis": "Verbindungen enthalten sFlow. Flüsse zählen pro Richtung und Entscheidung, auch innerhalb der Zonen. Summen enthalten nicht zugeordnete Einträge.",
+    "agentNode": "Knoten",
+    "agentIp": "IP-Adresse",
+    "agentSwitch": "Virtueller Switch (OVS)",
     "zoneLinks": "{n} Zonenverbindungen",
     "vmLinks": "{n} VM/IP-Pfade",
     "flowLinks": "{n} Dienstflüsse",

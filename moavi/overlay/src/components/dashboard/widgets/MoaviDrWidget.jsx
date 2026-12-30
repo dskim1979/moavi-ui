@@ -78,12 +78,10 @@ function MoaviDrWidget() {
       onClick={go}
       title={L.open}
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer',
         ...(center && { alignItems: 'center', justifyContent: 'center' }),
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
         ...extra,
       }}
     >
@@ -121,8 +119,8 @@ function MoaviDrWidget() {
   const stateColor = state === 'ok' ? 'success' : state === 'warn' ? 'warning' : 'error'
   const syncing = k.syncing ?? 0
 
-  const cell = (value, label, color, bg) => (
-    <Box sx={{ flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center', bgcolor: bg }}>
+  const cell = (value, label, color) => ( // MOAVI: 칸 배경 없이 숫자색으로
+    <Box sx={{ flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center', bgcolor: 'transparent' }}>
       <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: moaviText(color), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
       <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{label}</Typography>
     </Box>
@@ -134,7 +132,7 @@ function MoaviDrWidget() {
       <Chip size='small' label={L[state]} color={stateColor} sx={{ height: 20, fontSize: '0.7143rem', fontWeight: 700 }} />
     </Box>
     <Stack spacing={1} sx={{ flex: 1 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1, bgcolor: `${statColor(score, 80, 50)}10`, border: '1px solid', borderColor: `${statColor(score, 80, 50)}25` }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1, bgcolor: 'transparent', border: 0 /* MOAVI: 점수색은 숫자에만 */ }}>
         <ScoreRing score={score} c={c} />
         <Box>
           <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.6429rem', display: 'block' }}>{L.score}</Typography>

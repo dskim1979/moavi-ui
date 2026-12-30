@@ -27,7 +27,11 @@ vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: () =
 vi.mock('@/hooks/useConnections', () => ({ useConnections: () => ({ data: { data: [{ id: 'c1', name: 'Seoul' }] } }) }))
 vi.mock('@/hooks/useAlerts', () => ({
   useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),
-  useAlertsSummary: () => ({ data: { total_active: 3, critical: 1, warning: 2, info: 0, acknowledged: 1, resolved_today: 0 }, mutate: state.mutate }),
+  useAlertsSummary: () => {
+    const active = state.alerts.filter(a => a.status === 'active')
+    const count = (level: string) => active.filter(a => a.severity === level).length
+    return { data: { total_active: active.length, critical: count('critical'), warning: count('warning'), info: count('info') }, mutate: state.mutate }
+  },
   useAlertRules: () => ({ data: state.rules, mutate: state.mutate }),
 }))
 vi.mock('@mui/x-data-grid', () => ({ DataGrid: () => <div data-testid='grid' />, useGridApiRef: () => ({ current: null }), gridPaginatedVisibleSortedGridRowIdsSelector: () => [] }))

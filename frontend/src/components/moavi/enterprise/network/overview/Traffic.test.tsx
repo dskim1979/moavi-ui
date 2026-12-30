@@ -7,6 +7,8 @@ import type { MicrosegPolicy } from '@/lib/microseg/types'
 import { pairKey, type Anomaly } from '../traffic/anomalyModel'
 import { paths, type Guest } from './model'
 import { MAX_FLOWS, sankeyFlows, unionPairs } from './sankeyFlows'
+import { canonicalRows } from '@/lib/microseg/trafficLens'
+import type { TrafficLens } from '@/app/(dashboard)/automation/network/components/flows/useTrafficLens'
 import { volumeLayout } from './Volume'
 import Maps from './Maps'
 import { useState } from 'react'
@@ -32,7 +34,7 @@ const pairs = [sample(1, 2, 5000), sample(2, 1, 3000, 22), sample(11, 12, 1000),
 const key = pairKey(pairs[1])
 const issues = [
   { id: 'spike', kind: 'spike', vmid: 2, pairKeys: [key] },
-  { id: 'new', kind: 'new', pairKeys: [pairKey(pairs[0])] },
+  { id: 'new', kind: 'new', level: 'info', pairKeys: [pairKey(pairs[0])] },
 ] as Anomaly[]
 const guests = [1, 2, 11, 12, 15].map((i) => ({
   name: 'server-' + i,
@@ -56,7 +58,6 @@ function TestMap({ data = graph }: { data?: typeof graph }) {
       connections={[]}
       view={view}
       change={change}
-      issues={issues}
       graph={data}
       zones={policy.zones}
       vm={guests}
@@ -135,6 +136,42 @@ describe('통신 흐름 범례', () => {
     }
   })
 
+  it('내부와 양방향의 모든 서비스를 키보드로 열고 판정 하나만 끈다', async () => {
+    const r = data.zones[0]
+    const service = (port: string, status: typeof r.status, reverse = false) => ({
+      ...r,
+      alerts: [],
+      from: reverse ? r.to : r.from,
+      to: reverse ? r.from : r.to,
+      status,
+      port,
+    })
+    const rows = [
+      service('3306', 'allowed'),
+      service('22', 'blocked', true),
+      service('53', 'would'),
+      { ...service('25', 'allowed'), to: r.from },
+    ]
+    renderWithProviders(<TestMap data={{ ...data, zones: rows }} />)
+    click('Zones')
+    expect(document.querySelectorAll('.route')).toHaveLength(1)
+    expect(document.querySelectorAll('.route path[transform]')).toHaveLength(2)
+    expect(document.querySelector('.routeLabel text')).toHaveTextContent('3306 +2')
+    fireEvent.keyDown(document.querySelector('.routeLabel'), { key: 'Enter' })
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('↔')
+    for (const name of ['Allow rule', 'Blocked', 'Would block', '3306', '22', '53']) expect(dialog).toHaveTextContent(name)
+    expect(within(dialog).getAllByRole('button')[1]).toHaveTextContent(r.to.zone + ' → ' + r.from.zone)
+    fireEvent.click(within(dialog).getAllByRole('button')[1])
+    expect(onEdge).toHaveBeenCalledWith(rows[1])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    toggle('Blocked')
+    expect(document.querySelector('.routeLabel text')).toHaveTextContent('3306 +1')
+    expect(document.querySelectorAll('.route path[transform]')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /Internal 1/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('25')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('3306')
+  })
   it('관찰과 외부 주소를 두 지도에 함께 적용하고 검색을 지워도 선택을 유지한다', async () => {
     await mount()
     click('Zones')
@@ -174,18 +211,19 @@ describe('통신 흐름 범례', () => {
     fireEvent.change(input, { target: { value: 'server-1' } })
     await screen.findByText('3 matching flows')
     click('Zones')
-    // 같은 두 영역 사이의 양방향 통신은 한 개의 대표 선으로 묶인다.
-    expect(screen.getByText('2 matching flows')).toBeTruthy()
+    // 이상으로 분류된 두 방향을 꺼도 같은 영역 쌍에 남은 일반 서비스는 유지한다.
+    expect(screen.getByText('3 matching flows')).toBeTruthy()
+    expect(document.querySelector('.routeLabel text')).toBeTruthy()
     expect(item('Anomalies')).toHaveAttribute('aria-pressed', 'false')
     click('Volume')
     expect(item('External or unknown')).toHaveAttribute('aria-pressed', 'false')
     expect(input).toHaveValue('server-1')
     toggle('Anomalies')
     expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(0)
-    expect(legend()).toHaveTextContent('3 service flows')
+    expect(legend()).toHaveTextContent('2 service flows')
     click('Show all')
     expect(input).toHaveValue('server-1')
-    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(2)
+    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(4)
     click('VMs')
     expect(item('Anomalies')).toHaveAttribute('aria-pressed', 'false')
     toggle('Anomalies')
@@ -204,7 +242,7 @@ describe('통신 흐름 범례', () => {
     click('VMs')
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'server-2' } })
     await screen.findByText('13 matching flows')
-    expect(legend()).toHaveTextContent('10 VM/IP paths')
+    expect(legend()).toHaveTextContent('10 VM/IP paths / 13 total')
     expect(document.querySelectorAll('.route')).toHaveLength(10)
     fireEvent.click(within(document.querySelector<HTMLElement>('.vtools')).getAllByRole('button')[1])
     expect(legend()).toHaveTextContent('13 VM/IP paths')
@@ -227,10 +265,10 @@ describe('통신 흐름 범례', () => {
   it('흐름량의 두 구간과 요약, 서비스 비율, 상세에서 숨긴 띠를 제외한다', async () => {
     await mount()
     toggle('Between VMs')
-    expect(legend()).toHaveTextContent('2 service flows')
-    expect(document.querySelectorAll('.band')).toHaveLength(4)
+    expect(legend()).toHaveTextContent('3 service flows')
+    expect(document.querySelectorAll('.band')).toHaveLength(6)
     const summary = screen.getByTestId('sankey-summary')
-    expect(summary).toHaveTextContent('SSH 60% · HTTPS 40%')
+    expect(summary).toHaveTextContent('HTTPS 70% · SSH 30%')
     expect(summary).not.toHaveTextContent('DNS')
     expect(document.querySelectorAll('.traffic-mix i')).toHaveLength(2)
     toggle('Between VMs')
@@ -240,7 +278,8 @@ describe('통신 흐름 범례', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'server-2' } })
     fireEvent.click(await screen.findByRole('option'))
     const dialog = await screen.findByRole('dialog', {}, { timeout: 3000 })
-    expect(dialog).toHaveTextContent('TCP/443')
+    expect(dialog).toHaveTextContent('TCP/53')
+    expect(dialog).not.toHaveTextContent('TCP/443')
     expect(dialog).not.toHaveTextContent('TCP/22')
   })
 
@@ -319,6 +358,52 @@ describe('sFlow 흐름량', () => {
     expect(onEdge).toHaveBeenCalledWith(expect.objectContaining({ from: expect.objectContaining({ ip: '10.0.0.100' }) }))
   })
 
+  it('정보 등급의 SMTP 새 연결은 세 보기와 검색 상세가 모두 같은 경로를 강조한다', async () => {
+    const mail = { ...sample(1, 99, 120, 25), dst_vmid: undefined, dst_ip: '64.233.187.26', dst_name: undefined }
+    const finding = { ...issues[1], pairKeys: [pairKey(mail)] }
+    const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', [mail], [], [finding])
+    renderWithProviders(<TestMap data={data} />)
+    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(2)
+    fireEvent.click(screen.getByTestId('sankey-anomaly-only'))
+    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(2)
+    fireEvent.click(document.querySelector('.band'))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('TCP/25')
+    expect(document.querySelector('td.red')).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    for (const view of ['VMs', 'Zones']) {
+      fireEvent.click(screen.getByRole('button', { name: view }))
+      expect(document.querySelectorAll('.route .path[stroke="var(--risk)"]')).toHaveLength(1)
+    }
+  })
+  it('상위 개수에서 빠진 건수를 밝히고 전체를 고르면 40개 넘는 띠도 모두 표시한다', () => {
+    const data = paths(
+      policy,
+      { vm: guests, members: new Map() },
+      [],
+      'test',
+      Array.from({ length: 53 }, (_, i) => sample(1, 2, 100 + i, 4000 + i)),
+      [],
+      [],
+    )
+    renderWithProviders(<TestMap data={data} />)
+    expect(document.querySelector('.flow-legend')).toHaveTextContent('20 service flows · 33 more')
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(document.querySelectorAll('.band')).toHaveLength(106)
+    expect(document.querySelector('.flow-legend')).toHaveTextContent('53 service flows')
+    expect(document.querySelector('.flow-legend')).not.toHaveTextContent('more')
+  })
+  it('영역으로 묶은 응답의 이상 표시·원래 포트와 송수신량을 보존한다', () => {
+    const reply = sample(2, 1, 200, 55000)
+    const data = [pairs[0], reply]
+    const lens = {
+      resolve: () => ({ kind: 'external' }),
+      rows: (rows: IPPair[]) => canonicalRows(rows, () => false),
+    } as unknown as TrafficLens
+    const { sortedFlows } = sankeyFlows(data, lens, new Set([pairKey(reply)]), true, 10)
+    expect(sortedFlows).toHaveLength(1)
+    expect(sortedFlows[0]).toMatchObject({ bytes: 5200, packets: 520, anomaly: true, members: data })
+  })
   it('같은 주소의 다른 포트를 보존하고 검색 응답 중복을 걷어낸다', () => {
     expect(unionPairs([pairs[0]], [pairs[0], pairs[3]])).toEqual([pairs[0], pairs[3]])
     const { sortedFlows } = sankeyFlows(pairs, null, new Set([key]), false, 20)
@@ -344,7 +429,7 @@ describe('sFlow 흐름량', () => {
       }
     }
   })
-  it('기본은 동서 통신 전체이며 신규를 이상으로 칠하지 않는다. 이상 필터를 해제할 수 있다', async () => {
+  it('카드의 정보 등급 새 연결도 이상으로 칠하고 이상만 보다가 전체로 복귀한다', async () => {
     renderWithProviders(
       <SWRConfig value={{ revalidateOnMount: true }}>
         <TestMap />
@@ -353,9 +438,9 @@ describe('sFlow 흐름량', () => {
     await screen.findByTestId('sankey-summary')
     expect(fetcher).not.toHaveBeenCalled()
     expect(document.querySelectorAll('.band')).toHaveLength(8)
-    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(2)
+    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(4)
     fireEvent.click(screen.getByTestId('sankey-anomaly-only'))
-    expect(document.querySelectorAll('.band')).toHaveLength(2)
+    expect(document.querySelectorAll('.band')).toHaveLength(4)
     fireEvent.click(screen.getByTestId('sankey-anomaly-only'))
     fireEvent.click(document.querySelector('.band'))
     expect(screen.getByRole('dialog')).toHaveTextContent('TCP/443')
@@ -423,4 +508,17 @@ describe('sFlow 흐름량', () => {
     expect(await screen.findByText(/No matching flows/)).toBeInTheDocument()
     expect(document.querySelectorAll('.band')).toHaveLength(0)
   })
+})
+
+it('counts distinct multicast addresses separately and keeps them in the address dialog', () => {
+  const data = paths(policy, { vm: guests, members: new Map() }, [], 'test',
+    ['198.51.100.10', '224.1.0.1', 'ff02::fb', 'ff02::fb'].map((src_ip, i) =>
+      ({ ...sample(99, 1, 1500, 7000 + i), src_vmid: undefined, src_name: undefined, src_ip })), [], [])
+  renderWithProviders(<TestMap data={data} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Zones' }))
+  const outside = document.querySelector('.outside-open')!
+  expect(outside).toHaveTextContent('1 external addresses')
+  expect(outside).toHaveTextContent('Multicast 2')
+  fireEvent.click(outside)
+  expect(screen.getByRole('dialog')).toHaveTextContent('ff02::fb')
 })

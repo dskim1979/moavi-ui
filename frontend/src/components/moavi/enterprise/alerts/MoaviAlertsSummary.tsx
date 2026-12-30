@@ -8,8 +8,9 @@ import { icons, type AlertDisplay } from './useAlertDisplay'
 export const SEV_COLOR = { critical: '#E24B4A', warning: '#EF9F27', info: '#378ADD' } as const
 const levels = ['critical', 'warning', 'info'] as const
 
-export default function MoaviAlertsSummary({ alerts, display, kind, onKind, onOldest, unavailable, loading }: {
+export default function MoaviAlertsSummary({ alerts, counts, display, kind, onKind, onOldest, unavailable, loading }: {
   alerts: InboxAlert[]
+  counts?: ReturnType<typeof pendingCounts> & { total_active: number }
   display: AlertDisplay
   kind: Kind | null
   onKind: (kind: Kind) => void
@@ -19,8 +20,8 @@ export default function MoaviAlertsSummary({ alerts, display, kind, onKind, onOl
 }) {
   const { t, common, now, age, date, reason, number } = display
   const [trend, setTrend] = useState(false)
-  const counts = pendingCounts(alerts)
-  const oldest = alerts.filter(a => Number.isFinite(firstTime(a))).sort((a, b) => firstTime(a) - firstTime(b))[0]
+  const partial = !counts || counts.total_active > alerts.length
+  const oldest = !partial && alerts.filter(a => Number.isFinite(firstTime(a))).sort((a, b) => firstTime(a) - firstTime(b))[0]
   const buckets = trend ? hourlyBuckets(alerts, now) : []
   const max = Math.max(1, ...buckets.map(b => b.count))
   const kinds = KINDS.filter(k => k !== 'other' || k === kind || alerts.some(a => kindOf(a) === k))
@@ -30,13 +31,15 @@ export default function MoaviAlertsSummary({ alerts, display, kind, onKind, onOl
     <section className="ma-panel ma-summary">
       <div className="ma-head ma-now" data-testid="alerts-summary-title">
         <i className="ri-notification-3-line" /><b>{t('active')}</b>
-        {levels.map(key => (key !== 'info' || counts[key] > 0) &&
+        {counts && levels.map(key => (key !== 'info' || counts[key] > 0) &&
           <strong key={key} className={'ma-' + key}>{t(key)} {t('total', { n: amount(counts[key]) })}</strong>)}
+        {!counts && <strong>—</strong>}
+        {counts && partial && !loading && <small>{common('alertRange.limited', { n: alerts.length, total: counts.total_active })}</small>}
         {oldest && <button className="ma-old ma-btn" onClick={() => onOldest(oldest.id)}>
           <small>{t('oldest')}</small><span className="ma-cut">{resourceLabel(oldest)} · {reason(oldest)}</span>
           <b>{age(oldest.first_seen_at)}</b><i className="ri-arrow-right-s-line" />
         </button>}
-        <small className="ma-end">{loading ? common('common.loading') : t('range')}</small>
+        <small className="ma-end">{loading ? common('common.loading') : null}</small>
         <button className="ma-btn" aria-expanded={trend} onClick={() => setTrend(!trend)}>
           <i className="ri-bar-chart-2-line" />{t('trend')}
         </button>

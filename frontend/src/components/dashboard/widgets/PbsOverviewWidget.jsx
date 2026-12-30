@@ -121,11 +121,9 @@ function PbsCard({ server, theme, t, rrdData }) {
   return (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
-        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column',
-        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
+        bgcolor: 'transparent',
+        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선
+        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column',
       }}
     >
       {/* Header */}
@@ -262,7 +260,7 @@ return { id: server.id, data: points }
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
       gridAutoRows: '1fr',
-      gap: 1, p: 0.5,
+      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선
     }}>
       {servers.map((server, idx) => (
         <PbsCard key={server.id || idx} server={server} theme={theme} t={t} rrdData={rrdByServer[server.id] || []} />

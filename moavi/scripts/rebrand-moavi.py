@@ -11236,7 +11236,7 @@ n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
      '    // 현황과 같은 sFlow 경로 집계, 이상 판정과 표시 우선순위'),
     ('    }\n\n    return { nodes, links, matchCount: matchedFlows.length }\n  }, [pairs, matchedPairs, endpointIndex, q, mode, endpointKey, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])\n\n  // Compute Sankey layout\n',
      '    }\n\n    return { nodes, links, matchCount }\n  }, [pairs, matchedPairs, endpointIndex, q, mode, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])\n\n  // Compute Sankey layout\n',
-     '    return { nodes, links, matchCount }'),
+     '    return { nodes, links, matchCount'),
 ])
 
 n7("src/app/(dashboard)/automation/network/components/microseg/ClusterRunRow.tsx", [
@@ -11970,6 +11970,969 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
     ('&[data-pointer-focus] :focus-visible,',
      '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible,',
      '&[data-pointer-focus] :is(button,'),
+])
+
+# n7 · 영역 지도와 통신 흐름
+# 영역 지도 집계 기준을 안내하고, 확장 보기에도 정보 등급 이상과 표시 범위를 반영한다.
+_net_map_labels = {
+    'ko': ['내부 {n}', '허용 {allowed} · 차단 {blocked}', '{n}개 더 있음', '연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 확장 지도와 같이 서로 다른 영역 사이의 방향과 판정별로 셉니다. 허용과 차단은 초안 전체 건수입니다.'],
+    'en': ['Internal {n}', 'Allowed {allowed} · Blocked {blocked}', '{n} more', 'Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.'],
+    'de': ['Intern {n}', 'Erlaubt {allowed} · Blockiert {blocked}', '{n} weitere', 'Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.'],
+    'es': ['Internos {n}', 'Permitidos {allowed} · Bloqueados {blocked}', '{n} más', 'Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.'],
+    'fr': ['Internes {n}', 'Autorisés {allowed} · Bloqués {blocked}', '{n} de plus', 'Les lignes relient les paires de zones, sFlow compris. Comme sur la carte agrandie, les flux sont comptés par sens et par décision entre zones distinctes. Les totaux autorisés et bloqués couvrent tout le brouillon.'],
+    'zh-CN': ['内部 {n}', '允许 {allowed} · 拦截 {blocked}', '另有 {n} 个', '连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。'],
+}
+for _lang, _labels in _net_map_labels.items():
+    _prior = {'sourceAbsent': _net_rank[_lang][1]}
+    _add = dict(zip(('insideCount', 'policyCounts', 'omitted', 'flowBasis'), _labels))
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines(_prior), _net_lines({**_prior, **_add}), '    "flowBasis":'),
+    ])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ("anomalyData.anomalies.filter(a => a.kind !== 'new' && a.kind !== 'drop').flatMap",
+     'anomalyData.anomalies.flatMap',
+     'anomalyData.anomalies.flatMap'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
+    ("  const allLabel = t('networkView.all')",
+     "  const allLabel = t('networkOne.maxFlows', { n: MAX_FLOWS })",
+     "  const allLabel = t('networkOne.maxFlows', { n: MAX_FLOWS })"),
+    ('    const { sortedFlows, matchCount } = sankeyFlows',
+     '    const { sortedFlows, matchCount, omitted } = sankeyFlows',
+     '    const { sortedFlows, matchCount, omitted } = sankeyFlows'),
+    ('    return { nodes, links, matchCount }',
+     '    return { nodes, links, matchCount, omitted: omitted.length }',
+     '    return { nodes, links, matchCount, omitted: omitted.length }'),
+    ('              </ToggleButtonGroup>\n              {q && (',
+     '              </ToggleButtonGroup>\n              {!!sankeyData?.omitted && <Typography variant="caption">{t(\'networkOne.omitted\', { n: sankeyData.omitted })}</Typography>}\n              {(pairs.length >= 100 || matchedPairs.length >= 100) && <Typography variant="caption">{t(\'networkOne.atLimit\')}</Typography>}\n              {q && (',
+     '!!sankeyData?.omitted'),
+])
+
+
+# n7 · sFlow 수신 상태와 표 머리글
+# 설정과 네트워크 보안에 같은 텔레메트리 문구와 표 머리글을 쓴다.
+_net_agent_labels = {
+    'ko': ['노드', 'IP 주소', '가상 스위치(OVS)'],
+    'en': ['Node', 'IP address', 'Virtual switch (OVS)'],
+    'de': ['Knoten', 'IP-Adresse', 'Virtueller Switch (OVS)'],
+    'es': ['Nodo', 'Dirección IP', 'Conmutador virtual (OVS)'],
+    'fr': ['Nœud', 'Adresse IP', 'Commutateur virtuel (OVS)'],
+    'zh-CN': ['节点', 'IP 地址', '虚拟交换机 (OVS)'],
+}
+for _lang, _labels in _net_agent_labels.items():
+    _prior = {'flowBasis': _net_map_labels[_lang][-1]}
+    _add = dict(zip(('agentNode', 'agentIp', 'agentSwitch'), _labels))
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines(_prior), _net_lines({**_prior, **_add}), '    "agentSwitch":'),
+    ])
+
+n7("src/components/settings/SFlowSettingsTab.tsx", [
+    ('import { elapsedTime, telemetryDetail }',
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'\nimport { elapsedTime, telemetryDetail }",
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'"),
+    ("const SUMMARY_STATES: TelemetryState[] = ['receiving', 'awaiting', 'missing', 'identity_unknown', 'host_offline']",
+     "const SUMMARY_STATES: TelemetryState[] = ['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable']",
+     "const SUMMARY_STATES: TelemetryState[] = ['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable']"),
+    ('  const summary = SUMMARY_STATES.filter(state => (counts[state] ?? 0) > 0)',
+     "  const silent = (counts.awaiting ?? 0) + (counts.missing ?? 0)\n  const summary = SUMMARY_STATES.filter(state => state === 'missing' ? silent > 0 : (counts[state] ?? 0) > 0)",
+     'const silent = (counts.awaiting'),
+    ("['Node', 'IP', 'OVS', t('networkFlows.telemetryColumn'), t('settings.sflow.target'), t('settings.sflow.sampling'), t('settings.sflow.flowRate'), t('settings.sflow.samples'), t('networkFlows.lastReceived'), ''].map",
+     "[...agentColumns.map(key => t(key)), ''].map",
+     "[...agentColumns.map(key => t(key)), ''].map"),
+    ("label={t(`networkFlows.${chip.labelKey}`)} size='small' color={chip.color} variant={chip.variant}",
+     "label={chip.kind === 'awaiting' || chip.kind === 'missing' ? t('networkOne.noTelemetry') : t(`networkFlows.${chip.labelKey}`)} size='small' color={chip.kind === 'awaiting' || chip.kind === 'missing' ? 'warning' : chip.color} variant={chip.kind === 'awaiting' ? 'filled' : chip.variant}",
+     "chip.kind === 'awaiting' || chip.kind === 'missing'"),
+    ("label={`${counts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}\n                    size='small'\n                    color={chip.color}",
+     "label={state === 'missing' ? `${silent} ${t('networkOne.noTelemetry')}` : `${counts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}\n                    size='small'\n                    color={state === 'missing' ? 'warning' : chip.color}",
+     "color={state === 'missing' ? 'warning'"),
+    ("t('networkFlows.telemetryMissingTitle', { count: missing.length })",
+     "missing.length + ' ' + t('networkOne.noTelemetry')",
+     "missing.length + ' ' + t('networkOne.noTelemetry')"),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ('import { elapsedTime, telemetryDetail }',
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'\nimport { elapsedTime, telemetryDetail }",
+     "import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'"),
+    ("fontFamily: 'monospace', color: 'text.secondary' }}>\n                                      {sflowAgent ? t('networkView.flowRate'",
+     "fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>\n                                      {sflowAgent ? t('networkView.flowRate'",
+     "fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>\n                                      {sflowAgent ? t('networkView.flowRate'"),
+    ('                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Node</MT></TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>IP</TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>OVS</TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>{t(\'networkFlows.telemetryColumn\')}</TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Target</MT></TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Sampling</MT></TableCell>\n                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Flow Rate</MT></TableCell>\n                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}><MT>Samples</MT></TableCell>\n                          <TableCell sx={{ fontWeight: 600, fontSize: \'0.75rem\', py: 0.5 }}>{t(\'networkFlows.lastReceived\')}</TableCell>\n',
+     "                          {agentColumns.map((key, index) => (\n                            <TableCell key={key} align={index === 6 || index === 7 ? 'right' : 'left'} sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t(key)}</TableCell>\n                          ))}\n",
+     '{agentColumns.map((key, index)'),
+    ('label={`${connAgents.length} nodes`}',
+     "label={t('settings.sflow.nodes', { count: connAgents.length })}",
+     "label={t('settings.sflow.nodes', { count: connAgents.length })}"),
+    ('label="No OVS"',
+     "label={t('settings.sflow.noOvs')}",
+     "label={t('settings.sflow.noOvs')}"),
+])
+
+n7("src/components/settings/SFlowSettingsTab.test.tsx", [
+    ("    expect((await screen.findByTestId('telemetry-missing-alert')).textContent).toContain('No datagram from pve2')",
+     "    expect((await screen.findByTestId('telemetry-missing-alert')).textContent).toContain('No datagram from pve2')\n    expect(screen.getByTestId('telemetry-summary-missing')).toHaveTextContent('1 No telemetry received')\n    expect(screen.getByTestId('telemetry-summary-missing')).toHaveClass('MuiChip-colorWarning')\n    expect(screen.getByTestId('telemetry-pve1')).toHaveClass('MuiChip-colorWarning')\n    expect(screen.getByRole('columnheader', { name: 'Virtual switch (OVS)' })).toBeTruthy()",
+     '1 No telemetry received'),
+])
+
+
+# MOAVI — 네트워크 지도와 상세 표에서 생략한 수와 조회 범위를 표시
+_networkRange = {
+    "ko": {
+        "unmapped": "+{n} 표시 제외(주소 범위·영역 미확인)",
+        "multicast": "멀티캐스트 {n}",
+        "total": "전체 {n}",
+        "perKind": "종류별 최대 {n}건에서 집계",
+        "inbound": "이 영역에 들어온 최근 {n}건 기준",
+        "noMatch": "도착 영역의 최근 {n}건 안에서 두 영역 사이에 막혔거나 막힐 통신이 없습니다.",
+        "pairs": "주소 쌍 {n}건 한도",
+        "talkers": "통신량 상위 VM {n}대 한도",
+        "top": "상위 {n} · 전체 {total}",
+        "all": "전체 보기",
+        "collapse": "상위 {n}만 보기",
+        "chords": "연결선 +{n}개 생략",
+        "other": "+{n} 기타",
+        "remainder": "기타(조회 범위 밖)"
+    },
+    "en": {
+        "unmapped": "+{n} unmapped (address range or unknown zone)",
+        "multicast": "Multicast {n}",
+        "total": "{n} total",
+        "perKind": "Counts cover up to {n} records per type",
+        "inbound": "Latest {n} inbound records for this zone",
+        "noMatch": "No blocked or would-block traffic between these zones in the latest {n} inbound records for the destination.",
+        "pairs": "Limit of {n} IP pairs",
+        "talkers": "Top {n} VMs by traffic",
+        "top": "Top {n} · {total} total",
+        "all": "View all",
+        "collapse": "Show top {n}",
+        "chords": "+{n} links omitted",
+        "other": "+{n} others",
+        "remainder": "Other (outside query)"
+    },
+    "de": {
+        "unmapped": "+{n} ohne Zuordnung (Adressbereich oder unbekannte Zone)",
+        "multicast": "Multicast {n}",
+        "total": "{n} insgesamt",
+        "perKind": "Zahlen für bis zu {n} Einträge je Typ",
+        "inbound": "Letzte {n} Eingänge dieser Zone",
+        "noMatch": "Kein blockierter oder potenziell blockierter Verkehr zwischen den Zonen in den letzten {n} Eingängen der Zielzone.",
+        "pairs": "Limit von {n} IP-Paaren",
+        "talkers": "Top {n} VMs nach Verkehr",
+        "top": "Top {n} · {total} insgesamt",
+        "all": "Alle anzeigen",
+        "collapse": "Top {n} anzeigen",
+        "chords": "+{n} ausgeblendete Verbindungen",
+        "other": "+{n} weitere",
+        "remainder": "Sonstige (außerhalb der Abfrage)"
+    },
+    "es": {
+        "unmapped": "+{n} sin asignar (rango o zona desconocida)",
+        "multicast": "Multidifusión {n}",
+        "total": "{n} en total",
+        "perKind": "Hasta {n} registros por tipo",
+        "inbound": "Últimas {n} entradas de esta zona",
+        "noMatch": "Sin tráfico bloqueado o que se bloquearía entre estas zonas en las últimas {n} entradas al destino.",
+        "pairs": "Límite de {n} pares IP",
+        "talkers": "Primeras {n} VM por tráfico",
+        "top": "Primeros {n} · {total} en total",
+        "all": "Ver todo",
+        "collapse": "Mostrar los primeros {n}",
+        "chords": "+{n} enlaces omitidos",
+        "other": "+{n} más",
+        "remainder": "Otros (fuera de la consulta)"
+    },
+    "fr": {
+        "unmapped": "+{n} hors carte (plage ou zone inconnue)",
+        "multicast": "Multidiffusion {n}",
+        "total": "{n} au total",
+        "perKind": "Comptage sur {n} entrées max. par type",
+        "inbound": "{n} dernières entrées de cette zone",
+        "noMatch": "Aucun trafic bloqué ou qui serait bloqué entre ces zones dans les {n} dernières entrées de la destination.",
+        "pairs": "Limite de {n} paires IP",
+        "talkers": "{n} premières VM par trafic",
+        "top": "Top {n} · {total} au total",
+        "all": "Tout afficher",
+        "collapse": "Voir les {n} premiers",
+        "chords": "+{n} liaisons omises",
+        "other": "+{n} autres",
+        "remainder": "Autres (hors requête)"
+    },
+    "zh-CN": {
+        "unmapped": "+{n} 未绘制（地址范围或未知区域）",
+        "multicast": "组播 {n}",
+        "total": "共 {n}",
+        "perKind": "每类最多统计 {n} 条记录",
+        "inbound": "此区域最近 {n} 条入站记录",
+        "noMatch": "目标区域最近 {n} 条入站记录中无这两个区域间已阻止或将被阻止的通信。",
+        "pairs": "IP 对上限 {n} 组",
+        "talkers": "流量前 {n} 台虚拟机",
+        "top": "前 {n} 项 · 共 {total} 项",
+        "all": "查看全部",
+        "collapse": "仅显示前 {n} 项",
+        "chords": "另有 {n} 条连线未显示",
+        "other": "另有 {n} 项",
+        "remainder": "其他（查询范围外）"
+    },
+}
+for _lang, _labels in _networkRange.items():
+    _block = _json.dumps({"networkRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ("{\n", "{" + _block + ",\n", '"networkRange": {'),
+    ])
+
+for _lang, _old, _new in (
+    ("ko", '"flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 확장 지도와 같이 서로 다른 영역 사이의 방향과 판정별로 셉니다. 허용과 차단은 초안 전체 건수입니다.",',
+     '"flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 영역 내부까지 방향과 판정별로 셉니다. 허용과 차단 합계에는 지도에 표시하지 못한 기록도 포함합니다.",'),
+    ("en", '"flowBasis": "Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.",',
+     '"flowBasis": "Links include sFlow. Flows count each direction and verdict, including within zones. Rule and observation totals include unmapped records.",'),
+    ("de", '"flowBasis": "Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.",',
+     '"flowBasis": "Verbindungen enthalten sFlow. Flüsse zählen pro Richtung und Entscheidung, auch innerhalb der Zonen. Summen enthalten nicht zugeordnete Einträge.",'),
+    ("es", '"flowBasis": "Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.",',
+     '"flowBasis": "Los enlaces incluyen sFlow. Los flujos se cuentan por sentido y decisión, incluidos los internos. Los totales incluyen registros sin asignar.",'),
+    ("fr", '"flowBasis": "Les lignes relient les paires de zones, sFlow compris. Comme sur la carte agrandie, les flux sont comptés par sens et par décision entre zones distinctes. Les totaux autorisés et bloqués couvrent tout le brouillon.",',
+     '"flowBasis": "Les liens incluent sFlow. Les flux sont comptés par sens et décision, y compris dans une zone. Les totaux incluent les entrées hors carte.",'),
+    ("zh-CN", '"flowBasis": "连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。",',
+     '"flowBasis": "连线包含 sFlow。流按方向和判定统计，包括区域内的流。总数包含未绘制的记录。",'),
+):
+    n7(f"src/messages/{_lang}.json", [(_old, _new, _new)])
+
+n7("src/app/(dashboard)/automation/network/components/TrafficByZone.tsx", [
+    ("\n  const base = truncated ? t('postureTrafficCaptionFirst', { count: POSTURE_SUGGESTIONS_LIMIT }) : t('postureTrafficCaption')\n",
+     "\n  const range = useTranslations('networkRange')\n  const base = truncated ? t('postureTrafficCaptionFirst', { count: POSTURE_SUGGESTIONS_LIMIT }) : t('postureTrafficCaption')\n",
+     "const range = useTranslations('networkRange')"),
+    ('  // One short line after the title (which way the hits are counted, else what they are); the rest behind the icon.\n  const caption = direction ? t(direction) : base\n  const notes = direction ? [base] : []\n',
+     "  // One short line after the title (which way the hits are counted, else what they are); the rest behind the icon.\n  const caption = [direction ? t(direction) : base, phase === 'ready' && traffic.hiddenChords > 0 && range('chords', { n: traffic.hiddenChords })].filter(Boolean).join(' · ')\n  const notes = direction ? [base] : []\n",
+     "const caption = [direction ? t(direction) : base, phase === 'ready' && traffic.hiddenChords > 0 && range('chords', { n: traffic.hiddenChords })].filter(Boolean).join(' · ')"),
+])
+
+n7("src/app/(dashboard)/automation/network/components/dashboardPosture.test.ts", [
+    ("  it('says nothing without observed flows', () => {\n    expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [] })\n  })\n",
+     "  it('says nothing without observed flows', () => {\n    expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [], hiddenChords: 0 })\n  })\n",
+     'expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [], hiddenChords: 0 })'),
+    ('    const suggestions = zones.flatMap((a, i) => zones.filter(b => b !== a).map((b, j) => seen({ src_zone_id: a.id, dst_zone_id: b.id, hits: 10 * (i + 1) + j })))\n    const { chords } = postureTraffic(input({ zones, suggestions }))\n    expect(chords).toHaveLength(MAX_CHORDS)\n',
+     '    const suggestions = zones.flatMap((a, i) => zones.filter(b => b !== a).map((b, j) => seen({ src_zone_id: a.id, dst_zone_id: b.id, hits: 10 * (i + 1) + j })))\n    const { chords, hiddenChords } = postureTraffic(input({ zones, suggestions }))\n    expect(hiddenChords).toBe(20 - MAX_CHORDS)\n    expect(chords).toHaveLength(MAX_CHORDS)\n',
+     'expect(hiddenChords).toBe(20 - MAX_CHORDS)'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/dashboardPosture.ts", [
+    ('  chords: PostureChord[]\n}\n',
+     '  chords: PostureChord[]\n  hiddenChords: number\n}\n',
+     'hiddenChords: number'),
+    ('\n  return { total, slices, chords }\n}\n',
+     '\n  return { total, slices, chords, hiddenChords: pairs.size - chords.length }\n}\n',
+     'return { total, slices, chords, hiddenChords: pairs.size - chords.length }'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ("import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시\nimport { useState, useEffect, useCallback, useMemo, useRef } from 'react'\nimport { useLocale, useTimeZone, useTranslations } from 'next-intl'\nimport { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'\n",
+     "import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시\nimport { useState, useEffect, useCallback, useMemo, useRef } from 'react'\nimport { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'\nimport { useLocale, useTimeZone, useTranslations } from 'next-intl'\nimport { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'\n",
+     "import { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'"),
+    ('  const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)\n  const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])\n  const [portPairsFailed, setPortPairsFailed] = useState(false)\n  const [portPairsLoading, setPortPairsLoading] = useState(false)\n\n  // Search filters\n',
+     '  const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)\n  const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])\n  const [pairsLimited, setPairsLimited] = useState(false)\n  const [portPairsFailed, setPortPairsFailed] = useState(false)\n  const [portPairsLoading, setPortPairsLoading] = useState(false)\n  const { visiblePairs, otherPairs, otherBytes, outsideBytes } = portBreakdown(portPairs, selectedPort?.bytes ?? 0)\n\n  // Search filters\n',
+     'const [pairsLimited, setPairsLimited] = useState(false)'),
+    ("    setSelectedPort(port)\n    setPortPairs([])\n    setPortPairsFailed(false)\n    setPortPairsLoading(true)\n    try {\n      const data = await fetchSFlow('ip-pairs', { n: '200' })\n      const pairs = Array.isArray(data) ? data : []\n      const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)\n      filtered.sort((a: any, b: any) => b.bytes - a.bytes)\n",
+     "    setSelectedPort(port)\n    setPortPairs([])\n    setPairsLimited(false)\n    setPortPairsFailed(false)\n    setPortPairsLoading(true)\n    try {\n      const data = await fetchSFlow('ip-pairs', { n: '200', ...scope })\n      const pairs = Array.isArray(data) ? data : []\n      setPairsLimited(pairs.length >= 200)\n      const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)\n      filtered.sort((a: any, b: any) => b.bytes - a.bytes)\n",
+     'setPairsLimited(false)'),
+    ('      setPortPairsLoading(false)\n    }\n  }, [])\n\n  // Load node agent status\n',
+     '      setPortPairsLoading(false)\n    }\n  }, [scope])\n\n  // Load node agent status\n',
+     '}, [scope])'),
+    ('                <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />\n                {t(\'networkFlows.communications\')}\n              </Typography>\n              {portPairsLoading ? (\n',
+     '                <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />\n                {t(\'networkFlows.communications\')}\n                {pairsLimited && \' · \' + t(\'networkRange.pairs\', { n: 200 })}\n              </Typography>\n              {portPairsLoading ? (\n',
+     "{pairsLimited && ' · ' + t('networkRange.pairs', { n: 200 })}"),
+    ('                  <CircularProgress size={24} />\n                </Box>\n              ) : portPairsFailed ? detailError : portPairs.length === 0 ? (\n                <Box sx={{ textAlign: \'center\', py: 3, color: \'text.secondary\' }}>\n                  <Typography variant="body2">{t(\'networkFlows.waitingForData\')}</Typography>\n',
+     '                  <CircularProgress size={24} />\n                </Box>\n              ) : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? (\n                <Box sx={{ textAlign: \'center\', py: 3, color: \'text.secondary\' }}>\n                  <Typography variant="body2">{t(\'networkFlows.waitingForData\')}</Typography>\n',
+     ') : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? ('),
+    ('                    </TableHead>\n                    <TableBody>\n                      {portPairs.slice(0, 20).map((pair, i) => {\n                        const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0\n                        return (\n',
+     '                    </TableHead>\n                    <TableBody>\n                      {visiblePairs.map((pair, i) => {\n                        const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0\n                        return (\n',
+     '{visiblePairs.map((pair, i) => {'),
+    ('                        )\n                      })}\n                    </TableBody>\n                  </Table>\n',
+     '                        )\n                      })}\n                      {[\n                        { label: t(\'networkRange.other\', { n: otherPairs }), bytes: otherBytes, show: otherPairs > 0 },\n                        { label: t(\'networkRange.remainder\'), bytes: outsideBytes, show: outsideBytes > 0 },\n                      ].filter(row => row.show).map(row => (\n                        <TableRow key={row.label}>\n                          <TableCell colSpan={2}>{row.label}</TableCell>\n                          <TableCell align="right">{formatBytes(row.bytes)}</TableCell>\n                          <TableCell align="right">{selectedPort.bytes > 0\n                            ? (row.bytes / selectedPort.bytes).toLocaleString(locale, { style: \'percent\', maximumFractionDigits: 1 })\n                            : \'—\'}</TableCell>\n                          <TableCell />\n                        </TableRow>\n                      ))}\n                    </TableBody>\n                  </Table>\n',
+     '<TableCell />'),
+])
+
+# MOAVI — 백업 작업과 복제 이력의 조회 범위를 표시
+_jobRange = {
+    "ko": {
+        "pbs": "{names} · PBS 작업은 서버별 최근 {n}건까지만 조회했습니다.",
+        "more": "+{n} · 백업 작업에서 보기",
+        "recent": "최근 {n} · 전체 {total}"
+    },
+    "en": {
+        "pbs": "{names} · Only the latest {n} PBS tasks per server were retrieved.",
+        "more": "+{n} · View backup runs",
+        "recent": "Latest {n} · {total} total"
+    },
+    "de": {
+        "pbs": "{names} · Nur die letzten {n} PBS-Aufgaben je Server wurden abgerufen.",
+        "more": "+{n} · Sicherungsläufe anzeigen",
+        "recent": "Letzte {n} · {total} insgesamt"
+    },
+    "es": {
+        "pbs": "{names} · Solo se consultaron las últimas {n} tareas de PBS por servidor.",
+        "more": "+{n} · Ver ejecuciones de copia",
+        "recent": "Últimas {n} · {total} en total"
+    },
+    "fr": {
+        "pbs": "{names} · Seules les {n} dernières tâches PBS par serveur ont été récupérées.",
+        "more": "+{n} · Voir les sauvegardes",
+        "recent": "{n} dernières · {total} au total"
+    },
+    "zh-CN": {
+        "pbs": "{names} · 每台服务器仅查询最近 {n} 条 PBS 任务。",
+        "more": "+{n} · 查看备份任务",
+        "recent": "最近 {n} 条 · 共 {total} 条"
+    },
+}
+for _lang, _labels in _jobRange.items():
+    _block = _json.dumps({"jobRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ("{\n", "{" + _block + ",\n", '"jobRange": {'),
+    ])
+
+# MOAVI — 확인 대기 알림 집계를 상단 종과 대시보드에서도 공유
+_alertRange = {
+    "ko": {
+        "recent": "최근 {n} · 전체 {total}",
+        "all": "+{n} · 전체 보기",
+        "open": "알림 메뉴에서 보기",
+        "other": "기타 공지 {n}",
+        "local": "대시보드 자체 점검",
+        "listLimited": "관리 서버 알림 {n}건 조회 · 전체 {total}건",
+        "limited": "목록·자원별 집계는 조회한 {n}건 기준 · 전체 {total}건"
+    },
+    "en": {
+        "recent": "Latest {n} · {total} total",
+        "all": "+{n} · View all",
+        "open": "Open Alerts",
+        "other": "{n} other notices",
+        "local": "Dashboard checks",
+        "listLimited": "Management server alerts: {n} of {total} loaded",
+        "limited": "List and resource counts cover {n} of {total} records"
+    },
+    "de": {
+        "recent": "Letzte {n} · {total} insgesamt",
+        "all": "+{n} · Alle anzeigen",
+        "open": "Alarme öffnen",
+        "other": "{n} weitere Hinweise",
+        "local": "Dashboard-Prüfungen",
+        "listLimited": "Alarme des Verwaltungsservers: {n} von {total} geladen",
+        "limited": "Liste und Ressourcenzahlen für {n} von {total} Einträgen"
+    },
+    "es": {
+        "recent": "Últimas {n} · {total} en total",
+        "all": "+{n} · Ver todo",
+        "open": "Abrir alertas",
+        "other": "Otros avisos {n}",
+        "local": "Comprobaciones del panel",
+        "listLimited": "Alertas del servidor de gestión: {n} de {total} cargadas",
+        "limited": "Lista y recuentos por recurso sobre {n} de {total} registros"
+    },
+    "fr": {
+        "recent": "{n} dernières · {total} au total",
+        "all": "+{n} · Tout afficher",
+        "open": "Ouvrir les alertes",
+        "other": "Autres avis {n}",
+        "local": "Contrôles du tableau de bord",
+        "listLimited": "Alertes du serveur de gestion : {n} sur {total} chargées",
+        "limited": "Liste et décompte par ressource sur {n} entrées sur {total}"
+    },
+    "zh-CN": {
+        "recent": "最近 {n} 条 · 共 {total} 条",
+        "all": "+{n} · 查看全部",
+        "open": "打开告警菜单",
+        "other": "其他通知 {n} 条",
+        "local": "仪表板检查",
+        "listLimited": "管理服务器告警已加载 {n} 条，共 {total} 条",
+        "limited": "列表及资源统计基于已查询的 {n} 条，共 {total} 条"
+    },
+}
+for _lang, _labels in _alertRange.items():
+    _block = _json.dumps({"alertRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ("{\n", "{" + _block + ",\n", '"alertRange": {'),
+    ])
+
+n7("src/app/(dashboard)/operations/alerts/moaviViews.test.tsx", [
+    ('  useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),\n  useAlertsSummary: () => ({ data: { total_active: 3, critical: 1, warning: 2, info: 0, acknowledged: 1, resolved_today: 0 }, mutate: state.mutate }),\n  useAlertRules: () => ({ data: state.rules, mutate: state.mutate }),\n',
+     "  useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),\n  useAlertsSummary: () => {\n    const active = state.alerts.filter(a => a.status === 'active')\n    const count = (level: string) => active.filter(a => a.severity === level).length\n    return { data: { total_active: active.length, critical: count('critical'), warning: count('warning'), info: count('info') }, mutate: state.mutate }\n  },\n  useAlertRules: () => ({ data: state.rules, mutate: state.mutate }),\n",
+     'useAlertsSummary: () => {'),
+])
+
+n7("src/app/(dashboard)/operations/alerts/page.tsx", [
+    ("import { useSession } from 'next-auth/react'\nimport useSWR, { useSWRConfig } from 'swr'\n\nimport { useLocale, useTranslations } from 'next-intl'\n\n",
+     "import { useSession } from 'next-auth/react'\nimport { useSWRConfig } from 'swr'\n\nimport { useTranslations } from 'next-intl'\n\n",
+     "import { useSWRConfig } from 'swr'"),
+    ("import { useConnections } from '@/hooks/useConnections'\nimport { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보\nimport { resolveSelectedRowIds } from '@/utils/gridSelection'\n",
+     "import { useConnections } from '@/hooks/useConnections'\nimport { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보\nimport { resolveSelectedRowIds } from '@/utils/gridSelection'\n",
+     "import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보"),
+    ("\nimport { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)\nimport { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연\nimport { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)\nimport { useTheme } from '@mui/material/styles'\n",
+     "\nimport { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)\nimport { isReplicaAlertId } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연\nimport { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)\nimport { useTheme } from '@mui/material/styles'\n",
+     "import { isReplicaAlertId } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연"),
+    ("import '@/components/moavi/enterprise/alerts/alerts.css'\nimport MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'\n",
+     "import '@/components/moavi/enterprise/alerts/alerts.css'\nimport { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'\nimport MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'\n",
+     "import { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'"),
+    ("  const [tab, setTab] = useState(0)\n  const moaviLocale = useLocale()\n  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로\n",
+     "  const [tab, setTab] = useState(0)\n  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로\n",
+     "  const [tab, setTab] = useState(0)\n  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로\n"),
+    ("  // Derive state from SWR data\n  const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에\n  const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보\n  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])\n  const moaviVmwRows = useMemo(() => moaviVmwAll.filter(r => !r._moaviDeleted), [moaviVmwAll])\n  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])\n  const moaviRepRows = useReplicaAlertRows(moaviLocale === 'ko') // MOAVI: Proxmox 복제\n  const moaviNet = useNetAnomalyAlertRows(moaviLocale === 'ko') // MOAVI: 이상 트래픽\n  // 두 어댑터는 행만 반환하므로 같은 SWR 캐시에서 로딩과 오류만 구독한다.\n  const replicaFeed = useSWR('/api/v1/moavi/replicas', null)\n  const trafficFeed = useSWR('/api/v1/moavi/net-anomaly', null)\n  const extraRows = [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows]\n  const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>\n",
+     "  // Derive state from SWR data\n  const {\n    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,\n    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,\n  } = useInboxSummary(isEnterprise, currentTenant?.id === 'default')\n  const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>\n",
+     "} = useInboxSummary(isEnterprise, currentTenant?.id === 'default')"),
+    ("  const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')\n  const extraError = !!(moaviBmc.error || moaviVmw.error || moaviVmw.conns.some(c => c.error || c.ok === false) ||\n    replicaFeed.error || trafficFeed.error)\n  const extraLoading = !!(moaviBmc.isLoading || moaviVmw.loading || replicaFeed.isLoading || trafficFeed.isLoading)\n  const loading = alertsLoading || extraLoading\n",
+     "  const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')\n  const missing = Math.max(0, (alertsData?.total ?? 0) - (alertsData?.data?.length ?? 0))\n  const loading = alertsLoading || extraLoading\n",
+     'const missing = Math.max(0, (alertsData?.total ?? 0) - (alertsData?.data?.length ?? 0))'),
+    ("    void mutateAlerts()\n    if (statusFilter !== 'active') void pendingQuery.mutate()\n    void mutateRules()\n  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules])\n\n",
+     "    void mutateAlerts()\n    void refreshSummary()\n    if (statusFilter !== 'active') void pendingQuery.mutate()\n    void mutateRules()\n  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules, refreshSummary])\n\n",
+     'void refreshSummary()'),
+    ('      {tab === 0 && (<>\n        {(unavailable || pendingError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}\n        <MoaviAlertsSummary alerts={pending} display={display} kind={kind} loading={pendingLoading} unavailable={pendingError}\n          onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />\n',
+     '      {tab === 0 && (<>\n        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}\n        {statusFilter !== \'active\' && missing > 0 && <Alert severity="info">{t(\'alertRange.listLimited\', { n: alertsData.data.length, total: alertsData.total })}</Alert>}\n        <MoaviAlertsSummary alerts={pending} counts={counts} display={display} kind={kind} loading={pendingLoading || summaryLoading} unavailable={pendingError || summaryError}\n          onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />\n',
+     '{(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}'),
+])
+
+n7("src/app/api/v1/dashboard/route.ts", [
+    ('        },\n        alerts: filteredAlerts.slice(0, 20),\n',
+     '        },\n        alertsTotal: filteredAlerts.length,\n        alerts: filteredAlerts.slice(0, 20),\n',
+     'alertsTotal: filteredAlerts.length,'),
+])
+
+n7("src/components/dashboard/widgets/AlertWidgetsSeverity.test.tsx", [
+    ("    renderWithProviders(<KpiAlertsWidget data={{ alertsSummary: { crit: 2, warn: 1 }, alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('2 심각')).toBeInTheDocument()\n    expect(screen.getByText('2 심각 \\u2022 1 경고')).toBeInTheDocument()\n    cleanup()\n",
+     "    renderWithProviders(<KpiAlertsWidget data={{ alertsSummary: { crit: 2, warn: 1 }, alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('2 긴급')).toBeInTheDocument()\n    expect(screen.getByText('2 긴급 \\u2022 1 주의')).toBeInTheDocument()\n    cleanup()\n",
+     "expect(screen.getByText('2 긴급')).toBeInTheDocument()"),
+    ("    renderWithProviders(<AlertsListWidget data={{ alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('심각')).toBeInTheDocument()\n    expect(screen.getByText('경고')).toBeInTheDocument()\n    expect(screen.queryByText('CRIT')).not.toBeInTheDocument()\n",
+     "    renderWithProviders(<AlertsListWidget data={{ alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('긴급')).toBeInTheDocument()\n    expect(screen.getByText('주의')).toBeInTheDocument()\n    expect(screen.queryByText('CRIT')).not.toBeInTheDocument()\n",
+     "expect(screen.getByText('긴급')).toBeInTheDocument()"),
+])
+
+n7("src/components/dashboard/widgets/AlertsListWidget.jsx", [
+    ("\nimport { useTranslations } from 'next-intl'\nimport {\n",
+     "\nimport { useFormatter, useTranslations } from 'next-intl'\nimport {\n",
+     "import { useFormatter, useTranslations } from 'next-intl'"),
+    ("import { widgetColors } from './themeColors'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\n",
+     "import { widgetColors } from './themeColors'\nimport { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\n",
+     "import { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'"),
+    ('function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t, nodeStatusMap, isDark }) {\n  if (!alert) return null\n',
+     'function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t, nodeStatusMap, isDark }) {\n  const fmt = useFormatter()\n  if (!alert) return null\n',
+     'const fmt = useFormatter()'),
+    ("  const severityConfig = {\n    crit: { label: t('alerts.critical'), color: 'error' },\n    warn: { label: t('alerts.warning'), color: 'warning' },\n    info: { label: t('alerts.infoLevel'), color: 'info' },\n  }\n",
+     "  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n",
+     "info: { label: t('alerts.inboxA.info'), color: 'info' },"),
+    ("    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: new Date(alert.time).toLocaleString() },\n  ].filter(Boolean)\n",
+     "    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },\n  ].filter(Boolean)\n",
+     "alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },"),
+    ('\n  const alerts = (data?.alerts || []).slice(0, 20)\n\n',
+     '\n  const { alerts, total, remaining, partial } = dashboardPreview(data)\n\n',
+     'const { alerts, total, remaining, partial } = dashboardPreview(data)'),
+    ('  function timeAgo(date) {\n    const now = new Date()\n    const past = new Date(date)\n    const diff = Math.floor((now - past) / 1000)\n',
+     "  function timeAgo(date) {\n    if (!date) return '—'\n    const now = Date.now()\n    const past = new Date(date).getTime()\n    const diff = Math.floor((now - past) / 1000)\n",
+     "if (!date) return '—'"),
+    ("        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.65 }}>\n          <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />\n          <Typography sx={{ fontSize: '0.8571rem' }}>{t('alerts.noActiveAlerts')}</Typography>\n        </Box>\n",
+     "        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.65 }}>\n          {!partial && total === 0 && !data?.readingAlerts && <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />}\n          <Typography sx={{ fontSize: '0.8571rem' }}>{partial || total ? t('alerts.inboxA.partial') : total == null || data?.readingAlerts ? t('common.loading') : t('alerts.noActiveAlerts')}</Typography>\n          {!!total && <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>}\n        </Box>\n",
+     "{!!total && <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>}"),
+    ("      <Box sx={{ height: '100%', ...darkCard, overflow: 'auto' }}>\n        {alerts.map((alert, idx) => {\n          const sevColor = getSeverityColor(alert.severity)\n          const sevLabel = t(alert.severity === 'crit' ? 'alerts.critical' : alert.severity === 'warn' ? 'alerts.warning' : 'alerts.infoLevel')\n\n",
+     "      <Box sx={{ height: '100%', ...darkCard, overflow: 'auto' }}>\n        {(remaining > 0 || partial) && (\n          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.5, borderBottom: 1, borderColor: 'divider' }}>\n            <Typography variant='caption'>{partial ? t('alerts.inboxA.partial') : t('alertRange.recent', { n: alerts.length, total })}</Typography>\n            <Button size='small' href='/operations/alerts' onMouseDown={e => e.stopPropagation()}>\n              {remaining > 0 ? t('alertRange.all', { n: remaining }) : t('alertRange.open')}\n            </Button>\n          </Box>\n        )}\n        {alerts.map((alert, idx) => {\n          const sevColor = getSeverityColor(alert.severity)\n          const sevLabel = t(alert.severity === 'crit' ? 'alerts.inboxA.critical' : alert.severity === 'warn' ? 'alerts.inboxA.warning' : 'alerts.inboxA.info')\n\n",
+     '{(remaining > 0 || partial) && ('),
+])
+
+n7("src/components/dashboard/widgets/KpiAlertsWidget.jsx", [
+    ("\nimport { useRouter } from 'next/navigation'\n\nimport { useLocale, useTranslations } from 'next-intl'\nimport {\n  Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle,\n  Divider, IconButton, List, ListItemButton, ListItemText, Typography, useTheme\n} from '@mui/material'\n\nimport { widgetColors } from './themeColors'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\nimport { moaviText } from '@/lib/moavi/theme/readableColor'\nimport { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서\n",
+     "\nimport { useRouter } from 'next/navigation'\n\nimport { useLocale, useFormatter, useTranslations } from 'next-intl'\nimport {\n  Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle,\n  Divider, IconButton, List, ListItemButton, ListItemText, Typography, useTheme\n} from '@mui/material'\n\nimport { widgetColors } from './themeColors'\nimport { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\nimport { moaviText } from '@/lib/moavi/theme/readableColor'\nimport { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서\n",
+     "import { useLocale, useFormatter, useTranslations } from 'next-intl'"),
+    ("}\n\nfunction AlertDetailDialog({ alert, open, onClose, onNavigate, router, t }) {\n  if (!alert) return null\n\n  const severityConfig = {\n    crit: { label: t('alerts.critical'), color: 'error' },\n    warn: { label: t('alerts.warning'), color: 'warning' },\n    info: { label: t('alerts.infoLevel'), color: 'info' },\n  }\n\n  const cfg = severityConfig[alert.severity] || severityConfig.info\n",
+     "}\n\nfunction AlertDetailDialog({ alert, open, onClose, onNavigate, router, t }) {\n  const fmt = useFormatter()\n  if (!alert) return null\n\n  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n\n  const cfg = severityConfig[alert.severity] || severityConfig.info\n",
+     'const fmt = useFormatter()'),
+    ("    alert.metric && { label: t('alerts.detail.metric'), value: alert.metric },\n    alert.currentValue != null && { label: t('alerts.detail.currentValue'), value: formatAlertValue(alert.currentValue, alert.unit) },\n    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: new Date(alert.time).toLocaleString() },\n  ].filter(Boolean)\n\n  return (\n",
+     "    alert.metric && { label: t('alerts.detail.metric'), value: alert.metric },\n    alert.currentValue != null && { label: t('alerts.detail.currentValue'), value: formatAlertValue(alert.currentValue, alert.unit) },\n    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },\n  ].filter(Boolean)\n\n  return (\n",
+     "alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },"),
+    ('  )\n}\n\nfunction AlertsListDialog({ alerts, open, onClose, t, router }) {\n  const [selectedAlert, setSelectedAlert] = useState(null)\n\n  function getAlertLink(alert) {\n',
+     '  )\n}\n\nfunction AlertsListDialog({ data, open, onClose, t, router }) {\n  const { alerts, total, remaining, partial } = dashboardPreview(data)\n  const [checks, setChecks] = useState(false)\n  const rows = checks ? data?.dashboardChecks ?? [] : alerts\n  const [selectedAlert, setSelectedAlert] = useState(null)\n\n  function getAlertLink(alert) {\n',
+     'const [checks, setChecks] = useState(false)'),
+    ("  }\n\n  function timeAgo(date) {\n    const now = new Date()\n    const past = new Date(date)\n    const diff = Math.floor((now - past) / 1000)\n\n    if (diff < 60) return t('time.justNow')\n",
+     "  }\n\n  function timeAgo(date) {\n    if (!date) return '—'\n    const now = Date.now()\n    const past = new Date(date).getTime()\n    const diff = Math.floor((now - past) / 1000)\n\n    if (diff < 60) return t('time.justNow')\n",
+     "if (!date) return '—'"),
+    ("  }\n\n  const severityConfig = {\n    crit: { label: t('alerts.critical'), color: 'error' },\n    warn: { label: t('alerts.warning'), color: 'warning' },\n    info: { label: t('alerts.infoLevel'), color: 'info' },\n  }\n\n  return (\n",
+     "  }\n\n  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n\n  return (\n",
+     "  }\n\n  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n\n  return (\n"),
+    ("        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>\n          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>\n            <i className='ri-alarm-warning-line' style={{ fontSize: '1.4286rem' }} />\n            {t('alerts.title')} ({alerts.length})\n          </Box>\n          <IconButton size='small' onClick={onClose}>\n            <i className='ri-close-line' />\n          </IconButton>\n        </DialogTitle>\n        <Divider />\n        <DialogContent sx={{ p: 0 }}>\n          {alerts.length === 0 ? (\n            <Box sx={{ p: 3, textAlign: 'center' }}>\n              <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('alerts.noActiveAlerts')}</Typography>\n            </Box>\n          ) : (\n            <List dense disablePadding>\n              {alerts.map((alert, idx) => {\n                const cfg = severityConfig[alert.severity] || severityConfig.info\n\n                return (\n",
+     "        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>\n          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>\n            <i className='ri-alarm-warning-line' style={{ fontSize: '1.4286rem' }} />\n            {checks ? t('alertRange.local') : t('alerts.title')} ({checks ? rows.length : total ?? '—'})\n          </Box>\n          <IconButton size='small' onClick={onClose}>\n            <i className='ri-close-line' />\n          </IconButton>\n        </DialogTitle>\n        <Divider />\n        {!!data?.dashboardChecks?.length && <Button size='small' onClick={() => setChecks(!checks)}>\n          {checks ? t('alerts.inboxA.active') : t('alertRange.local') + ' (' + data.dashboardChecks.length + ')'}\n        </Button>}\n        {!checks && (remaining > 0 || partial) && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, py: 1, flexWrap: 'wrap' }}>\n          <Typography variant='body2'>{partial || !alerts.length ? t('alerts.inboxA.partial') : t('alertRange.recent', { n: alerts.length, total })}</Typography>\n          <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>\n        </Box>}\n        <DialogContent sx={{ p: 0 }}>\n          {rows.length === 0 ? (\n            <Box sx={{ p: 3, textAlign: 'center' }}>\n              <Typography variant='body2' sx={{ color: 'text.secondary' }}>{partial || total ? t('alerts.inboxA.partial') : total == null || data?.readingAlerts ? t('common.loading') : t('alerts.noActiveAlerts')}</Typography>\n            </Box>\n          ) : (\n            <List dense disablePadding>\n              {rows.map((alert, idx) => {\n                const cfg = severityConfig[alert.severity] || severityConfig.info\n\n                return (\n",
+     '</Button>}'),
+    ("  const ko = useLocale() !== 'en'\n  const readingText = useVmwareReading() ? (ko ? '그 외 읽는 중' : 'Other loading') : ''\n  const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts\n  const alerts = data?.alerts || []\n  const hasCrit = alertsSummary.crit > 0\n  const hasWarn = alertsSummary.warn > 0\n  const totalAlerts = (alertsSummary.crit || 0) + (alertsSummary.warn || 0)\n\n  const color = hasCrit ? '#DC2626' : hasWarn ? '#D97706' : '#16A34A'\n\n",
+     "  const ko = useLocale() !== 'en'\n  const readingText = useVmwareReading() ? (ko ? '그 외 읽는 중' : 'Other loading') : ''\n  const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts\n  const { total, partial } = dashboardPreview(data)\n  const hasCrit = alertsSummary.crit > 0\n  const hasWarn = alertsSummary.warn > 0\n  const unknown = data?.inbox && total == null\n  const hint = partial ? t('alerts.inboxA.partial') : data?.readingAlerts || unknown ? t('common.loading') : readingText\n  const breakdown = [\n    `${alertsSummary.crit || 0} ${t('alerts.inboxA.critical')}`,\n    `${alertsSummary.warn || 0} ${t('alerts.inboxA.warning')}`,\n    alertsSummary.info > 0 && `${alertsSummary.info} ${t('alerts.inboxA.info')}`,\n  ].filter(Boolean).join(' • ')\n\n  const color = hasCrit ? '#DC2626' : hasWarn ? '#D97706' : '#16A34A'\n\n",
+     'const breakdown = ['),
+    ("          </Box>\n          <Box sx={{ flex: 1, minWidth: 0 }}>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>\n              {t('dashboard.widgets.alerts')}\n            </Typography>\n            <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>\n              {hasCrit ? `${alertsSummary.crit} ${t('alerts.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.warning')}` : t('dashboard.widgets.alertsOk')}\n            </Typography>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>\n              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} ${t('alerts.critical')} \\u2022 ${alertsSummary.warn || 0} ${t('alerts.warning')}` : readingText ? '' : t('alerts.noActiveAlerts')}{readingText && `${hasCrit || hasWarn ? ' \\u2022 ' : ''}${readingText}`}\n            </Typography>\n          </Box>\n        </Box>\n      </ButtonBase>\n\n      <AlertsListDialog\n        alerts={alerts}\n        open={dialogOpen}\n        onClose={() => setDialogOpen(false)}\n        t={t}\n        router={router}\n      />\n    </>\n  )\n}\n",
+     "          </Box>\n          <Box sx={{ flex: 1, minWidth: 0 }}>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>\n              {data?.inbox ? t('alerts.title') + ' · ' + t('alerts.inboxA.active') : t('dashboard.widgets.alerts')}\n            </Typography>\n            <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>\n              {unknown ? '—' : data?.inbox && total ? total : partial && !total ? '—' : hasCrit ? `${alertsSummary.crit} ${t('alerts.inboxA.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.inboxA.warning')}` : t('dashboard.widgets.alertsOk')}\n            </Typography>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>\n              {[unknown ? '' : total ? breakdown : !hint && t('alerts.noActiveAlerts'), hint].filter(Boolean).join(' • ')}\n            </Typography>\n          </Box>\n        </Box>\n      </ButtonBase>\n\n      {dialogOpen && <AlertsListDialog\n        data={data}\n        open={dialogOpen}\n        onClose={() => setDialogOpen(false)}\n        t={t}\n        router={router}\n      />}\n    </>\n  )\n}\n",
+     'data={data}'),
+])
+
+n7("src/components/dashboard/widgets/KpiOtherHypervisors.test.tsx", [
+    ("    expect(screen.getByText('Proxmox 92/103 · Other loading')).toBeInTheDocument()\n    expect(screen.getByText(/2 crit .* Other loading/)).toBeInTheDocument()\n  })\n",
+     "    expect(screen.getByText('Proxmox 92/103 · Other loading')).toBeInTheDocument()\n    expect(screen.getByText(/2 Critical .* Other loading/)).toBeInTheDocument()\n  })\n",
+     'expect(screen.getByText(/2 Critical .* Other loading/)).toBeInTheDocument()'),
+])
+
+n7("src/components/dashboard/widgets/QuickStatsWidget.jsx", [
+    ("      label: t('dashboard.widgets.alerts'),\n      value: (alertsSummary.crit || 0) + (alertsSummary.warn || 0),\n      icon: 'ri-alarm-warning-line',\n",
+     "      label: t('dashboard.widgets.alerts'),\n      value: data?.inbox ? data.alertsTotal ?? '—' : (alertsSummary.crit || 0) + (alertsSummary.warn || 0),\n      icon: 'ri-alarm-warning-line',\n",
+     "value: data?.inbox ? data.alertsTotal ?? '—' : (alertsSummary.crit || 0) + (alertsSummary.warn || 0),"),
+])
+
+n7("src/components/layout/vertical/NavbarContent.jsx", [
+    ('  Avatar,\n  Badge,\n  Box,\n',
+     '  Avatar,\n  Box,\n',
+     '  Avatar,\n  Box,\n'),
+    ("import { ackBmcAlerts as ackMoaviBmcAlerts } from '@components/moavi/moaviBmcAck' // MOAVI: BMC 확인\nimport { getAlertIcon, severityLabelKey } from '@/lib/alerts/bellAlertStyle'\nimport { useDRSRecommendations, useDRSSettings } from '@/hooks/useDRS'\nimport { useAlertsSummary } from '@/hooks/useAlerts'\nimport { useHaConfig } from '@/components/settings/ha/useHaConfig'\n",
+     "import { ackBmcAlerts as ackMoaviBmcAlerts } from '@components/moavi/moaviBmcAck' // MOAVI: BMC 확인\nimport { getAlertIcon } from '@/lib/alerts/bellAlertStyle'\nimport { useDRSRecommendations, useDRSSettings } from '@/hooks/useDRS'\nimport PendingBell from '@/components/moavi/enterprise/alerts/PendingBell'\nimport { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'\nimport { useHaConfig } from '@/components/settings/ha/useHaConfig'\n",
+     "import { getAlertIcon } from '@/lib/alerts/bellAlertStyle'"),
+    ('  // summary the alerts page shows, so both always agree (#1086).\n  const { data: alertsSummary, mutate: mutateAlertsSummary } = useAlertsSummary(alertsOn && canViewAlerts)\n  const mutateAlerts = () => {\n',
+     '  // summary the alerts page shows, so both always agree (#1086).\n  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =\n    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)\n  const mutateAlerts = () => {\n',
+     'useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)'),
+    ("\n  const notifCount = alertsSummary?.total_active ?? notifications.length\n  const notifStats = useMemo(() => {\n    if (alertsSummary) return { crit: alertsSummary.critical || 0, warn: alertsSummary.warning || 0 }\n    const alerts = alertsResponse?.data || []\n    return {\n      crit: alerts.filter(a => a.severity === 'critical').length,\n      warn: alerts.filter(a => a.severity === 'warning').length\n    }\n  }, [alertsResponse, alertsSummary])\n\n",
+     "\n  const notifCount = alertsSummary?.total_active\n  const pendingLabel = alertsOn && canViewAlerts ? t('alerts.inboxA.active') + ' ' + (notifCount ?? '—') : t('navbar.notifications')\n\n",
+     "const pendingLabel = alertsOn && canViewAlerts ? t('alerts.inboxA.active') + ' ' + (notifCount ?? '—') : t('navbar.notifications')"),
+    ("\n  // Combined count\n  const drsCount = drsNotifications.length\n  const totalNotifCount = notifCount + reportNotifs.length + (licenseExpirationNotif ? 1 : 0) + (updateNotif ? 1 : 0) + (nodeLimitNotif ? 1 : 0) + (bindingNotif ? 1 : 0) + (connectionNotif ? 1 : 0) + (connectionClonedNotif ? 1 : 0) + (leaseNotif ? 1 : 0) + drsCount + bmcNotifications.length // MOAVI: BMC\n\n  // Combined stats\n  const totalNotifStats = {\n    crit: notifStats.crit + (licenseExpirationNotif?.severity === 'crit' ? 1 : 0) + (nodeLimitNotif ? 1 : 0) + (bindingNotif ? 1 : 0) + (connectionClonedNotif ? 1 : 0) + (leaseNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'crit').length + bmcNotifications.filter(b => b.severity === 'crit').length,\n    warn: notifStats.warn + (licenseExpirationNotif?.severity === 'warn' ? 1 : 0) + (connectionNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'warn').length + reportNotifs.filter(r => r.severity === 'warn').length + bmcNotifications.filter(b => b.severity === 'warn').length,\n    info: (updateNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'info').length + reportNotifs.filter(r => r.severity === 'info').length,\n    drs: drsCount\n  }\n\n",
+     '\n  // 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.\n  const notices = allNotifications.length - notifications.length - (alertsOn ? bmcNotifications.length : 0)\n\n  const shownPending = notifications.length + bmcNotifications.filter(b => !b.ack).length\n  const morePending = Math.max(0, (notifCount ?? 0) - shownPending)\n\n',
+     '// 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.'),
+    ("          {/* Notifications */}\n          <Tooltip title={t('navbar.notifications')}>\n            <IconButton size='small' onClick={handleOpenNotif}>\n              <Badge\n                badgeContent={totalNotifCount}\n                color={totalNotifStats.crit > 0 ? 'error' : 'warning'}\n                invisible={totalNotifCount === 0}\n              >\n                <i className='ri-notification-3-line' />\n              </Badge>\n            </IconButton>\n          </Tooltip>\n\n",
+     '          {/* Notifications */}\n          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}\n            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />\n\n',
+     'loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />'),
+    ("        <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>\n          <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{t('navbar.notifications')}</Typography>\n          <Box sx={{ display: 'flex', gap: 0.5 }}>\n            {totalNotifStats.crit > 0 && (\n              <Chip\n                size='small'\n                label={`${totalNotifStats.crit} ${totalNotifStats.crit > 1 ? t('alerts.criticals') : t('alerts.critical')}`}\n                color='error'\n                sx={{ height: 20, fontSize: '0.6rem' }}\n              />\n            )}\n            {totalNotifStats.warn > 0 && (\n              <Chip\n                size='small'\n                label={`${totalNotifStats.warn} ${totalNotifStats.warn > 1 ? t('alerts.warnings') : t('alerts.warning')}`}\n                color='warning'\n                sx={{ height: 20, fontSize: '0.6rem' }}\n              />\n            )}\n            {totalNotifStats.drs > 0 && (\n              <Chip\n                size='small'\n                label={`${totalNotifStats.drs} DRS`}\n                color='primary'\n                sx={{ height: 20, fontSize: '0.6rem' }}\n              />\n            )}\n          </Box>\n",
+     "        <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>\n          <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{pendingLabel}</Typography>\n          <Box sx={{ display: 'flex', gap: 0.5 }}>\n            {['critical', 'warning', 'info'].map(key => alertsSummary?.[key] > 0 && (\n              <Chip key={key} size='small' label={`${t('alerts.inboxA.' + key)} ${alertsSummary[key]}`}\n                color={key === 'critical' ? 'error' : key} sx={{ height: 22, fontSize: '0.78rem' }} />\n            ))}\n          </Box>\n",
+     "{['critical', 'warning', 'info'].map(key => alertsSummary?.[key] > 0 && ("),
+    ("\n        {allNotifications.length === 0 ? (\n          <Box sx={{ py: 3, textAlign: 'center' }}>\n",
+     "\n        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>\n          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}\n        </Typography>}\n        {notices > 0 && <Typography variant='caption' sx={{ px: 2 }}>{t('alertRange.other', { n: notices })}</Typography>}\n        {allNotifications.length === 0 && !notifCount && !summaryError && !extraError && !extraLoading && !summaryLoading ? (\n          <Box sx={{ py: 3, textAlign: 'center' }}>\n",
+     "{extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}"),
+    ("                        size='small'\n                        label={t(severityLabelKey(notif.severity)).toUpperCase()}\n                        color={color}\n",
+     "                        size='small'\n                        label={t('alerts.inboxA.' + (notif.severity === 'crit' ? 'critical' : notif.severity === 'warn' ? 'warning' : 'info'))}\n                        color={color}\n",
+     "label={t('alerts.inboxA.' + (notif.severity === 'crit' ? 'critical' : notif.severity === 'warn' ? 'warning' : 'info'))}"),
+    ("          <Typography variant='body2' color='primary' sx={{ fontWeight: 600 }}>\n            {t('alerts.viewAll')}\n          </Typography>\n",
+     "          <Typography variant='body2' color='primary' sx={{ fontWeight: 600 }}>\n            {morePending ? t('alertRange.all', { n: morePending }) : t('alerts.viewAll')}\n          </Typography>\n",
+     "{morePending ? t('alertRange.all', { n: morePending }) : t('alerts.viewAll')}"),
+])
+
+n7("src/hooks/useAlerts.ts", [
+    ("// the proxy adds) need the unfiltered feed.\nconst SERVER_FILTERED_STATUSES = new Set(['active', 'acknowledged', 'resolved'])\n",
+     "// the proxy adds) need the unfiltered feed.\n// 목록에만 쓰는 조회 크기. 확인 대기 전체는 useAlertsSummary로 읽는다.\nconst ALERT_LIST_LIMIT = 1000\nconst SERVER_FILTERED_STATUSES = new Set(['active', 'acknowledged', 'resolved'])\n",
+     'const ALERT_LIST_LIMIT = 1000'),
+    ("  const refreshInterval = useRefreshInterval(30000)\n  // The status goes to the server so the list holds every alert the summary\n  // counts, instead of filtering a window of the newest rows (#1086).\n  const statusParam = status && SERVER_FILTERED_STATUSES.has(status) ? `&status=${status}` : ''\n",
+     "  const refreshInterval = useRefreshInterval(30000)\n  // Apply the status before the list limit (#1086).\n  const statusParam = status && SERVER_FILTERED_STATUSES.has(status) ? `&status=${status}` : ''\n",
+     '// Apply the status before the list limit (#1086).'),
+    ('  return useSWRFetch(\n    enabled ? `/api/v1/orchestrator/alerts?limit=1000${statusParam}` : null,\n    { refreshInterval }\n',
+     '  return useSWRFetch(\n    enabled ? `/api/v1/orchestrator/alerts?limit=${ALERT_LIST_LIMIT}${statusParam}` : null,\n    { refreshInterval }\n',
+     'enabled ? `/api/v1/orchestrator/alerts?limit=${ALERT_LIST_LIMIT}${statusParam}` : null,'),
+])
+
+# MOAVI 규칙 관찰(B안) — 통신 기록 › 관찰 탭, 규칙 관찰 API, 적용 창의 계획 확인(plan_id·confirm), 막힌 통신은 실제 차단만
+n7('src/app/(dashboard)/automation/network/components/microseg/MicrosegTab.tsx', [
+    ("import ObservationPanel from './ObservationPanel'\nimport PlanDialog from './PlanDialog'\n",
+     "import ObservationPanel from './ObservationPanel'\nimport MoaviObserveTab from '@/components/moavi/enterprise/network/observe/MoaviObserveTab'\nimport PlanDialog from './PlanDialog'\n",
+     "import MoaviObserveTab from '@/components/moavi/enterprise/network/observe/MoaviObserveTab'"),
+    ("      {tab === 'policy' && <PolicyPanel {...props} />}\n      {tab === 'observation' && <ObservationPanel {...props} />}\n      {tab === 'drifts' && <DriftsPanel {...props} />}\n",
+     "      {tab === 'policy' && <PolicyPanel {...props} />}\n      {tab === 'observation' && <ObservationPanel {...props} lockKind={props.moaviView ? props.observationFocus?.kind ?? 'blocked' : undefined} />}\n      {tab === 'observe' && <MoaviObserveTab {...props} />}\n      {tab === 'drifts' && <DriftsPanel {...props} />}\n",
+     "{tab === 'observation' && <ObservationPanel {...props} lockKind={props.moaviView ? props.observationFocus?.kind ?? 'blocked' : undefined} />}"),
+    ('        >\n          {MICROSEG_SUBTABS.map(tab => (\n            <Tab\n',
+     "        >\n          {MICROSEG_SUBTABS.filter(tab => tab !== 'observe').map(tab => (  // MOAVI 관찰 탭은 페이지 틀 안에서만\n            <Tab\n",
+     "{MICROSEG_SUBTABS.filter(tab => tab !== 'observe').map(tab => (  // MOAVI 관찰 탭은 페이지 틀 안에서만"),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/ObservationFilters.tsx', [
+    (" */\nexport default function ObservationFilters({ values, zones, onChange, clusters = [] }: Props) {\n  const t = useTranslations('microsegPilot.observation')\n",
+     " */\nexport default function ObservationFilters({ values, zones, onChange, clusters = [], hideKind = false }: Props & { hideKind?: boolean }) {\n  const t = useTranslations('microsegPilot.observation')\n",
+     'export default function ObservationFilters({ values, zones, onChange, clusters = [], hideKind = false }: Props & { hideKind?: boolean }) {'),
+    ("      <Box data-testid='observation-filters' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, mb: inSlot ? 0 : 1.5 }}>\n        <FilterSelect\n          name={one('verdict')}\n          value={values.kind}\n          options={[{ value: '', label: t('filters.kindAll') }, ...KINDS.map(kind => ({ value: kind, label: t(`kind.${kind}`) }))]}\n          onChange={kind => onChange({ ...values, kind })}\n        />\n        <FilterSelect\n",
+     "      <Box data-testid='observation-filters' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, mb: inSlot ? 0 : 1.5 }}>\n        {!hideKind && (\n          <FilterSelect\n            name={one('verdict')}\n            value={values.kind}\n            options={[{ value: '', label: t('filters.kindAll') }, ...KINDS.map(kind => ({ value: kind, label: t(`kind.${kind}`) }))]}\n            onChange={kind => onChange({ ...values, kind })}\n          />\n        )}\n        <FilterSelect\n",
+     "<Box data-testid='observation-filters' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, mb: inSlot ? 0 : 1.5 }}>\n        {!hideKind && (\n          <FilterSelect\n            name={one('verdict')}\n            value={values.kind}\n            options={[{ value: '', label: t('filters.kindAll') }, ...KINDS.map(kind => ({ value: kind, label: t(`kind.${kind}`) }))]}\n            onChange={kind => onChange({ ...values, kind })}\n          />\n        )}\n        <FilterSelect"),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/ObservationPanel.tsx', [
+    ("import { rowCluster } from '@/lib/microseg/pendingChanges'\nimport { isAggregateDst, type MicrosegSuggestion, type MicrosegZone, type SuggestionAction } from '@/lib/microseg/types'\nimport { clustersToRead } from '@/lib/microseg/useMerged'\n",
+     "import { rowCluster } from '@/lib/microseg/pendingChanges'\nimport { isAggregateDst, type MicrosegSuggestion, type MicrosegZone, type SuggestionAction, type SuggestionKind } from '@/lib/microseg/types'\nimport { clustersToRead } from '@/lib/microseg/useMerged'\n",
+     "import { isAggregateDst, type MicrosegSuggestion, type MicrosegZone, type SuggestionAction, type SuggestionKind } from '@/lib/microseg/types'"),
+    ("\nexport default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {\n  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표\n  const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view2', 'table')\n  const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus\n  const { canWrite: inboxWrite } = useMicrosegWrite()\n",
+     "\n/**\n * MOAVI: `lockKind` 는 한 종류만 보이게 고정한다 — 통신 기록의 '관찰' 탭은 적용하면 막힐 통신(would_block),\n * '막힌 통신' 탭은 실제로 막힌 통신(blocked)만. 종류 선택은 숨긴다. 없으면 지금처럼 고를 수 있다.\n */\nexport default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView, lockKind }: MicrosegSubTabProps & { lockKind?: SuggestionKind }) {\n  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표\n  const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view2', 'table')\n  const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus && !lockKind\n  const { canWrite: inboxWrite } = useMicrosegWrite()\n",
+     'export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView, lockKind }: MicrosegSubTabProps & { lockKind?: SuggestionKind }) {'),
+    ('  const { data, loading, error, reload } = useMicrosegSuggestions(connectionId, {\n    kind: filters.kind || undefined,\n    limit: OBSERVATION_PAGE_SIZE + 1,\n',
+     '  const { data, loading, error, reload } = useMicrosegSuggestions(connectionId, {\n    kind: lockKind ?? (filters.kind || undefined),\n    limit: OBSERVATION_PAGE_SIZE + 1,\n',
+     'kind: lockKind ?? (filters.kind || undefined),'),
+    ('    <Box sx={{ px: 3, pb: 3 }}>\n      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />\n      {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}\n',
+     '    <Box sx={{ px: 3, pb: 3 }}>\n      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} hideKind={!!lockKind} />\n      {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}\n',
+     '<ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} hideKind={!!lockKind} />'),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/PlanDialog.tsx', [
+    ("import { WriteTip, useMicrosegWrite } from './microsegAccess'\n\n",
+     "import { WriteTip, useMicrosegWrite } from './microsegAccess'\nimport RulePlanChanges, { needsRuleAck } from '@/components/moavi/enterprise/network/observe/RulePlanChanges'\n\n",
+     "import RulePlanChanges, { needsRuleAck } from '@/components/moavi/enterprise/network/observe/RulePlanChanges'"),
+    ('  const [attempt, setAttempt] = useState(0)\n\n',
+     "  const [attempt, setAttempt] = useState(0)\n  // MOAVI: 규칙을 '적용으로 전환'(막기 시작)하는 계획은 무엇이 막히는지 읽고 확인해야 적용 단추가 켜진다.\n  const [ruleAck, setRuleAck] = useState(false)\n\n",
+     "// MOAVI: 규칙을 '적용으로 전환'(막기 시작)하는 계획은 무엇이 막히는지 읽고 확인해야 적용 단추가 켜진다."),
+    ('    setPlanRuns(null)\n    setAttempt(n => n + 1)\n',
+     '    setPlanRuns(null)\n    setRuleAck(false)\n    setAttempt(n => n + 1)\n',
+     'setRuleAck(false)'),
+    ('      // Always the current draft: a plan of an older draft cannot be applied (the button is disabled).\n      const started = await api.startApply(policy.version)\n      setApplyRuns(groupRuns(started, connectionId))\n',
+     '      // Always the current draft: a plan of an older draft cannot be applied (the button is disabled).\n      // MOAVI: 규칙 관찰 변경은 엔진이 이 미리보기 ID와 확인을 다시 검사한다(규칙 변경이 없으면 보지 않음).\n      const ids = (planRuns ?? []).filter(r => r.run_id).map(r => [r.connection_id, r.run_id as string] as const)\n      const started = await api.startApply(policy.version, ids.length > 1 ? { planIds: Object.fromEntries(ids) } : { planId: ids[0]?.[1] })\n      setApplyRuns(groupRuns(started, connectionId))\n',
+     'const started = await api.startApply(policy.version, ids.length > 1 ? { planIds: Object.fromEntries(ids) } : { planId: ids[0]?.[1] })'),
+    ("      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>\n        {error instanceof MicrosegApiError && error.code === 'CLUSTER_FIREWALL_OFF'\n",
+     "      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>\n        {!applyRuns && <RulePlanChanges runs={planPolled.map(p => p.run)} acknowledged={ruleAck} onAcknowledge={setRuleAck} />}\n        {error instanceof MicrosegApiError && error.code === 'CLUSTER_FIREWALL_OFF'\n",
+     '{!applyRuns && <RulePlanChanges runs={planPolled.map(p => p.run)} acknowledged={ruleAck} onAcknowledge={setRuleAck} />}'),
+    ("              aria-describedby={blockReason ? 'microseg-plan-apply-blocked' : undefined}\n              disabled={!canWrite || !(canApply ?? (singleCanApply(planPolled[0]?.run ?? null, policy, conflict, busy) && offIds.length === 0))}\n            >\n",
+     "              aria-describedby={blockReason ? 'microseg-plan-apply-blocked' : undefined}\n              disabled={!canWrite || (needsRuleAck(planPolled.map(p => p.run)) && !ruleAck) || !(canApply ?? (singleCanApply(planPolled[0]?.run ?? null, policy, conflict, busy) && offIds.length === 0))}\n            >\n",
+     'disabled={!canWrite || (needsRuleAck(planPolled.map(p => p.run)) && !ruleAck) || !(canApply ?? (singleCanApply(planPolled[0]?.run ?? null, policy, conflict, busy) && offIds.length === 0))}'),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/microsegTabTypes.ts', [
+    ("\nexport const MICROSEG_SUBTABS = ['overview', 'policy', 'observation', 'drifts', 'history'] as const\n\n",
+     "\n// MOAVI: 'observe'(통신 기록 › 관찰)는 끝에 붙인다 — 앞 항목의 탭 번호가 바뀌지 않게\nexport const MICROSEG_SUBTABS = ['overview', 'policy', 'observation', 'drifts', 'history', 'observe'] as const\n\n",
+     "export const MICROSEG_SUBTABS = ['overview', 'policy', 'observation', 'drifts', 'history', 'observe'] as const"),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/useZoneEdits.ts', [
+    ('  const deleteFlow = (flow: MicrosegFlow) => write(() => api.deleteFlow(flow.id, version))\n\n',
+     "  const deleteFlow = (flow: MicrosegFlow) => write(() => api.deleteFlow(flow.id, version))\n  /** MOAVI: 기존 규칙의 관찰 시작·정지·재개·끝내기·적용 전환·되돌리기 — 초안만 바꾼다(반영은 적용 창의 미리보기·확인) */\n  const stageRuleObservation = (flowId: string, body: Omit<Parameters<typeof api.changeRuleObservation>[1], 'version'>) =>\n    write(() => api.changeRuleObservation(flowId, { version, ...body }))\n\n",
+     "const stageRuleObservation = (flowId: string, body: Omit<Parameters<typeof api.changeRuleObservation>[1], 'version'>) =>"),
+    ('    deleteFlow,\n    saveException,\n',
+     '    deleteFlow,\n    stageRuleObservation,\n    saveException,\n',
+     'stageRuleObservation,'),
+])
+n7('src/app/(dashboard)/automation/network/page.links.test.tsx', [
+    ("    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([\n      'Summary', 'Policy', 'Traffic log', 'Objects & settings', 'Blocked traffic', 'Anomalies', 'sFlow volume', 'Firewall logs',\n    ])\n",
+     "    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([\n      'Summary', 'Policy', 'Traffic log', 'Objects & settings', 'Observation', 'Blocked traffic', 'Anomalies', 'sFlow volume', 'Firewall logs',\n    ])\n",
+     "'Summary', 'Policy', 'Traffic log', 'Objects & settings', 'Observation', 'Blocked traffic', 'Anomalies', 'sFlow volume', 'Firewall logs',"),
+])
+n7('src/app/(dashboard)/automation/network/page.tsx', [
+    ("    { key: 'traffic', label: nt('traffic'), icon: 'ri-arrow-left-right-line', tabs: [\n      { value: msValue('observation'), label: nt('decide'), icon: 'ri-forbid-line' },\n",
+     "    { key: 'traffic', label: nt('traffic'), icon: 'ri-arrow-left-right-line', tabs: [\n      // MOAVI: 막기 전에 지켜보는 '관찰'이 맨 앞, 실제로 막힌 것만 '막힌 통신'\n      { value: msValue('observe'), label: nt('observe'), icon: 'ri-eye-line' },\n      { value: msValue('observation'), label: nt('decide'), icon: 'ri-forbid-line' },\n",
+     "{ value: msValue('observe'), label: nt('observe'), icon: 'ri-eye-line' },"),
+])
+n7('src/lib/microseg/api.ts', [
+    ('  CheckQueued, EgressState, MicrosegCluster, RunStarted, ExceptionInput, FlowDirection, EmergencyStopResult, FlowInput, MembersInput, MicrosegDrift, MicrosegDriftList, MicrosegEventList, MicrosegException,\n  MicrosegFlow, MicrosegIPFilter, MicrosegPolicy,\n  MicrosegRevision, MicrosegRun, MicrosegStatus, MicrosegSuggestion, MicrosegGuestVolume, MicrosegTraffic, MicrosegVolume, MicrosegZone, PolicyUpdate,\n',
+     '  CheckQueued, EgressState, MicrosegCluster, RunStarted, ExceptionInput, FlowDirection, EmergencyStopResult, FlowInput, MembersInput, MicrosegDrift, MicrosegDriftList, MicrosegEventList, MicrosegException,\n  MicrosegFlow, MicrosegIPFilter, MicrosegPolicy, RuleObservationOp, RuleObservationSummary,\n  MicrosegRevision, MicrosegRun, MicrosegStatus, MicrosegSuggestion, MicrosegGuestVolume, MicrosegTraffic, MicrosegVolume, MicrosegZone, PolicyUpdate,\n',
+     'MicrosegFlow, MicrosegIPFilter, MicrosegPolicy, RuleObservationOp, RuleObservationSummary,'),
+    ('  connection?: string\n}\n',
+     '  connection?: string\n  /** MOAVI: 규칙 하나에 귀속된 관찰 기록(엔진 규칙 관찰) — 이때 응답에 total 이 온다 */\n  rule_id?: string\n}\n',
+     '/** MOAVI: 규칙 하나에 귀속된 관찰 기록(엔진 규칙 관찰) — 이때 응답에 total 이 온다 */'),
+    ("    startPlan: () => call<RunStarted>('POST', 'plan'),\n    startApply: (version: number) => call<RunStarted>('POST', 'apply', { version }),\n    startRemove: () => call<RunStarted>('POST', 'remove'),\n",
+     "    startPlan: () => call<RunStarted>('POST', 'plan'),\n    /**\n     * MOAVI: 규칙 관찰 변경이 있으면 엔진이 미리보기(plan) ID와 확인을 요구한다. 규칙 변경이 없으면 엔진이\n     * 두 값을 보지 않으므로 늘 같이 보낸다(공유 정책은 연결별 plan_ids).\n     */\n    startApply: (version: number, plans?: { planId?: string; planIds?: Record<string, string> }) =>\n      call<RunStarted>('POST', 'apply', {\n        version,\n        ...(plans?.planIds ? { plan_ids: plans.planIds, confirm: true } : plans?.planId ? { plan_id: plans.planId, confirm: true } : {}),\n      }),\n    /** MOAVI: 규칙별 관찰 요약. 이전 엔진은 같은 요청에 일반 정책을 돌려주므로 rules·pending 배열이 없으면 null(미지원). */\n    getRuleObservations: async (signal?: AbortSignal): Promise<RuleObservationSummary | null> => {\n      const body = await call<Partial<RuleObservationSummary>>('GET', 'policy?rule_observations=1', undefined, signal)\n      return Array.isArray(body?.rules) && Array.isArray(body?.pending) ? (body as RuleObservationSummary) : null\n    },\n    /** MOAVI: 기존 규칙의 관찰 시작·정지·재개·끝내기·적용 전환·관찰 복귀 — 초안만 바뀌고 반영은 계획·확인으로 */\n    changeRuleObservation: (flowId: string, body: { version: number; observation: RuleObservationOp; observe_action?: 'allow' | 'block'; observe_target_days?: number | null }) =>\n      call<{ version: number; flow: MicrosegFlow }>('PUT', `flows/${id(flowId)}`, body),\n    startRemove: () => call<RunStarted>('POST', 'remove'),\n",
+     "changeRuleObservation: (flowId: string, body: { version: number; observation: RuleObservationOp; observe_action?: 'allow' | 'block'; observe_target_days?: number | null }) =>"),
+    ("    listSuggestions: (params: ListSuggestionsParams = {}) =>\n      call<{ suggestions: MicrosegSuggestion[]; limit: number; offset: number }>('GET', `suggestions${query(params)}`),\n    resolveSuggestions: (body: ResolveSuggestionsInput) => call<{ version: number }>('POST', 'suggestions/resolve', body),\n",
+     "    listSuggestions: (params: ListSuggestionsParams = {}) =>\n      call<{ suggestions: MicrosegSuggestion[]; limit: number; offset: number; total?: number }>('GET', `suggestions${query(params)}`),\n    resolveSuggestions: (body: ResolveSuggestionsInput) => call<{ version: number }>('POST', 'suggestions/resolve', body),\n",
+     "call<{ suggestions: MicrosegSuggestion[]; limit: number; offset: number; total?: number }>('GET', `suggestions${query(params)}`),"),
+])
+n7('src/lib/microseg/types.ts', [
+    ('  origin: FlowOrigin\n  created_by: string\n}\n\n/** A guest named by an exception: its name is the one it had when the exception was saved. */\n',
+     "  origin: FlowOrigin\n  created_by: string\n  /** MOAVI 규칙 관찰(엔진이 지원할 때만 옴): 없으면 지금까지처럼 적용된 허용 */\n  mode?: 'enforce' | 'observe'\n  observe_action?: 'allow' | 'block'\n  observe_since?: string | null\n  observe_target_days?: number | null\n  observe_paused?: boolean\n  observe_paused_at?: string | null\n  observe_ended_at?: string | null\n  observe_temporary?: boolean\n}\n\n/** MOAVI: 규칙 하나의 관찰 상태 — GET policy?rule_observations=1 의 rules[] (마지막 성공 반영 기준) */\nexport type RuleObservationState = 'observe' | 'paused' | 'ended' | 'enforce'\nexport type RuleObservation = MicrosegFlow & {\n  rule_id: string\n  state: RuleObservationState\n  /** 시작일을 1일째로 센 날 수, 모르면 null */\n  day: number | null\n  /** 관찰·정지 중 목표 기간을 넘김 — 검토 배지(자동 적용은 없음) */\n  target_passed: boolean\n  would_block: number\n}\nexport type RuleChange = { rule_id: string; action: string; before: MicrosegFlow | null; after: MicrosegFlow | null }\nexport type RuleObservationSummary = { version: number; applied_version?: number; rules: RuleObservation[]; pending: RuleChange[] }\nexport type RuleObservationOp = 'start' | 'pause' | 'resume' | 'end' | 'enforce' | 'revert'\n\n/** A guest named by an exception: its name is the one it had when the exception was saved. */\n",
+     'export type RuleObservationSummary = { version: number; applied_version?: number; rules: RuleObservation[]; pending: RuleChange[] }'),
+])
+n7('src/messages/de.json', [
+    ('{\n',
+     '{\n  "networkObserve": {\n    "any": "Alle",\n    "observing": "Wird beobachtet",\n    "dayN": "Tag {n}",\n    "since": "Seit {d}",\n    "cancel": "Abbrechen",\n    "close": "Schließen",\n    "toPlan": "In Entwurf übernehmen und Anwenden öffnen",\n    "plan": {\n      "title": "Diese Anwendung enthält {n} Änderung(en) der Regelbeobachtung",\n      "closes": "beim Anwenden wird dieser Verkehr blockiert",\n      "ack": "Ich habe den Verkehr geprüft, der blockiert wird"\n    },\n    "op": {\n      "start": "Beobachtung starten",\n      "pause": "Beobachtung pausieren",\n      "resume": "Beobachtung fortsetzen",\n      "end": "Beobachtung beenden",\n      "enforce": "Auf Durchsetzen umstellen",\n      "revert": "Zurück zur Beobachtung",\n      "remove": "Archivierte Regel löschen"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Beobachtet diese Freigabe. Der Verkehr läuft wie bisher; was ohne sie blockiert würde, wird aufgezeichnet.",\n        "block": "Beobachtet vor dem Entfernen dieser Freigabe. Der Verkehr läuft weiter; was das Entfernen blockieren würde, wird dieser Regel zugeordnet."\n      },\n      "revert": {\n        "allow": "Stellt die durchgesetzte Freigabe wieder unter Beobachtung. Die Zählung beginnt in einer neuen Runde bei 0.",\n        "block": "Stellt die entfernte Freigabe mit denselben Bedingungen wieder her und beobachtet erneut. Blockierter Verkehr läuft wieder."\n      },\n      "pause": {\n        "allow": "Nur die Aufzeichnung stoppt. Freigabe, bisherige Einträge und Tageszählung bleiben.",\n        "block": "Nur die Aufzeichnung stoppt. Der Verkehr läuft weiter, bisherige Einträge bleiben."\n      },\n      "resume": {\n        "allow": "Die Aufzeichnung startet in derselben Runde neu.",\n        "block": "Die Aufzeichnung startet in derselben Runde neu."\n      },\n      "end": {\n        "allow": "Beendet die Beobachtung. Eine dafür angelegte temporäre Freigabe wird entfernt, der Verkehr kann daher nach Zonenrichtlinie wieder blockiert werden. Eine vorher vorhandene Freigabe bleibt.",\n        "block": "Beendet die Beobachtung. Die Freigabe bleibt, nichts wird blockiert."\n      },\n      "enforce": {\n        "allow": "Bestätigt dies als normale Freigabe und schaltet das Beobachtungsprotokoll aus. Nichts wird neu blockiert.",\n        "block": "Entfernt diese Freigabe. Verkehr ohne andere Freigabe oder Ausnahme wird tatsächlich blockiert. Prüfen Sie die Pfade im Anwenden-Fenster."\n      },\n      "draft": "Es wird nichts sofort angewendet. Die Änderung kommt in den Entwurf und erreicht Proxmox erst nach Vorschau und Bestätigung im Anwenden-Fenster."\n    },\n    "stage": {\n      "label": "Phasen der Netzwerksicherheit",\n      "zones": "Zonen",\n      "observe": "Beobachtung",\n      "review": "Zu prüfen",\n      "enforce": "Durchgesetzt",\n      "operate": "Betrieb & Reaktion"\n    },\n    "next": {\n      "label": "Als Nächstes",\n      "createZone": "Zone anlegen",\n      "reviewRules": "{n} Regel(n) nach Zielzeitraum prüfen",\n      "applyPending": "Ausstehende Änderungen prüfen und anwenden",\n      "reviewRecords": "Verkehr prüfen, der blockiert würde",\n      "startObserve": "Zone beobachten",\n      "operate": "Abweichungen und Anomalien prüfen"\n    },\n    "help": {\n      "title": "Wie funktioniert die Beobachtung?",\n      "1": "Beobachtung zeichnet auf, ohne zu blockieren. Verkehr, den das Durchsetzen blockieren würde, landet in den Beobachtungseinträgen.",\n      "2": "Sie entscheiden, wie viele Tage beobachtet wird. Nach Ablauf wird nichts automatisch blockiert, nur ein Prüfhinweis erscheint.",\n      "3": "Erlauben Sie Benötigtes zuerst mit \'Freigabe erstellen\'; \'Auf Durchsetzen umstellen\' blockiert erst nach Vorschau und Bestätigung im Anwenden-Fenster.",\n      "4": "Tatsächlich blockierter Verkehr steht unter \'Blockierter Verkehr\'. Bei Problemen \'Zurück zur Beobachtung\' oder oben \'Notstopp\' verwenden."\n    },\n    "zones": {\n      "title": "Beobachtete Zonen",\n      "note": "Beobachtung zeichnet auf, ohne zu blockieren. Tatsächliche Sperren unter \'Blockierter Verkehr\'.",\n      "empty": "Keine Zone wird beobachtet.",\n      "goPolicy": "Zone in Richtlinie beobachten",\n      "records": "Einträge",\n      "enforceIn": "Eingehend durchsetzen",\n      "enforceOut": "Ausgehend durchsetzen",\n      "end": "Beobachtung beenden"\n    },\n    "zoneState": {\n      "disabled": "Aus",\n      "observe": "Beobachten",\n      "enforce": "Durchsetzen"\n    },\n    "egressState": {\n      "off": "Aus",\n      "observe": "Beobachten",\n      "enforce": "Durchsetzen"\n    },\n    "rules": {\n      "title": "Beobachtete Regeln",\n      "note": "Nur diese Regel wird beobachtet; andere Regeln und Zonenzustände bleiben unverändert.",\n      "empty": "Noch keine Regel beobachtet. Wählen Sie in Schritt 4 von \'Neue Regel\' \'Beobachtung starten\'."\n    },\n    "action": {\n      "allow": "Freigabe beobachtet",\n      "block": "Sperre beobachtet"\n    },\n    "ruleState": {\n      "observe": "Beobachtung",\n      "paused": "Pausiert",\n      "ended": "Beendet",\n      "enforce": "Durchgesetzt"\n    },\n    "goal": {\n      "passed": "{n} Tage überschritten · prüfen",\n      "days": "Ziel {n} Tage",\n      "none": "Kein Zeitraum",\n      "noAuto": "Nie automatisch durchgesetzt",\n      "pickNone": "Kein Beobachtungszeitraum",\n      "pick": "Beobachtungsziel",\n      "unit": "Tage"\n    },\n    "col": {\n      "zone": "Zone",\n      "in": "Eingehend",\n      "out": "Ausgehend",\n      "actions": "Verwalten",\n      "path": "Regel",\n      "kind": "Art",\n      "state": "Status",\n      "goal": "Ziel",\n      "wouldBlock": "Würde blockieren",\n      "from": "Quelle",\n      "to": "Ziel",\n      "service": "Dienst",\n      "hits": "Treffer",\n      "last": "Zuletzt"\n    },\n    "records": {\n      "title": "Beobachtungseinträge",\n      "note": "Nur Verkehr, den das Durchsetzen blockieren würde.",\n      "ruleTitle": "Beobachtungseinträge dieser Regel",\n      "ruleEmpty": "Noch kein Verkehr aufgezeichnet. 0 allein bedeutet nicht, dass Durchsetzen sicher ist.",\n      "shown": "Neueste {n} · {total} insgesamt",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "Start",\n      "observe": "Beobachtung starten",\n      "now": "Sofort anwenden",\n      "observeHint": {\n        "allow": "Durchlassen und einige Tage beobachten",\n        "block": "Nicht blockieren; aufzeichnen, was eine Sperre trennen würde"\n      },\n      "nowHint": {\n        "allow": "Nach Vorschau sofort erlauben",\n        "block": "Nach Vorschau sofort blockieren"\n      },\n      "observeTag": "Beobachten",\n      "observeNote": {\n        "allow": "Startet als Beobachtung. Der Verkehr läuft, was ohne diese Freigabe blockiert würde, wird aufgezeichnet. Proxmox wird über das Anwenden-Fenster erreicht.",\n        "block": "Startet als Beobachtung. Jetzt wird nichts blockiert; was eine Sperre trennen würde, wird aufgezeichnet. Blockieren erfolgt separat mit \'Auf Durchsetzen umstellen\'."\n      }\n    }\n  },\n',
+     '"networkObserve": {'),
+    ('    "decide": "Blockierter Verkehr",\n',
+     '    "decide": "Blockierter Verkehr",\n    "observe": "Beobachtung",\n',
+     '"observe": "Beobachtung",\n    "anomaly"'),
+])
+n7('src/messages/en.json', [
+    ('{\n',
+     '{\n  "networkObserve": {\n    "any": "Any",\n    "observing": "Observing",\n    "dayN": "Day {n}",\n    "since": "Since {d}",\n    "cancel": "Cancel",\n    "close": "Close",\n    "toPlan": "Add to draft and open Apply",\n    "plan": {\n      "title": "This apply includes {n} rule observation change(s)",\n      "closes": "applying this blocks this traffic",\n      "ack": "I have checked the traffic that will be blocked"\n    },\n    "op": {\n      "start": "Start observing",\n      "pause": "Pause observing",\n      "resume": "Resume observing",\n      "end": "End observation",\n      "enforce": "Switch to enforce",\n      "revert": "Back to observing",\n      "remove": "Delete archived rule"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Observes this allow. Traffic passes as now; traffic that would be blocked without it is recorded.",\n        "block": "Observes before removing this allow. Traffic keeps passing; what removing it would block is recorded for this rule."\n      },\n      "revert": {\n        "allow": "Puts the enforced allow back under observation. Records start from 0 in a new round.",\n        "block": "Restores the removed allow with the same conditions and observes again. Blocked traffic passes again."\n      },\n      "pause": {\n        "allow": "Only recording stops. The allow, the records so far and the day count are kept.",\n        "block": "Only recording stops. Traffic keeps passing and the records so far are kept."\n      },\n      "resume": {\n        "allow": "Recording restarts in the same round.",\n        "block": "Recording restarts in the same round."\n      },\n      "end": {\n        "allow": "Ends the observation. A temporary allow created for it is withdrawn, so traffic may be blocked again by the zone policy. An allow that existed before is kept.",\n        "block": "Ends the observation. The allow is kept and nothing is blocked."\n      },\n      "enforce": {\n        "allow": "Confirms this as a normal allow and turns its observation log off. Nothing new is blocked.",\n        "block": "Removes this allow. Traffic with no other allow or exception is really blocked. Check the paths in the Apply window."\n      },\n      "draft": "Nothing is applied now. It is added to the draft and reaches Proxmox only after you preview and confirm it in the Apply window."\n    },\n    "stage": {\n      "label": "Network security stages",\n      "zones": "Zones",\n      "observe": "Observing",\n      "review": "To review",\n      "enforce": "Enforced",\n      "operate": "Operate & respond"\n    },\n    "next": {\n      "label": "Next",\n      "createZone": "Create a zone",\n      "reviewRules": "Review {n} rule(s) past their goal",\n      "applyPending": "Preview and apply pending changes",\n      "reviewRecords": "Review traffic that would be blocked",\n      "startObserve": "Start observing a zone",\n      "operate": "Check drifts and anomalies"\n    },\n    "help": {\n      "title": "How does observation work?",\n      "1": "Observation records without blocking. Traffic that enforcing would block is collected in \'Observation records\'.",\n      "2": "You decide how many days to observe. When the goal passes nothing is blocked automatically; only a \'review\' badge appears.",\n      "3": "Allow what is needed with \'Create allow flow\' first, then \'Switch to enforce\' blocks only after you preview the paths and confirm in the Apply window.",\n      "4": "Traffic actually blocked is under \'Blocked traffic\'. If something breaks use \'Back to observing\' or \'Emergency stop\' at the top."\n    },\n    "zones": {\n      "title": "Zones under observation",\n      "note": "Observation records without blocking. Actual blocks are under \'Blocked traffic\'.",\n      "empty": "No zone is under observation.",\n      "goPolicy": "Start observing a zone in Policy",\n      "records": "Records",\n      "enforceIn": "Enforce inbound",\n      "enforceOut": "Enforce outbound",\n      "end": "End observation"\n    },\n    "zoneState": {\n      "disabled": "Off",\n      "observe": "Observe",\n      "enforce": "Enforce"\n    },\n    "egressState": {\n      "off": "Off",\n      "observe": "Observe",\n      "enforce": "Enforce"\n    },\n    "rules": {\n      "title": "Rules under observation",\n      "note": "Only this rule is observed; other rules and zone states stay as they are.",\n      "empty": "No rule has been observed. Choose \'Start observing\' in step 4 of \'New rule\'."\n    },\n    "action": {\n      "allow": "Allow observed",\n      "block": "Block observed"\n    },\n    "ruleState": {\n      "observe": "Observing",\n      "paused": "Paused",\n      "ended": "Ended",\n      "enforce": "Enforced"\n    },\n    "goal": {\n      "passed": "Observed past {n} days · review",\n      "days": "Goal {n} days",\n      "none": "No period",\n      "noAuto": "Never enforced automatically",\n      "pickNone": "No observation period",\n      "pick": "Observation goal",\n      "unit": "days"\n    },\n    "col": {\n      "zone": "Zone",\n      "in": "Inbound",\n      "out": "Outbound",\n      "actions": "Manage",\n      "path": "Rule",\n      "kind": "Type",\n      "state": "State",\n      "goal": "Goal",\n      "wouldBlock": "Would block",\n      "from": "Source",\n      "to": "Destination",\n      "service": "Service",\n      "hits": "Hits",\n      "last": "Last"\n    },\n    "records": {\n      "title": "Observation records",\n      "note": "Only traffic that enforcing would block.",\n      "ruleTitle": "Observation records of this rule",\n      "ruleEmpty": "No traffic recorded yet. Do not take 0 alone as safe to enforce.",\n      "shown": "Latest {n} · {total} in all",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "How to start",\n      "observe": "Start observing",\n      "now": "Apply now",\n      "observeHint": {\n        "allow": "Let it pass and watch for a few days",\n        "block": "Do not block; record what blocking would cut"\n      },\n      "nowHint": {\n        "allow": "Allow right after preview",\n        "block": "Block right after preview"\n      },\n      "observeTag": "Observe",\n      "observeNote": {\n        "allow": "Starts as observation. Traffic passes and what would be blocked without this allow is recorded. It reaches Proxmox from the Apply window.",\n        "block": "Starts as observation. Nothing is blocked now; what blocking would cut is recorded. Blocking is a separate \'Switch to enforce\'."\n      }\n    }\n  },\n',
+     '"networkObserve": {'),
+    ('    "decide": "Blocked traffic",\n',
+     '    "decide": "Blocked traffic",\n    "observe": "Observation",\n',
+     '"observe": "Observation",\n    "anomaly"'),
+])
+n7('src/messages/es.json', [
+    ('{\n',
+     '{\n  "networkObserve": {\n    "any": "Cualquiera",\n    "observing": "En observación",\n    "dayN": "Día {n}",\n    "since": "Desde {d}",\n    "cancel": "Cancelar",\n    "close": "Cerrar",\n    "toPlan": "Añadir al borrador y abrir Aplicar",\n    "plan": {\n      "title": "Esta aplicación incluye {n} cambio(s) de observación de reglas",\n      "closes": "al aplicarlo se bloquea este tráfico",\n      "ack": "He revisado el tráfico que se bloqueará"\n    },\n    "op": {\n      "start": "Iniciar observación",\n      "pause": "Pausar observación",\n      "resume": "Reanudar observación",\n      "end": "Terminar observación",\n      "enforce": "Pasar a aplicar",\n      "revert": "Volver a observar",\n      "remove": "Eliminar regla archivada"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Observa este permiso. El tráfico pasa como ahora; se registra lo que se bloquearía sin él.",\n        "block": "Observa antes de quitar este permiso. El tráfico sigue pasando; lo que bloquearía quitarlo se registra para esta regla."\n      },\n      "revert": {\n        "allow": "Vuelve a poner en observación el permiso aplicado. El registro empieza en 0 en una nueva ronda.",\n        "block": "Restaura el permiso quitado con las mismas condiciones y vuelve a observar. El tráfico bloqueado vuelve a pasar."\n      },\n      "pause": {\n        "allow": "Solo se detiene el registro. El permiso, los registros y el conteo de días se mantienen.",\n        "block": "Solo se detiene el registro. El tráfico sigue pasando y los registros se mantienen."\n      },\n      "resume": {\n        "allow": "El registro se reanuda en la misma ronda.",\n        "block": "El registro se reanuda en la misma ronda."\n      },\n      "end": {\n        "allow": "Termina la observación. Un permiso temporal creado para ella se retira, así que la política de zona puede volver a bloquear. Un permiso que ya existía se mantiene.",\n        "block": "Termina la observación. El permiso se mantiene y no se bloquea nada."\n      },\n      "enforce": {\n        "allow": "Confirma esto como permiso normal y apaga su registro de observación. No se bloquea nada nuevo.",\n        "block": "Quita este permiso. El tráfico sin otro permiso o excepción se bloquea de verdad. Revise las rutas en la ventana Aplicar."\n      },\n      "draft": "No se aplica nada ahora. Se añade al borrador y llega a Proxmox solo tras previsualizar y confirmar en la ventana Aplicar."\n    },\n    "stage": {\n      "label": "Etapas de seguridad de red",\n      "zones": "Zonas",\n      "observe": "En observación",\n      "review": "Por revisar",\n      "enforce": "Aplicado",\n      "operate": "Operar y responder"\n    },\n    "next": {\n      "label": "Siguiente",\n      "createZone": "Crear una zona",\n      "reviewRules": "Revisar {n} regla(s) que superaron su objetivo",\n      "applyPending": "Previsualizar y aplicar cambios pendientes",\n      "reviewRecords": "Revisar tráfico que se bloquearía",\n      "startObserve": "Empezar a observar una zona",\n      "operate": "Revisar desviaciones y anomalías"\n    },\n    "help": {\n      "title": "¿Cómo funciona la observación?",\n      "1": "La observación registra sin bloquear. El tráfico que se bloquearía al aplicar se acumula en los registros de observación.",\n      "2": "Usted decide cuántos días observar. Al cumplirse el objetivo no se bloquea nada automáticamente; solo aparece una marca de revisión.",\n      "3": "Permita primero lo necesario con \'Crear flujo permitido\'; \'Pasar a aplicar\' bloquea solo tras previsualizar y confirmar en la ventana Aplicar.",\n      "4": "El tráfico realmente bloqueado está en \'Tráfico bloqueado\'. Si algo falla use \'Volver a observar\' o \'Parada de emergencia\' arriba."\n    },\n    "zones": {\n      "title": "Zonas en observación",\n      "note": "La observación registra sin bloquear. Los bloqueos reales están en \'Tráfico bloqueado\'.",\n      "empty": "Ninguna zona está en observación.",\n      "goPolicy": "Observar una zona en Política",\n      "records": "Registros",\n      "enforceIn": "Aplicar entrada",\n      "enforceOut": "Aplicar salida",\n      "end": "Terminar observación"\n    },\n    "zoneState": {\n      "disabled": "Apagado",\n      "observe": "Observar",\n      "enforce": "Aplicar"\n    },\n    "egressState": {\n      "off": "Apagado",\n      "observe": "Observar",\n      "enforce": "Aplicar"\n    },\n    "rules": {\n      "title": "Reglas en observación",\n      "note": "Solo se observa esta regla; las demás reglas y zonas no cambian.",\n      "empty": "Aún no se ha observado ninguna regla. Elija \'Iniciar observación\' en el paso 4 de \'Nueva regla\'."\n    },\n    "action": {\n      "allow": "Permiso observado",\n      "block": "Bloqueo observado"\n    },\n    "ruleState": {\n      "observe": "En observación",\n      "paused": "En pausa",\n      "ended": "Terminada",\n      "enforce": "Aplicada"\n    },\n    "goal": {\n      "passed": "Superó {n} días · revisar",\n      "days": "Objetivo {n} días",\n      "none": "Sin periodo",\n      "noAuto": "Nunca se aplica automáticamente",\n      "pickNone": "Sin periodo de observación",\n      "pick": "Objetivo de observación",\n      "unit": "días"\n    },\n    "col": {\n      "zone": "Zona",\n      "in": "Entrada",\n      "out": "Salida",\n      "actions": "Gestionar",\n      "path": "Regla",\n      "kind": "Tipo",\n      "state": "Estado",\n      "goal": "Objetivo",\n      "wouldBlock": "Bloquearía",\n      "from": "Origen",\n      "to": "Destino",\n      "service": "Servicio",\n      "hits": "Coincidencias",\n      "last": "Último"\n    },\n    "records": {\n      "title": "Registros de observación",\n      "note": "Solo tráfico que se bloquearía al aplicar.",\n      "ruleTitle": "Registros de observación de esta regla",\n      "ruleEmpty": "Aún no hay tráfico registrado. No tome 0 por sí solo como seguro para aplicar.",\n      "shown": "Últimos {n} · {total} en total",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "Cómo empezar",\n      "observe": "Iniciar observación",\n      "now": "Aplicar ahora",\n      "observeHint": {\n        "allow": "Dejar pasar y observar unos días",\n        "block": "No bloquear; registrar lo que cortaría el bloqueo"\n      },\n      "nowHint": {\n        "allow": "Permitir tras previsualizar",\n        "block": "Bloquear tras previsualizar"\n      },\n      "observeTag": "Observar",\n      "observeNote": {\n        "allow": "Empieza en observación. El tráfico pasa y se registra lo que se bloquearía sin este permiso. Llega a Proxmox desde la ventana Aplicar.",\n        "block": "Empieza en observación. Ahora no se bloquea nada; se registra lo que cortaría el bloqueo. Bloquear es un \'Pasar a aplicar\' aparte."\n      }\n    }\n  },\n',
+     '"networkObserve": {'),
+    ('    "decide": "Tráfico bloqueado",\n',
+     '    "decide": "Tráfico bloqueado",\n    "observe": "Observación",\n',
+     '"observe": "Observación",\n    "anomaly"'),
+])
+n7('src/messages/fr.json', [
+    ('{\n',
+     '{\n  "networkObserve": {\n    "any": "Tous",\n    "observing": "En observation",\n    "dayN": "Jour {n}",\n    "since": "Depuis le {d}",\n    "cancel": "Annuler",\n    "close": "Fermer",\n    "toPlan": "Ajouter au brouillon et ouvrir Appliquer",\n    "plan": {\n      "title": "Cette application contient {n} changement(s) d\'observation de règle",\n      "closes": "l\'appliquer bloque ce trafic",\n      "ack": "J\'ai vérifié le trafic qui sera bloqué"\n    },\n    "op": {\n      "start": "Démarrer l\'observation",\n      "pause": "Suspendre l\'observation",\n      "resume": "Reprendre l\'observation",\n      "end": "Terminer l\'observation",\n      "enforce": "Passer en application",\n      "revert": "Revenir à l\'observation",\n      "remove": "Supprimer la règle archivée"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Observe cette autorisation. Le trafic passe comme avant ; ce qui serait bloqué sans elle est enregistré.",\n        "block": "Observe avant de retirer cette autorisation. Le trafic continue de passer ; ce que le retrait bloquerait est enregistré pour cette règle."\n      },\n      "revert": {\n        "allow": "Remet l\'autorisation appliquée en observation. Le compte repart de 0 dans une nouvelle période.",\n        "block": "Rétablit l\'autorisation retirée avec les mêmes conditions et observe à nouveau. Le trafic bloqué passe de nouveau."\n      },\n      "pause": {\n        "allow": "Seul l\'enregistrement s\'arrête. L\'autorisation, les enregistrements et le décompte des jours sont conservés.",\n        "block": "Seul l\'enregistrement s\'arrête. Le trafic continue de passer et les enregistrements sont conservés."\n      },\n      "resume": {\n        "allow": "L\'enregistrement reprend dans la même période.",\n        "block": "L\'enregistrement reprend dans la même période."\n      },\n      "end": {\n        "allow": "Termine l\'observation. Une autorisation temporaire créée pour elle est retirée : la politique de zone peut de nouveau bloquer. Une autorisation existante est conservée.",\n        "block": "Termine l\'observation. L\'autorisation est conservée, rien n\'est bloqué."\n      },\n      "enforce": {\n        "allow": "Confirme cette autorisation comme normale et coupe son journal d\'observation. Rien de nouveau n\'est bloqué.",\n        "block": "Retire cette autorisation. Le trafic sans autre autorisation ni exception est réellement bloqué. Vérifiez les chemins dans la fenêtre Appliquer."\n      },\n      "draft": "Rien n\'est appliqué maintenant. Le changement va dans le brouillon et n\'atteint Proxmox qu\'après aperçu et confirmation dans la fenêtre Appliquer."\n    },\n    "stage": {\n      "label": "Étapes de la sécurité réseau",\n      "zones": "Zones",\n      "observe": "En observation",\n      "review": "À examiner",\n      "enforce": "Appliqué",\n      "operate": "Exploitation et réponse"\n    },\n    "next": {\n      "label": "Ensuite",\n      "createZone": "Créer une zone",\n      "reviewRules": "Examiner {n} règle(s) ayant dépassé leur objectif",\n      "applyPending": "Prévisualiser et appliquer les changements en attente",\n      "reviewRecords": "Examiner le trafic qui serait bloqué",\n      "startObserve": "Observer une zone",\n      "operate": "Vérifier écarts et anomalies"\n    },\n    "help": {\n      "title": "Comment fonctionne l\'observation ?",\n      "1": "L\'observation enregistre sans bloquer. Le trafic qu\'une application bloquerait s\'accumule dans les enregistrements d\'observation.",\n      "2": "Vous décidez du nombre de jours. À l\'échéance rien n\'est bloqué automatiquement ; seul un badge d\'examen apparaît.",\n      "3": "Autorisez d\'abord le nécessaire avec \'Créer un flux autorisé\' ; \'Passer en application\' ne bloque qu\'après aperçu et confirmation dans la fenêtre Appliquer.",\n      "4": "Le trafic réellement bloqué est dans \'Trafic bloqué\'. En cas de problème, utilisez \'Revenir à l\'observation\' ou \'Arrêt d\'urgence\' en haut."\n    },\n    "zones": {\n      "title": "Zones en observation",\n      "note": "L\'observation enregistre sans bloquer. Les blocages réels sont dans \'Trafic bloqué\'.",\n      "empty": "Aucune zone n\'est en observation.",\n      "goPolicy": "Observer une zone dans Politique",\n      "records": "Enregistrements",\n      "enforceIn": "Appliquer l\'entrant",\n      "enforceOut": "Appliquer le sortant",\n      "end": "Terminer l\'observation"\n    },\n    "zoneState": {\n      "disabled": "Désactivé",\n      "observe": "Observer",\n      "enforce": "Appliquer"\n    },\n    "egressState": {\n      "off": "Désactivé",\n      "observe": "Observer",\n      "enforce": "Appliquer"\n    },\n    "rules": {\n      "title": "Règles en observation",\n      "note": "Seule cette règle est observée ; les autres règles et zones ne changent pas.",\n      "empty": "Aucune règle observée. Choisissez \'Démarrer l\'observation\' à l\'étape 4 de \'Nouvelle règle\'."\n    },\n    "action": {\n      "allow": "Autorisation observée",\n      "block": "Blocage observé"\n    },\n    "ruleState": {\n      "observe": "En observation",\n      "paused": "Suspendue",\n      "ended": "Terminée",\n      "enforce": "Appliquée"\n    },\n    "goal": {\n      "passed": "{n} jours dépassés · à examiner",\n      "days": "Objectif {n} jours",\n      "none": "Sans période",\n      "noAuto": "Jamais appliqué automatiquement",\n      "pickNone": "Pas de période d\'observation",\n      "pick": "Objectif d\'observation",\n      "unit": "jours"\n    },\n    "col": {\n      "zone": "Zone",\n      "in": "Entrant",\n      "out": "Sortant",\n      "actions": "Gérer",\n      "path": "Règle",\n      "kind": "Type",\n      "state": "État",\n      "goal": "Objectif",\n      "wouldBlock": "Bloquerait",\n      "from": "Source",\n      "to": "Destination",\n      "service": "Service",\n      "hits": "Occurrences",\n      "last": "Dernier"\n    },\n    "records": {\n      "title": "Enregistrements d\'observation",\n      "note": "Seulement le trafic qu\'une application bloquerait.",\n      "ruleTitle": "Enregistrements de cette règle",\n      "ruleEmpty": "Aucun trafic enregistré. Ne considérez pas 0 seul comme sûr pour appliquer.",\n      "shown": "{n} derniers · {total} au total",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "Démarrage",\n      "observe": "Démarrer l\'observation",\n      "now": "Appliquer maintenant",\n      "observeHint": {\n        "allow": "Laisser passer et observer quelques jours",\n        "block": "Ne pas bloquer ; enregistrer ce qu\'un blocage couperait"\n      },\n      "nowHint": {\n        "allow": "Autoriser après aperçu",\n        "block": "Bloquer après aperçu"\n      },\n      "observeTag": "Observer",\n      "observeNote": {\n        "allow": "Démarre en observation. Le trafic passe et ce qui serait bloqué sans cette autorisation est enregistré. Atteint Proxmox via la fenêtre Appliquer.",\n        "block": "Démarre en observation. Rien n\'est bloqué maintenant ; ce qu\'un blocage couperait est enregistré. Bloquer se fait à part avec \'Passer en application\'."\n      }\n    }\n  },\n',
+     '"networkObserve": {'),
+    ('    "decide": "Trafic bloqué",\n',
+     '    "decide": "Trafic bloqué",\n    "observe": "Observation",\n',
+     '"observe": "Observation",\n    "anomaly"'),
+])
+n7('src/messages/ko.json', [
+    ('{\n',
+     '{\n  "networkObserve": {\n    "any": "모두",\n    "observing": "관찰 중",\n    "dayN": "{n}일째",\n    "since": "{d} 시작",\n    "cancel": "취소",\n    "close": "닫기",\n    "toPlan": "초안에 담고 적용 창 열기",\n    "plan": {\n      "title": "이번 적용에 규칙 관찰 변경 {n}건이 있습니다",\n      "closes": "적용하면 이 통신이 막힙니다",\n      "ack": "막히는 통신을 확인했습니다"\n    },\n    "op": {\n      "start": "관찰 시작",\n      "pause": "관찰 일시 정지",\n      "resume": "관찰 재개",\n      "end": "관찰 끝내기",\n      "enforce": "적용으로 전환",\n      "revert": "관찰로 되돌리기",\n      "remove": "보관본 지우기"\n    },\n    "opHint": {\n      "start": {\n        "allow": "이 허용을 관찰합니다. 통신은 지금처럼 통과하고, 이 허용이 없으면 막힐 통신을 기록합니다.",\n        "block": "이 허용을 거두기 전에 관찰합니다. 통신은 계속 통과하고, 거두면 막힐 통신을 이 규칙의 기록으로 남깁니다."\n      },\n      "revert": {\n        "allow": "적용한 허용을 다시 관찰 상태로 돌립니다. 기록은 새 회차로 0부터 셉니다.",\n        "block": "거둔 허용을 같은 조건으로 되살리고 다시 관찰합니다. 막혔던 통신이 다시 통과합니다."\n      },\n      "pause": {\n        "allow": "기록만 멈춥니다. 허용과 지금까지의 기록, 날짜 셈은 그대로입니다.",\n        "block": "기록만 멈춥니다. 통신은 계속 통과하고 지금까지의 기록은 그대로입니다."\n      },\n      "resume": {\n        "allow": "같은 회차로 기록을 다시 시작합니다.",\n        "block": "같은 회차로 기록을 다시 시작합니다."\n      },\n      "end": {\n        "allow": "관찰을 끝냅니다. 관찰을 위해 새로 만든 임시 허용이면 거두므로 영역 정책에 따라 다시 막힐 수 있습니다. 원래 있던 허용은 그대로 둡니다.",\n        "block": "관찰을 끝냅니다. 허용은 그대로 두고 막지 않습니다."\n      },\n      "enforce": {\n        "allow": "이 허용을 일반 허용으로 확정하고 관찰 기록을 끕니다. 새로 막히는 통신은 없습니다.",\n        "block": "이 허용을 거둡니다. 다른 허용·예외가 없는 통신은 실제로 막힙니다. 적용 창에서 막힐 경로를 확인하세요."\n      },\n      "draft": "바로 반영하지 않습니다. 초안에 담은 뒤 적용 창에서 미리 보고 확인해야 Proxmox 에 반영됩니다."\n    },\n    "stage": {\n      "label": "네트워크 보안 진행 단계",\n      "zones": "영역 구성",\n      "observe": "관찰 중",\n      "review": "검토 대기",\n      "enforce": "적용",\n      "operate": "운영·이상 대응"\n    },\n    "next": {\n      "label": "다음 할 일",\n      "createZone": "영역 만들기",\n      "reviewRules": "목표 기간이 지난 규칙 {n}개 검토",\n      "applyPending": "적용 대기 변경 미리 보고 적용",\n      "reviewRecords": "적용하면 막힐 통신 검토",\n      "startObserve": "영역을 관찰로 시작",\n      "operate": "설정 불일치·이상 확인"\n    },\n    "help": {\n      "title": "관찰은 어떻게 동작하나요",\n      "1": "관찰은 막지 않고 기록만 합니다. 적용하면 막힐 통신이 \'관찰 기록\'에 쌓입니다.",\n      "2": "며칠 볼지는 관리자가 정합니다. 목표 기간이 지나도 자동으로 막지 않고 \'적용 검토\' 표시만 붙습니다.",\n      "3": "필요한 통신은 \'허용 흐름 만들기\'로 먼저 허용한 뒤 \'적용으로 전환\'을 누르면, 적용 창에서 막힐 경로를 미리 보고 확인한 다음에만 막습니다.",\n      "4": "실제로 막힌 통신은 \'막힌 통신\' 탭에서 봅니다. 문제가 생기면 \'관찰로 되돌리기\'나 위쪽 \'긴급 중지\'를 씁니다."\n    },\n    "zones": {\n      "title": "관찰 중인 영역",\n      "note": "관찰은 막지 않고 기록합니다. 실제 차단 내역은 \'막힌 통신\'에서 확인하세요.",\n      "empty": "관찰 중인 영역이 없습니다.",\n      "goPolicy": "정책에서 영역을 관찰로 시작",\n      "records": "기록 보기",\n      "enforceIn": "들어오기 적용",\n      "enforceOut": "나가기 적용",\n      "end": "관찰 끝내기"\n    },\n    "zoneState": {\n      "disabled": "꺼짐",\n      "observe": "관찰",\n      "enforce": "적용"\n    },\n    "egressState": {\n      "off": "꺼짐",\n      "observe": "관찰",\n      "enforce": "적용"\n    },\n    "rules": {\n      "title": "관찰 중인 규칙",\n      "note": "규칙 하나만 관찰합니다. 다른 규칙과 영역 상태는 그대로입니다.",\n      "empty": "관찰한 규칙이 없습니다. \'새 규칙 만들기\' 4단계에서 \'관찰로 시작\'을 고르세요."\n    },\n    "action": {\n      "allow": "허용 관찰",\n      "block": "막기 관찰"\n    },\n    "ruleState": {\n      "observe": "관찰 중",\n      "paused": "일시 정지",\n      "ended": "끝남",\n      "enforce": "적용됨"\n    },\n    "goal": {\n      "passed": "관찰 {n}일 지남 · 적용 검토",\n      "days": "목표 {n}일",\n      "none": "기간 없음",\n      "noAuto": "자동 적용 안 함",\n      "pickNone": "기간을 정하지 않음",\n      "pick": "목표 관찰 기간",\n      "unit": "일"\n    },\n    "col": {\n      "zone": "영역",\n      "in": "들어오기",\n      "out": "나가기",\n      "actions": "관리",\n      "path": "규칙",\n      "kind": "종류",\n      "state": "상태",\n      "goal": "목표 기간",\n      "wouldBlock": "적용하면 막힐 횟수",\n      "from": "출발",\n      "to": "목적",\n      "service": "서비스",\n      "hits": "횟수",\n      "last": "마지막"\n    },\n    "records": {\n      "title": "관찰 기록",\n      "note": "적용하면 막힐 통신만 보입니다.",\n      "ruleTitle": "이 규칙의 관찰 기록",\n      "ruleEmpty": "아직 기록된 통신이 없습니다. 0건만으로 적용해도 안전하다고 판단하지 마세요.",\n      "shown": "최근 {n}건 · 전체 {total}건",\n      "count": "{n}건"\n    },\n    "rule": {\n      "startTitle": "시작 방식",\n      "observe": "관찰로 시작",\n      "now": "바로 적용",\n      "observeHint": {\n        "allow": "통과시키며 며칠 지켜봅니다",\n        "block": "막지 않고, 막으면 끊길 통신을 기록합니다"\n      },\n      "nowHint": {\n        "allow": "미리보기 후 바로 허용",\n        "block": "미리보기 후 바로 막기"\n      },\n      "observeTag": "관찰",\n      "observeNote": {\n        "allow": "관찰로 시작합니다. 통신은 통과하고, 이 허용이 없으면 막힐 통신을 기록합니다. 초안에 담은 뒤 적용 창에서 반영합니다.",\n        "block": "관찰로 시작합니다. 지금은 막지 않고, 막으면 끊길 통신을 기록합니다. 막는 것은 \'적용으로 전환\'으로 따로 합니다."\n      }\n    }\n  },\n',
+     '"networkObserve": {'),
+    ('    "decide": "막힌 통신",\n',
+     '    "decide": "막힌 통신",\n    "observe": "관찰",\n',
+     '"observe": "관찰",\n    "anomaly"'),
+])
+n7('src/messages/zh-CN.json', [
+    ('{\n',
+     '{\n  "networkObserve": {\n    "any": "任意",\n    "observing": "观察中",\n    "dayN": "第 {n} 天",\n    "since": "{d} 开始",\n    "cancel": "取消",\n    "close": "关闭",\n    "toPlan": "加入草稿并打开应用窗口",\n    "plan": {\n      "title": "本次应用包含 {n} 项规则观察变更",\n      "closes": "应用后此流量将被阻止",\n      "ack": "我已确认将被阻止的流量"\n    },\n    "op": {\n      "start": "开始观察",\n      "pause": "暂停观察",\n      "resume": "继续观察",\n      "end": "结束观察",\n      "enforce": "切换为强制",\n      "revert": "恢复为观察",\n      "remove": "删除归档规则"\n    },\n    "opHint": {\n      "start": {\n        "allow": "观察此放行规则。流量照常通过，记录没有它时会被阻止的流量。",\n        "block": "在撤销此放行前先观察。流量继续通过，撤销后会被阻止的流量记入此规则。"\n      },\n      "revert": {\n        "allow": "将已强制的放行恢复为观察。记录在新一轮中从 0 开始。",\n        "block": "以相同条件恢复已撤销的放行并重新观察。被阻止的流量重新通过。"\n      },\n      "pause": {\n        "allow": "仅停止记录。放行、已有记录和天数保持不变。",\n        "block": "仅停止记录。流量继续通过，已有记录保持不变。"\n      },\n      "resume": {\n        "allow": "在同一轮中重新开始记录。",\n        "block": "在同一轮中重新开始记录。"\n      },\n      "end": {\n        "allow": "结束观察。为观察新建的临时放行会被撤销，流量可能再次被区域策略阻止。原有放行保持不变。",\n        "block": "结束观察。放行保持不变，不阻止任何流量。"\n      },\n      "enforce": {\n        "allow": "将其确认为普通放行并关闭观察日志。不会新阻止任何流量。",\n        "block": "撤销此放行。没有其他放行或例外的流量将被真正阻止。请在应用窗口中确认路径。"\n      },\n      "draft": "不会立即生效。变更先加入草稿，在应用窗口预览并确认后才写入 Proxmox。"\n    },\n    "stage": {\n      "label": "网络安全阶段",\n      "zones": "区域配置",\n      "observe": "观察中",\n      "review": "待审核",\n      "enforce": "已强制",\n      "operate": "运维与响应"\n    },\n    "next": {\n      "label": "下一步",\n      "createZone": "创建区域",\n      "reviewRules": "审核 {n} 条已过目标期的规则",\n      "applyPending": "预览并应用待处理变更",\n      "reviewRecords": "审核将被阻止的流量",\n      "startObserve": "开始观察区域",\n      "operate": "检查偏差与异常"\n    },\n    "help": {\n      "title": "观察如何工作？",\n      "1": "观察只记录不阻止。强制后会被阻止的流量汇集在观察记录中。",\n      "2": "观察天数由管理员决定。到期后不会自动阻止，只显示待审核标记。",\n      "3": "先用“创建放行流”放行需要的流量，再“切换为强制”，在应用窗口预览路径并确认后才会阻止。",\n      "4": "实际被阻止的流量在“被阻止的流量”中查看。出现问题时使用“恢复为观察”或上方的“紧急停止”。"\n    },\n    "zones": {\n      "title": "观察中的区域",\n      "note": "观察只记录不阻止。实际阻止记录请查看“被阻止的流量”。",\n      "empty": "没有观察中的区域。",\n      "goPolicy": "在策略中开始观察区域",\n      "records": "查看记录",\n      "enforceIn": "强制入站",\n      "enforceOut": "强制出站",\n      "end": "结束观察"\n    },\n    "zoneState": {\n      "disabled": "关闭",\n      "observe": "观察",\n      "enforce": "强制"\n    },\n    "egressState": {\n      "off": "关闭",\n      "observe": "观察",\n      "enforce": "强制"\n    },\n    "rules": {\n      "title": "观察中的规则",\n      "note": "仅观察此规则，其他规则和区域状态保持不变。",\n      "empty": "尚无观察的规则。请在“新建规则”第 4 步选择“开始观察”。"\n    },\n    "action": {\n      "allow": "观察放行",\n      "block": "观察阻止"\n    },\n    "ruleState": {\n      "observe": "观察中",\n      "paused": "已暂停",\n      "ended": "已结束",\n      "enforce": "已强制"\n    },\n    "goal": {\n      "passed": "已超过 {n} 天 · 待审核",\n      "days": "目标 {n} 天",\n      "none": "不设期限",\n      "noAuto": "不会自动强制",\n      "pickNone": "不设观察期限",\n      "pick": "目标观察期",\n      "unit": "天"\n    },\n    "col": {\n      "zone": "区域",\n      "in": "入站",\n      "out": "出站",\n      "actions": "管理",\n      "path": "规则",\n      "kind": "类型",\n      "state": "状态",\n      "goal": "目标期",\n      "wouldBlock": "将阻止次数",\n      "from": "源",\n      "to": "目标",\n      "service": "服务",\n      "hits": "次数",\n      "last": "最近"\n    },\n    "records": {\n      "title": "观察记录",\n      "note": "仅显示强制后会被阻止的流量。",\n      "ruleTitle": "此规则的观察记录",\n      "ruleEmpty": "尚无记录的流量。不要仅凭 0 条就判断强制是安全的。",\n      "shown": "最近 {n} 条 · 共 {total} 条",\n      "count": "{n} 条"\n    },\n    "rule": {\n      "startTitle": "开始方式",\n      "observe": "开始观察",\n      "now": "立即应用",\n      "observeHint": {\n        "allow": "放行并观察几天",\n        "block": "不阻止，记录阻止后会中断的流量"\n      },\n      "nowHint": {\n        "allow": "预览后立即放行",\n        "block": "预览后立即阻止"\n      },\n      "observeTag": "观察",\n      "observeNote": {\n        "allow": "以观察开始。流量通过，记录没有此放行时会被阻止的流量。通过应用窗口写入 Proxmox。",\n        "block": "以观察开始。现在不阻止，记录阻止后会中断的流量。阻止需另行“切换为强制”。"\n      }\n    }\n  },\n',
+     '"networkObserve": {'),
+    ('    "decide": "被拦截的通信",\n',
+     '    "decide": "被拦截的通信",\n    "observe": "观察",\n',
+     '"observe": "观察",\n    "anomaly"'),
+])
+
+
+# MOAVI 대시보드 위젯 외관 통일 — 안쪽 회색 면·이중 테두리 없앰, 장비 사이에만 선, 상태색은 아이콘·숫자에만, 알림 KPI 원·물결 없앰
+n7('src/components/dashboard/widgets/ActivityFeedWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/AlertsListWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "bgcolor: 'transparent',"),
+    ("              <Box sx={{\n                px: 0.5, py: 0.1, borderRadius: 0.5, flexShrink: 0,\n                bgcolor: `${sevColor}18`, color: moaviText(sevColor),\n                fontSize: '0.5714rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,\n              }}>\n                {sevLabel}\n",
+     "              <Box sx={{\n                display: 'flex', alignItems: 'center', gap: 0.4, flexShrink: 0, // MOAVI: 심각도는 아이콘 색으로, 명칭은 본문색\n                color: 'text.primary', fontSize: '0.7143rem', fontWeight: 700, lineHeight: 1.4,\n              }}>\n                <i className={alert.severity === 'crit' ? 'ri-error-warning-line' : alert.severity === 'warn' ? 'ri-alert-line' : 'ri-information-line'}\n                  aria-hidden style={{ fontSize: '1rem', color: moaviText(sevColor) }} />\n                {sevLabel}\n",
+     "<i className={alert.severity === 'crit' ? 'ri-error-warning-line' : alert.severity === 'warn' ? 'ri-alert-line' : 'ri-information-line'}"),
+])
+n7('src/components/dashboard/widgets/BackupCalendarWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }"),
+])
+n7('src/components/dashboard/widgets/BackupCoverageWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        display: 'flex', flexDirection: 'column', minHeight: 0,\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        display: 'flex', flexDirection: 'column', minHeight: 0,\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/BackupRecentWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', flexDirection: 'column', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', flexDirection: 'column', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n      }}\n",
+     "bgcolor: 'transparent',"),
+    ("            borderBottom: idx < items.length - 1 ? '1px solid' : 'none',\n            borderColor: 'rgba(255,255,255,0.06)'\n          }}\n",
+     "            borderBottom: idx < items.length - 1 ? '1px solid' : 'none',\n            borderColor: isDark ? '#2A4064' : '#DFE5EE' // MOAVI: 라이트에서도 보이는 행 선\n          }}\n",
+     "borderColor: isDark ? '#2A4064' : '#DFE5EE' // MOAVI: 라이트에서도 보이는 행 선"),
+])
+n7('src/components/dashboard/widgets/CephStatusWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column',\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("          px: 0.5, py: 0.15, borderRadius: 0.5,\n          bgcolor: `${healthColor}18`, color: moaviText(healthColor),\n          fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,\n",
+     "          px: 0.5, py: 0.15, borderRadius: 0.5,\n          bgcolor: 'transparent', color: moaviText(healthColor),\n          fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,\n",
+     "bgcolor: 'transparent', color: moaviText(healthColor),"),
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "bgcolor: 'transparent',"),
+    ("      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',\n      gap: 1, p: 0.5,\n    }}>\n",
+     "      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',\n      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n    }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/ClusterHealthWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+])
+n7('src/components/dashboard/widgets/ClustersGaugesWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("          </Typography>\n          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>\n            {score}\n",
+     "          </Typography>\n          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>\n            {score}\n",
+     "<Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>"),
+    ("        gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',\n        gap: 1, p: 0.5,\n      }}>\n",
+     "        gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',\n        gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n      }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/ClustersListWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid',\n          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+])
+n7('src/components/dashboard/widgets/DrsStatusWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',\n      gap: 1, p: 0.5,\n    }}>\n",
+     "      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',\n      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n    }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/GuestsSummaryWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        display: 'grid',\n        gridTemplateColumns: '1fr 1fr',\n        gap: 2,\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        display: 'grid',\n        gridTemplateColumns: '1fr 1fr',\n        gap: 2,\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/InfraGlobalChartWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiAlertsWidget.jsx', [
+    ('        <style>{`\n          @keyframes kpiAlertPulse {\n            0% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.45); }\n            70% { box-shadow: 0 0 0 10px rgba(244, 67, 54, 0); }\n            100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }\n          }\n          @keyframes kpiIconShake {\n',
+     '        <style>{`\n          @keyframes kpiIconShake {\n',
+     '<style>{`\n          @keyframes kpiIconShake {'),
+    ('          }\n        `}</style>\n',
+     '          }\n          @media (prefers-reduced-motion: reduce) { .moavi-kpi-alert-icon { animation: none !important; } }\n        `}</style>\n',
+     '@media (prefers-reduced-motion: reduce) { .moavi-kpi-alert-icon { animation: none !important; } }'),
+    ("          sx={{\n            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n            border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n            borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "          sx={{\n            bgcolor: 'transparent',\n            border: 0,\n            borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+    ("            width: 56, height: 56, borderRadius: '50%',\n            bgcolor: `${color}18`,\n            display: 'flex', alignItems: 'center', justifyContent: 'center',\n            flexShrink: 0,\n            ...(hasCrit && { animation: 'kpiAlertPulse 2s ease-in-out infinite' }),\n          }}>\n            <i className='ri-alarm-warning-line' style={{\n              fontSize: '1.7143rem', color: moaviText(color),\n              ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),\n",
+     "            width: 56, height: 56, borderRadius: '50%',\n            bgcolor: 'transparent', // MOAVI: 원 배경·물결 없이 아이콘 색으로\n            display: 'flex', alignItems: 'center', justifyContent: 'center',\n            flexShrink: 0,\n          }}>\n            <i className='ri-alarm-warning-line moavi-kpi-alert-icon' aria-hidden style={{\n              fontSize: '2.2143rem', color: moaviText(color),\n              ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),\n",
+     "<i className='ri-alarm-warning-line moavi-kpi-alert-icon' aria-hidden style={{"),
+])
+n7('src/components/dashboard/widgets/KpiBackupsWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiClustersWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiLxcWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/KpiVmsWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/NodeGuestsWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: c.borderLight,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: c.borderHover, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/NodesGaugesWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("            <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatUptime(node.uptime)}</Typography>\n            <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>\n          </Box>\n",
+     "            <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{formatUptime(node.uptime)}</Typography>\n            <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>\n          </Box>\n",
+     "<Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>{score}</Box>"),
+    ("        gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',\n        gap: 1, p: 0.5,\n      }}>\n",
+     "        gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',\n        gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n      }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/NodesTableWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        overflow: 'hidden',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        overflow: 'hidden',\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/PbsOverviewWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column',\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선\n        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column',\n      }}\n",
+     "border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선"),
+    ("      gridAutoRows: '1fr',\n      gap: 1, p: 0.5,\n    }}>\n",
+     "      gridAutoRows: '1fr',\n      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선\n    }}>\n",
+     'gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선'),
+])
+n7('src/components/dashboard/widgets/QuickStatsWidget.jsx', [
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: c.surfaceActive,\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+])
+n7('src/components/dashboard/widgets/ResourcesGaugesWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/SiteRecoveryWidget.jsx', [
+    ("  const darkShell = (children) => (\n    <Box\n      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "  const darkShell = (children) => (\n    <Box\n      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+    ("        sx={{\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid',\n          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)',\n          p: 1.5,\n          height: '100%',\n          display: 'flex',\n          flexDirection: 'column',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': {\n            borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)',\n            boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n          },\n        }}\n",
+     "        sx={{\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)',\n          p: 1.5,\n          height: '100%',\n          display: 'flex',\n          flexDirection: 'column',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("  return (\n    <Box\n      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "  return (\n    <Box\n      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+    ("        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)',\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}\n",
+     "transition: 'border-color 0.2s, box-shadow 0.2s',\n      }}"),
+    ("            display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1,\n            bgcolor: `${statColor(srScore, 80, 50)}10`,\n            border: '1px solid',\n            borderColor: `${statColor(srScore, 80, 50)}25`,\n          }}>\n",
+     "            display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1,\n            bgcolor: 'transparent', border: 0, // MOAVI: 점수색은 숫자·링에만\n          }}>\n",
+     "bgcolor: 'transparent', border: 0, // MOAVI: 점수색은 숫자·링에만"),
+    ("              </Typography>\n              <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: '#fff' }}>\n                {srScore >= 80 ? t('dashboard.widgetSr.healthy') : srScore >= 50 ? t('dashboard.widgetSr.attention') : t('dashboard.widgetSr.critical')}\n",
+     "              </Typography>\n              <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: 'text.primary' /* MOAVI: 라이트에서 흰 글자 안 보임 */ }}>\n                {srScore >= 80 ? t('dashboard.widgetSr.healthy') : srScore >= 50 ? t('dashboard.widgetSr.attention') : t('dashboard.widgetSr.critical')}\n",
+     "<Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: 'text.primary' /* MOAVI: 라이트에서 흰 글자 안 보임 */ }}>"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: `${statColor(coveragePct, 80, 50)}12`,\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: `${statColor(rpoCompliance, 90, 60)}12`,\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'rgba(59,130,246,0.1)',\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: syncing > 0 ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.06)',\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+    ("            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: errors > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.06)',\n          }}>\n",
+     "            flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',\n            bgcolor: 'transparent',\n          }}>\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/StorageLatencyWidget.jsx', [
+    ("        height: '100%', display: 'flex', flexDirection: 'column', gap: 0.75,\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%', display: 'flex', flexDirection: 'column', gap: 0.75,\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/StoragePoolsWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n",
+     "bgcolor: 'transparent',"),
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n          transition: 'border-color 0.2s, box-shadow 0.2s',\n          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        }}\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)', p: 2,\n          display: 'flex', alignItems: 'center', justifyContent: 'center',\n        }}\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n        overflow: 'auto',\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/ThemeLogoWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/TopConsumersWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: c.borderLight,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n        display: 'flex',\n        flexDirection: 'column',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        height: '100%',\n        display: 'flex',\n        flexDirection: 'column',\n        '&:hover': {\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/UptimeNodesWidget.jsx', [
+    ("          height: '100%',\n          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n          border: '1px solid',\n          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "          height: '100%',\n          bgcolor: 'transparent',\n          border: 0,\n          borderRadius: 'var(--proxcenter-card-radius)',\n",
+     "bgcolor: 'transparent',"),
+    ("        height: '100%',\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid',\n        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        overflow: 'auto',\n        transition: 'border-color 0.2s, box-shadow 0.2s',\n        '&:hover': {\n          borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',\n          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',\n        },\n      }}\n",
+     "        height: '100%',\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)',\n        p: 1.5,\n        overflow: 'auto',\n      }}\n",
+     "bgcolor: 'transparent',"),
+])
+n7('src/components/dashboard/widgets/VmHeatmapWidget.jsx', [
+    ("  const darkCard = {\n    bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n    border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n    transition: 'border-color 0.2s, box-shadow 0.2s',\n    '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n  }\n",
+     "  const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }\n",
+     "const darkCard = {\n    bgcolor: 'transparent',\n    border: 0,\n    borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,\n  }"),
+])
+n7('src/components/dashboard/widgets/ZfsArcWidget.jsx', [
+    ("      sx={{\n        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',\n        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',\n        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },\n        height: '100%',\n",
+     "      sx={{\n        bgcolor: 'transparent',\n        border: 0,\n        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,\n        height: '100%',\n",
+     "bgcolor: 'transparent',"),
+])
+
+
+# MOAVI: 스토리지 위젯이 9번째 저장소부터 표시 없이 빼던 것 — 목록은 스크롤되므로 전부 보임
+n7("src/components/dashboard/widgets/StoragePoolsWidget.jsx", [
+    ("      {storages.slice(0, 8).map((storage, idx) => {\n",
+     "      {storages.map((storage, idx) => {\n",
+     "      {storages.map((storage, idx) => {\n"),
 ])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

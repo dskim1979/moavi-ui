@@ -72,9 +72,8 @@ function SiteRecoveryWidget({ data, loading, config }) {
   const darkShell = (children) => (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid',
-        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)',
         p: 1.5,
         height: '100%',
@@ -123,19 +122,13 @@ function SiteRecoveryWidget({ data, loading, config }) {
     return (
       <Box
         sx={{
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-          border: '1px solid',
-          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+          bgcolor: 'transparent',
+          border: 0,
           borderRadius: 'var(--proxcenter-card-radius)',
           p: 1.5,
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          transition: 'border-color 0.2s, box-shadow 0.2s',
-          '&:hover': {
-            borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)',
-            boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',
-          },
         }}
       >
         <Typography variant='caption' sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, mb: 1.5, fontSize: '0.7143rem' }}>
@@ -152,9 +145,8 @@ function SiteRecoveryWidget({ data, loading, config }) {
   return (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid',
-        borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)',
         p: 1.5,
         height: '100%',
@@ -162,10 +154,6 @@ function SiteRecoveryWidget({ data, loading, config }) {
         flexDirection: 'column',
         overflow: 'hidden',
         transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': {
-          borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)',
-          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',
-        },
       }}
     >
       {/* Header */}
@@ -186,16 +174,14 @@ function SiteRecoveryWidget({ data, loading, config }) {
         {srScore !== null && (
           <Box sx={{
             display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1,
-            bgcolor: `${statColor(srScore, 80, 50)}10`,
-            border: '1px solid',
-            borderColor: `${statColor(srScore, 80, 50)}25`,
+            bgcolor: 'transparent', border: 0, // MOAVI: 점수색은 숫자·링에만
           }}>
             <ScoreRing score={srScore} size={44} />
             <Box>
               <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.6429rem', display: 'block' }}>
                 {t('dashboard.widgetSr.protectionScore')}
               </Typography>
-              <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: '#fff' }}>
+              <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.2, color: 'text.primary' /* MOAVI: 라이트에서 흰 글자 안 보임 */ }}>
                 {srScore >= 80 ? t('dashboard.widgetSr.healthy') : srScore >= 50 ? t('dashboard.widgetSr.attention') : t('dashboard.widgetSr.critical')}
               </Typography>
             </Box>
@@ -206,7 +192,7 @@ function SiteRecoveryWidget({ data, loading, config }) {
         <Stack direction='row' spacing={0.75}>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
-            bgcolor: `${statColor(coveragePct, 80, 50)}12`,
+            bgcolor: 'transparent',
           }}>
             <Typography variant='h6' sx={{
               fontWeight: 900, lineHeight: 1,
@@ -217,7 +203,7 @@ function SiteRecoveryWidget({ data, loading, config }) {
           </Box>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
-            bgcolor: `${statColor(rpoCompliance, 90, 60)}12`,
+            bgcolor: 'transparent',
           }}>
             <Typography variant='h6' sx={{
               fontWeight: 900, lineHeight: 1,
@@ -232,21 +218,21 @@ function SiteRecoveryWidget({ data, loading, config }) {
         <Stack direction='row' spacing={0.75}>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
-            bgcolor: 'rgba(59,130,246,0.1)',
+            bgcolor: 'transparent',
           }}>
             <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: 'var(--mui-palette-info-main)', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{totalJobs}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.jobs')}</Typography>
           </Box>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
-            bgcolor: syncing > 0 ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.06)',
+            bgcolor: 'transparent',
           }}>
             <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: 'var(--mui-palette-info-main)', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{syncing}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.syncing')}</Typography>
           </Box>
           <Box sx={{
             flex: 1, p: 0.75, borderRadius: 1, textAlign: 'center',
-            bgcolor: errors > 0 ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.06)',
+            bgcolor: 'transparent',
           }}>
             <Typography variant='h6' sx={{ fontWeight: 900, lineHeight: 1, color: moaviText(errors > 0 ? 'var(--mui-palette-error-main)' : c.textFaint), fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{errors}</Typography>
             <Typography variant='caption' sx={{ color: c.textMuted, fontSize: '0.5714rem' }}>{t('dashboard.widgetSr.errors')}</Typography>

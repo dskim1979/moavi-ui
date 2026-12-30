@@ -1,4 +1,194 @@
 {
+  "networkObserve": {
+    "any": "Any",
+    "observing": "Observing",
+    "dayN": "Day {n}",
+    "since": "Since {d}",
+    "cancel": "Cancel",
+    "close": "Close",
+    "toPlan": "Add to draft and open Apply",
+    "plan": {
+      "title": "This apply includes {n} rule observation change(s)",
+      "closes": "applying this blocks this traffic",
+      "ack": "I have checked the traffic that will be blocked"
+    },
+    "op": {
+      "start": "Start observing",
+      "pause": "Pause observing",
+      "resume": "Resume observing",
+      "end": "End observation",
+      "enforce": "Switch to enforce",
+      "revert": "Back to observing",
+      "remove": "Delete archived rule"
+    },
+    "opHint": {
+      "start": {
+        "allow": "Observes this allow. Traffic passes as now; traffic that would be blocked without it is recorded.",
+        "block": "Observes before removing this allow. Traffic keeps passing; what removing it would block is recorded for this rule."
+      },
+      "revert": {
+        "allow": "Puts the enforced allow back under observation. Records start from 0 in a new round.",
+        "block": "Restores the removed allow with the same conditions and observes again. Blocked traffic passes again."
+      },
+      "pause": {
+        "allow": "Only recording stops. The allow, the records so far and the day count are kept.",
+        "block": "Only recording stops. Traffic keeps passing and the records so far are kept."
+      },
+      "resume": {
+        "allow": "Recording restarts in the same round.",
+        "block": "Recording restarts in the same round."
+      },
+      "end": {
+        "allow": "Ends the observation. A temporary allow created for it is withdrawn, so traffic may be blocked again by the zone policy. An allow that existed before is kept.",
+        "block": "Ends the observation. The allow is kept and nothing is blocked."
+      },
+      "enforce": {
+        "allow": "Confirms this as a normal allow and turns its observation log off. Nothing new is blocked.",
+        "block": "Removes this allow. Traffic with no other allow or exception is really blocked. Check the paths in the Apply window."
+      },
+      "draft": "Nothing is applied now. It is added to the draft and reaches Proxmox only after you preview and confirm it in the Apply window."
+    },
+    "stage": {
+      "label": "Network security stages",
+      "zones": "Zones",
+      "observe": "Observing",
+      "review": "To review",
+      "enforce": "Enforced",
+      "operate": "Operate & respond"
+    },
+    "next": {
+      "label": "Next",
+      "createZone": "Create a zone",
+      "reviewRules": "Review {n} rule(s) past their goal",
+      "applyPending": "Preview and apply pending changes",
+      "reviewRecords": "Review traffic that would be blocked",
+      "startObserve": "Start observing a zone",
+      "operate": "Check drifts and anomalies"
+    },
+    "help": {
+      "title": "How does observation work?",
+      "1": "Observation records without blocking. Traffic that enforcing would block is collected in 'Observation records'.",
+      "2": "You decide how many days to observe. When the goal passes nothing is blocked automatically; only a 'review' badge appears.",
+      "3": "Allow what is needed with 'Create allow flow' first, then 'Switch to enforce' blocks only after you preview the paths and confirm in the Apply window.",
+      "4": "Traffic actually blocked is under 'Blocked traffic'. If something breaks use 'Back to observing' or 'Emergency stop' at the top."
+    },
+    "zones": {
+      "title": "Zones under observation",
+      "note": "Observation records without blocking. Actual blocks are under 'Blocked traffic'.",
+      "empty": "No zone is under observation.",
+      "goPolicy": "Start observing a zone in Policy",
+      "records": "Records",
+      "enforceIn": "Enforce inbound",
+      "enforceOut": "Enforce outbound",
+      "end": "End observation"
+    },
+    "zoneState": {
+      "disabled": "Off",
+      "observe": "Observe",
+      "enforce": "Enforce"
+    },
+    "egressState": {
+      "off": "Off",
+      "observe": "Observe",
+      "enforce": "Enforce"
+    },
+    "rules": {
+      "title": "Rules under observation",
+      "note": "Only this rule is observed; other rules and zone states stay as they are.",
+      "empty": "No rule has been observed. Choose 'Start observing' in step 4 of 'New rule'."
+    },
+    "action": {
+      "allow": "Allow observed",
+      "block": "Block observed"
+    },
+    "ruleState": {
+      "observe": "Observing",
+      "paused": "Paused",
+      "ended": "Ended",
+      "enforce": "Enforced"
+    },
+    "goal": {
+      "passed": "Observed past {n} days · review",
+      "days": "Goal {n} days",
+      "none": "No period",
+      "noAuto": "Never enforced automatically",
+      "pickNone": "No observation period",
+      "pick": "Observation goal",
+      "unit": "days"
+    },
+    "col": {
+      "zone": "Zone",
+      "in": "Inbound",
+      "out": "Outbound",
+      "actions": "Manage",
+      "path": "Rule",
+      "kind": "Type",
+      "state": "State",
+      "goal": "Goal",
+      "wouldBlock": "Would block",
+      "from": "Source",
+      "to": "Destination",
+      "service": "Service",
+      "hits": "Hits",
+      "last": "Last"
+    },
+    "records": {
+      "title": "Observation records",
+      "note": "Only traffic that enforcing would block.",
+      "ruleTitle": "Observation records of this rule",
+      "ruleEmpty": "No traffic recorded yet. Do not take 0 alone as safe to enforce.",
+      "shown": "Latest {n} · {total} in all",
+      "count": "{n}"
+    },
+    "rule": {
+      "startTitle": "How to start",
+      "observe": "Start observing",
+      "now": "Apply now",
+      "observeHint": {
+        "allow": "Let it pass and watch for a few days",
+        "block": "Do not block; record what blocking would cut"
+      },
+      "nowHint": {
+        "allow": "Allow right after preview",
+        "block": "Block right after preview"
+      },
+      "observeTag": "Observe",
+      "observeNote": {
+        "allow": "Starts as observation. Traffic passes and what would be blocked without this allow is recorded. It reaches Proxmox from the Apply window.",
+        "block": "Starts as observation. Nothing is blocked now; what blocking would cut is recorded. Blocking is a separate 'Switch to enforce'."
+      }
+    }
+  },
+  "alertRange": {
+    "recent": "Latest {n} · {total} total",
+    "all": "+{n} · View all",
+    "open": "Open Alerts",
+    "other": "{n} other notices",
+    "local": "Dashboard checks",
+    "listLimited": "Management server alerts: {n} of {total} loaded",
+    "limited": "List and resource counts cover {n} of {total} records"
+  },
+  "jobRange": {
+    "pbs": "{names} · Only the latest {n} PBS tasks per server were retrieved.",
+    "more": "+{n} · View backup runs",
+    "recent": "Latest {n} · {total} total"
+  },
+  "networkRange": {
+    "unmapped": "+{n} unmapped (address range or unknown zone)",
+    "multicast": "Multicast {n}",
+    "total": "{n} total",
+    "perKind": "Counts cover up to {n} records per type",
+    "inbound": "Latest {n} inbound records for this zone",
+    "noMatch": "No blocked or would-block traffic between these zones in the latest {n} inbound records for the destination.",
+    "pairs": "Limit of {n} IP pairs",
+    "talkers": "Top {n} VMs by traffic",
+    "top": "Top {n} · {total} total",
+    "all": "View all",
+    "collapse": "Show top {n}",
+    "chords": "+{n} links omitted",
+    "other": "+{n} others",
+    "remainder": "Other (outside query)"
+  },
   "settingsIndex": {
     "host": "Base URL",
     "sshUser": "SSH user",
@@ -11799,6 +11989,7 @@
     "history": "Apply history",
     "drifts": "Drifts",
     "decide": "Blocked traffic",
+    "observe": "Observation",
     "anomaly": "Anomalies",
     "flowOverview": "sFlow volume",
     "logs": "Firewall logs",
@@ -12125,6 +12316,13 @@
     "silent": "Nothing received for {duration}",
     "sourceRank": "Top {n} sources, prioritizing cumulative ranks, plus others",
     "sourceAbsent": "No data for the top-ranked source in this period",
+    "insideCount": "Internal {n}",
+    "policyCounts": "Allowed {allowed} · Blocked {blocked}",
+    "omitted": "{n} more",
+    "flowBasis": "Links include sFlow. Flows count each direction and verdict, including within zones. Rule and observation totals include unmapped records.",
+    "agentNode": "Node",
+    "agentIp": "IP address",
+    "agentSwitch": "Virtual switch (OVS)",
     "zoneLinks": "{n} zone links",
     "vmLinks": "{n} VM/IP paths",
     "flowLinks": "{n} service flows",

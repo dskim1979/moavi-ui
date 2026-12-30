@@ -1,7 +1,7 @@
 'use client'
 
 // MOAVI 관제 화면의 경보 — 알림 화면(operations/alerts)과 같은 자료를 모으고, '확인'도 같은 API 로
-//  엔진에는 없고 대시보드 API 만 계산하는 경보(Ceph 상태·쿼럼·PBS 등)도 더함. 대시보드 숫자도 이 목록으로 셈 (useDashboardAlerts)
+//  엔진에는 없고 대시보드 API 만 계산하는 경보(Ceph 상태·쿼럼·PBS 등)도 더함. 대시보드에서는 별도 점검 항목으로 표시
 //  Enterprise 가 아니면 엔진 경보가 없으므로 대시보드가 계산한 경보를 모두 씀 (하드웨어 경보는 그 안에 들어 있음)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/noc/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -33,10 +33,10 @@ export function useNocAlerts(ko: boolean, enabled = true) {
 
   const engine = useOrchestratorAlerts(enabled && isEnterprise)
   const basic = useSWRFetch<any>(enabled && !licenseLoading ? DASHBOARD_URL : null, { refreshInterval: dashboardRefresh(refreshInterval) })
-  const bmc = useMoaviBmcAlertRows()
+  const bmc = useMoaviBmcAlertRows(enabled)
   const hv = useVmwareAll(enabled)
-  const replicas = useReplicaAlertRows(ko)
-  const net = useNetAnomalyAlertRows(ko)
+  const replicas = useReplicaAlertRows(ko, enabled)
+  const net = useNetAnomalyAlertRows(ko, enabled)
 
   const hvRows = useMemo(() => vmwareAlertRows(hv.conns), [hv.conns])
   // row: 원래 행, dash: 대시보드가 계산한 경보면 그 원본 (대시보드 목록에 그대로 보임)

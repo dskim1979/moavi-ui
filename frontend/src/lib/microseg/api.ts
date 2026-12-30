@@ -5,7 +5,7 @@
 
 import type {
   CheckQueued, EgressState, MicrosegCluster, RunStarted, ExceptionInput, FlowDirection, EmergencyStopResult, FlowInput, MembersInput, MicrosegDrift, MicrosegDriftList, MicrosegEventList, MicrosegException,
-  MicrosegFlow, MicrosegIPFilter, MicrosegPolicy,
+  MicrosegFlow, MicrosegIPFilter, MicrosegPolicy, RuleObservationOp, RuleObservationSummary,
   MicrosegRevision, MicrosegRun, MicrosegStatus, MicrosegSuggestion, MicrosegGuestVolume, MicrosegTraffic, MicrosegVolume, MicrosegZone, PolicyUpdate,
   PreflightCheck, ResolveSuggestionsInput, SuggestionKind, SuggestionStatus, ZoneInput, ZoneState,
 } from './types'
@@ -154,6 +154,8 @@ export type ListSuggestionsParams = PageParams & {
   source?: 'unknown'
   /** Keeps the flows of one cluster of a shared policy (the server filters; a cluster outside the policy gives none). */
   connection?: string
+  /** MOAVI: 규칙 하나에 귀속된 관찰 기록(엔진 규칙 관찰) — 이때 응답에 total 이 온다 */
+  rule_id?: string
 }
 
 function query(params: Record<string, string | number | string[] | undefined> = {}): string {
@@ -262,7 +264,23 @@ export function microsegApi(connId: string) {
     setMembers: (body: MembersInput) => call<{ version: number }>('POST', 'members', body),
 
     startPlan: () => call<RunStarted>('POST', 'plan'),
-    startApply: (version: number) => call<RunStarted>('POST', 'apply', { version }),
+    /**
+     * MOAVI: 규칙 관찰 변경이 있으면 엔진이 미리보기(plan) ID와 확인을 요구한다. 규칙 변경이 없으면 엔진이
+     * 두 값을 보지 않으므로 늘 같이 보낸다(공유 정책은 연결별 plan_ids).
+     */
+    startApply: (version: number, plans?: { planId?: string; planIds?: Record<string, string> }) =>
+      call<RunStarted>('POST', 'apply', {
+        version,
+        ...(plans?.planIds ? { plan_ids: plans.planIds, confirm: true } : plans?.planId ? { plan_id: plans.planId, confirm: true } : {}),
+      }),
+    /** MOAVI: 규칙별 관찰 요약. 이전 엔진은 같은 요청에 일반 정책을 돌려주므로 rules·pending 배열이 없으면 null(미지원). */
+    getRuleObservations: async (signal?: AbortSignal): Promise<RuleObservationSummary | null> => {
+      const body = await call<Partial<RuleObservationSummary>>('GET', 'policy?rule_observations=1', undefined, signal)
+      return Array.isArray(body?.rules) && Array.isArray(body?.pending) ? (body as RuleObservationSummary) : null
+    },
+    /** MOAVI: 기존 규칙의 관찰 시작·정지·재개·끝내기·적용 전환·관찰 복귀 — 초안만 바뀌고 반영은 계획·확인으로 */
+    changeRuleObservation: (flowId: string, body: { version: number; observation: RuleObservationOp; observe_action?: 'allow' | 'block'; observe_target_days?: number | null }) =>
+      call<{ version: number; flow: MicrosegFlow }>('PUT', `flows/${id(flowId)}`, body),
     startRemove: () => call<RunStarted>('POST', 'remove'),
     confirmWrites: () => call<{ ok: boolean; was_held: boolean }>('POST', 'confirm-writes'),
     /** The leader answers 200, a follower 202 (applied by the leader within a minute). */
@@ -285,7 +303,7 @@ export function microsegApi(connId: string) {
       call<RunStarted>('POST', `revisions/${id(revisionId)}/restore`, { version }),
 
     listSuggestions: (params: ListSuggestionsParams = {}) =>
-      call<{ suggestions: MicrosegSuggestion[]; limit: number; offset: number }>('GET', `suggestions${query(params)}`),
+      call<{ suggestions: MicrosegSuggestion[]; limit: number; offset: number; total?: number }>('GET', `suggestions${query(params)}`),
     resolveSuggestions: (body: ResolveSuggestionsInput) => call<{ version: number }>('POST', 'suggestions/resolve', body),
 
     /** `computed` false: the engine has not done its first full run since it started, the list means nothing yet. */

@@ -5,7 +5,7 @@ import { Alert, Box, CircularProgress, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
 import { rowCluster } from '@/lib/microseg/pendingChanges'
-import { isAggregateDst, type MicrosegSuggestion, type MicrosegZone, type SuggestionAction } from '@/lib/microseg/types'
+import { isAggregateDst, type MicrosegSuggestion, type MicrosegZone, type SuggestionAction, type SuggestionKind } from '@/lib/microseg/types'
 import { clustersToRead } from '@/lib/microseg/useMerged'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
 
@@ -91,10 +91,14 @@ function FocusBanner({ testId, text, clearText, onClear }: { testId: string; tex
   )
 }
 
-export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
+/**
+ * MOAVI: `lockKind` 는 한 종류만 보이게 고정한다 — 통신 기록의 '관찰' 탭은 적용하면 막힐 통신(would_block),
+ * '막힌 통신' 탭은 실제로 막힌 통신(blocked)만. 종류 선택은 숨긴다. 없으면 지금처럼 고를 수 있다.
+ */
+export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView, lockKind }: MicrosegSubTabProps & { lockKind?: SuggestionKind }) {
   // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표
   const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view2', 'table')
-  const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus
+  const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus && !lockKind
   const { canWrite: inboxWrite } = useMicrosegWrite()
   const t = useTranslations('microsegPilot.observation')
   const tc = useTranslations('microsegPilot.plan.cluster')
@@ -129,7 +133,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   const [exceptionSaved, setExceptionSaved] = useState(false)
 
   const { data, loading, error, reload } = useMicrosegSuggestions(connectionId, {
-    kind: filters.kind || undefined,
+    kind: lockKind ?? (filters.kind || undefined),
     limit: OBSERVATION_PAGE_SIZE + 1,
     offset: page > 0 ? page * OBSERVATION_PAGE_SIZE : undefined,
     status: filters.status || undefined,
@@ -252,7 +256,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
 
   return (
     <Box sx={{ px: 3, pb: 3 }}>
-      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
+      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} hideKind={!!lockKind} />
       {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}
       {service && <FocusBanner testId='observation-service-filter' text={t('serviceBanner', { service: service.label, ports: service.tokens.join(', ') })} clearText={t('serviceBannerClear')} onClear={clearService} />}
       {unknownSource && <FocusBanner testId='observation-source-filter' text={t('sourceBanner')} clearText={t('sourceBannerClear')} onClear={clearUnknownSource} />}

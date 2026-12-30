@@ -85,8 +85,8 @@ export function replicaSummary(j: any, ko = true, rpoTargetSec?: number, running
     targetDeleted: !!c.replicaTargetDeleted,
     /** 지금 복사 중이면 진행 (몇 % · 복사한 양 · 남은 양 · 속도 · 남은 시간) */
     transfer: transferOf(j, running),
-    /** 최근 복제 회차 (새것부터 12번) — 양 · 걸린 시간 · 평균 속도 */
-    recent: (Array.isArray(st.history) ? st.history : []).slice(0, 12).map((h: any) => ({
+    /** 저장된 복제 회차 (작업별로 합친 뒤 표시 개수 제한) — 양 · 걸린 시간 · 평균 속도 */
+    recent: (Array.isArray(st.history) ? st.history : []).map((h: any) => ({
       at: String(h.at), kind: h.kind as string, ok: !!h.ok, bytes: Number(h.bytes) || 0, durationSec: Number(h.durationSec) || 0,
       bps: h.ok && Number(h.durationSec) > 0 ? Math.round((Number(h.bytes) || 0) / Number(h.durationSec)) : null,
     })),

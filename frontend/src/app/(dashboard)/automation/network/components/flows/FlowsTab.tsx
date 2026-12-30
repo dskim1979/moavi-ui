@@ -2,6 +2,7 @@
 
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'
 import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
@@ -37,6 +38,7 @@ import {
   useTheme,
 } from '@mui/material'
 
+import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'
 import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'
 import { byteAxis } from '@/components/moavi/enterprise/network/networkDisplay'
 import { formatBytes } from '@/utils/format'
@@ -191,7 +193,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const subTab = onSubTabChange && shownSubTab !== undefined ? shownSubTab : ownSubTab
   // MOAVI: 흐름 지도에서 이상 경로를 빨갛게 — 지도를 볼 때만 읽음 (최근 1시간 · 7일)
   const anomalyData = useAnomalies(connectionId, 3600, subTab === 1).data
-  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.filter(a => a.kind !== 'new' && a.kind !== 'drop').flatMap(a => a.pairKeys)) : null), [anomalyData])
+  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.flatMap(a => a.pairKeys)) : null), [anomalyData])
 
   const [status, setStatus] = useState<SFlowStatus | null>(null)
   // Per-node telemetry verdict of the orchestrator (roadmap#52): configured
@@ -227,8 +229,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   // Port detail modal
   const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)
   const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])
+  const [pairsLimited, setPairsLimited] = useState(false)
   const [portPairsFailed, setPortPairsFailed] = useState(false)
   const [portPairsLoading, setPortPairsLoading] = useState(false)
+  const { visiblePairs, otherPairs, otherBytes, outsideBytes } = portBreakdown(portPairs, selectedPort?.bytes ?? 0)
 
   // Search filters
   const [talkerSearch, setTalkerSearch] = useState('')
@@ -375,11 +379,13 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const handlePortClick = useCallback(async (port: TopPort) => {
     setSelectedPort(port)
     setPortPairs([])
+    setPairsLimited(false)
     setPortPairsFailed(false)
     setPortPairsLoading(true)
     try {
-      const data = await fetchSFlow('ip-pairs', { n: '200' })
+      const data = await fetchSFlow('ip-pairs', { n: '200', ...scope })
       const pairs = Array.isArray(data) ? data : []
+      setPairsLimited(pairs.length >= 200)
       const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)
       filtered.sort((a: any, b: any) => b.bytes - a.bytes)
       setPortPairs(filtered)
@@ -389,7 +395,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
     } finally {
       setPortPairsLoading(false)
     }
-  }, [])
+  }, [scope])
 
   // Load node agent status
   const loadAgents = useCallback(async () => {
@@ -785,15 +791,9 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <Table size="small" sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Node</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>IP</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>OVS</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.telemetryColumn')}</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Target</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Sampling</MT></TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Flow Rate</MT></TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Samples</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.lastReceived')}</TableCell>
+                          {agentColumns.map((key, index) => (
+                            <TableCell key={key} align={index === 6 || index === 7 ? 'right' : 'left'} sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t(key)}</TableCell>
+                          ))}
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}></TableCell>
                         </TableRow>
                       </TableHead>
@@ -809,7 +809,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                       {connName}
                                     </Typography>
-                                    <Chip label={`${connAgents.length} nodes`} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
+                                    <Chip label={t('settings.sflow.nodes', { count: connAgents.length })} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
                                   </Box>
                                 </TableCell>
                               </TableRow>
@@ -831,7 +831,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                       <Chip label={agent.ovsVersion ? `OVS ${agent.ovsVersion}` : 'OVS'} size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                                     </MuiTooltip>
                                   ) : (
-                                    <Chip label="No OVS" size="small" color="default" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
+                                    <Chip label={t('settings.sflow.noOvs')} size="small" color="default" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                                   )}
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75 }}>
@@ -880,7 +880,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                   // to the samples.
                                   const datagrams = verdict?.datagram_count ?? sflowAgent?.datagram_count
                                   return (<>
-                                    <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
+                                    <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>
                                       {sflowAgent ? t('networkView.flowRate', { count: sflowAgent.flow_rate }) : '—'}
                                     </TableCell>
                                     <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
@@ -1384,12 +1384,13 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>
                 <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />
                 {t('networkFlows.communications')}
+                {pairsLimited && ' · ' + t('networkRange.pairs', { n: 200 })}
               </Typography>
               {portPairsLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
                   <CircularProgress size={24} />
                 </Box>
-              ) : portPairsFailed ? detailError : portPairs.length === 0 ? (
+              ) : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? (
                 <Box sx={{ textAlign: 'center', py: 3, color: 'text.secondary' }}>
                   <Typography variant="body2">{t('networkFlows.waitingForData')}</Typography>
                 </Box>
@@ -1406,7 +1407,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {portPairs.slice(0, 20).map((pair, i) => {
+                      {visiblePairs.map((pair, i) => {
                         const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0
                         return (
                           <TableRow key={i} hover>
@@ -1445,6 +1446,19 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                           </TableRow>
                         )
                       })}
+                      {[
+                        { label: t('networkRange.other', { n: otherPairs }), bytes: otherBytes, show: otherPairs > 0 },
+                        { label: t('networkRange.remainder'), bytes: outsideBytes, show: outsideBytes > 0 },
+                      ].filter(row => row.show).map(row => (
+                        <TableRow key={row.label}>
+                          <TableCell colSpan={2}>{row.label}</TableCell>
+                          <TableCell align="right">{formatBytes(row.bytes)}</TableCell>
+                          <TableCell align="right">{selectedPort.bytes > 0
+                            ? (row.bytes / selectedPort.bytes).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 })
+                            : '—'}</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      ))}
                     </TableBody>
                   </Table>
                 </TableContainer>

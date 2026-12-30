@@ -3,10 +3,15 @@
 
 import type { MicrosegFlow, MicrosegSuggestion } from '@/lib/microseg/types'
 
+export const INBOUND_LIMIT = 200
+export const inboundQuery = (zone: string) => ({
+  status: 'pending', zone, direction: 'in', limit: INBOUND_LIMIT,
+} as const)
+
 export type ObservedService = { proto: string; dport: string; hits: number; blocked: boolean; lastSeen: string }
 
 /** 출발 영역 → 도착 영역으로 들어온(inbound) 관찰 통신을 서비스(proto · 포트)마다 묶어, 많은 순으로. */
-export function observedBetween(suggestions: readonly MicrosegSuggestion[], srcZone: string, dstZone: string, max = 8): ObservedService[] {
+export function observedBetween(suggestions: readonly MicrosegSuggestion[], srcZone: string, dstZone: string): ObservedService[] {
   if (!srcZone || !dstZone) return []
   const by = new Map<string, ObservedService>()
   for (const s of suggestions) {
@@ -19,7 +24,7 @@ export function observedBetween(suggestions: readonly MicrosegSuggestion[], srcZ
       if (s.last_seen > cur.lastSeen) cur.lastSeen = s.last_seen
     } else by.set(key, { proto: s.proto, dport: s.dport, hits: s.hits, blocked: s.kind === 'blocked', lastSeen: s.last_seen })
   }
-  return [...by.values()].sort((a, b) => b.hits - a.hits).slice(0, max)
+  return [...by.values()].sort((a, b) => b.hits - a.hits)
 }
 
 export type FlowSides = { src_zone_id: string; src_cidr: string; dst_zone_id: string; dst_cidr: string; proto: string; dport: string }

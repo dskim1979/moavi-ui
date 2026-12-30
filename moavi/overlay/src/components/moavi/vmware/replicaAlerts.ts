@@ -64,8 +64,8 @@ const fetchJson = async (url: string) => {
 }
 
 /** 알림 화면이 쓰는 훅 (권한이 없으면 빈 목록) */
-export function useReplicaAlertRows(ko = true) {
+export function useReplicaAlertRows(ko = true, enabled = true) {
   const timeZone = useTimeZone()
-  const { data } = useSWR<{ data: ReplicaRow[] }>('/api/v1/moavi/replicas', fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
+  const { data } = useSWR<{ data: ReplicaRow[] }>(enabled ? '/api/v1/moavi/replicas' : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
   return replicaAlertRows(Array.isArray(data?.data) ? data!.data : [], Date.now(), ko, timeZone)
 }

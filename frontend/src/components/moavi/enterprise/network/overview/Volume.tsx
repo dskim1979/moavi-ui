@@ -10,7 +10,7 @@ import {
 import { useBoxSize } from '@/app/(dashboard)/automation/network/components/microseg/useBoxSize'
 import { formatBytes } from '@/utils/format'
 import { Switch } from './Elements'
-import { MAX_FLOWS, sankeyFlows, type TrafficFlow } from './sankeyFlows'
+import { sankeyFlows, type TrafficFlow } from './sankeyFlows'
 import { SearchStatus, type Search, type TrafficDetail } from './FlowSearch'
 import { FlowLegend, HiddenFlows, type Legend } from './FlowLegend'
 import type { Anomaly } from '../traffic/anomalyModel'
@@ -35,7 +35,11 @@ export function volumeLayout(flows: TrafficFlow[], width: number, height: number
   const lookup = columns.map((col) => {
     const weights = new Map<string, number>()
     for (const f of flows) weights.set(f[col], (weights.get(f[col]) || 0) + f.bytes)
-    const order = [...weights.keys()].sort((a, b) => weights.get(b) - weights.get(a))
+    // 소량의 이상 경로도 어느 VM·서비스를 거치는지 이름을 우선 남긴다.
+    const flagged = new Set(flows.filter((r) => r.anomaly).map((r) => r[col]))
+    const order = [...weights.keys()].sort(
+      (a, b) => Number(flagged.has(b)) - Number(flagged.has(a)) || weights.get(b) - weights.get(a),
+    )
     const keep = new Set(order.length > maxLabels ? order.slice(0, maxLabels - 1) : order)
     const byKey = new Map<string, number>()
     return (flow: TrafficFlow) => {
@@ -132,14 +136,14 @@ export function Volume({ legend, search, connection, connections, issue, unknown
   const width = box?.width || 800,
     height = box?.height || 290
   const name = (key: string) => (lens ? lens.labelOf(key) : search.nodeName(key))
-  const { sortedFlows, matched, count } = useMemo(
+  const { sortedFlows, matched, omitted } = useMemo(
     () =>
       sankeyFlows(
         search.pairs.filter((p) => p.bytes > 0),
         lens,
         search.keys,
         only,
-        Number(limit),
+        limit === 'all' ? Infinity : Number(limit),
         search.q ? search.pairMatches : undefined,
         search.highlight ? 'highlight' : 'filter',
         new Set(issue?.pairKeys),
@@ -152,6 +156,7 @@ export function Volume({ legend, search, connection, connections, issue, unknown
     r.members.every((p) => (p.src_vmid || search.index.get(p.src_ip)?.vmid) && (p.dst_vmid || search.index.get(p.dst_ip)?.vmid))
   const kind = (r: TrafficFlow): BandKind => (r.anomaly ? 'anomaly' : internal(r) ? 'eastWest' : 'outsideFlow')
   const flows = useMemo(() => sortedFlows.filter((r) => !legend.hidden.has(kind(r))), [sortedFlows, legend.hidden, search.index])
+  const more = omitted.filter((r) => !legend.hidden.has(kind(r))).length
   const allHidden = legend.hidden.size === bandKinds.length
   const empty = !flows.length && (sortedFlows.length > 0 || allHidden)
   const matching = matched.filter((r) => !legend.hidden.has(kind(r))).flatMap((r) => r.members.filter(search.pairMatches))
@@ -217,7 +222,8 @@ export function Volume({ legend, search, connection, connections, issue, unknown
         empty={empty && !error}
         count={
           <>
-            {count > MAX_FLOWS && flows.length === MAX_FLOWS ? t('maxFlows', { n: MAX_FLOWS }) : t('flowLinks', { n: flows.length })}
+            {t('flowLinks', { n: flows.length })}
+            {!!more && ' · ' + t('omitted', { n: more })}
             {search.limited && !search.q && ' · ' + t('atLimit')}
           </>
         }
@@ -257,7 +263,7 @@ export function Volume({ legend, search, connection, connections, issue, unknown
             label={v('top')}
             value={limit}
             onChange={setLimit}
-            items={['10', '20', String(MAX_FLOWS)].map((n) => [n, n === String(MAX_FLOWS) ? v('all') : v('top') + ' ' + n])}
+            items={['10', '20', 'all'].map((n) => [n, n === 'all' ? v('all') : v('top') + ' ' + n])}
           />
         </div>
       </div>

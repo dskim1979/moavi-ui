@@ -184,11 +184,9 @@ function ClusterCard({ cluster, clusterNodes, theme, allTrends, vmList, lxcList 
   return (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
-        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,
-        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
+        bgcolor: 'transparent',
+        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선
+        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -207,7 +205,7 @@ function ClusterCard({ cluster, clusterNodes, theme, allTrends, vmList, lxcList 
           <Typography sx={{ fontSize: '0.6429rem', color: 'text.secondary', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
             {onlineNodes.length}/{totalNodes}
           </Typography>
-          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: `${scoreColor}18`, color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>
+          <Box sx={{ px: 0.5, py: 0.15, borderRadius: 0.5, bgcolor: 'transparent', color: moaviText(scoreColor), fontSize: '0.6429rem', fontWeight: 800, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>
             {score}
           </Box>
         </Box>
@@ -428,7 +426,7 @@ return { key: `${connId}:${name}`, series: sliceToRange(buildSeries(raw), timeRa
         height: '100%', overflow: 'auto',
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
-        gap: 1, p: 0.5,
+        gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선
       }}>
         {clusters.map((cluster) => (
           <ClusterCard

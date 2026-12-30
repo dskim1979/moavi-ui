@@ -20,8 +20,8 @@ const alerts = [
 describe('alert widget severities', () => {
   it('KPI shows the Korean count words, and 정상 when nothing is open', () => {
     renderWithProviders(<KpiAlertsWidget data={{ alertsSummary: { crit: 2, warn: 1 }, alerts }} loading={false} />, { locale: 'ko', messages: koMessages })
-    expect(screen.getByText('2 심각')).toBeInTheDocument()
-    expect(screen.getByText('2 심각 \u2022 1 경고')).toBeInTheDocument()
+    expect(screen.getByText('2 긴급')).toBeInTheDocument()
+    expect(screen.getByText('2 긴급 \u2022 1 주의')).toBeInTheDocument()
     cleanup()
 
     renderWithProviders(<KpiAlertsWidget data={{ alertsSummary: { crit: 0, warn: 0 }, alerts: [] }} loading={false} />, { locale: 'ko', messages: koMessages })
@@ -30,8 +30,8 @@ describe('alert widget severities', () => {
 
   it('list chips use the Korean severity words', () => {
     renderWithProviders(<AlertsListWidget data={{ alerts }} loading={false} />, { locale: 'ko', messages: koMessages })
-    expect(screen.getByText('심각')).toBeInTheDocument()
-    expect(screen.getByText('경고')).toBeInTheDocument()
+    expect(screen.getByText('긴급')).toBeInTheDocument()
+    expect(screen.getByText('주의')).toBeInTheDocument()
     expect(screen.queryByText('CRIT')).not.toBeInTheDocument()
   })
 })

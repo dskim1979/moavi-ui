@@ -475,15 +475,13 @@ function TopConsumersWidget({ data, loading, config, onUpdateSettings, timeRange
   return (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid',
-        borderColor: c.borderLight,
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)',
         p: 1.5,
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        transition: 'border-color 0.2s, box-shadow 0.2s',
         '&:hover': {
           borderColor: c.borderHover,
           boxShadow: isDark ? '0 4px 24px rgba(0,0,0,0.2)' : '0 4px 24px rgba(0,0,0,0.06)'

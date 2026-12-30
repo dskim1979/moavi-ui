@@ -16,6 +16,8 @@ import {
 } from './model'
 import { rankedTimeline } from '@/app/(dashboard)/automation/network/components/postureTimeline'
 import { zoneFit } from './zoneFit'
+import { zoneGroups } from './zoneGroups'
+import { buildFlowPulse } from '../flowPulse'
 import { blankRule, fromRow, planRule, validService } from './rule'
 const now = Date.parse('2026-10-20T13:00Z')
 const source = { key: 'c/qemu/1', type: 'qemu', name: 'web', connectionId: 'c', zone: 'a', vmid: 1, ips: ['10.1.1.1'] } as Guest
@@ -95,6 +97,7 @@ describe('현황의 관찰 자료와 구성 단계', () => {
       dst_zone_id: 'b',
       proto: 'tcp',
       dport: '443',
+      status: 'pending',
       hits: 352549,
       src_ip: source.ips[0],
       dst_ip: dest.ips[0],
@@ -114,22 +117,80 @@ describe('현황의 관찰 자료와 구성 단계', () => {
       const fit = zoneFit(n + 2, w, h)
       const points = Array.from({ length: n + 2 }, (_, i) => fit.point(i))
       const inside = points.every(
-        (a) =>
-          a.x >= fit.boxW / 2 &&
-          a.y >= fit.boxH / 2 &&
-          a.x + fit.boxW / 2 <= w &&
-          a.y + fit.boxH / 2 <= h &&
-          points.every(
-            (b) =>
-              a === b ||
-              [0, 1, 2, 3, 4].every((i) => {
-                const { d } = fit.connect(a, b, i)
-                return [...d.matchAll(/([HV])(-?[0-9.]+)/g)].every(([, cmd, pos]) => +pos >= 4 && +pos <= (cmd === 'H' ? w : h) - 4)
-              }),
-          ),
+        (a) => a.x >= fit.boxW / 2 && a.y >= fit.boxH / 2 && a.x + fit.boxW / 2 <= w && a.y + fit.boxH / 2 <= h,
       )
+      const all = points.flatMap((a, i) => points.slice(i + 1).map((b) => ({ a, b, label: '3306 +2', reverse: true })))
+      const routed = fit.layout(all)
+      expect(routed).toHaveLength(all.length)
+      const placed = []
+      for (const path of routed) {
+        for (const p of path.points) {
+          expect(p.x >= 4 && p.x <= w - 4 && p.y >= 4 && p.y <= h - 4).toBe(true)
+        }
+        const l = path.label
+        if (!l) continue
+        expect(l.x >= l.width / 2 && l.x + l.width / 2 <= w && l.y >= 10 && l.y + 10 <= h).toBe(true)
+        expect(
+          points.every((p) => Math.abs(l.x - p.x) >= (l.width + fit.boxW) / 2 || Math.abs(l.y - p.y) >= (l.height + fit.boxH) / 2),
+        ).toBe(true)
+        expect(placed.every((p) => Math.abs(l.x - p.x) >= (l.width + p.width) / 2 || Math.abs(l.y - p.y) >= 20)).toBe(true)
+        placed.push(l)
+      }
       expect(inside).toBe(true)
     }
+  })
+  it('8개 영역의 23쌍과 양방향·여러 서비스·내부 통신을 유지하고 확장 지도의 방향·판정별 수와 맞춘다', () => {
+    const zones = Array.from({ length: 8 }, (_, i) => ({ ...policy.zones[0], id: 'z' + i }))
+    const pairs = zones.flatMap((from, i) => zones.slice(i + 1).map((to) => [from.id, to.id])).slice(0, 23)
+    const allow = ([src_zone_id, dst_zone_id]: string[], dport = '3306') => ({ src_zone_id, dst_zone_id, proto: 'tcp', dport })
+    const flows = [
+      ...pairs.slice(0, 10).map((p) => allow(p)),
+      allow(pairs[0], '80'),
+      allow(pairs[0], '443'),
+    ] as MicrosegPolicy['flows']
+    const blocked = (pair: string[], dport: string) => ({
+      ...allow(pair, dport),
+      status: 'pending',
+      connection_id: 'c',
+      kind: 'blocked',
+      hits: 75,
+      src_ip: '',
+      dst_ip: '',
+    })
+    const suggestions = [
+      ...Array.from({ length: 26 }, (_, i) => blocked(pairs[10 + (i % 13)], String(2000 + i))),
+      ...['80', '22', '53'].map((port) => blocked(['z0', 'z0'], port)),
+    ] as MicrosegSuggestion[]
+    const compare = () => {
+      const expanded = buildFlowPulse({ zones, flows, suggestions })
+      const graph = paths({ ...policy, zones, flows }, { vm: [], members: new Map() }, suggestions, 'c', [], [], [])
+      const map = zoneGroups(graph.zones)
+      expect(graph.totals).toEqual(expanded.totals)
+      expect(map.flows).toBe(expanded.links.length + expanded.hiddenLinks)
+      expect(map.flows).toBe(expanded.flowCount)
+      expect(map.links.length).toBe(23)
+      expect(map.internal.get('z0')).toHaveLength(3)
+      return { map, graph }
+    }
+    const { map, graph } = compare()
+    expect(graph.totals).toMatchObject({ allowed: 12, blocked: 29 })
+    expect(map.flows).toBe(24)
+    expect(map.links[0].label).toBe('3306 +2')
+    suggestions.push(blocked([...pairs[0]].reverse(), '22') as MicrosegSuggestion)
+    const both = compare().map
+    expect(both.flows).toBe(25)
+    expect(both.links[0].reverse.port).toBe('22')
+    expect(both.links[0].routes).toHaveLength(4)
+  })
+  it('영역이 12개를 넘어도 확장 지도와 같은 원래 방향·판정 수를 센다', () => {
+    const zones = Array.from({ length: 16 }, (_, i) => ({ ...policy.zones[0], id: 'z' + i }))
+    const flows = zones.flatMap((z, i) =>
+      zones.slice(i + 1).map((to) => ({ src_zone_id: z.id, dst_zone_id: to.id, proto: 'tcp', dport: '443' })),
+    ) as MicrosegPolicy['flows']
+    const expanded = buildFlowPulse({ zones, flows, suggestions: [] })
+    const graph = paths({ ...policy, zones, flows }, { vm: [], members: new Map() }, [], 'c', [], [], [])
+    expect(expanded.flowCount).toBe(120)
+    expect(zoneGroups(graph.zones).links).toHaveLength(expanded.flowCount)
   })
   it('직접 통신은 대상의 중복과 출발 VM을 제외한다', () => {
     const reach = reachFrom(
