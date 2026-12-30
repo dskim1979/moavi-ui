@@ -11,6 +11,7 @@ import { useLocale } from 'next-intl'
 import { Box, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
 import { MOAVI_BLUE } from '../MoaviEnterpriseModule'
+import { DrsFoldTools } from './DrsLayout'
 import { drsLoadTone, drsTileLayout, type DrsMetric, type HostTile } from './drsModel'
 
 const TONE = { hot: '#E24B4A', warm: '#EF9F27', ok: '#1D9E75' } as const
@@ -90,12 +91,9 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
   const fmt = (v: number) => `${Math.round(v)}%`
 
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden' }} id='drs-map' tabIndex={-1} data-testid='drs-host-map'>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: '18px', minHeight: 50, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
-        <i className='ri-node-tree' style={{ fontSize: 18, color: MOAVI_BLUE }} aria-hidden='true' />
-        <Typography sx={{ fontWeight: 700, fontSize: '16px' }}>{L.title}</Typography>
-        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>{metric === 'memory' ? L.hint : L.hintCpu}</Typography>
-        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', ml: 'auto' }}>{L.avg(avg)}</Typography>
+    <Box id='drs-map' tabIndex={-1} data-testid='drs-host-map' aria-label={L.title}>
+      <DrsFoldTools>
+        <small>{L.avg(avg)}</small>
         {moves.length > 0 && (
           <Tooltip title={playing ? L.pause : L.play} arrow>
             <IconButton size='small' aria-label={playing ? L.pause : L.play} onClick={() => setChoice(!playing)} sx={{ color: MOAVI_BLUE }}>
@@ -110,9 +108,10 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
           <ToggleButton value='memory'>{L.memory}</ToggleButton>
           <ToggleButton value='cpu'>{L.cpu}</ToggleButton>
         </ToggleButtonGroup>
-      </Box>
+      </DrsFoldTools>
 
-      <Box ref={wrap} sx={{ p: 2, position: 'relative' }}>
+      <Box ref={wrap} sx={{ position: 'relative' }}>
+        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', mb: 1 }}>{L.title} · {metric === 'memory' ? L.hint : L.hintCpu}</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, 315px), 1fr))`, gap: 1.5 }}>
           {tiles.map(tile => {
             const level = drsLoadTone(tile.usage, avg)

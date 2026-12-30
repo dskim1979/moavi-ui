@@ -1,9 +1,10 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useId, useState, type ReactNode } from 'react'
+import { createContext, Suspense, useCallback, useContext, useEffect, useId, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Dialog, useTheme } from '@mui/material'
+import { Dialog, useMediaQuery, useTheme } from '@mui/material'
 
 type Fold = 'details' | 'rules' | 'history' | 'settings'
 export type DrsTarget = Fold | 'overview' | 'load' | 'moves' | 'placement' | 'trend' | 'map'
@@ -49,7 +50,8 @@ export function useDrsSections(ready: boolean) {
     const frame = requestAnimationFrame(() => {
       const el = document.getElementById('drs-' + target)
       el?.focus({ preventScroll: true })
-      el?.scrollIntoView?.({ block: 'start' })
+      const smooth = target === 'rules' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      el?.scrollIntoView?.({ block: 'start', behavior: smooth ? 'smooth' : 'auto' })
       setTarget(null)
     })
     return () => cancelAnimationFrame(frame)
@@ -62,19 +64,65 @@ export function useDrsSections(ready: boolean) {
   return { jump, fold, location: <Suspense fallback={null}><DrsLocation jump={jump} /></Suspense> }
 }
 
+export function DrsRulesButton({ count, onClick }: { count?: number; onClick: () => void }) {
+  const t = useTranslations('drsOverview')
+  return <button type="button" className="da-btn da-rules-jump" onClick={onClick}
+    aria-label={count == null ? t('rules') : t('rules') + ' ' + count}
+    aria-controls="drs-rules" title={t('rulesHint')}>
+    <i className="ri-links-line" aria-hidden="true" /><span>{t('rules')}</span>
+    {count != null && <b className="da-count">{count}</b>}
+  </button>
+}
+
+// 도구의 상태와 이벤트는 각 패널에서 관리하고, 표시 위치만 제목 옆으로 옮긴다.
+const FoldTools = createContext<HTMLDivElement | null>(null)
+
+export function DrsFoldTools({ children }: { children: ReactNode }) {
+  const target = useContext(FoldTools)
+  return target ? createPortal(children, target) : <>{children}</>
+}
+
+export function DrsHistoryTools({ active, children }: { active: number; children: ReactNode }) {
+  const compact = useMediaQuery('(max-width: 640px)')
+  const [open, setOpen] = useState(false)
+  const t = useTranslations('drsOverview')
+  if (!compact) return <DrsFoldTools>{children}</DrsFoldTools>
+
+  return <>
+    <DrsFoldTools>
+      <button type="button" className="da-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <i className="ri-filter-3-line" aria-hidden="true" />{t('historyFilters')}
+        {active > 0 && <b className="da-count">{active}</b>}
+      </button>
+    </DrsFoldTools>
+    <DrsDialog open={open} onClose={() => setOpen(false)} title={t('historyFilters')} icon="ri-filter-3-line">
+      <div className="da-stack da-pad">{children}</div>
+    </DrsDialog>
+  </>
+}
+
 export function DrsFold({ name, expanded, toggle, hint, children }: {
   name: Fold; expanded: boolean; toggle: () => void; hint?: ReactNode; children: ReactNode
 }) {
   const t = useTranslations('drsOverview')
+  const [tools, setTools] = useState<HTMLDivElement | null>(null)
   const icon = { details: 'stack', rules: 'links', history: 'history', settings: 'settings-3' }[name]
-  return <>
-    <button type="button" id={'drs-' + name} className="da-card da-head da-fold" aria-expanded={expanded}
-      aria-controls={expanded ? 'drs-panel-' + name : undefined} onClick={toggle}>
-      <i className={'ri-' + icon + '-line'} />{t(name)}<small>{hint}</small>
-      <i className={expanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} />
-    </button>
-    {expanded && <div className="da-stack" id={'drs-panel-' + name}>{children}</div>}
-  </>
+  return <section className="da-card da-fold" aria-labelledby={'drs-' + name}>
+    <div className="da-fold-head">
+      <h2>
+        <button type="button" id={'drs-' + name} className="da-toggle" aria-expanded={expanded}
+          aria-controls={expanded ? 'drs-panel-' + name : undefined} onClick={toggle}>
+          <i className={'ri-' + icon + '-line'} aria-hidden="true" />{t(name)}
+          {!expanded && hint && <small>{hint}</small>}
+          <i className={expanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} aria-hidden="true" />
+        </button>
+      </h2>
+      <div className={'da-fold-tools da-tools-' + name} ref={setTools} />
+    </div>
+    {expanded && <div className="da-stack da-fold-body" id={'drs-panel-' + name}>
+      <FoldTools.Provider value={tools}>{children}</FoldTools.Provider>
+    </div>}
+  </section>
 }
 
 export function DrsScope({ options, selected, onChange }: {

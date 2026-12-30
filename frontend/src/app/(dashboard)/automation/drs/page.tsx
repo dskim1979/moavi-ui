@@ -14,7 +14,7 @@ import { useConfirm } from '@/components/common/useConfirm'
 import { drsFailMessage } from '@/components/automation/drs/drsError'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
-import { DrsDialog, DrsFold, DrsScope, useDrsSections } from '@/components/moavi/enterprise/drs/DrsLayout'
+import { DrsDialog, DrsFold, DrsFoldTools, DrsRulesButton, DrsScope, useDrsSections } from '@/components/moavi/enterprise/drs/DrsLayout'
 import { DrsMaintenance } from '@/components/moavi/enterprise/drs/DrsInfo'
 import DrsRecommendation from '@/components/moavi/enterprise/drs/DrsRecommendation'
 import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'
@@ -1897,9 +1897,8 @@ return next
   const [modeSaving, setModeSaving] = useState(false)
   const sections = useDrsSections(!metricsLoading)
   const ruleCluster = clusters.find(c => c.id === selectedCluster)
-  const ruleLabel = (id: string, name: string) => overview('ruleCount', {
-    cluster: name, n: affinityRules.filter(r => r.connectionId === id).length,
-  })
+  const ruleCount = (id: string) => affinityRules.filter(r => r.connectionId === id).length
+  const ruleLabel = (id: string, name: string) => overview('ruleCount', { cluster: name, n: ruleCount(id) })
   const mapCluster = clusters.find(c => c.id === mapClusterId) || clusters[0]
   const mapRecs = useMemo(() => (mapCluster ? pendingRecs.filter(r => r.connection_id === mapCluster.id) : []), [mapCluster, pendingRecs])
   const mapTiles = useMemo(
@@ -1982,7 +1981,12 @@ return next
         </>}
         <span role="status" className={drsStatus.tone === 'warn' && pendingRecs.length === mapRows.length
           ? 'da-sr' : 'da-chip ' + (drsStatus.tone === 'ok' ? 'teal' : 'amber')}>{drsStatus.label}</span>
-        <button className="da-btn" style={{ marginLeft: 'auto' }} aria-label={DT.settings} title={DT.settings}
+        <DrsRulesButton count={mapCluster && Array.isArray(affinityRulesRaw) ? ruleCount(mapCluster.id) : undefined}
+          onClick={() => {
+            if (mapCluster) setSelectedCluster(mapCluster.id)
+            sections.jump('rules')
+          }} />
+        <button className="da-btn" aria-label={DT.settings} title={DT.settings}
           onClick={() => setSettingsOpen(true)}><i className="ri-settings-3-line" /><span>{DT.settings}</span></button>
         <button className="da-btn primary" onClick={handleTriggerEvaluation} disabled={!!actionLoading}
           aria-label={DT.evaluate} title={DT.evaluate}>
@@ -2120,14 +2124,16 @@ return next
         />
       </DrsFold>
       <DrsFold {...sections.fold('settings')} hint={overview('settingsHint')}>
-        <div className="da-card da-pad da-inline">
+        <DrsFoldTools>
+          <button className="da-btn" onClick={() => setSettingsOpen(true)}>
+            <i className="ri-settings-3-line" />{overview('openSettings')}
+          </button>
+        </DrsFoldTools>
+        <div className="da-inline">
           {drsSettings?.mode && <>{overview('defaultMode')} <span className="da-chip blue">{overview(drsSettings.mode)}</span></>}
           {drsSettings?.rebalance_schedule === 'daily'
             ? overview('daily', { time: drsSettings.rebalance_time })
             : drsSettings?.rebalance_interval && overview('interval', { interval: drsSettings.rebalance_interval })}
-          <button className="da-btn" style={{ marginLeft: 'auto' }} onClick={() => setSettingsOpen(true)}>
-            <i className="ri-settings-3-line" />{overview('openSettings')}
-          </button>
         </div>
       </DrsFold>
       <DrsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={overview('settings')} icon="ri-settings-3-line" width={1060}>

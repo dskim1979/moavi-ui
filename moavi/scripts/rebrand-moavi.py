@@ -4019,6 +4019,9 @@ _DRS_OVERVIEW = {
         "details": "노드 상세",
         "detailsHint": "VM 배치 지도 · 균형 점수 추이 · 배치 제약 · 서버별 상세",
         "rules": "배치 규칙",
+        "rulesHint": "배치 규칙 열기 · 함께 두기, 따로 두기, 노드 고정",
+        "addRule": "규칙 추가",
+        "historyFilters": "검색 및 필터",
         "ruleCount": "{cluster} · {n}개",
         "history": "이동 기록",
         "settings": "DRS 설정",
@@ -4123,6 +4126,9 @@ _DRS_OVERVIEW = {
         "details": "Node details",
         "detailsHint": "Host map · balance trend · placement constraints · host details",
         "rules": "Placement rules",
+        "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",
+        "addRule": "Add rule",
+        "historyFilters": "Search and filters",
         "ruleCount": "{cluster} · {n}",
         "history": "Move history",
         "settings": "DRS settings",
@@ -4197,7 +4203,7 @@ for _view in (_drs_page, _drs, _drs_components / "AffinityRulesManager.tsx"):
 if _drs_page.is_file() and 'id="drs-overview"' not in _drs_page.read_text(encoding="utf-8"):
     patch(_drs_page, [
         (r"import MoaviEnterpriseModule[^\n]+",
-     """import { DrsDialog, DrsFold, DrsScope, useDrsSections } from '@/components/moavi/enterprise/drs/DrsLayout'
+     """import { DrsDialog, DrsFold, DrsFoldTools, DrsRulesButton, DrsScope, useDrsSections } from '@/components/moavi/enterprise/drs/DrsLayout'
 import { DrsMaintenance } from '@/components/moavi/enterprise/drs/DrsInfo'
 import DrsRecommendation from '@/components/moavi/enterprise/drs/DrsRecommendation'
 import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'""", "import { DrsDialog, DrsFold"),
@@ -4205,9 +4211,8 @@ import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'""", 
   const [settingsOpen, setSettingsOpen] = useState(false)""", "const [settingsOpen, setSettingsOpen]"),
         (r"  const \[showDetails, setShowDetails\] = useState\(false\)", """  const sections = useDrsSections(!metricsLoading)
   const ruleCluster = clusters.find(c => c.id === selectedCluster)
-  const ruleLabel = (id: string, name: string) => overview('ruleCount', {
-    cluster: name, n: affinityRules.filter(r => r.connectionId === id).length,
-  })""", "const sections = useDrsSections"),
+  const ruleCount = (id: string) => affinityRules.filter(r => r.connectionId === id).length
+  const ruleLabel = (id: string, name: string) => overview('ruleCount', { cluster: name, n: ruleCount(id) })""", "const sections = useDrsSections"),
         (r"    maintenance_evacuation: r.maintenance_evacuation, rule_violation: r.rule_violation,",
      "    priority: getPriorityLabel(r.priority),\n    maintenance_evacuation: r.maintenance_evacuation, rule_violation: r.rule_violation,",
      "priority: getPriorityLabel(r.priority)"),
@@ -4226,7 +4231,12 @@ import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'""", 
         </>}
         <span role="status" className={drsStatus.tone === 'warn' && pendingRecs.length === mapRows.length
           ? 'da-sr' : 'da-chip ' + (drsStatus.tone === 'ok' ? 'teal' : 'amber')}>{drsStatus.label}</span>
-        <button className="da-btn" style={{ marginLeft: 'auto' }} aria-label={DT.settings} title={DT.settings}
+        <DrsRulesButton count={mapCluster && Array.isArray(affinityRulesRaw) ? ruleCount(mapCluster.id) : undefined}
+          onClick={() => {
+            if (mapCluster) setSelectedCluster(mapCluster.id)
+            sections.jump('rules')
+          }} />
+        <button className="da-btn" aria-label={DT.settings} title={DT.settings}
           onClick={() => setSettingsOpen(true)}><i className="ri-settings-3-line" /><span>{DT.settings}</span></button>
         <button className="da-btn primary" onClick={handleTriggerEvaluation} disabled={!!actionLoading}
           aria-label={DT.evaluate} title={DT.evaluate}>
@@ -4290,14 +4300,16 @@ import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'""", 
         />
       </DrsFold>
       <DrsFold {...sections.fold('settings')} hint={overview('settingsHint')}>
-        <div className="da-card da-pad da-inline">
+        <DrsFoldTools>
+          <button className="da-btn" onClick={() => setSettingsOpen(true)}>
+            <i className="ri-settings-3-line" />{overview('openSettings')}
+          </button>
+        </DrsFoldTools>
+        <div className="da-inline">
           {drsSettings?.mode && <>{overview('defaultMode')} <span className="da-chip blue">{overview(drsSettings.mode)}</span></>}
           {drsSettings?.rebalance_schedule === 'daily'
             ? overview('daily', { time: drsSettings.rebalance_time })
             : drsSettings?.rebalance_interval && overview('interval', { interval: drsSettings.rebalance_interval })}
-          <button className="da-btn" style={{ marginLeft: 'auto' }} onClick={() => setSettingsOpen(true)}>
-            <i className="ri-settings-3-line" />{overview('openSettings')}
-          </button>
         </div>
       </DrsFold>
       <DrsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={overview('settings')} icon="ri-settings-3-line" width={1060}>
@@ -4370,8 +4382,38 @@ import { drsRecentMoves } from '@/components/moavi/enterprise/drs/drsModel'""", 
 patch(_drs_components / "AffinityRulesManager.tsx", [
     (r"interface AffinityRulesManagerProps {", "interface AffinityRulesManagerProps {\n  scope?: React.ReactNode", "scope?: React.ReactNode"),
     (r"function AffinityRulesManager\({", "function AffinityRulesManager({\n  scope,", "  scope,"),
-    (r'            <Button\n              variant="contained"\n              disableElevation\n              startIcon=\{<AddIcon />\}',
-     r'            {scope}\n\g<0>', "            {scope}"),
+])
+
+# 접는 카드 제목은 DrsFold가 한 번만 그린다. 각 패널의 도구는 같은 줄에 표시한다.
+_drs_tools_import = "import { DrsFoldTools } from '@/components/moavi/enterprise/drs/DrsLayout'"
+_drs_rules = _drs_components / "AffinityRulesManager.tsx"
+if _drs_rules.is_file() and _drs_tools_import not in _drs_rules.read_text(encoding="utf-8"):
+    patch(_drs_rules, [
+        (r"import \{ useState \}", _drs_tools_import + "\nimport { useState }", None),
+        (r"  Card,\n  CardContent,\n", "", None),
+        (r"const AddIcon = [^\n]+\n", "", None),
+        (r"const LocalOfferIcon = [^\n]+\n", "", None),
+        (r'      <Card variant="outlined" sx=\{\{ borderRadius: 2 \}\}>.*?      </Card>',
+         """      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress />
+      </Box>""", None),
+        (r'      <Card variant="outlined" sx=\{\{ borderRadius: 3 \}\}>.*?\{t\(.drs.addRule.\)\}.*?</Button>\n          </Box>',
+         """      <DrsFoldTools>
+        {scope}
+        <button type="button" className="da-btn primary" onClick={openCreateDialog}>
+          <i className="ri-add-line" aria-hidden="true" />{t('drsOverview.addRule')}
+        </button>
+      </DrsFoldTools>""", None),
+        (r"        </CardContent>\n      </Card>\n", "", None),
+    ], flags=re.S)
+    sub_file(_drs_rules, r"    sub: '[^\n]+\n", "")
+
+_drs_history = _drs_components / "MigrationHistoryTab.tsx"
+_drs_history_import = "import { DrsHistoryTools } from '@/components/moavi/enterprise/drs/DrsLayout'"
+patch(_drs_history, [
+    (r"import \{ useMemo, useState \}", _drs_history_import + "\nimport { useMemo, useState }", _drs_history_import),
+    (r"          \{/\* Filters \*/\}\n          <Box [^\n]+>", "          <DrsHistoryTools active={[cluster !== ALL, status !== ALL, search.trim()].filter(Boolean).length}>", "<DrsHistoryTools "),
+    (r"          </Box>\n\n          \{days.length", "          </DrsHistoryTools>\n\n          {days.length", "</DrsHistoryTools>"),
 ])
 sub_file(_drs_components / "AffinityRulesManager.tsx", r"<Dialog(?!\w| scroll=)", '<Dialog scroll="body"')
 patch(_drs_components / "PlacementConstraintsCard.tsx", [

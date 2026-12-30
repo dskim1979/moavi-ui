@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, waitFor, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, waitFor, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 
-import { DrsFold, useDrsSections } from './DrsLayout'
+import AffinityRulesManager from '@/components/automation/drs/AffinityRulesManager'
+import { DrsFold, DrsHistoryTools, DrsRulesButton, DrsScope, useDrsSections } from './DrsLayout'
 import { drsRecentMoves } from './drsModel'
 import ko from '@/messages/ko.json'
 import en from '@/messages/en.json'
@@ -19,6 +20,7 @@ function Page({ ready = true }: { ready?: boolean }) {
   const sections = useDrsSections(ready)
   return <NextIntlClientProvider locale="en" messages={en}>
     {sections.location}
+    <DrsRulesButton count={ready ? 0 : undefined} onClick={() => sections.jump('rules')} />
     <button onClick={() => sections.jump('map')}>Jump</button>
     {ready && <section id="drs-moves" tabIndex={-1} />}
     <DrsFold {...sections.fold('details')}><section id="drs-map" tabIndex={-1} /></DrsFold>
@@ -31,18 +33,80 @@ function Page({ ready = true }: { ready?: boolean }) {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
 
 describe('DRS single-page sections', () => {
-  it.each([['1','moves'], ['2','history'], ['3','rules'], ['4','settings'], ['configuration','settings'], ['affinity','rules']])(
+  it.each([['1','moves'], ['2','history'], ['3','rules'], ['4','settings'], ['configuration','settings'], ['affinity','rules'], ['rules','rules'], ['affinity-rules','rules']])(
     'opens tab %s and waits for the target before scrolling', async (tab, id) => {
       window.history.replaceState(null, '', '/?tab=' + tab)
       const { rerender } = render(<Page ready={false} />)
+      const scroll = vi.fn()
+      if (id === 'rules') document.getElementById('drs-rules')!.scrollIntoView = scroll
+      expect(scroll).not.toHaveBeenCalled()
       rerender(<Page />)
       await waitFor(() => expect(document.activeElement?.id).toBe('drs-' + id))
+      if (id === 'rules') expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
       if (id !== 'moves') expect(document.activeElement).toHaveAttribute('aria-expanded', 'true')
     })
+
+  it.each([false, true])('opens and revisits rules with reduced motion set to %s', async reduced => {
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced }))
+    const { rerender } = render(<Page ready={false} />)
+    expect(screen.getByTitle(en.drsOverview.rulesHint)).not.toHaveTextContent('0')
+    rerender(<Page />)
+    const jump = screen.getByRole('button', { name: 'Placement rules 0' })
+    expect(jump.querySelector('.ri-links-line')).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Placement rules' })
+    const scroll = vi.fn()
+    toggle.scrollIntoView = scroll
+    for (const n of [1, 2]) {
+      fireEvent.click(jump)
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(n))
+      expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+      expect(toggle).toHaveFocus()
+      expect(screen.getByText('Rule list')).toBeInTheDocument()
+    }
+  })
+
+  it('keeps the cluster picker and add action beside a single rules heading', () => {
+    const toggle = vi.fn()
+    const change = vi.fn()
+    render(<NextIntlClientProvider locale="ko" messages={ko}>
+      <DrsFold name="rules" expanded toggle={toggle}>
+        <AffinityRulesManager rules={[]} vms={[]} nodes={[]} connectionId="a"
+          onCreateRule={vi.fn()} onUpdateRule={vi.fn()} onDeleteRule={vi.fn()}
+          scope={<DrsScope selected="a" onChange={change} options={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} />} />
+      </DrsFold>
+    </NextIntlClientProvider>)
+    const heading = screen.getByRole('heading', { name: '배치 규칙' })
+    expect(screen.queryByText(ko.drs.affinityRules)).toBeNull()
+    const row = within(heading.parentElement!)
+    fireEvent.change(row.getByRole('combobox'), { target: { value: 'b' } })
+    expect(change).toHaveBeenCalledWith('b')
+    fireEvent.click(row.getByRole('button', { name: '규칙 추가' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(toggle).not.toHaveBeenCalled()
+  })
+
+  it('opens history filters from the same heading on small screens', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const toggle = vi.fn()
+    render(<NextIntlClientProvider locale="ko" messages={ko}>
+      <DrsFold name="history" expanded toggle={toggle}>
+        <DrsHistoryTools active={1}><input aria-label="검색" /></DrsHistoryTools>
+      </DrsFold>
+    </NextIntlClientProvider>)
+    const row = within(screen.getByRole('heading', { name: '이동 기록' }).parentElement!)
+    const filters = row.getByRole('button', { name: /검색 및 필터/ })
+    expect(filters).toHaveTextContent('1')
+    fireEvent.click(filters)
+    const dialog = screen.getByRole('dialog', { name: '검색 및 필터' })
+    expect(within(dialog).getByRole('textbox', { name: '검색' })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: ko.common.close }))
+    expect(toggle).not.toHaveBeenCalled()
+  })
 
   it('opens a hash target and leaves other sections open when jumping to the map', async () => {
     window.history.replaceState(null, '', '/#drs-history')

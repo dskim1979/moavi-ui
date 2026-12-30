@@ -1,6 +1,7 @@
 'use client'
 
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
+import { DrsFoldTools } from '@/components/moavi/enterprise/drs/DrsLayout'
 import { useState } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
 import { useLocale, useTranslations } from 'next-intl'
@@ -9,8 +10,6 @@ import { drsFailMessage } from './drsError'
 
 import {
   Box,
-  Card,
-  CardContent,
   Typography,
   Button,
   Chip,
@@ -36,10 +35,8 @@ import {
   alpha,
 } from '@mui/material'
 // RemixIcon replacements for @mui/icons-material
-const AddIcon = (props: any) => <i className="ri-add-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const EditIcon = (props: any) => <i className="ri-pencil-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const DeleteIcon = (props: any) => <i className="ri-delete-bin-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
-const LocalOfferIcon = (props: any) => <i className="ri-price-tag-3-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const InfoIcon = (props: any) => <i className="ri-information-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const ShieldCheckIcon = (props: any) => <i className="ri-shield-check-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const CheckDoubleIcon = (props: any) => <i className="ri-check-double-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
@@ -168,7 +165,6 @@ const RULE_TONE: Record<AffinityRule['type'], { color: string; icon: string }> =
 }
 const RULE_TEXT = {
   ko: {
-    sub: 'VM 들을 어느 노드에 둘지 DRS 가 지킬 규칙입니다',
     total: '전체 규칙', active: (n: number) => `켜짐 ${n}`, required: (n: number) => `필수 ${n}`,
     createSub: '규칙은 DRS 가 VM 을 옮길 때와 규칙 점검 때 지켜집니다',
     s1: '규칙 종류', s2: '이름과 대상 VM', s2h: 'VM 2대 이상', s3: '동작',
@@ -176,7 +172,6 @@ const RULE_TEXT = {
     deleteSub: '지운 규칙은 되돌릴 수 없습니다', analyzeSub: '지금 VM 이 놓인 자리와 규칙을 비교했습니다', byNode: '노드별 VM',
   },
   en: {
-    sub: 'Placement rules DRS keeps when it places VMs',
     total: 'Rules', active: (n: number) => `${n} on`, required: (n: number) => `${n} required`,
     createSub: 'DRS keeps the rule when it moves VMs and when the rule is checked',
     s1: 'Rule type', s2: 'Name and VMs', s2h: 'at least 2 VMs', s3: 'Behaviour',
@@ -366,42 +361,20 @@ export default function AffinityRulesManager({
 
   if (loading) {
     return (
-      <Card variant="outlined" sx={{ borderRadius: 2 }}>
-        <CardContent sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </CardContent>
-      </Card>
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress />
+      </Box>
     )
   }
 
   return (
     <>
-      <Card variant="outlined" sx={{ borderRadius: 3 }}>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 2, flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha('#1668E3', 0.12), color: 'var(--mui-palette-primary-main)' }}>
-                <LocalOfferIcon />
-              </Box>
-              <Box>
-                <Typography variant="h6" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
-                  {t('drs.affinityRules')}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{RT.sub}</Typography>
-              </Box>
-            </Box>
-            {scope}
-            <Button
-              variant="contained"
-              disableElevation
-              startIcon={<AddIcon />}
-              onClick={openCreateDialog}
-              size="small"
-              sx={{ bgcolor: '#1668E3', textTransform: 'none' }}
-            >
-              {t('drs.addRule')}
-            </Button>
-          </Box>
+      <DrsFoldTools>
+        {scope}
+        <button type="button" className="da-btn primary" onClick={openCreateDialog}>
+          <i className="ri-add-line" aria-hidden="true" />{t('drsOverview.addRule')}
+        </button>
+      </DrsFoldTools>
 
           {/* MOAVI: 종류별 규칙 수 */}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', mb: 2 }}>
@@ -606,8 +579,6 @@ export default function AffinityRulesManager({
               </TableBody>
             </Table>
           </TableContainer>
-        </CardContent>
-      </Card>
 
       {/* Create/Edit Dialog */}
       <Dialog scroll="body" open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
