@@ -32,6 +32,7 @@ export type NetBoardProps = {
   loading?: boolean
   policyError?: boolean
   observationsError?: boolean
+  observationLimit?: number
   coverageError?: boolean
   coverage: { enabled: number; total: number } | null
   pendingChanges: number | null
@@ -43,9 +44,12 @@ export type NetBoardProps = {
   onOpenGuests?: () => void
   /** 시간대 그래프 (현황의 TrafficTimeline) */
   hero?: ReactNode
+  records?: boolean
   recent?: MicrosegSuggestion[]
   endpointName?: (ip: string, connection: string) => string | undefined
   partial?: boolean
+  recentError?: boolean
+  recentLoading?: boolean
   onRule?: (ids: string[], live: boolean) => void
   timeline?: ReactNode
 }
@@ -96,7 +100,7 @@ function Donut({ slices, colorOf, labelOf, totalLabel }: { slices: BoardSlice[];
           return el
         })}
         <text x={60} y={56} textAnchor='middle' fontSize={9} fill={theme.palette.text.secondary}>{totalLabel}</text>
-        <text x={60} y={71} textAnchor='middle' fontSize={totalText.length > 7 ? 10 : 13} fontWeight={800} fill={theme.palette.text.primary}>{totalText}</text>
+        <text x={60} y={71} textAnchor='middle' fontSize={totalText.length > 7 ? 10 : 13} fontWeight={800} fill={theme.palette.text.primary}><title>{total.toLocaleString(locale)}</title>{totalText}</text>
       </Box>
       <Box component='table' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, '& td': { py: 0.6, px: 0.5 }, '& td.n': { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'text.secondary' } }}>
         <tbody>
@@ -124,7 +128,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const today = clock(Date.now()).date
   const one = useTranslations('networkOne')
   const recentById = useMemo(() => new Map(p.recent?.map(r => [r.id, r])), [p.recent])
-  const b = useMemo(() => netBoard({ zones: p.zones, flows: p.flows, suggestions: p.recent ?? p.suggestions }), [p.zones, p.flows, p.suggestions, p.recent])
+  const b = useMemo(() => netBoard({ zones: p.zones, flows: p.flows, suggestions: p.suggestions, recent: p.recent }), [p.zones, p.flows, p.suggestions, p.recent])
   const zoneById = useMemo(() => new Map(p.zones.map(z => [z.id, z])), [p.zones])
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -132,15 +136,17 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const [distBy, setDistBy] = useState<'zone' | 'cat'>('zone')
   const [tab, setTab] = useState<'live' | 'anomaly' | 'status'>('live')
   const read = useTranslations('networkRead')
-  const anomalies = useAnomalies(p.connectionId, 3600, !!p.connectionId && !!p.onOpenAnomaly)
+  const anomalies = useAnomalies(p.connectionId, 3600, !p.hero && !!p.connectionId && !!p.onOpenAnomaly)
   const warning = (message: string) => (
     <Typography role='status' sx={{ m: 'auto', p: 2, fontSize: 13, color: dark ? '#ffc374' : '#944300' }}>
-      <i className='ri-error-warning-line' aria-hidden /> {message}
+      <i className='ri-alert-line' aria-hidden /> {message}
     </Typography>
   )
   const policyError = p.policyError ? read('policy') : ''
   const listError = policyError || (p.observationsError ? read('observations') : '')
 
+  const liveError = p.recent ? (p.recentError ? read('observations') : '') : listError
+  const liveLoading = p.recent ? p.recentLoading : p.loading
   const green = dark ? '#54dec1' : '#087359', amber = dark ? '#ffca75' : '#944900'
   const red = dark ? '#ff939d' : '#bd2d3c', blue = dark ? '#91bdff' : '#1455ae'
   const barBlue = dark ? '#69aafc' : '#347fd6', barRed = dark ? '#f28085' : '#d65560'
@@ -164,7 +170,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   /** 허용 · 무시 단추, 처리한 줄은 결과 글 */
   const decide = (ids: string[], key: string) => {
     const live = !key.startsWith('pair:')
-    const sample = recentById.get(ids[0])
+    const sample = live ? recentById.get(ids[0]) : undefined
     const pending = sample ? p.suggestions.filter(s => s.connection_id === sample.connection_id && s.status === 'pending' &&
       s.kind === sample.kind && (s.direction || 'in') === (sample.direction || 'in') && s.proto === sample.proto && s.dport === sample.dport &&
       s.src_zone_id === sample.src_zone_id && s.dst_zone_id === sample.dst_zone_id &&
@@ -175,7 +181,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     return (
       <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
         <Button size='small' variant='contained' disableElevation disabled={busy === key} onClick={e => { e.stopPropagation(); if (p.onRule) p.onRule(ids, live); else void resolve(ids, key, 'accept') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } }}>{p.onRule ? one('allowRule') : t('allow')}</Button>
-        <Button size='small' variant='outlined' disabled={busy === key || !pending.length} onClick={e => { e.stopPropagation(); if (!sample || window.confirm(one('ignoreConfirm'))) void resolve(pending, key, 'dismiss') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', borderColor: alpha(blue, 0.55), color: blue }}>{t('dismiss')}</Button>
+        <Button size='small' variant='outlined' disabled={busy === key || !pending.length} onClick={e => { e.stopPropagation(); if (!p.onRule || window.confirm(one('ignoreConfirm'))) void resolve(pending, key, 'dismiss') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', borderColor: alpha(blue, 0.55), color: blue }}>{t('dismiss')}</Button>
       </Box>
     )
   }
@@ -247,7 +253,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       '& .MuiButton-text': { color: blue },
     }}>
       {/* 1단: 한 줄 요약 */}
-      {p.hero ?? <Box data-testid='board-summary' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr 1fr 1fr 1fr' }, border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      {!p.records && (p.hero ?? <Box data-testid='board-summary' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr 1fr 1fr 1fr' }, border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
         {cell('blocked', 'ri-forbid-2-line', red, t('sumBlocked'), listError || p.loading ? unknown : b.totals.hits.toLocaleString(locale), t('unitHits'), listError || (p.loading ? '…' : t('sumBlockedSub', { k: b.totals.kinds })), () => p.onOpenObservation({ kind: 'blocked' }), undefined, true)}
         {cell('pending', 'ri-upload-cloud-2-line', p.pendingChanges ? amber : green, t('pending'), p.policyError ? '—' : p.pendingChanges ?? unknown, t('unitCount'), policyError || (p.pendingChanges == null ? unknown : t(p.pendingChanges ? 'pendingSub' : 'noChanges')), p.onOpenPolicy)}
         {cell('zones', 'ri-layout-grid-line', blue, t('sumZones'), policyError || p.loading ? unknown : b.ingress.enforce, policyError || p.loading ? '' : t('sumZonesOf', { n: nz }), policyError || (p.loading ? '…' : t('sumZonesSub', { o: b.ingress.observe, f: b.ingress.off, e: b.egress.enforce })), p.onOpenPolicy, !policyError && zoneMix)}
@@ -255,47 +261,29 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           {cell('vms', 'ri-computer-line', blue, t('sumVms'), p.coverageError ? '—' : p.coverage?.enabled ?? unknown, p.coverageError || !p.coverage ? '' : t('sumVmsOf', { n: p.coverage.total }), p.coverageError ? read('coverage') : unprotected == null ? unknown : t('sumVmsSub', { n: unprotected }), p.onOpenGuests)}
         </Box>
         {cell('anomaly', 'ri-radar-line', anomalyError ? amber : anomalyList.length ? red : green, t('anomaly'), anomalyError ? '—' : anomalies.loading ? '…' : noSamples ? '—' : anomalyList.length, t('unitCases'), anomalyHint, p.onOpenAnomaly ? () => openFinding(anomalyList[0]) : undefined)}
-      </Box>}
+      </Box>)}
 
-      {/* 2단: 막힌 통신 추이(넓게) · 영역별 통신 */}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
+      {!!p.observationLimit && !listError && !p.loading && (
+        <Typography role='status' sx={{ color: amber, fontSize: 13 }}>{one('observationScope', { n: p.observationLimit })}</Typography>
+      )}
+
+      {!p.records && (
+      <Box sx={{ display: 'grid', gap: '16px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1.12fr)' } }}>
         {p.timeline && (
-          <Panel title={t('trend')} testid='board-time' sx={{ height: { lg: 380 } }}>
+          <Panel title={t('trend')} testid='board-time' sx={{ minHeight: { lg: 380 } }}>
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', p: 1 }}>{p.timeline}</Box>
           </Panel>
         )}
-        <Panel title={t('zoneBars')} testid='board-zones' sx={{ height: { lg: 380 }, gridColumn: p.timeline ? undefined : { lg: '1 / -1' } }}
-          sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{t('allowFlows')}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{t('blockedKinds')}</>}>
-          {listError ? warning(listError) : p.loading ? skeleton : b.zoneBars.length === 0 ? empty(t('noZones')) : (
-            <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
-              {b.zoneBars.map(z => (
-                <ButtonBase key={z.id} data-testid={`board-zone-${z.id}`} onClick={() => p.onOpenObservation({ zoneId: z.id })} title={`${z.name} · ${t('allowFlows')} ${z.flows} · ${t('blockedKinds')} ${z.blocked}`}
-                  sx={{ width: '100%', display: 'grid', gridTemplateColumns: '84px 1fr 78px', gap: 1, alignItems: 'center', my: 0.6, textAlign: 'left', fontSize: 13, fontWeight: 600, minHeight: 24, flexShrink: 0, borderRadius: 0.5, '&:hover': { color: blue } }}>
-                  <Box sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><Box component='span' sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', bgcolor: z.color || blue, mr: 0.6 }} />{z.name}</Box>
-                  <Box sx={{ display: 'flex', height: 12, borderRadius: 0.5, overflow: 'hidden', bgcolor: alpha(theme.palette.text.primary, 0.06) }}>
-                    <Box sx={{ width: `${(z.flows / zmax) * 100}%`, bgcolor: barBlue }} />
-                    <Box sx={{ width: `${(z.blocked / zmax) * 100}%`, bgcolor: barRed }} />
-                  </Box>
-                  <Box sx={{ textAlign: 'right', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{z.flows} · <Box component='span' sx={{ color: z.blocked ? (dark ? 'error.light' : 'error.dark') : undefined, fontWeight: z.blocked ? 700 : 400 }}>{z.blocked}</Box></Box>
-                </ButtonBase>
-              ))}
-            </Box>
-          )}
-        </Panel>
-      </Box>
-
-      {/* 3단: 막힌 통신 순위 표 · 분포 도넛 */}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
-        <Panel title={t('rank')} testid='board-rank' sub={p.recent ? one(p.partial ? 'partial' : 'hour') : t('rankSub')} sx={{ height: { lg: 342 } }}
+        <Panel title={t('rank')} testid='board-rank' sub={one('cumulative')} sx={{ minHeight: { lg: 380 } }}
           action={<Seg<'pair' | 'svc'> testid='board-rank-by' value={rankBy} onChange={setRankBy} items={[['pair', t('byPair')], ['svc', t('bySvc')]]} />}>
           {listError ? warning(listError) : p.loading ? skeleton : rankBy === 'pair' ? (b.pairs.length === 0 ? empty(t('none')) : (
             <Box component='table' data-testid='board-rank-pairs' sx={{ ...tableSx, height: '100%' }}>
-              <thead><tr><th>#</th><th>{p.recent ? <>{t('colFrom')} <Arrow /> {t('colTo')}</> : t('byPair')}</th><th>{t('colSvc')}</th><th style={{ width: '30%' }}>{t('colHits')}</th><th className='num'>{t('unitHits')}</th><th aria-label={t('actions')} /></tr></thead>
+              <thead><tr><th>#</th><th>{p.hero || p.recent ? <>{t('colFrom')} <Arrow /> {t('colTo')}</> : t('byPair')}</th><th>{t('colSvc')}</th><th style={{ width: '16%' }}>{t('colHits')}</th><th className='num'>{t('unitHits')}</th><th aria-label={t('actions')} /></tr></thead>
               <tbody>
                 {b.pairs.map((r, i) => (
                   <tr key={r.ids[0]} {...linkRow(() => p.onOpenObservation({ zoneId: r.dstZone || undefined }))}>
                     <td>{i + 1}</td>
-                    <td>{zdot(r.srcZone)}{zname(r.srcZone, r.src)} {p.recent ? <Arrow /> : '→'} {zdot(r.dstZone)}{zname(r.dstZone, r.dst)}</td>
+                    <td>{zdot(r.srcZone)}{zname(r.srcZone, r.src)} {p.hero || p.recent ? <Arrow /> : '→'} {zdot(r.dstZone)}{zname(r.dstZone, r.dst)}</td>
                     <td>{r.service}</td>
                     <td>{meter(r.hits, rmax)}</td>
                     <td className='num'>{r.hits.toLocaleString(locale)}</td>
@@ -316,8 +304,33 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               </tbody>
             </Box>
           ))}
+          {p.hero && <Button size='small' onClick={() => p.onOpenObservation({})} sx={{ ml: 'auto', mr: 1, flexShrink: 0 }}>
+            {one('seeRecords')} <Arrow />
+          </Button>}
         </Panel>
-        <Panel title={t('dist')} testid='board-dist' sx={{ height: { lg: 342 } }}
+      </Box>
+      )}
+      {!p.hero && <>
+      <Box sx={{ display: 'grid', gap: '16px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1.12fr)' } }}>
+        <Panel title={t('zoneBars')} testid='board-zones' sx={{ height: { lg: 380 } }}
+          sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{t('allowFlows')}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{t('blockedKinds')}</>}>
+          {listError ? warning(listError) : p.loading ? skeleton : b.zoneBars.length === 0 ? empty(t('noZones')) : (
+            <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
+              {b.zoneBars.map(z => (
+                <ButtonBase key={z.id} data-testid={`board-zone-${z.id}`} onClick={() => p.onOpenObservation({ zoneId: z.id })} title={`${z.name} · ${t('allowFlows')} ${z.flows} · ${t('blockedKinds')} ${z.blocked}`}
+                  sx={{ width: '100%', display: 'grid', gridTemplateColumns: '84px 1fr 78px', gap: 1, alignItems: 'center', my: 0.6, textAlign: 'left', fontSize: 13, fontWeight: 600, minHeight: 24, flexShrink: 0, borderRadius: 0.5, '&:hover': { color: blue } }}>
+                  <Box sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><Box component='span' sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', bgcolor: z.color || blue, mr: 0.6 }} />{z.name}</Box>
+                  <Box sx={{ display: 'flex', height: 12, borderRadius: 0.5, overflow: 'hidden', bgcolor: alpha(theme.palette.text.primary, 0.06) }}>
+                    <Box sx={{ width: `${(z.flows / zmax) * 100}%`, bgcolor: barBlue }} />
+                    <Box sx={{ width: `${(z.blocked / zmax) * 100}%`, bgcolor: barRed }} />
+                  </Box>
+                  <Box sx={{ textAlign: 'right', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{z.flows} · <Box component='span' sx={{ color: z.blocked ? (dark ? 'error.light' : 'error.dark') : undefined, fontWeight: z.blocked ? 700 : 400 }}>{z.blocked}</Box></Box>
+                </ButtonBase>
+              ))}
+            </Box>
+          )}
+        </Panel>
+        <Panel title={t('dist')} testid='board-dist' sx={{ height: { lg: 380 } }}
           action={<Seg<'zone' | 'cat'> testid='board-dist-by' value={distBy} onChange={setDistBy} items={[['zone', t('byZone')], ['cat', t('byCat')]]} />}>
           {listError ? warning(listError) : p.loading ? skeleton : (distBy === 'zone' ? !b.byZone.length : !b.byCat.length) ? empty(t('none')) : distBy === 'zone'
             ? <Donut slices={b.byZone} colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]} labelOf={s => s.label || t('other')} totalLabel={t('total')} />
@@ -328,21 +341,21 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       {/* 4단: 아래 탭 — 실시간 막힌 통신 · 이상 트래픽 · 영역 현황 */}
       <Box data-testid='board-tabs' sx={{ border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
         <Box role='tablist' sx={{ display: 'flex', alignItems: 'stretch', gap: 0.5, minHeight: 42, flexWrap: 'wrap', px: 1.5, bgcolor: headBg, borderBottom: 1, borderColor: line }}>
-          {([['live', t('live'), listError || p.loading ? null : b.events.length, true], ['anomaly', t('anomaly'), anomalyError || noSamples ? null : anomalyList.length, anomalyList.length > 0], ['status', t('tabStatus'), policyError || p.loading ? null : nz, false]] as const).map(([k, label, n, hot]) => (
+          {([['live', t('live'), liveError || liveLoading ? null : b.events.length, true], ['anomaly', t('anomaly'), anomalyError || noSamples ? null : anomalyList.length, anomalyList.length > 0], ['status', t('tabStatus'), policyError || p.loading ? null : nz, false]] as const).map(([k, label, n, hot]) => (
             <ButtonBase key={k} role='tab' aria-selected={tab === k} data-testid={`board-tab-${k}`} onClick={() => setTab(k)}
               sx={{ px: 1.5, fontSize: 13, fontWeight: 700, color: tab === k ? blue : 'text.secondary', borderBottom: 2, borderColor: tab === k ? blue : 'transparent', gap: 0.6 }}>
               {k === 'live' && <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: red, '@keyframes moaviBlink': { '50%': { opacity: 0.25 } }, animation: 'moaviBlink 1.6s infinite', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />}
               {label}
-              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 12, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n ?? '—'}</Box>
+              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 12, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n == null ? '—' : k === 'live' && p.recent ? one('latest', { n }) : n}</Box>
             </ButtonBase>
           ))}
           <Box sx={{ ml: 'auto', alignSelf: 'center', fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, alignItems: 'center' }}>
-            {tab === 'live' && <><span>{p.recent ? one('everyMinute') : t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
+            {tab === 'live' && <><span>{p.recent ? [one(p.partial ? 'partial' : 'hour'), one('everyMinute')].join(' · ') : t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
             {tab === 'anomaly' && <><span>{t('anomalySub')}</span>{p.onOpenAnomaly && <Button size='small' onClick={() => openFinding()} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('all')}</Button>}</>}
           </Box>
         </Box>
         <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
-          {tab === 'live' && (listError ? warning(listError) : p.loading ? skeleton : b.events.length === 0 ? empty(t('liveNone')) : (
+          {tab === 'live' && (liveError ? warning(liveError) : liveLoading ? skeleton : b.events.length === 0 ? empty(t('liveNone')) : (
             <Box component='table' data-testid='board-live' sx={tableSx}>
               <thead><tr><th style={{ width: 110 }}>{t('colTime')}</th><th style={{ width: '18%' }}>{t('colFrom')}</th><th style={{ width: 16 }} /><th style={{ width: '18%' }}>{t('colTo')}</th><th>{t('colSvc')}</th><th className='num'>{t('unitHits')}</th><th>{t('colState')}</th><th aria-label={t('actions')} /></tr></thead>
               <tbody>
@@ -400,6 +413,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           )}
         </Box>
       </Box>
+      </>}
     </Box>
   )
 }

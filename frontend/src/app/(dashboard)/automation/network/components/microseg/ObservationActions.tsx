@@ -228,7 +228,7 @@ export function BulkBar({ count, busy, noZone, noIp, outbound = false, aggregate
     <Box
       role='toolbar'
       aria-label={t('bulkLabel')}
-      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.selected' }}
+      sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.selected' }}
     >
       <Typography noWrap variant='body2' fontWeight={600} sx={{ flexShrink: 0, mr: 0.5 }}>{t('selected', { count })}</Typography>
       <WriteTip title={bulkAcceptTipOf(t, { noZone, aggregate, outboundZone })}>
@@ -256,7 +256,7 @@ function Dot({ color }: { color: string }) {
 
 function LegendItem({ mark, text }: { mark: ReactNode; text: string }) {
   return (
-    <Box component='li' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+    <Box component='li' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
       {mark}
       <Typography noWrap variant='caption' color='text.secondary'>{text}</Typography>
     </Box>
@@ -277,7 +277,7 @@ export function ObservationLegend({ onOpenSettings }: { onOpenSettings?: () => v
   // On the row of the pager, left of it.
   return (
     <Box data-testid='observation-legend' sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5, minWidth: 0 }}>
-      <Box component='ul' aria-label={t('legend.title')} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5, m: 0, p: 0, listStyle: 'none', minWidth: 0 }}>
+      <Box component='ul' aria-label={t('legend.title')} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3.5, rowGap: 1, m: 0, p: 0, listStyle: 'none', minWidth: 0 }}>
         {KINDS.map(kind => <LegendItem key={kind} mark={<ObservedKindGlyph kind={kind} />} text={t(`legend.${kind}`)} />)}
         <LegendItem mark={<Dot color='primary.main' />} text={t('legend.zoneDot')} />
         <LegendItem mark={<Dot color='error.main' />} text={t('legend.unknownDot')} />

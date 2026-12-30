@@ -68,6 +68,7 @@ vi.mock('./components/ObjectsTab', () => ({ default: ({ loadError }: { loadError
 vi.mock('./components/rules/SecurityGroupsPanel', () => ({ default: ({ loadError }: { loadError?: string | null }) => <div>groups tab{loadError ? ` (error: ${loadError})` : ''}</div> }))
 vi.mock('./components/LoggingTab', () => ({ default: () => <div>logging tab</div> }))
 vi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({
+  useAnomalySettings: () => ({}),
   default: ({ initialTarget }: { initialTarget?: { vmid: number } }) => <div>anomaly detail {initialTarget?.vmid}</div>,
 }))
 vi.mock('./components/flows/FlowsTab', () => ({ default: () => <div>flows tab</div> }))
@@ -129,6 +130,20 @@ describe('network page header', () => {
     const children = [...row.children]
     expect(children[0]).toBe(tablist)
     expect(children[children.length - 1].contains(selector)).toBe(true)
+  })
+
+  it('keeps setup, rule creation and the connection in the top row on every other group', async () => {
+    renderWithProviders(<NetworkAutomationPage />)
+    await screen.findByText(/dashboard tab/)
+    const row = screen.getByRole('tablist').parentElement!
+    for (const tab of ['Logging', 'Micro-segmentation', 'Aliases']) {
+      goTo(tab)
+      expect(row).toContainElement(screen.getByRole('combobox'))
+      expect(row).toContainElement(screen.getByRole('button', { name: /Setup .*\/6/ }))
+      expect(row).toContainElement(screen.getByRole('button', { name: 'Create rule' }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Setup .*\/6/ }))
+    expect(await screen.findByText(/dashboard tab/)).toBeInTheDocument()
   })
 
   it('still selects the connection and refreshes from the selector', async () => {

@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { MicrosegPolicy, MicrosegSuggestion } from '@/lib/microseg/types'
-import { combine, linkedView, major, other, progress, reachFrom, recentEvents, type Route, type Guest } from './model'
+import {
+  isMulticast,
+  reception,
+  combine,
+  paths,
+  linkedView,
+  major,
+  other,
+  progress,
+  reachFrom,
+  recentEvents,
+  type Route,
+  type Guest,
+} from './model'
+import { rankedTimeline } from '@/app/(dashboard)/automation/network/components/postureTimeline'
+import { zoneFit } from './zoneFit'
 import { blankRule, fromRow, planRule, validService } from './rule'
 const now = Date.parse('2026-10-20T13:00Z')
 const source = { key: 'c/qemu/1', type: 'qemu', name: 'web', connectionId: 'c', zone: 'a', vmid: 1, ips: ['10.1.1.1'] } as Guest
@@ -72,6 +87,50 @@ describe('현황의 관찰 자료와 구성 단계', () => {
     expect(combine([route, route])[0].hits).toBe(4)
     expect(route.hits).toBe(2)
   })
+  it('주소 쌍 일부에 영역 누적 횟수를 배분하지 않는다', () => {
+    const row = {
+      connection_id: 'c',
+      kind: 'blocked',
+      src_zone_id: 'a',
+      dst_zone_id: 'b',
+      proto: 'tcp',
+      dport: '443',
+      hits: 352549,
+      src_ip: source.ips[0],
+      dst_ip: dest.ips[0],
+    } as MicrosegSuggestion
+    const build = (record: MicrosegSuggestion) => paths(policy, { vm: [source, dest], members: new Map() }, [record], 'c', [], [], [])
+    const graph = build({ ...row, pairs: [{ src_ip: row.src_ip, dst_ip: row.dst_ip, hits: 244 }] })
+    expect(graph.zones[0].hits).toBe(352549)
+    expect(graph.vm[0].hits).toBe(244)
+    expect(build(row).vm[0].hits).toBeUndefined()
+  })
+  it.each([4, 8, 9, 10, 12, 16])('영역 %i개와 외부·미배정 상자 및 우회선을 카드 안에 놓는다', (n) => {
+    for (const [w, h] of [
+      [765, 465],
+      [870, 330],
+      [1110, 580],
+    ]) {
+      const fit = zoneFit(n + 2, w, h)
+      const points = Array.from({ length: n + 2 }, (_, i) => fit.point(i))
+      const inside = points.every(
+        (a) =>
+          a.x >= fit.boxW / 2 &&
+          a.y >= fit.boxH / 2 &&
+          a.x + fit.boxW / 2 <= w &&
+          a.y + fit.boxH / 2 <= h &&
+          points.every(
+            (b) =>
+              a === b ||
+              [0, 1, 2, 3, 4].every((i) => {
+                const { d } = fit.connect(a, b, i)
+                return [...d.matchAll(/([HV])(-?[0-9.]+)/g)].every(([, cmd, pos]) => +pos >= 4 && +pos <= (cmd === 'H' ? w : h) - 4)
+              }),
+          ),
+      )
+      expect(inside).toBe(true)
+    }
+  })
   it('직접 통신은 대상의 중복과 출발 VM을 제외한다', () => {
     const reach = reachFrom(
       policy,
@@ -111,4 +170,28 @@ describe('허용 흐름 초안', () => {
     expect(planRule(block, { ...policy, flows: [flow, flow] }, []).problem).toBe('noExact')
     expect(planRule(block, { ...policy, flows: [flow] }, []).remove).toBe(flow)
   })
+})
+
+it('수집은 선택한 연결의 에이전트가 모두 수신 중일 때만 완료한다', () => {
+  const agents = Array.from({ length: 12 }, (_, i) => ({ connection_id: 'c', state: i < 9 ? 'receiving' : 'missing' }))
+  expect(reception(agents, 'c')).toEqual({ n: 9, total: 12, complete: false })
+  expect(reception(agents.slice(0, 9), 'c').complete).toBe(true)
+  expect(reception(agents, 'another').complete).toBe(false)
+})
+
+it('표시 구간의 상위 출발지와 기타는 구간별 총합과 일치한다', () => {
+  const series = ['a', 'b', 'c', 'd'].map((key) => ({ key, name: key, kind: 'zone' as const, color: '#000' }))
+  const buckets = [
+    { start: 0, total: 17, counts: { a: 1, b: 2, c: 10, d: 4 } },
+    { start: 1, total: 11, counts: { a: 2, b: 7, c: 1, d: 1 } },
+  ]
+  const ranked = rankedTimeline({ series, buckets, stepMs: 1, total: 32, max: 17, windowMinutes: 1 }, 2)
+  expect(ranked.series.map((s) => s.name)).toEqual(['c', 'b', ''])
+  expect(ranked.total).toBe(28)
+  for (const bucket of ranked.buckets) expect(Object.values(bucket.counts).reduce((a, b) => a + b, 0)).toBe(bucket.total)
+})
+
+it('IPv4·IPv6 멀티캐스트를 외부 호스트와 구별한다', () => {
+  expect(['224.0.0.1', '228.0.0.4', '239.255.255.255', 'ff02::fb', 'FF05::1'].every(isMulticast)).toBe(true)
+  expect(['192.168.0.101', '240.0.0.1', 'fe80::1'].some(isMulticast)).toBe(false)
 })

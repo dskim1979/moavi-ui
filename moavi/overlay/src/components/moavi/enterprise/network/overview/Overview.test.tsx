@@ -4,7 +4,7 @@ import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProvide
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import Overview, { OverviewLoading } from './Overview'
 
-const state = vi.hoisted(() => ({ fail: false, clean: false, empty: false }))
+const state = vi.hoisted(() => ({ capped: false, eventsFailed: false, fail: false, clean: false, empty: false }))
 vi.mock('@/contexts/RBACContext', () => ({
   useRBAC: () => ({ hasPermissionOn: () => true, hasPermission: () => true, loading: false }),
 }))
@@ -24,23 +24,21 @@ vi.mock('../traffic/MoaviAnomalyTab', () => ({
 }))
 vi.mock('@/app/(dashboard)/automation/network/components/usePolicyReads', () => ({
   usePolicyEvents: () => ({
-    errors: state.fail ? { c: true } : {},
+    errors: state.eventsFailed ? { c: true } : {},
     loading: false,
     byCluster: {
-      c: [
-        {
-          seq: 1,
-          ts: new Date(Date.now() - 1000).toISOString(),
-          src_zone: 'web',
-          zone: 'db',
-          direction: 'in',
-          src_ip: '10.0.0.1',
-          dst_ip: '10.0.0.2',
-          proto: 'tcp',
-          dport: 443,
-          verdict: 'blocked',
-        },
-      ],
+      c: Array.from({ length: state.capped ? 2000 : 1 }, (_, seq) => ({
+        seq,
+        ts: new Date(Date.now() - 1000).toISOString(),
+        src_zone: 'web',
+        zone: 'db',
+        direction: 'in',
+        src_ip: '10.0.0.1',
+        dst_ip: '10.0.0.2',
+        proto: 'tcp',
+        dport: 443,
+        verdict: 'blocked',
+      })),
     },
   }),
 }))
@@ -66,11 +64,11 @@ const guests = zones.map(({ name }, i) => ({
 }))
 const reload = vi.fn().mockResolvedValue(undefined)
 const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ agents: [], version: 2 }))
-function mount(empty = false, write = true) {
+function mount(empty = false, write = true, observationLimit?: number, records = false) {
   const p = empty ? { ...policy, zones: [] } : policy
   return renderWithProviders(
     <Overview
-      controls={{ header: null, open: vi.fn(), odd: false, firewall: true }}
+      controls={{ records, header: null, open: vi.fn(), odd: false, firewall: true }}
       policy={p}
       known
       guests={guests}
@@ -82,7 +80,28 @@ function mount(empty = false, write = true) {
         connectionId: 'c',
         zones: p.zones,
         flows: [],
-        suggestions: [],
+        observationsError: state.fail,
+        observationLimit,
+        suggestions: [
+          {
+            id: 'pending',
+            status: 'pending',
+            connection_id: 'c',
+            kind: 'blocked',
+            direction: 'in',
+            src_zone_id: 'web',
+            dst_zone_id: 'db',
+            src_ip: '10.0.0.1',
+            dst_ip: '10.0.0.2',
+            proto: 'tcp',
+            dport: '443',
+            hits: 4686083,
+            first_seen: '',
+            last_seen: '',
+            policy_id: '',
+            src_key: '',
+          },
+        ],
         pendingChanges: 0,
         coverage: null,
         onOpenPolicy: vi.fn(),
@@ -97,7 +116,7 @@ function mount(empty = false, write = true) {
 beforeEach(() => {
   vi.stubGlobal('fetch', fetcher)
   localStorage.clear()
-  state.fail = state.empty = state.clean = false
+  state.capped = state.eventsFailed = state.fail = state.empty = state.clean = false
 })
 afterEach(() => {
   cleanup()
@@ -128,6 +147,32 @@ describe('현황 한 페이지', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volume' }))
     expect(localStorage.getItem('moavi.network.view')).toBe('volume')
   })
+  it('2,000건 상한은 실시간 표에만 적용하고 순위·분포·카드는 보류 관찰 횟수를 쓴다', () => {
+    state.capped = true
+    mount()
+    for (const id of ['sum-blocked', 'rank-pairs']) expect(screen.getByTestId('board-' + id)).toHaveTextContent('4,686,083')
+    expect(screen.getByTestId('board-sum-blocked')).not.toHaveTextContent('Query limit reached')
+    for (const id of ['dist', 'zones', 'live', 'tabs']) expect(screen.queryByTestId('board-' + id)).toBeNull()
+    expect(screen.getByText('View all traffic records')).toBeInTheDocument()
+    cleanup()
+    mount(false, true, undefined, true)
+    expect(screen.getByTestId('board-dist')).toHaveTextContent('4,686,083')
+    expect(screen.getAllByTestId('board-event')).toHaveLength(30)
+    expect(screen.getAllByTestId('board-event')[0].querySelector('.num')).toHaveTextContent('1')
+    expect(screen.getByTestId('board-live')).not.toHaveTextContent('4,686,083')
+  })
+  it('보류 관찰 조회 자체가 한도에 도달한 경우에만 집계 범위를 알린다', () => {
+    mount(false, true, 200)
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('Query limit reached')
+    expect(screen.getByText(/pending observation query/)).toHaveTextContent('200')
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('4,686,083')
+  })
+  it('이벤트 조회가 실패해도 누적 자료를 표시한다', () => {
+    state.eventsFailed = true
+    mount()
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('4,686,083')
+    expect(screen.queryByTestId('board-live')).toBeNull()
+  })
   it('처음 구성은 나중에 닫고 다시 시작할 수 있다', () => {
     mount(true)
     expect(screen.getByText('Firewall preflight')).toBeInTheDocument()
@@ -144,7 +189,9 @@ describe('현황 한 페이지', () => {
     next()
     next()
     expect(screen.getByTestId('rule-next')).toBeDisabled()
-    fireEvent.change(within(screen.getByRole('dialog')).getAllByRole('combobox')[0], { target: { value: '443' } })
+    const service = within(screen.getByRole('dialog')).getAllByRole('combobox')[0]
+    fireEvent.change(service, { target: { value: '443' } })
+    fireEvent.click(await screen.findByRole('option', { name: /443/ }))
     next()
     expect(document.querySelector('.dialog .choices button')).toHaveAttribute('aria-pressed', 'true')
     next()
@@ -160,7 +207,7 @@ describe('현황 한 페이지', () => {
     ['rank-pairs', 'web'],
     ['live', 'web-01'],
   ])('표 %s 의 출발·목적·서비스를 미리 채운다', (id, name) => {
-    mount()
+    mount(false, true, undefined, id === 'live')
     fireEvent.click(within(screen.getByTestId('board-' + id)).getByRole('button', { name: 'Allow rule' }))
     const summary = document.querySelector('.dialog .summaryline')
     expect(summary).toHaveTextContent(name)

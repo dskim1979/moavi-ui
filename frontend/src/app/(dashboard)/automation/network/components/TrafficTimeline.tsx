@@ -10,12 +10,13 @@ import { axisScale } from '@/components/moavi/enterprise/network/networkDisplay'
 import { formatBytes } from '@/utils/format'
 
 import type { BlockPhase } from './dashboardModel'
-import { RANGE_LABEL, TIMELINE_RANGES, areaPaths, bucketXs, nearestBucket, withoutOpenBucket, type PostureTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
+import { RANGE_LABEL, TIMELINE_RANGES, areaPaths, rankedTimeline, bucketXs, nearestBucket, withoutOpenBucket, type PostureTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { objectDotSx } from './microseg/objectColour'
 import { useBoxSize } from './microseg/useBoxSize'
 import { useSliceName } from './TrafficByZone'
 
 type Props = {
+  sourceLimit?: number
   phase: BlockPhase
   timeline: PostureTimeline
   verdict: TimelineVerdict
@@ -259,12 +260,12 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
             {below ? (
               <>
                 <Typography variant='caption' component='div' sx={{ fontWeight: 600 }}>{`↓ ${t('postureDirectionIn')} · ${events(hovered.total)}`}</Typography>
-                <TipRows series={timeline.series} counts={hovered.counts} value={value} />
+                <TipRows series={[...timeline.series].reverse()} counts={hovered.counts} value={value} />
                 <Typography variant='caption' component='div' sx={{ fontWeight: 600, mt: 0.5 }}>{`↑ ${t('postureDirectionOut')} · ${events(hoveredBelow?.total ?? 0)}`}</Typography>
                 <TipRows series={below.series} counts={hoveredBelow?.counts ?? {}} value={value} />
               </>
             ) : (
-              <TipRows series={timeline.series} counts={hovered.counts} value={value} />
+              <TipRows series={[...timeline.series].reverse()} counts={hovered.counts} value={value} />
             )}
           </Box>
         </Box>
@@ -277,7 +278,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
 function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; below?: PostureTimeline | null }) {
   const nameOf = useSliceName()
   const chips = [
-    ...timeline.series.map(s => ({ s, id: below ? `in:${s.key}` : s.key, mark: below ? '↓ ' : '' })),
+    ...[...timeline.series].reverse().map(s => ({ s, id: below ? `in:${s.key}` : s.key, mark: below ? '↓ ' : '' })),
     ...(below?.series ?? []).map(s => ({ s, id: `out:${s.key}`, mark: '↑ ' })),
   ]
   return (
@@ -299,7 +300,7 @@ function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; be
  * second tab, "Volume (sFlow)", shows the sFlow bytes of the same groups over the same range, only when sFlow has data
  * for the connection.
  */
-export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {
+export default function TrafficTimeline({ sourceLimit, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {
   const t = useTranslations('networkPage.dashboard')
   const [ref, size] = useBoxSize<HTMLDivElement>()
   const read = useTranslations('networkRead')
@@ -314,8 +315,13 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
 
   // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).
   const now = Date.now()
-  const drawn = withoutOpenBucket(timeline, now)
-  const drawnVolume = volume && withoutOpenBucket(volume, now)
+  const one = useTranslations('networkOne')
+  const visible = (data: PostureTimeline) => {
+    const closed = withoutOpenBucket(data, now)
+    return sourceLimit ? rankedTimeline(closed, sourceLimit) : closed
+  }
+  const drawn = visible(timeline)
+  const drawnVolume = volume && visible(volume)
   let drawnMirror = mirror && withoutOpenBucket(mirror, now)
   if (drawnMirror && mirror && mirror.max === timeline.max) {
     // A mirrored chart keeps one scale for both sides.
@@ -444,9 +450,15 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
       {showRange && chips}
     </>
   )
-  const legend = unit === 'bytes' && volume ? volume : timeline
+  const legend = unit === 'bytes' && drawnVolume ? drawnVolume : drawn
+  const totals = sourceLimit && unit === 'events' && phase === 'ready' && drawn.total
+    ? [one('periodHits', { n: drawn.total.toLocaleString() }),
+      drawn.series.length > sourceLimit ? one('sourceTop', { n: sourceLimit }) : ''].filter(Boolean).join(' · ')
+    : null
   const legendBelow = unit === 'bytes' ? null : mirror
-  const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact} title={caption} data-testid='timeline-caption'>{caption}</Typography>
+  const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact && !sourceLimit} title={caption}>
+    <span data-testid='timeline-caption'>{caption}</span>{totals && <> · <span data-testid='timeline-total'>{totals}</span></>}
+  </Typography>
   const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>
 
   if (compact) {

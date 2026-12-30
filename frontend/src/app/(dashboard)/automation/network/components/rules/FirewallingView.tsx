@@ -491,7 +491,7 @@ export default function FirewallingView(p: FirewallingViewProps) {
     const deny = s.zone && deployedZone ? <DefaultDenyRow key={`${s.key}|deny`} enforce={s.zone.state === 'enforce'} appliedTo={s.appliedTo} hits={zoneDenyHits(hits, s.zone.zone)} hitsTitle={denyTitle()} /> : null
     if (rows.length === 0) {
       const add = s.scope && !q ? { label: t('addARule'), onClick: () => startAddRule(s), disabled: !canEdit } : undefined
-      return deny ?? <EmptyRulesRow text={q ? t('noMatch') : tg('networkPage.noRules')} action={add} />
+      return deny ? <><DfwHead />{deny}</> : <EmptyRulesRow text={q ? t('noMatch') : tg('networkPage.noRules')} action={add} />
     }
     // Identical rules of a zone group map one to one to identical flows, in order.
     const ranks = s.zone ? occurrences(s.entries.map(x => x.rule)) : []
@@ -522,7 +522,7 @@ export default function FirewallingView(p: FirewallingViewProps) {
       // A zone group's rule is edited as the flow it comes from (micro-segmentation draft).
       return s.zone ? <ZoneRuleRow key={`${s.key}|${e.id}`} zoneName={s.zone.zone} occurrence={ranks[i]} {...row} /> : <RuleRow key={`${s.key}|${e.id}`} {...row} />
     })
-    return deny ? [...ruleRows, deny] : ruleRows
+    return <><DfwHead />{ruleRows}{deny}</>
   }
 
   const sectionBadges = (s: Section): ReactNode => (
@@ -684,7 +684,6 @@ export default function FirewallingView(p: FirewallingViewProps) {
       <ZoneTools connectionId={p.connectionId} policy={policy} deployed={deployed} reloadPolicy={reloadPolicy} onRunFinished={p.reloadFirewall}>
       <TableContainer component={Paper} variant='outlined' sx={{ borderRadius: 2.5 }}>
         <Table size='small' sx={{ minWidth: 1024, fontVariantNumeric: 'tabular-nums' }}>
-          <DfwHead />
           <TableBody>
             {shownFixed.map(s => renderSection(s))}
             {renderGuestGroups()}

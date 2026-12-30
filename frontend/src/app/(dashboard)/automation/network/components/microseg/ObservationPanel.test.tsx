@@ -75,7 +75,7 @@ describe('observation list', () => {
     setup([sug('s1')])
     const line = await row('web to db')
     fireEvent.mouseOver(within(line).getByText(/ago$/))
-    expect(await screen.findByText(/Last seen Nov 2, 2026, 12:00\sPM/)).toBeTruthy()
+    expect(await screen.findByText(/Last seen 11\/02\/2026, 12:00:00/)).toBeTruthy()
   })
 
   it('draws the hits bar as a share of the busiest flow of the page', async () => {
@@ -144,8 +144,8 @@ describe('observation list', () => {
     const dialog = await screen.findByRole('dialog', { name: 'web → db · HTTPS' })
     expect(within(dialog).getByText('Would be blocked')).toBeTruthy()
     const summary = within(dialog).getByRole('region', { name: 'Summary' })
-    expect(within(summary).getByText(/Nov 1, 2026, 10:00\sAM/)).toBeTruthy()
-    expect(within(summary).getByText(/Nov 2, 2026, 12:00\sPM/)).toBeTruthy()
+    expect(within(summary).getByText(/11\/01\/2026, 10:00:00/)).toBeTruthy()
+    expect(within(summary).getByText(/11\/02\/2026, 12:00:00/)).toBeTruthy()
     expect(within(summary).getByText('Unknown → 10.0.0.9')).toBeTruthy()
     expect(within(dialog).getByText(/The addresses shown are one pair of the flow: the hits count the whole flow/)).toBeTruthy()
 
@@ -184,7 +184,7 @@ describe('observation list', () => {
     await row('web to db')
     const slot = await screen.findByTestId('microseg-actions-slot')
     const filters = within(slot).getByTestId('observation-filters')
-    const shown = { Type: 'TypeAll types', Status: 'StatusPending', Zone: 'ZoneAll zones' }
+    const shown = { 'Firewall verdict': 'Firewall verdictAll types', 'Review status': 'Review statusPending', Zone: 'ZoneAll zones' }
     for (const [name, text] of Object.entries(shown)) expect(within(filters).getByRole('combobox', { name }).textContent).toBe(text)
     const check = screen.getByRole('button', { name: /Check now/ })
     expect(filters.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -472,11 +472,11 @@ describe('server side filters and pagination', () => {
     mock.routes['GET /suggestions?kind=blocked&limit=26&status=dismissed&zone=zd'] = () => reply(200, { suggestions: [], limit: 26, offset: 0 })
     await row('web to db')
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Type' }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Firewall verdict' }))
     fireEvent.click(await screen.findByRole('option', { name: 'Blocked' }))
     await waitFor(() => expect(listCalls()).toContain('/suggestions?kind=blocked&limit=26&status=pending'))
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Status' }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Review status' }))
     fireEvent.click(await screen.findByRole('option', { name: 'Dismissed' }))
     await waitFor(() => expect(listCalls()).toContain('/suggestions?kind=blocked&limit=26&status=dismissed'))
 

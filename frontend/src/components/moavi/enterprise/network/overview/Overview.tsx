@@ -9,7 +9,9 @@ import { useRBAC } from '@/contexts/RBACContext'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import type { FirewallCoverage } from '@/hooks/useZeroTrust'
 import type { TelemetryHealth } from '@/lib/sflow/telemetryState'
-import { mergeClusterEvents } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
+import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
+import { useGroupGuests } from '@/app/(dashboard)/automation/network/components/microseg/useGroupGuests'
+import { mergeClusterEvents, policyScope } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
 import { EVENTS_PAGE, EVENTS_PAGES } from '@/app/(dashboard)/automation/network/components/postureTimeline'
 import { usePolicyEvents } from '@/app/(dashboard)/automation/network/components/usePolicyReads'
 import { useZoneEdits } from '@/app/(dashboard)/automation/network/components/microseg/useZoneEdits'
@@ -33,6 +35,7 @@ import {
   inventory,
   paths,
   progress,
+  reception,
   recentEvents,
   reachFrom,
   views,
@@ -50,7 +53,9 @@ import { overviewStyles } from './styles'
 
 export type OverviewControls = {
   header: HTMLElement | null
+  records?: boolean
   initialView?: View
+  action?: 'guide' | 'rule'
   targetVm?: number
   odd: boolean
   firewall: boolean
@@ -139,6 +144,94 @@ function DetectionSettings({ onClose }: { onClose: () => void }) {
   )
 }
 
+function HeaderActions({
+  heading,
+  expanded,
+  complete,
+  toggleGuide,
+  canWrite,
+  newRule,
+}: {
+  heading: string
+  expanded: boolean
+  complete: boolean
+  toggleGuide: () => void
+  canWrite: boolean
+  newRule: () => void
+}) {
+  const t = useTranslations('networkOne')
+  const theme = useTheme()
+  return (
+    <div className='moavi-net row' data-theme={theme.palette.mode}>
+      <button className='link muted' aria-expanded={expanded} onClick={toggleGuide}>
+        <Icon name={complete ? 'checked' : 'list'} className={complete ? 'green' : 'blue'} />
+        {heading}
+        <Icon name='chev' size={13} />
+      </button>
+      <button className='btn primary' disabled={!canWrite} onClick={newRule}>
+        <Icon name='plus' size={18} />
+        {t('create')}
+      </button>
+    </div>
+  )
+}
+
+/** 다른 묶음에서는 구성 진행도에 필요한 자료만 읽고, 작업은 현황의 같은 창으로 연결한다. */
+export function TabActions({
+  connection,
+  connections,
+  licensed,
+  firewall,
+  onOpen,
+}: {
+  connection: string
+  connections: Props['connections']
+  licensed: boolean
+  firewall: boolean
+  onOpen: (action: 'guide' | 'rule') => void
+}) {
+  const t = useTranslations('networkOne')
+  const now = useNow(30000)
+  const read = useMicrosegPolicy(connection || null)
+  const policy = read.error ? undefined : read.data
+  const scope = useMemo(() => policyScope(policy?.clusters, connection, connections), [policy, connection, connections])
+  const access = useMicrosegAccess(connection, policy?.clusters.map((c) => c.connection_id) || [])
+  const rbac = useRBAC()
+  const group = useGroupGuests(scope.readIds)
+  const settings = useAnomalySettings(licensed && !!connection)
+  const telemetry = useTelemetry(licensed && !!connection)
+  const enabled = !settings.error && kinds.some((k) => settings.data?.data?.settings?.rules?.kinds?.[k])
+  const receiving = !telemetry.error && reception(telemetry.data?.agents, connection).complete
+  const assigned = useMemo(
+    () =>
+      policy &&
+      (inventory(policy, group.guests, {}).vm.some((g) => g.zone) ||
+        policy.pending_members.some((m) => m.zone_id && scope.readIds.includes(m.connection_id || connection))),
+    [policy, group.guests, scope, connection],
+  )
+  const setup = policy && !group.loading ? progress(policy, firewall, !!receiving && enabled, !!assigned, now) : null
+  return (
+    <>
+      <style>{overviewStyles}</style>
+      <HeaderActions
+        heading={t('progress', { n: setup?.count ?? '—' })}
+        complete={setup?.count === 6}
+        expanded={false}
+        toggleGuide={() => onOpen('guide')}
+        canWrite={!!policy && !rbac?.loading && access.canWrite}
+        newRule={() => onOpen('rule')}
+      />
+    </>
+  )
+}
+
+function useTelemetry(licensed: boolean) {
+  return useSWR(licensed ? '/api/v1/orchestrator/sflow?endpoint=health' : null, health, {
+    refreshInterval: 60000,
+    revalidateOnFocus: false,
+  })
+}
+
 export default function Overview(p: Props) {
   const { controls, policy, board } = p
   const { open } = controls
@@ -165,12 +258,10 @@ export default function Overview(p: Props) {
   const tracked = useTrackedRuns()
   const edits = useZoneEdits({ connectionId: conn, policy, reloadPolicy: p.reload, startRun: tracked.startRun })
   const anomalies = useAnomalies(conn, 3600, licensed)
-  const telemetry = useSWR(licensed ? '/api/v1/orchestrator/sflow?endpoint=health' : null, health, {
-    refreshInterval: 60000,
-    revalidateOnFocus: false,
-  })
+  const telemetry = useTelemetry(licensed)
   const agents = telemetry.error ? [] : telemetry.data?.agents.filter((a) => a.connection_id === conn) || []
-  const receiving = agents.some((a) => a.state === 'receiving')
+  const { n, total, complete: receiving } = reception(agents, conn)
+  const collection = n && !receiving ? t('partialAgents', { n, total }) : ''
   const last = agents
     .map((a) => a.last_seen)
     .filter((s) => Number.isFinite(Date.parse(s)))
@@ -182,7 +273,7 @@ export default function Overview(p: Props) {
   const data = error ? null : anomalies.data
   const issues = data?.anomalies || []
   const hasData = !!(data?.pairsNow?.length || data?.talkersNow?.length || issues.length)
-  const rings = usePolicyEvents(p.shown)
+  const rings = usePolicyEvents(controls.records ? p.shown : [])
   const failed = Object.keys(rings.errors).length > 0
   const records = useMemo(
     () =>
@@ -207,11 +298,18 @@ export default function Overview(p: Props) {
   const drift = useDriftCount(conn, p.connections)
   const hosts = useMemo(() => inventory(policy, p.guests, p.coverage), [policy, p.guests, p.coverage])
   const { vm } = hosts
-  const graph = useMemo(
-    () => paths(policy, hosts, records, conn, data?.pairsNow || [], data?.talkersNow || [], data?.anomalies || []),
-    [policy, hosts, records, conn, data],
+  const pendingRows = useMemo(
+    () => (board.observationsError ? [] : board.suggestions.filter((s) => s.status === 'pending')),
+    [board.suggestions, board.observationsError],
   )
-  const summary = useMemo(() => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: records }), [policy, records])
+  const graph = useMemo(
+    () => paths(policy, hosts, pendingRows, conn, data?.pairsNow || [], data?.talkersNow || [], data?.anomalies || []),
+    [policy, hosts, pendingRows, conn, data],
+  )
+  const summary = useMemo(
+    () => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: pendingRows }),
+    [policy, pendingRows],
+  )
   const setup = progress(
     policy,
     controls.firewall,
@@ -220,7 +318,9 @@ export default function Overview(p: Props) {
     now,
   )
   const [hidden, setHidden] = useStoredChoice('moavi.network.guide.' + conn, ['no', 'yes'] as const, 'no')
-  const [guide, setGuide] = useState<boolean>(controls.initialView || controls.targetVm ? false : undefined)
+  const [guide, setGuide] = useState<boolean>(
+    controls.action === 'guide' ? true : controls.initialView || controls.targetVm ? false : undefined,
+  )
   const empty = !policy.zones.length,
     expanded = guide ?? (empty && hidden !== 'yes')
   const [savedView, storeView] = useStoredChoice('moavi.network.view', views, 'zone')
@@ -233,7 +333,9 @@ export default function Overview(p: Props) {
     [actual, setActual] = useState(false)
   const [criteria, setCriteria] = useState(false),
     [auto, setAuto] = useState(false)
-  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>()
+  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>(() =>
+    controls.action === 'rule' ? { value: blankRule(policy), preview: false } : undefined,
+  )
   const [response, setResponse] = useState<Response>()
   const [notice, setNotice] = useState('')
   const hero = useRef<HTMLDivElement>(null)
@@ -241,7 +343,7 @@ export default function Overview(p: Props) {
   const picked = active?.vmid ? graph.byVM.get(active.vmid) : undefined
   const reach = spread && picked && active?.id === selected ? reachFrom(policy, hosts, graph.samples, picked) : undefined
   const choice = prefer || savedView
-  const view = reach || (!licensed && choice === 'vm') ? 'zone' : choice
+  const view = reach || (!licensed && choice !== 'zone') ? 'zone' : choice
   const show = (value: View) => {
     setPrefer(undefined)
     storeView(value)
@@ -311,14 +413,14 @@ export default function Overview(p: Props) {
     () => open('collection'),
     empty ? policyPage : () => setAuto(true),
     () => (setup.watching ? board.onOpenObservation() : policyPage()),
-    () => board.onOpenObservation({ kind: 'blocked' }),
+    () => board.onOpenObservation({}),
     plan,
   ]
   const observe =
     setup.hours % 24
       ? t('hours', { n: setup.elapsed, total: setup.hours })
       : t('days', { n: Math.floor(setup.elapsed / 24), total: setup.hours / 24 })
-  const step = Math.max(0, setup.next)
+  const step = setup.next
   const heading = t('progress', { n: setup.count })
   const zones = policy.zones
   const title = (id: string) =>
@@ -337,8 +439,12 @@ export default function Overview(p: Props) {
       node.style.setProperty('--available', Math.floor(window.innerHeight - y - 16) + 'px')
     }
     size()
+    // 본문이 차례로 도착하거나 글꼴이 바뀐 뒤에도 화면 상단에서 실제로 차지한 공간을 반영한다.
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null
     if (node.parentElement) observer?.observe(node.parentElement)
+    const shell = node.closest('[data-testid="net-board"]')?.parentElement
+    if (shell) observer?.observe(shell)
+    if (node.parentElement) for (const row of Array.from(node.parentElement.children)) if (row !== node) observer?.observe(row)
     if (controls.header) observer?.observe(controls.header)
     window.addEventListener('resize', size)
     return () => {
@@ -350,17 +456,14 @@ export default function Overview(p: Props) {
     if (controls.initialView) storeView(controls.initialView)
   }, [controls.initialView, storeView])
   const header = (
-    <div className='moavi-net row' data-theme={theme.palette.mode}>
-      <button className='link muted' aria-expanded={expanded} onClick={toggleGuide}>
-        <Icon name={setup.count === 6 ? 'checked' : 'list'} className={setup.count === 6 ? 'green' : 'blue'} />
-        {heading}
-        <Icon name='chev' size={13} />
-      </button>
-      <button className='btn primary' disabled={!canWrite} onClick={() => newRule()}>
-        <Icon name='plus' size={18} />
-        {t('create')}
-      </button>
-    </div>
+    <HeaderActions
+      heading={heading}
+      expanded={expanded}
+      toggleGuide={toggleGuide}
+      canWrite={canWrite}
+      newRule={() => newRule()}
+      complete={setup.count === 6}
+    />
   )
   const bar = (a: number, total: number, watching = 0) => (
     <span className='meter'>
@@ -385,6 +488,11 @@ export default function Overview(p: Props) {
           <Icon name={icon} size={17} />
         </span>
         {label}
+        {key === 'blocked' && !!board.observationLimit && !board.observationsError && !board.policyError && !board.loading && (
+          <span className='tag orange' title={t('observationScope', { n: board.observationLimit })}>
+            {t('atLimit')}
+          </span>
+        )}
         <span className='grow' />
         <Icon name='chev' size={14} />
       </span>
@@ -413,13 +521,19 @@ export default function Overview(p: Props) {
       {stat(
         'blocked',
         'ban',
-        records.length ? 'red' : 'green',
-        b('sumBlocked'),
-        failed ? '—' : rings.loading ? '…' : records.length.toLocaleString(locale),
+        summary.totals.hits ? 'red' : 'green',
+        b('sumBlocked') + ' · ' + t('cumulative'),
+        board.observationsError || board.policyError ? '—' : board.loading ? '…' : summary.totals.hits.toLocaleString(locale),
         b('unitHits'),
-        failed ? read('observations') : t(partial ? 'partial' : 'hour') + ' · ' + t('matches', { n: summary.totals.kinds }),
+        board.policyError
+          ? read('policy')
+          : board.observationsError
+            ? read('observations')
+            : board.loading
+              ? '…'
+              : b('sumBlockedSub', { k: summary.totals.kinds }),
         v('decide'),
-        () => board.onOpenObservation({ kind: 'blocked' }),
+        () => board.onOpenObservation({}),
       )}
       {stat(
         'pending',
@@ -496,11 +610,11 @@ export default function Overview(p: Props) {
       )}
       {stat(
         'drift',
-        'info',
+        'list',
         drift.count || drift.failed ? 'orange' : 'green',
         v('drifts'),
-        drift.count || (drift.known ? t('none') : '—'),
-        drift.count ? b('unitCases') : '',
+        drift.failed ? t('checkFailed') : drift.count || (drift.known ? t('none') : '—'),
+        !drift.failed && drift.count ? b('unitCases') : '',
         drift.failed ? d('driftUnavailable') : drift.count ? t('reviewFw') : drift.known ? d('driftCount', { count: 0 }) : '—',
         v('drifts'),
         () => open('drifts'),
@@ -524,6 +638,8 @@ export default function Overview(p: Props) {
                 <h3>{t('step' + i)}</h3>
                 {done ? (
                   <span className='tag green'>{t('done')}</span>
+                ) : i === 1 && collection ? (
+                  <span className='tag orange'>{collection}</span>
                 ) : step === i ? (
                   <span className='tag blue'>{i === 3 && setup.watching ? observe : t('now')}</span>
                 ) : null}
@@ -535,7 +651,11 @@ export default function Overview(p: Props) {
                 {t('criteria')}
               </button>
             )}
-            <button className={'btn ' + (step === i ? 'primary' : '')} disabled={i === 1 && !licensed} onClick={setupActions[i]}>
+            <button
+              className={'btn ' + (!done && step === i ? 'primary' : '')}
+              disabled={i === 1 && !licensed}
+              onClick={setupActions[i]}
+            >
               {t(i === 2 && empty ? 'createZone' : 'action' + i)}
               <Icon name='chev' size={13} />
             </button>
@@ -616,7 +736,7 @@ export default function Overview(p: Props) {
               {p.known ? t('fwOff', { n: list.filter((g) => g.firewall === false).length }) : '—'}
               {list.some((g) => g.firewall == null) ? ' + ?' : ''}
             </b>
-            <h3>{t('matches', { n: links.length })}</h3>
+            <h3>{t('zoneDetails', { n: links.length })}</h3>
             <div>
               {links.map((r, i) => (
                 <button className='between listline' style={{ width: '100%' }} key={i} onClick={() => setDetail({ edge: r })}>
@@ -694,7 +814,7 @@ export default function Overview(p: Props) {
           {r.bytes != null && <p>sFlow · {briefBytes(r.bytes)}</p>}
           {r.hits != null && (
             <p>
-              {t('hour')} · {r.hits}
+              {t('pendingHits')} · {r.hits.toLocaleString(locale)}
               {b('unitHits')}
             </p>
           )}
@@ -761,7 +881,7 @@ export default function Overview(p: Props) {
           {responseBar()}
         </>
       )
-    const status = telemetry.error || !telemetry.data ? '—' : receiving ? t('receiving') : t('noSamples')
+    const status = telemetry.error || !telemetry.data ? '—' : collection || (receiving ? t('receiving') : t('noSamples'))
     return (
       <>
         <Cap
@@ -938,10 +1058,16 @@ export default function Overview(p: Props) {
             {t('setup')}
           </b>
           {heading}
+          {collection && <b className='orange'>{collection}</b>}
           <b className='blue'>{step === 3 && setup.watching ? observe : t('step' + step)}</b>
           <div className='track'>
             <i style={{ width: Math.min(100, 100 * (step === 3 ? setup.elapsed / setup.hours : setup.count / 6)) + '%' }} />
           </div>
+          {collection && step !== 1 && (
+            <button className='link' onClick={setupActions[1]}>
+              {t('action1')}
+            </button>
+          )}
           <button className='btn sm end' onClick={setupActions[step]} disabled={step === 1 && !licensed}>
             {t('action' + step)}
           </button>
@@ -978,6 +1104,10 @@ export default function Overview(p: Props) {
             view={view}
             change={show}
             graph={graph}
+            issues={issues}
+            detectionError={!!error || anomalies.loading}
+            connections={p.connections}
+            selectedIssue={focused && selected ? active : undefined}
             licensed={licensed}
             known={p.known}
             zones={zones}
@@ -1003,7 +1133,7 @@ export default function Overview(p: Props) {
     </div>
   )
   function allow(ids: string[], live: boolean) {
-    const row = records.find((r) => ids.includes(r.id))
+    const row = (live ? records : pendingRows).find((r) => ids.includes(r.id))
     if (row) setRule({ value: fromRow(row, vm, live), preview: true })
   }
   const endpointName = (ip: string, conn: string) => graph.byIP.get(conn + '|' + ip)?.name
@@ -1023,12 +1153,13 @@ export default function Overview(p: Props) {
         {...board}
         pendingChanges={pending.count}
         canWrite={canWrite}
-        hero={top}
+        records={controls.records}
+        hero={controls.records ? undefined : top}
         endpointName={endpointName}
-        recent={records}
+        recent={controls.records ? records : undefined}
         partial={partial}
-        observationsError={failed}
-        loading={rings.loading}
+        recentError={failed}
+        recentLoading={rings.loading}
         onRule={allow}
       />
       {criteria && (
@@ -1061,7 +1192,7 @@ export default function Overview(p: Props) {
           saved={saved}
           firewall={firewall}
           canWrite={canWrite}
-          partial={partial}
+          partial={!!board.observationsError || !!board.observationLimit}
         />
       )}
       {response && (

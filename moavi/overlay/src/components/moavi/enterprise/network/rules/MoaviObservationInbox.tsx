@@ -99,7 +99,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
 
   const ep = (zoneId: string, ip: string) => zoneName(zoneId)?.name ?? (ip || L.anywhere)
   const tone: Record<Group, { color: string; icon: string }> = {
-    urgent: { color: RED, icon: 'ri-error-warning-line' },
+    urgent: { color: RED, icon: 'ri-alert-line' },
     blocked: { color: BLOCK, icon: 'ri-hand' },
     unknown: { color: AMBER, icon: 'ri-question-line' },
   }

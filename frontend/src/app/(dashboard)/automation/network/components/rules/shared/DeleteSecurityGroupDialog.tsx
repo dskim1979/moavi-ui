@@ -56,8 +56,8 @@ function checkedLines(
   if (checked.members.length > DELETE_GROUP_LISTED) {
     lines.push({ icon: 'ri-more-line', text: t('networkPage.groupUsage.moreMembers', { count: checked.members.length - DELETE_GROUP_LISTED }) })
   }
-  if (checked.unread > 0) lines.push({ icon: 'ri-error-warning-line', text: t('networkPage.groupUsage.unchecked', { count: checked.unread }) })
-  if (checked.nodesUnread.length > 0) lines.push({ icon: 'ri-error-warning-line', text: t('networkPage.groupUsage.nodesUnchecked', { nodes: checked.nodesUnread.join(', ') }) })
+  if (checked.unread > 0) lines.push({ icon: 'ri-alert-line', text: t('networkPage.groupUsage.unchecked', { count: checked.unread }) })
+  if (checked.nodesUnread.length > 0) lines.push({ icon: 'ri-alert-line', text: t('networkPage.groupUsage.nodesUnchecked', { nodes: checked.nodesUnread.join(', ') }) })
 
   return lines
 }

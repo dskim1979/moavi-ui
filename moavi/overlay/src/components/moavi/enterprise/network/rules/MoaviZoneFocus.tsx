@@ -150,7 +150,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
           <Button size='small' variant='outlined' color='inherit' title={hints('drifts')} aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
           <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}><i aria-hidden className='ri-error-warning-fill' style={{ marginRight: 6, color: dark ? '#ffc56d' : '#995616' }} />{hints('drifts')}</MenuItem>
+            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}><i aria-hidden className='ri-forbid-2-line' style={{ marginRight: 6, color: dark ? '#ffc56d' : '#995616' }} />{hints('drifts')}</MenuItem>
             <MenuItem disabled={!p.canWrite} onClick={() => { setMenu(null); p.onDelete(z) }} sx={{ color: 'error.main' }}>{L.del}</MenuItem>
           </Menu>
         </Box>
@@ -163,7 +163,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           {/* 막힌(또는 막힐) 통신: 따로 줄을 두지 않고 이 줄 오른쪽에 */}
           {blocked > 0 && (
             <ButtonBase data-testid='moavi-zone-blocked' onClick={() => p.onOpenBlocked(z)} sx={{ ml: 'auto', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 1.5, border: 1, borderColor: alpha(theme.palette.error.main, 0.35), bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.07), color: dark ? '#ff9ca6' : '#ae2334', fontSize: 12.5, fontWeight: 600 }}>
-              <i className='ri-error-warning-fill' style={{ fontSize: 15 }} />{L.blocked(blocked)}
+              <i className='ri-forbid-2-line' style={{ fontSize: 15 }} />{L.blocked(blocked)}
               <Box component='span' sx={{ fontWeight: 600 }}>· {L.openBlocked} →</Box>
             </ButtonBase>
           )}

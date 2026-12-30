@@ -99,7 +99,7 @@ function TrafficSection({ connectionId, clusterIds, suggestion: s, ends }: Secti
   const series = traffic ? flowTrafficSeries(traffic, ends.guestZone, ends.otherZone, s.kind, s.direction === 'out' ? 'out' : 'in') : null
   const from = traffic ? Date.parse(traffic.from) : 0
   const stepMs = (traffic?.step ?? 3600) * 1000
-  const hour = (i: number) => format.dateTime(new Date(from + i * stepMs), { hour: '2-digit', minute: '2-digit' })
+  const hour = (i: number) => format.dateTime(new Date(from + i * stepMs), { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
   const total = series?.reduce((a, b) => a + b, 0) ?? null
 
   return (

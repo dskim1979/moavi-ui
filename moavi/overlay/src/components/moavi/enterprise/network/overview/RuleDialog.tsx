@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { Dialog, useTheme } from '@mui/material'
+import { Autocomplete, TextField, Dialog, useTheme } from '@mui/material'
 import { useTranslations, useLocale } from 'next-intl'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import { useDialogAction } from '@/app/(dashboard)/automation/network/components/microseg/dialogParts'
@@ -66,12 +66,11 @@ export function Evidence({ rows, partial }: { rows: Route[]; partial?: boolean }
   return (
     <div className='impact'>
       <div className='between'>
-        <strong>{t('matches', { n: rows.length })}</strong>
+        <strong>{t('ruleMatches', { n: rows.length })}</strong>
         <span className='muted'>
           {[
-            partial ? t('partial') : t('hour'),
-            hits ? hits.toLocaleString(locale) + b('unitHits') : '',
-            bytes ? briefBytes(bytes) : '',
+            partial ? '—' : hits ? t('pendingHits') + ' ' + hits.toLocaleString(locale) + b('unitHits') : '',
+            bytes ? t('hour') + ' ' + briefBytes(bytes) : '',
             t('vms', { n: vms.size }),
           ]
             .filter(Boolean)
@@ -105,6 +104,35 @@ type Props = {
   partial: boolean
 }
 const services = ['443', '80', '22', '3306', '5432', '3389', '445', '53', '9100']
+function RuleChoice({
+  label,
+  choices,
+  value,
+  onChange,
+}: {
+  label: string
+  choices: { id: string; text: string }[]
+  value: string
+  onChange: (id: string) => void
+}) {
+  const t = useTranslations('networkOne')
+  return (
+    <Autocomplete
+      size='small'
+      disableClearable
+      autoHighlight
+      openOnFocus
+      options={choices.map((item) => item.id)}
+      value={value}
+      getOptionKey={(id) => id}
+      getOptionLabel={(id) => choices.find((item) => item.id === id)?.text ?? id}
+      onChange={(_, id) => onChange(id)}
+      noOptionsText={t('notFound')}
+      renderInput={(params) => <TextField {...params} label={label} />}
+    />
+  )
+}
+
 export default function RuleDialog(p: Props) {
   const t = useTranslations('networkOne'),
     b = useTranslations('networkBoard'),
@@ -216,64 +244,53 @@ export default function RuleDialog(p: Props) {
               </button>
             ))}
           </div>
-          <label className='field'>
-            {steps[step]} {t(point.kind)}
-            {point.kind === 'ip' ? (
+          {point.kind === 'ip' ? (
+            <label className='field'>
+              {steps[step]} {t(point.kind)}
               <input
                 value={point.value}
                 maxLength={45}
                 onChange={(e) => setPoint('ip', e.target.value.trim())}
                 aria-invalid={invalid}
               />
-            ) : (
-              <select value={point.value} onChange={(e) => setPoint(point.kind, e.target.value)}>
-                {point.kind === 'zone'
-                  ? p.policy.zones.map((z) => (
-                      <option key={z.id} value={z.id}>
-                        {z.name} · {t('vms', { n: p.vm.filter((g) => g.zone === z.id).length })}
-                      </option>
-                    ))
-                  : p.vm.map((g) => (
-                      <option key={g.key} value={g.key}>
-                        {g.name} · {g.vmid} · {g.node} · {g.ips?.join(', ')}
-                      </option>
-                    ))}
-              </select>
-            )}
-          </label>
+            </label>
+          ) : (
+            <RuleChoice
+              key={side + point.kind}
+              label={steps[step] + ' ' + t(point.kind)}
+              value={point.value}
+              onChange={(id) => setPoint(point.kind, id)}
+              choices={
+                point.kind === 'zone'
+                  ? p.policy.zones.map((z) => ({
+                      id: z.id,
+                      text: z.name + ' · ' + t('vms', { n: p.vm.filter((g) => g.zone === z.id).length }),
+                    }))
+                  : p.vm.map((g) => ({ id: g.key, text: [g.name, g.vmid, g.node, g.ips?.join(', ')].filter(Boolean).join(' · ') }))
+              }
+            />
+          )}
           <div className='note'>{t(!p.policy.zones.length ? 'emptyRule' : point.kind + 'Hint')}</div>
         </>
       )}
       {step === 2 && (
         <>
-          <label className='field'>
-            {b('colSvc')}
-            <select
-              value={services.includes(r.port) ? r.port : ''}
-              onChange={(e) => update({ port: e.target.value, proto: e.target.value === '53' ? 'udp' : 'tcp' })}
-            >
-              <option value=''>{t('manual')}</option>
-              {services.map((s) => (
-                <option value={s} key={s}>
-                  {pulseService(s === '53' ? 'udp' : 'tcp', s)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className='choices dual'>
-            <label className='field'>
-              {t('protocol')}
-              <select
-                value={r.proto}
-                onChange={(e) => update({ proto: e.target.value, port: e.target.value.startsWith('icmp') ? '' : r.port })}
-              >
-                {['tcp', 'udp', 'icmp', 'icmpv6'].map((k) => (
-                  <option key={k} value={k}>
-                    {k.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <RuleChoice
+            label={b('colSvc')}
+            value={services.includes(r.port) ? r.port : ''}
+            onChange={(port) => update({ port, proto: port === '53' ? 'udp' : 'tcp' })}
+            choices={[
+              { id: '', text: t('manual') },
+              ...services.map((id) => ({ id, text: pulseService(id === '53' ? 'udp' : 'tcp', id) })),
+            ]}
+          />
+          <div className='choices dual protocol'>
+            <RuleChoice
+              label={t('protocol')}
+              value={r.proto}
+              onChange={(proto) => update({ proto, port: proto.startsWith('icmp') ? '' : r.port })}
+              choices={['tcp', 'udp', 'icmp', 'icmpv6'].map((id) => ({ id, text: id.toUpperCase() }))}
+            />
             <label className='field'>
               {t('port')}
               <input

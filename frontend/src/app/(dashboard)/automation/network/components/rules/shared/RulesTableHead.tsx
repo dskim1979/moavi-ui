@@ -22,6 +22,7 @@ interface RulesTableHeadProps {
    */
   showAppliedTo?: boolean
   /** Rows carry a terminal icon opening the rule's log: a wider actions column. */
+  grouped?: boolean
   withLogs?: boolean
 }
 
@@ -32,26 +33,25 @@ interface RulesTableHeadProps {
  * pin the same widths, so a change here must be mirrored in the row cells
  * (see RuleTableCells.tsx).
  */
-export default function RulesTableHead({ showAppliedTo = false, withLogs = false }: RulesTableHeadProps) {
+export default function RulesTableHead({ showAppliedTo = false, withLogs = false, grouped = false }: RulesTableHeadProps) {
   const theme = useTheme()
   const t = useTranslations()
 
-  return (
-    <TableHead>
+  const row = (
       <TableRow sx={{ bgcolor: alpha(theme.palette.background.default, 0.5) }}>
-        <TableCell sx={{ ...headCellSx, width: 30, p: 0.5 }}></TableCell>
-        <TableCell sx={{ ...headCellSx, width: 35 }}>#</TableCell>
-        <TableCell sx={{ ...headCellSx, width: 55 }}>{t('common.active')}</TableCell>
-        <TableCell sx={{ ...headCellSx, width: 65 }}>{t('firewall.direction')}</TableCell>
-        <TableCell sx={headCellSx}>{t('network.source')}</TableCell>
-        <TableCell sx={headCellSx}>{t('network.destination')}</TableCell>
-        <TableCell sx={{ ...headCellSx, width: 100 }}>{t('firewall.service')}</TableCell>
-        {showAppliedTo && <TableCell sx={{ ...headCellSx, width: 90 }}>{t('networkPage.appliedTo')}</TableCell>}
-        <TableCell sx={{ ...headCellSx, width: 90 }}>{t('firewall.action')}</TableCell>
-        <TableCell sx={{ ...headCellSx, width: 80 }}>{t('firewall.logLevelShort')}</TableCell>
-        <TableCell sx={headCellSx}>{t('network.comment')}</TableCell>
-        <TableCell sx={{ width: withLogs ? 100 : 70 }}></TableCell>
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 30, p: 0.5 }}></TableCell>
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 35 }}>#</TableCell>
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 55 }}>{t('common.active')}</TableCell>
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 65 }}>{t('firewall.direction')}</TableCell>
+        <TableCell component="th" scope="col" sx={headCellSx}>{t('network.source')}</TableCell>
+        <TableCell component="th" scope="col" sx={headCellSx}>{t('network.destination')}</TableCell>
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 100 }}>{t('firewall.service')}</TableCell>
+        {showAppliedTo && <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 90 }}>{t('networkPage.appliedTo')}</TableCell>}
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 90 }}>{t('firewall.action')}</TableCell>
+        <TableCell component="th" scope="col" sx={{ ...headCellSx, width: 80 }}>{t('firewall.logLevelShort')}</TableCell>
+        <TableCell component="th" scope="col" sx={headCellSx}>{t('network.comment')}</TableCell>
+        <TableCell component="th" scope="col" sx={{ width: withLogs ? 100 : 70 }}></TableCell>
       </TableRow>
-    </TableHead>
   )
+  return grouped ? row : <TableHead>{row}</TableHead>
 }

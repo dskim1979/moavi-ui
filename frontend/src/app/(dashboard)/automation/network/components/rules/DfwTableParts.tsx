@@ -5,7 +5,7 @@ import type { DragEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
-  Box, Button, Chip, IconButton, Link, MenuItem, Select, Switch, TableCell, TableHead, TableRow, Tooltip, Typography, alpha, useTheme,
+  Box, Button, Chip, IconButton, Link, MenuItem, Select, Switch, TableCell, TableRow, Tooltip, Typography, alpha, useTheme,
 } from '@mui/material'
 
 import type { Theme } from '@mui/material/styles'
@@ -40,22 +40,21 @@ export function DfwHead() {
   const t = useTranslations()
   const theme = useTheme()
   return (
-    <TableHead>
       <TableRow sx={{ bgcolor: alpha('#1668E3', theme.palette.mode === 'dark' ? 0.08 : 0.04) }}>
-        <TableCell sx={{ ...HEAD, width: 28 }} />
-        <TableCell sx={{ ...HEAD, width: 34 }}>#</TableCell>
-        <TableCell sx={{ ...HEAD, width: 56 }}>{t('common.active')}</TableCell>
-        <TableCell sx={HEAD}>{t('common.name')}</TableCell>
-        <TableCell sx={HEAD}>{t('network.source')}</TableCell>
-        <TableCell sx={HEAD}>{t('network.destination')}</TableCell>
-        <TableCell sx={HEAD}>{t('firewall.service')}</TableCell>
-        <TableCell sx={HEAD}>{t('networkPage.appliedTo')}</TableCell>
-        <TableCell sx={{ ...HEAD, width: 130 }}>{t('firewall.action')}</TableCell>
-        <TableCell sx={{ ...HEAD, width: 72 }}>{t('firewall.logLevelShort')}</TableCell>
-        <TableCell sx={{ ...HEAD, width: 90 }}>{t('microsegPilot.dfw.hits24h')}</TableCell>
-        <TableCell sx={{ ...HEAD, width: DELETE_WIDTH }} />
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: 28 }} />
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: 34 }}>#</TableCell>
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: 56 }}>{t('common.active')}</TableCell>
+        <TableCell component='th' scope='col' sx={HEAD}>{t('common.name')}</TableCell>
+        <TableCell component='th' scope='col' sx={HEAD}>{t('network.source')}</TableCell>
+        <TableCell component='th' scope='col' sx={HEAD}>{t('network.destination')}</TableCell>
+        <TableCell component='th' scope='col' sx={HEAD}>{t('firewall.service')}</TableCell>
+        <TableCell component='th' scope='col' sx={HEAD}>{t('networkPage.appliedTo')}</TableCell>
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: 130 }}>{t('firewall.action')}</TableCell>
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: 72 }}>{t('firewall.logLevelShort')}</TableCell>
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: 90 }}>{t('microsegPilot.dfw.hits24h')}</TableCell>
+        <TableCell component='th' scope='col' sx={{ ...HEAD, width: DELETE_WIDTH }} />
       </TableRow>
-    </TableHead>
+
   )
 }
 

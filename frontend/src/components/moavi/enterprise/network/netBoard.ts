@@ -32,7 +32,12 @@ export type NetBoard = {
 const srcOf = (s: MicrosegSuggestion) => s.src_ip || s.src_key || ''
 const portOf = (dport: string) => { const n = parseInt(dport, 10); return Number.isFinite(n) ? n : null }
 
-export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonly MicrosegFlow[]; suggestions: readonly MicrosegSuggestion[] }, max = { rank: 6, zones: 8, events: 30, slices: 5 }): NetBoard {
+/** 정책과 현황에서 같은 출발·목적·프로토콜·포트를 한 종류로 센다. */
+export function blockedKindCount(rows: readonly MicrosegSuggestion[]) {
+  return new Set(rows.map(s => [s.src_zone_id || srcOf(s), s.dst_zone_id || s.dst_ip, s.proto.toLowerCase(), s.dport].join('|'))).size
+}
+
+export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonly MicrosegFlow[]; suggestions: readonly MicrosegSuggestion[]; recent?: readonly MicrosegSuggestion[] }, max = { rank: 6, zones: 8, events: 30, slices: 5 }): NetBoard {
   const pending = input.suggestions.filter(s => s.status === 'pending')
   const zoneById = new Map(input.zones.map(z => [z.id, z]))
 
@@ -82,7 +87,8 @@ export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonl
     .sort((a, b) => b.blocked + b.flows - (a.blocked + a.flows) || a.name.localeCompare(b.name))
     .slice(0, max.zones)
 
-  const events = [...pending]
+  // 실시간 표의 제한된 이벤트는 위의 누적 집계와 섞지 않는다.
+  const events = [...(input.recent ?? pending)]
     .sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || '') || (b.hits || 0) - (a.hits || 0))
     .slice(0, max.events)
     .map(s => ({
@@ -91,7 +97,7 @@ export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonl
       service: pulseService(s.proto, s.dport), hits: s.hits || 0,
     }))
 
-  const kinds = new Set(pending.map(s => `${s.src_zone_id || srcOf(s)}>${s.dst_zone_id || s.dst_ip}>${pulseService(s.proto, s.dport)}`)).size
+  const kinds = blockedKindCount(pending)
 
   return {
     pairs: topBlockedPairs(pending, max.rank),

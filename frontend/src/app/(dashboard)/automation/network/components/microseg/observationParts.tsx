@@ -14,10 +14,10 @@ import { WriteTip, useMicrosegWrite } from './microsegAccess'
 import TruncatedText from './TruncatedText'
 
 // Same semantics as the edges of the zone map (EDGE_COLORS): a flow an enforced zone blocked is blue, a flow
-// that would be blocked once its zone enforces (unprotected today) is red.
+// that would be blocked once its zone enforces (unprotected today) is orange.
 const KIND_GLYPH: Record<SuggestionKind, { icon: string; dot: string }> = {
   blocked: { icon: 'ri-forbid-line', dot: 'info.main' },
-  would_block: { icon: 'ri-eye-line', dot: 'error.main' },
+  would_block: { icon: 'ri-eye-line', dot: 'warning.main' },
 }
 
 /**
@@ -31,18 +31,18 @@ export function ObservedKindGlyph({ kind, lastSeen }: { kind: SuggestionKind; la
   const glyph = KIND_GLYPH[kind] ?? KIND_GLYPH.would_block
   const at = lastSeen ? new Date(lastSeen) : null
   const title = at && !Number.isNaN(at.getTime())
-    ? t('kindSeen', { kind: t(`kind.${kind}`), time: format.dateTime(at, { dateStyle: 'medium', timeStyle: 'short' }) })
+    ? t('kindSeen', { kind: t(`kind.${kind}`), time: format.dateTime(at, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }) })
     : t(`kind.${kind}`)
 
   return (
     <Tooltip title={title}>
-      <Box component='span' data-kind={kind} sx={{ position: 'relative', display: 'inline-flex', width: 16, height: 16, flexShrink: 0 }}>
-        <i className={glyph.icon} style={{ fontSize: 16 }} />
+      <Box component='span' data-kind={kind} sx={{ position: 'relative', display: 'inline-flex', width: 25, height: 21, alignItems: 'center', flexShrink: 0 }}>
+        <i className={glyph.icon} style={{ fontSize: 19 }} />
         <Box
           component='span'
           data-dot={glyph.dot}
           sx={{
-            position: 'absolute', bottom: -2, right: -3, width: 8, height: 8, borderRadius: '50%', border: '1.5px solid', borderColor: 'background.paper',
+            position: 'absolute', bottom: 0, right: 0, width: 9, height: 9, borderRadius: '50%', border: '1.5px solid', borderColor: 'background.paper',
             bgcolor: glyph.dot,
           }}
         />
@@ -59,7 +59,7 @@ export function DirectionGlyph({ direction }: { direction: FlowDirection | undef
   return (
     <Tooltip title={label}>
       <Box component='span' role='img' aria-label={label} data-direction={out ? 'out' : 'in'} sx={{ display: 'inline-flex', flexShrink: 0, color: out ? 'warning.main' : 'text.secondary' }}>
-        <i className={out ? 'ri-arrow-right-up-line' : 'ri-arrow-right-down-line'} style={{ fontSize: 16 }} />
+        <i className={out ? 'ri-arrow-right-up-line' : 'ri-arrow-right-down-line'} style={{ fontSize: 19 }} />
       </Box>
     </Tooltip>
   )

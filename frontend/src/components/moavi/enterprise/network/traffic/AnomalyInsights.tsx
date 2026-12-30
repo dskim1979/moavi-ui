@@ -266,7 +266,7 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
             </TextField>
           </Box>
           <FormControlLabel control={<Switch checked={al.mail} disabled={!canEdit || !al.enabled} onChange={e => setAl(v => ({ ...v, mail: e.target.checked }))} />} label={L.mail} />
-          {settings?.updatedAt && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', new Date(settings.updatedAt).toLocaleString(locale, { timeZone }))}</Typography>}
+          {settings?.updatedAt && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', new Date(settings.updatedAt).toLocaleString(locale, { timeZone, hourCycle: 'h23' }))}</Typography>}
         </Box>
         {msg && <Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)} sx={{ py: 0 }}>{msg.text}</Alert>}
       </DialogContent>

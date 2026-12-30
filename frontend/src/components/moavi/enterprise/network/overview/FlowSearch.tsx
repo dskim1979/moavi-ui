@@ -1,0 +1,356 @@
+import { useEffect, useId, useMemo, useState } from 'react'
+import { Dialog, DialogContent, DialogTitle, IconButton, useTheme } from '@mui/material'
+import { useLocale, useTranslations } from 'next-intl'
+import useSWR from 'swr'
+import { fetchIPPairs } from '@/app/(dashboard)/automation/network/components/flows/SankeyChart'
+import {
+  buildEndpointIndex,
+  endpointLabel,
+  endpointMatches,
+  normalizeQuery,
+  type IPPair,
+} from '@/app/(dashboard)/automation/network/components/flows/flowSearch'
+import { bareIp } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
+import { serviceLabel } from '@/lib/network/serviceNames'
+import { formatBytes } from '@/utils/format'
+import { pairKey, type Anomaly } from '../traffic/anomalyModel'
+import { combine, type Endpoint, type paths, type Guest } from './model'
+import { unionPairs } from './sankeyFlows'
+import { Icon } from './Elements'
+
+type Choice = { ip: string; name?: string; vmid?: number; bytes: number; byIP: boolean }
+type Graph = ReturnType<typeof paths>
+const empty: IPPair[] = []
+const label = (item: Choice) => (item.byIP ? item.ip : item.name || 'VM ' + item.vmid)
+
+export function useFlowSearch({
+  connection,
+  licensed,
+  vm,
+  graph,
+  issues,
+  volume,
+}: {
+  connection: string
+  licensed: boolean
+  vm: Guest[]
+  graph: Graph
+  issues: Anomaly[]
+  volume: boolean
+}) {
+  const [input, setInput] = useState('')
+  const [picked, setPicked] = useState<Choice>()
+  const [highlight, setHighlight] = useState(false)
+  const [query, setQuery] = useState('')
+  const q = normalizeQuery(input)
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(q), 300)
+    return () => clearTimeout(timer)
+  }, [q])
+  const enabled = !!connection && licensed
+  const opts = { refreshInterval: 15000, revalidateOnFocus: false }
+  const top = useSWR(enabled && volume ? (['net-sankey', connection, ''] as const) : null, ([, id]) => fetchIPPairs('', id), opts)
+  const more = useSWR(
+    enabled && q && q === query ? (['net-sankey', connection, query] as const) : null,
+    ([, id, text]) => fetchIPPairs(text, id),
+    opts,
+  )
+  const pairs = useMemo(() => unionPairs(top.data || empty, more.data || empty), [top.data, more.data])
+  const index = useMemo(() => {
+    const byIp = buildEndpointIndex([...pairs, ...graph.pairs])
+    const ids = new Map(vm.filter((g) => g.connectionId === connection).map((g) => [g.vmid, g]))
+    for (const g of ids.values())
+      for (const ip of g.ips || []) {
+        const addr = bareIp(ip)
+        if (!byIp.has(addr) && graph.byIP.get(connection + '|' + addr)?.key === g.key) byIp.set(addr, { vmid: g.vmid, name: g.name })
+      }
+    for (const info of byIp.values()) if (!info.name && info.vmid) info.name = ids.get(info.vmid)?.name
+    return byIp
+  }, [pairs, graph, vm, connection])
+  const current = useMemo(
+    () => (volume ? pairs : unionPairs(graph.pairs, more.data || empty)),
+    [volume, pairs, graph.pairs, more.data],
+  )
+  const matches = (ip: string, id?: number, name?: string) => {
+    if (!q) return false
+    const info = index.get(ip)
+    if (picked) return picked.byIP ? ip === picked.ip : (id || info?.vmid) === picked.vmid
+    return (
+      endpointMatches(ip.toLowerCase(), { vmid: id || info?.vmid, name: name || info?.name }, q) ||
+      !!info?.name?.toLowerCase().includes(q)
+    )
+  }
+  const pairMatches = (p: IPPair) => matches(p.src_ip, p.src_vmid, p.src_name) || matches(p.dst_ip, p.dst_vmid, p.dst_name)
+  const mapMatches = (e: Endpoint) => (!e.guest || e.guest.connectionId === connection) && matches(e.ip, e.vmid, e.name)
+  const options = useMemo(() => {
+    if (!q) return []
+    const weights = new Map<string, number>()
+    for (const p of current) for (const ip of [p.src_ip, p.dst_ip]) weights.set(ip, (weights.get(ip) || 0) + p.bytes)
+    for (const r of graph.logs) for (const e of [r.from, r.to]) if (!volume && !weights.has(e.ip)) weights.set(e.ip, 0)
+    const found = new Map<string, Choice>()
+    for (const ip of new Set([...weights.keys(), ...index.keys()])) {
+      const info = index.get(ip)
+      if (!endpointMatches(ip.toLowerCase(), info, q)) continue
+      const bytes = weights.get(ip) || 0
+      const byIP = ip.toLowerCase().includes(q) || !info?.vmid || !info.name
+      const key = byIP ? ip : 'vm:' + info.vmid
+      const prev = found.get(key)
+      if (prev) prev.bytes += bytes
+      else found.set(key, { ...info, ip, byIP, bytes })
+    }
+    return [...found.values()]
+      .sort((a, b) => Number(label(b).toLowerCase() === q) - Number(label(a).toLowerCase() === q) || b.bytes - a.bytes)
+      .slice(0, 8)
+  }, [q, current, index, graph.logs, volume])
+  const keys = useMemo(() => new Set(issues.filter((a) => a.kind !== 'new' && a.kind !== 'drop').flatMap((a) => a.pairKeys)), [issues])
+  const matched = q ? current.filter(pairMatches) : []
+  const routes =
+    !q || volume
+      ? graph.vm
+      : combine([...matched.map(graph.sampleOf), ...graph.logs.filter((r) => mapMatches(r.from) || mapMatches(r.to))])
+  const choose = (value?: Choice) => {
+    setPicked(value)
+    setInput(value ? label(value) : '')
+    setHighlight(false)
+  }
+  return {
+    index,
+    pairs,
+    keys,
+    q,
+    input,
+    options,
+    choose,
+    picked,
+    highlight,
+    setHighlight,
+    type: (value: string) => {
+      setPicked(undefined)
+      setInput(value)
+      setHighlight(false)
+    },
+    matches,
+    pairMatches,
+    matched,
+    routes,
+    loading: enabled && ((volume && top.isLoading) || (!!q && (query !== q || more.isLoading))),
+    limited: (q ? more.data?.length >= 100 : top.data?.length >= 100) || (!volume && graph.pairs.length >= 1000),
+    failed: !!((volume && top.error) || (q && more.error)),
+    name: (ip: string) => endpointLabel(ip, index.get(ip)),
+  }
+}
+export type Search = ReturnType<typeof useFlowSearch>
+
+export function FlowSearch({ search, open }: { search: Search; open: (choice: Choice) => void }) {
+  const t = useTranslations('networkOne'),
+    f = useTranslations('networkFlows'),
+    v = useTranslations('networkView')
+  const [show, setShow] = useState(false)
+  const [active, setActive] = useState(-1)
+  const uid = useId()
+  const visible = !!(show && search.options.length && !search.picked)
+  const select = (item: Choice) => {
+    setShow(false)
+    setActive(-1)
+    open(item)
+  }
+  return (
+    <div
+      className='flow-search'
+      onBlur={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setShow(false)
+      }}
+    >
+      <Icon name='search' />
+      <input
+        role='combobox'
+        aria-autocomplete='list'
+        aria-controls={visible ? uid : undefined}
+        aria-expanded={visible}
+        aria-activedescendant={visible && active >= 0 ? uid + '-' + active : undefined}
+        autoComplete='off'
+        aria-label={t('findVM')}
+        placeholder={t('findVM')}
+        title={f('searchEnterHint')}
+        value={search.input}
+        onFocus={() => setShow(!search.picked)}
+        onChange={(e) => {
+          search.type(e.target.value)
+          setShow(true)
+          setActive(-1)
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return
+          if (e.key === 'Escape') {
+            setShow(false)
+            setActive(-1)
+          }
+          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && search.options.length) {
+            e.preventDefault()
+            setShow(true)
+            const n = search.options.length
+            const next = e.key === 'ArrowDown' ? (active + 1) % n : active <= 0 ? n - 1 : active - 1
+            setActive(next)
+            document.getElementById(uid + '-' + next)?.scrollIntoView?.({ block: 'nearest' })
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            const best = visible && active >= 0 ? search.options[active] : search.picked || search.options[0]
+            if (best) select(best)
+          }
+        }}
+      />
+      {search.input && (
+        <button
+          className='iconbtn'
+          aria-label={v('clear')}
+          onClick={() => {
+            search.choose()
+            setShow(false)
+          }}
+        >
+          <Icon name='close' />
+        </button>
+      )}
+      {visible && (
+        <div id={uid} role='listbox' className='results'>
+          {search.options.map((item, i) => (
+            <button
+              type='button'
+              key={item.ip}
+              role='option'
+              id={uid + '-' + i}
+              tabIndex={-1}
+              aria-selected={active === i}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => select(item)}
+            >
+              <span className='clip'>{item.name || (item.vmid ? 'VM ' + item.vmid : item.ip)}</span>
+              {item.vmid && <small>{item.ip}</small>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export type TrafficDetail = { title: string; pairs: IPPair[]; total?: number; endpoint?: (ip: string) => boolean }
+export function TrafficDetails({
+  detail,
+  search,
+  close,
+  unknown,
+}: {
+  detail: TrafficDetail
+  search: Search
+  close: () => void
+  unknown: boolean
+}) {
+  const t = useTranslations('networkOne'),
+    f = useTranslations('networkFlows'),
+    b = useTranslations('networkBoard')
+  const theme = useTheme(),
+    locale = useLocale()
+  const rows = detail.pairs
+  const buckets = new Map<string, { sent: number; received: number; odd: boolean }>()
+  let sent = 0,
+    received = 0,
+    packets = 0,
+    bytes = 0
+  for (const p of rows) {
+    const svc = serviceLabel(p.protocol, p.dst_port)
+    const item = buckets.get(svc) || { sent: 0, received: 0, odd: false }
+    if (!detail.endpoint || detail.endpoint(p.src_ip)) {
+      item.sent += p.bytes
+      sent += p.bytes
+    }
+    if (!detail.endpoint || detail.endpoint(p.dst_ip)) {
+      item.received += p.bytes
+      received += p.bytes
+    }
+    item.odd ||= search.keys.has(pairKey(p))
+    buckets.set(svc, item)
+    packets += p.packets || 0
+    bytes += p.bytes
+  }
+  const state = (odd: boolean) => (unknown ? t('detectionUnknown') : odd ? b('anomaly') : t('clean'))
+  return (
+    <Dialog open onClose={close} fullWidth maxWidth='md' aria-labelledby='traffic-detail'>
+      <DialogTitle id='traffic-detail' sx={{ display: 'flex', alignItems: 'center', overflowWrap: 'anywhere', gap: 2 }}>
+        {detail.title}
+        <IconButton aria-label={t('back')} onClick={close} sx={{ ml: 'auto' }}>
+          <Icon name='close' />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent className='moavi-net traffic-detail' data-theme={theme.palette.mode}>
+        <div className='between wrap'>
+          <b>
+            {t('found', { n: rows.length })} · {formatBytes(bytes)} · {packets.toLocaleString(locale)} {f('packets')}
+          </b>
+          {detail.total ? (
+            <span>
+              {f('shareOfTotal')} {+((bytes * 100) / detail.total).toFixed(2)}%
+            </span>
+          ) : null}
+          <small>
+            {t('sampleScope')}
+            {search.limited ? ' · ' + t('atLimit') : ''}
+          </small>
+        </div>
+        {detail.endpoint && (
+          <h3>
+            {t('sent')} {formatBytes(sent)} · {t('received')} {formatBytes(received)}
+          </h3>
+        )}
+        <table>
+          <thead>
+            <tr>
+              <th>{f('application')}</th>
+              <th>{t('sent')}</th>
+              <th>{t('received')}</th>
+              <th>{b('anomaly')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...buckets.entries()].map(([service, item]) => (
+              <tr key={service}>
+                <td>{service}</td>
+                <td>{formatBytes(item.sent)}</td>
+                <td>{formatBytes(item.received)}</td>
+                <td className={item.odd ? 'red' : ''}>{state(item.odd)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              {['source', 'application', 'destination', 'volume', 'packets'].map((k) => (
+                <th key={k}>{f(k)}</th>
+              ))}
+              <th>{b('anomaly')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, i) => {
+              const odd = search.keys.has(pairKey(p))
+              return (
+                <tr key={i}>
+                  <td>{search.name(p.src_ip)}</td>
+                  <td>
+                    {serviceLabel(p.protocol, p.dst_port)} · {p.protocol}/{p.dst_port}
+                  </td>
+                  <td>{search.name(p.dst_ip)}</td>
+                  <td>{formatBytes(p.bytes)}</td>
+                  <td>{p.packets?.toLocaleString(locale)}</td>
+                  <td className={odd ? 'red' : ''}>{state(odd)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </DialogContent>
+    </Dialog>
+  )
+}

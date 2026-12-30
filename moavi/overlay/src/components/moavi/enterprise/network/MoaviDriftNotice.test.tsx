@@ -13,7 +13,7 @@ import es from '@/messages/es.json'
 import fr from '@/messages/fr.json'
 import zh from '@/messages/zh-CN.json'
 
-import MoaviDriftNotice from './MoaviDriftNotice'
+import MoaviDriftNotice, { DriftTabLabel } from './MoaviDriftNotice'
 
 afterEach(() => {
   cleanup()
@@ -40,6 +40,7 @@ function show(counts: number[], failed?: string, locale: keyof typeof translatio
   const onOpenDrifts = vi.fn()
   renderWithProviders(
     <SWRConfig value={{ fallback, revalidateOnMount: !!failed, errorRetryCount: 0 }}>
+      <DriftTabLabel connectionId='c1' connections={connections} />
       <MoaviDriftNotice connectionId='c1' connections={connections} onOpenDrifts={onOpenDrifts} />
     </SWRConfig>,
     { locale, messages: translations[locale] },
@@ -50,12 +51,14 @@ function show(counts: number[], failed?: string, locale: keyof typeof translatio
 describe('현황 설정 불일치 안내', () => {
   it('0건이면 아무 자리도 남기지 않는다', () => {
     show([0])
+    expect(screen.getByTestId('drift-tab')).toHaveTextContent(/^설정 불일치$/)
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('두 클러스터의 1건과 2건을 합산하고 확인을 누르면 상세로 이동한다', () => {
     const open = show([1, 2])
+    expect(screen.getByTestId('drift-tab')).toHaveTextContent(/^설정 불일치3$/)
     expect(screen.getByRole('status')).toHaveTextContent('설정 불일치 3건 — Proxmox 방화벽 설정이 MOAVI 정책과 다릅니다.')
     fireEvent.click(screen.getByRole('button', { name: '확인' }))
     expect(open).toHaveBeenCalledOnce()
@@ -64,6 +67,7 @@ describe('현황 설정 불일치 안내', () => {
   it('갱신 실패 시 이전 건수나 0건을 보여 주지 않는다', async () => {
     show([3], 'c1')
     await screen.findByText('설정 불일치 확인 못 함')
+    expect(screen.getByTestId('drift-tab')).toHaveTextContent(/^설정 불일치확인 못 함$/)
     expect(screen.getByRole('status')).not.toHaveTextContent(/\d+건/)
   })
 

@@ -89,7 +89,7 @@ describe('drift list', () => {
     expect(line.textContent).toContain('103 · pve1')
     expect(within(line).getByTestId('drift-zone').textContent).toBe('web')
     expect(within(await row('Network card firewall off: db-1')).getByText('none')).toBeTruthy()
-    expect(line.textContent).toMatch(/Nov 2, 2026, 12:00\sPM/)
+    expect(line.textContent).toMatch(/11\/02\/2026, 12:00:00/)
   })
 
   it('names a guest with its status glyph, taken from the inventory by type and vmid', async () => {
@@ -124,7 +124,7 @@ describe('drift list', () => {
 
   it('says it reads the last full run, with its time', async () => {
     setup()
-    expect(await screen.findByText(/As of the last full run, Nov 2, 2026, 12:00\sPM/)).toBeTruthy()
+    expect(await screen.findByText(/As of the last full run, 11\/02\/2026, 12:00:00/)).toBeTruthy()
   })
 
   it('says so when no full run happened yet', async () => {

@@ -131,6 +131,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         const inZones = guestsStatus === 'ready' ? new Set(policy.zones.flatMap(z => zoneMembers(z, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => `${m.connectionId}/${m.ref.type}/${m.ref.vmid}`))).size : null
         return (
           <MoaviPolicyKpis
+            clusterIds={trafficIds}
             connectionId={connectionId}
             zones={policy.zones.length}
             inZones={inZones}

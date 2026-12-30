@@ -159,7 +159,7 @@ export default function ObservationRow({ suggestion: s, zones, guestName, gatewa
           </Tooltip>
         </TableCell>
         <TableCell sx={CELL_SX}>
-          <Chip size='small' variant='outlined' color={s.kind === 'blocked' ? 'info' : 'error'} label={t(`kind.${s.kind}`)} />
+          <Chip size='small' variant='outlined' color={s.kind === 'blocked' ? 'info' : 'warning'} label={t(`kind.${s.kind}`)} />
         </TableCell>
         <TableCell sx={{ ...CELL_SX, textAlign: 'right' }}>
           {pending ? (

@@ -173,7 +173,7 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
     resume: [
       ...groupLine('clustersResume'),
       { icon: 'ri-shield-check-line', text: t('microsegPilot.stop.resumeInfoReenable') },
-      { icon: 'ri-error-warning-line', text: t('microsegPilot.stop.resumeInfoSocle') },
+      { icon: 'ri-alert-line', text: t('microsegPilot.stop.resumeInfoSocle') },
     ],
     confirmWrites: [],
   }
@@ -262,11 +262,8 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
 
   return (
     <>
-      {/* MOAVI: 알릴 것이 없어도 동작 단추는 보임 — 띠 없이 단추만 오른쪽에 */}
-      {!hasContent && actions && (
-        <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', mb: 2 }}>{actions}</Box>
-      )}
-      {hasContent && (
+      {/* MOAVI: 상태가 도착해도 필터와 단추를 같은 자리에 유지한다. */}
+      {(hasContent || actions) && (
         <Paper variant='outlined' sx={{ p: 2, mb: 2, '& > *:not(:last-child)': { mb: 2 }, '& > *:last-child': { mb: 0 } }}>
           {stopOn && (
             <Alert
@@ -362,12 +359,16 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
                     variant='outlined'
                     color={logTrouble > 0 ? 'warning' : 'default'}
                     icon={<i className='ri-send-plane-line' />}
-                    label={logTrouble > 0 ? t('microsegPilot.banner.logForwarderTrouble', { count: logTrouble }) : t('microsegPilot.banner.logForwarder')}
+                    label={logTrouble > 0 ? t('microsegPilot.banner.logForwarderTrouble', { count: logTrouble }) : t('networkOne.forwardedLogs')}
                   />
                 </Tooltip>
               )}
               {actions && (
-                <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0 }}>{actions}</Box>
+                <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0,
+                  '&:has([data-testid="observation-filters"])': {
+                    display: 'contents',
+                    '& > [data-testid="microseg-actions-slot"] + *': { ml: 'auto' },
+                  } }}>{actions}</Box>
               )}
             </Box>
           )}
