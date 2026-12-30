@@ -7740,6 +7740,19 @@ n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
     ("(max * k) / GRID_STEPS", "(max * k) / steps", "(max * k) / steps"),
 ])
 
+# 네트워크 현황에서 통신 자료가 없는 경우와 이상이 없는 경우를 구분한다.
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _ko = _lang == "ko"
+    _title = '    "suspect": "의심 흐름",' if _ko else '    "suspect": "Suspicious flows",'
+    _hints = """    "noSamples": "분석할 sFlow 기록이 없습니다",
+    "scanCriteria": "스캔 감지 기준",
+    "scanThreshold": "한 출발지에서 목적지 {targets}개 이상 또는 포트 {ports}개 이상으로 통신",""" if _ko else """    "noSamples": "No sFlow records to analyze",
+    "scanCriteria": "Scan detection threshold",
+    "scanThreshold": "One source contacts at least {targets} destinations or {ports} ports","""
+    n7(f"src/messages/{_lang}.json", [
+        (_title, _title + "\n" + _hints, '"scanCriteria":'),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

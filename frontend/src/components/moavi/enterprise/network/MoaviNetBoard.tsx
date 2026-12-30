@@ -450,6 +450,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const zoneById = useMemo(() => new Map(p.zones.map((z) => [z.id, z])), [p.zones])
   const anomalies = useAnomalies(p.connectionId, 3600, !!p.connectionId)
   const anomalyList = anomalies.data?.anomalies ?? []
+  const hasSamples = !!(anomalies.data?.talkersNow?.length || anomalies.data?.pairsNow?.length)
+  const anomalyEmpty = hasSamples ? L.anomalyNone : nt('noSamples')
   const amber = theme.palette.warning.main,
     red = theme.palette.error.main,
     blue = theme.palette.primary.main
@@ -854,7 +856,11 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     const active = filters.metric === label || (key === 'vms' && filters.metric === L.fwOff)
     const loading = key === 'anomaly' ? anomalies.loading : p.loading
     const problem = key === 'blocked' ? !missing && b.totals.hits > 0 : (key === 'live' || key === 'anomaly') && !!value
-    return <DashboardMetric testid={'board-sum-' + key} {...{ icon, label, active, problem, onClick }}
+    return <DashboardMetric testid={'board-sum-' + key} {...{ label, active, problem, onClick }}
+      icon={<Box component='span' aria-hidden sx={{
+        display: 'grid', placeItems: 'center', width: 30, height: 30, flexShrink: 0,
+        borderRadius: '50%', bgcolor: 'var(--metric)', color: dark ? '#0d1c31' : '#fff',
+      }}><i className={icon} style={{ fontSize: 18 }} /></Box>}
       value={value ?? (loading ? '…' : '—')} unit={value != null ? unit : undefined}
       hint={value != null ? sub : key === 'anomaly' && anomalies.error ? L.anomalyOff : loading ? t('불러오는 중', 'Loading') : L.unknown} />
   }
@@ -1001,7 +1007,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           ) : chips.some((k) => k !== 'metric') ? (
             t('조건에 맞는 결과가 없습니다', 'No matching results')
           ) : tab === 'anomaly' ? (
-            L.anomalyNone
+            anomalyEmpty
           ) : tab === 'status' ? (
             L.noZones
           ) : tab === 'history' ? (
@@ -1156,13 +1162,15 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         '& [data-testid^="board-sum-"]': { border: 0, borderRadius: 0, boxShadow: 'none', justifyContent: 'center',
           borderLeft: border, minHeight: 130, px: '16px', py: '12px', gap: '6px',
           '& > div:first-of-type': { color: 'var(--dash-ink)', fontSize: 13 },
-          '& i': { borderRadius: '50%', p: '6px', bgcolor: 'action.hover', color: 'var(--metric)' },
           '& > div:nth-of-type(2)': { color: 'var(--metric)', fontSize: 27 },
           '& > div:last-of-type': { fontSize: 12, lineHeight: 1.4 },
         },
         '& [data-testid="board-sum-vms"]': { '--metric': dark ? '#52daca' : '#007f77' },
         '& [data-testid="board-sum-zones"]': { '--metric': 'var(--dash-blue)' },
-        '& [data-testid="board-sum-blocked"]': { '--metric': 'var(--dash-error)' },
+        '& [data-testid="board-sum-blocked"]': {
+          '--metric': 'var(--dash-error)', containerType: 'inline-size',
+          '& > div:nth-of-type(2)': { fontSize: 'clamp(17px, 13cqi, 27px)' },
+        },
         '& [data-testid="board-sum-live"]': { '--metric': dark ? '#ffba62' : '#a35300' },
         '& [data-testid="board-sum-pending"]': { '--metric': dark ? '#c7abff' : '#7240c2' },
       }}>
@@ -1269,12 +1277,27 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           </OverviewRange.Provider>
           {!stats && view && <Button size='small' sx={{ mx: 1.5 }} onClick={() => view.navigate(STATS)}>{nt('stats')} ›</Button>}
         </Box> : rangePicker}
-        <Panel icon='ri-radar-line' title={titleWithCount(nt('suspect'), noAnomaly ? undefined : anomalyList.length)}
+        <Panel icon='ri-radar-line' title={titleWithCount(nt('suspect'), noAnomaly || (!hasSamples && !anomalyList.length) ? undefined : anomalyList.length)}
           testid='board-sum-anomaly' action={<>
             <Button size='small' onClick={choose('anomaly')}>{nt('showList')}</Button>
             {p.onOpenAnomaly && <Button size='small' onClick={p.onOpenAnomaly}>{nt('all')} ›</Button>}
           </>}>
-          {anomalies.loading ? skeleton : anomalies.error ? empty(L.anomalyOff) : !anomalyList.length ? empty(L.anomalyNone) :
+          {anomalies.loading ? skeleton : anomalies.error ? empty(L.anomalyOff) : !anomalyList.length ? (
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
+              textAlign: 'center', gap: '10px', p: '24px 16px', color: 'var(--dash-sub)' }}>
+              <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', borderRadius: '50%', width: 50, height: 50,
+                bgcolor: 'var(--dash-selected)', color: hasSamples ? 'var(--dash-good)' : 'var(--dash-blue)' }}>
+                <i className={hasSamples ? 'ri-shield-check-line' : 'ri-radar-line'} style={{ fontSize: 26 }} />
+              </Box>
+              <Box sx={{ color: 'var(--dash-ink)', fontWeight: 700, fontSize: 16 }}>{anomalyEmpty}</Box>
+              <Box>{L.anomalySub}</Box>
+              {anomalies.rules?.kinds.scan && anomalies.thresholds && <Box sx={{ mt: '8px', p: '12px 16px', borderRadius: '8px',
+                bgcolor: 'var(--dash-alt)', fontSize: 13, lineHeight: 1.65 }}>
+                <strong>{nt('scanCriteria')}</strong>
+                <div>{nt('scanThreshold', { targets: anomalies.thresholds.scanTargets, ports: anomalies.thresholds.scanPorts })}</div>
+              </Box>}
+            </Box>
+          ) :
             anomalyList.slice(0, 3).map(a => preview(a.id, L.kinds[a.kind], a.who, a.target ?? '', a.service ?? a.count?.toLocaleString() ?? '',
               a.level === 'danger' ? red : a.level === 'warn' ? (dark ? theme.palette.warning.light : theme.palette.warning.dark) : blue,
               () => change('anomaly', {}, false, a.id)))}

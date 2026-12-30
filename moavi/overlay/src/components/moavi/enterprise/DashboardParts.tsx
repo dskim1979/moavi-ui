@@ -44,7 +44,7 @@ export const metricsStyle = {
 }
 
 export function DashboardMetric({ label, icon, value, unit, hint, active, problem, onClick, testid }: {
-  label: string; icon: string; value: ReactNode; unit?: string; hint?: ReactNode
+  label: string; icon: ReactNode; value: ReactNode; unit?: string; hint?: ReactNode
   active?: boolean; problem?: boolean; onClick?: () => void; testid?: string
 }) {
   const emphasis = problem ? 'var(--dash-error)' : active ? 'var(--dash-blue)' : undefined
@@ -59,7 +59,7 @@ export function DashboardMetric({ label, icon, value, unit, hint, active, proble
   const body = <>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: 14, lineHeight: '20px',
       fontWeight: active ? 720 : 640, color: active ? 'var(--dash-blue)' : 'var(--dash-sub)' }}>
-      <i aria-hidden className={icon} style={{ color: emphasis, fontSize: 17 }} />{label}
+      {typeof icon === 'string' ? <i aria-hidden className={icon} style={{ color: emphasis, fontSize: 17 }} /> : icon}{label}
     </Box>
     <Box sx={{ color: emphasis ?? 'var(--dash-ink)', display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', fontWeight: 740, fontSize: 25, lineHeight: '31px', fontVariantNumeric: 'tabular-nums' }}>
       {value}{unit && <Box component='span' sx={{ ml: '4px', color: 'var(--dash-sub)', fontSize: 14, lineHeight: 1, fontWeight: 550 }}>{unit}</Box>}

@@ -3,6 +3,7 @@ import { createTheme, ThemeProvider } from '@mui/material/styles'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 
+import ko from '@/messages/ko.json'
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 import type { MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
@@ -10,7 +11,10 @@ import MoaviNetBoard from './MoaviNetBoard'
 import { NetworkView, STATS } from './NetworkShell'
 
 vi.mock('./traffic/MoaviAnomalyTab', () => ({
-  useAnomalies: () => ({ data: { anomalies: [{ id: 'x', kind: 'scan', level: 'danger', who: '203.0.113.7', target: 'web', pairKeys: ['10.0.0.1|10.0.2.11|TCP|22'] }] }, loading: false, error: null }),
+  useAnomalies: (connection?: string) => connection?.startsWith('empty-') ? {
+    data: { anomalies: [], pairsNow: [], talkersNow: connection === 'empty-records' ? [] : [{ vmid: 101 }] },
+    loading: false, error: null, rules: { kinds: { scan: true } }, thresholds: { scanTargets: 17, scanPorts: 32 },
+  } : ({ data: { anomalies: [{ id: 'x', kind: 'scan', level: 'danger', who: '203.0.113.7', target: 'web', pairKeys: ['10.0.0.1|10.0.2.11|TCP|22'] }] }, loading: false, error: null }),
 }))
 
 afterEach(cleanup)
@@ -22,6 +26,15 @@ const seen = (id: string, dport: string, hits: number): MicrosegSuggestion => ({
 } as MicrosegSuggestion)
 
 describe('MoaviNetBoard', () => {
+  it.each(['empty-records', 'empty-alerts'])('shows the current scan thresholds for %s', connectionId => {
+    renderWithProviders(<MoaviNetBoard connectionId={connectionId} zones={[]} flows={[]} suggestions={[]}
+      coverage={null} pendingChanges={null} onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />, { locale: 'ko', messages: ko })
+    const card = screen.getByTestId('board-sum-anomaly')
+    expect(card).toHaveTextContent(connectionId === 'empty-records' ? '분석할 sFlow 기록이 없습니다' : '이상 트래픽 없음')
+    expect(card).toHaveTextContent('목적지 17개 이상 또는 포트 32개 이상')
+    expect(screen.getByTestId('board-summary').querySelectorAll('[data-testid^="board-sum-"] span[aria-hidden] i')).toHaveLength(5)
+  })
+
   it('does not report an empty policy or no blocked traffic after a failed read', () => {
     renderWithProviders(<MoaviNetBoard zones={[]} flows={[]} suggestions={[]} coverage={null} pendingChanges={null}
       unavailable policyUnavailable onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />)
