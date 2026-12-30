@@ -86,7 +86,7 @@ export function InviteUsersDialog({ open, onClose, onDone, mail }: { open: boole
   const statusColor: Record<InviteResult['status'], 'success' | 'default' | 'warning' | 'error'> = { sent: 'success', exists: 'default', invalid: 'warning', failed: 'error' }
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth data-testid='invite-users-dialog'>
+    <Dialog scroll="body" open={open} onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth data-testid='invite-users-dialog'>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-mail-send-line' />{say('사용자 초대', 'Invite users')}</DialogTitle>
       <DialogContent>
         <MailNotReady mail={mail} en={en} />
@@ -174,7 +174,7 @@ export function SendEmailLinkDialog({ open, onClose, user, kind, mail }: {
   }
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth='xs' fullWidth data-testid='email-link-dialog'>
+    <Dialog scroll="body" open={open} onClose={busy ? undefined : onClose} maxWidth='xs' fullWidth data-testid='email-link-dialog'>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className={kind === 'invite' ? 'ri-mail-send-line' : 'ri-lock-password-line'} />{title}</DialogTitle>
       <DialogContent>
         <MailNotReady mail={mail} en={en} />

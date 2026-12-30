@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { renderWithProviders, screen, fireEvent } from '@/__tests__/setup/renderWithProviders'
 import UsersPage from './page'
+import * as auth from 'next-auth/react'
 
 const state = vi.hoisted(() => ({ admin: true, load: vi.fn(() => ({ data: { data: [] } })) }))
 vi.mock('@/contexts/PageTitleContext', () => ({ usePageTitle: () => ({ setPageInfo: vi.fn() }) }))
@@ -20,7 +21,7 @@ vi.mock('@/hooks/useUsers', () => {
         password_set: false,
         active_session_count: 0
       },
-      { id: undefined, email: 'b@x', name: 'Ben', auth_provider: 'oidc', enabled: true, active_session_count: 2 }
+      { id: 'self', email: 'b@x', name: 'Ben', auth_provider: 'oidc', enabled: true, active_session_count: 2 }
     ]
   }
   return {
@@ -34,10 +35,12 @@ vi.mock('@/hooks/useUsers', () => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
   window.history.replaceState({}, '', '/')
 })
 it('keeps pending accounts out of the active count and filters the list from the summary', async () => {
+  vi.spyOn(auth, 'useSession').mockReturnValue({ data: { user: { id: 'self' } }, status: 'authenticated' } as any)
   state.admin = false
   window.history.replaceState({}, '', '/?tab=sessions')
   renderWithProviders(<UsersPage />)
@@ -45,7 +48,7 @@ it('keeps pending accounts out of the active count and filters the list from the
   fireEvent.click(screen.getByRole('button', { name: /Active accounts/ }))
   expect(screen.queryByText('Ada')).toBeNull()
   expect(screen.getByText('Ben')).toBeTruthy()
-  expect(screen.queryByRole('button', {name: 'More'})).toBeNull()
+  expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
   expect(state.load).not.toHaveBeenCalled()
   expect(screen.queryByText('Manage sessions')).toBeNull()
 })

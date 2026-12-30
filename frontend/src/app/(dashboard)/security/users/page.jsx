@@ -35,6 +35,7 @@ import {
 } from '@mui/material'
 import { Action, Bars, Columns, Grid, Header, Icon, Panel, Person, Pick, Review, Search, Summary, Tag, Tool, stamp, useCards } from '@/components/moavi/security/Glance'
 
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useLicense, Features } from '@/contexts/LicenseContext'
 import { useRBAC } from '@/contexts/RBACContext'
@@ -80,7 +81,7 @@ function RoleChip({ roles, t }) {
   const list = Array.isArray(roles) ? roles : []
   const { distinctRoles, divergentAcrossTenants } = summarizeUserRoles(list)
   if (distinctRoles.length === 0) {
-    return <Chip size='small' label={t ? t('usersPage.noRole') : 'No role'} variant='outlined' sx={{ opacity: 0.5 }} />
+    return <Tag tone='grey'>{t('usersPage.noRole')}</Tag>
   }
 
   // Tenants holding different roles (e.g. tenant_admin on tenant-1 +
@@ -111,7 +112,7 @@ function RoleChip({ roles, t }) {
       label={roleLabel(first, t)}
       sx={{
         bgcolor: first.color ? `${first.color}20` : undefined,
-        color: first.color || undefined,
+        color: moaviText(first.color) || undefined,
         borderColor: first.color || undefined,
       }}
       variant='outlined'
@@ -602,7 +603,7 @@ return
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={onClose} maxWidth='sm' fullWidth>
       <DialogTitle>{isEdit ? (t ? t('common.edit') : 'Edit') : (t ? t('common.add') : 'Add')}</DialogTitle>
       <DialogContent>
         {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
@@ -1004,7 +1005,7 @@ return
   }
 
   return (
-    <Dialog open={open} onClose={onClose}>
+    <Dialog scroll="body" open={open} onClose={onClose}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-error-warning-line' style={{ color: 'var(--mui-palette-error-main)' }} />
         {t ? t('usersPage.deleteUser') : 'Delete user'}
@@ -1100,7 +1101,7 @@ function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={handleClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-lock-unlock-line' style={{ color: 'var(--mui-palette-error-main)' }} />
         {t('twoFactor.adminDisableConfirmTitle', { email: expectedEmail })}
@@ -1178,7 +1179,7 @@ function Require2FADialog({ open, mode, onClose, user, onSuccess, t }) {
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={handleClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className={isRequire ? 'ri-shield-keyhole-line' : 'ri-shield-cross-line'} />
         {t(titleKey, { email: user?.email || '' })}
@@ -1315,7 +1316,7 @@ function AdminSessionsTab({ t, initial, refreshUsers }) {
         headerName: t('sessions.lastActiveLabel'),
         renderCell: params => (
           <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {timeAgo(params.row.lastSeenAt, t)}
+            <span title={stamp(params.row.lastSeenAt, locale)}>{timeAgo(params.row.lastSeenAt, t)}</span>
           </Typography>
         )
       },
@@ -1382,7 +1383,7 @@ function AdminSessionsTab({ t, initial, refreshUsers }) {
       <Panel
         title={g('devices')}
         icon='computer'
-        count={filtered.length}
+        count={isLoading || loadError ? null : filtered.length}
         tools={
           <>
             <Search label={g('findSession')} value={search} set={setSearch} />
@@ -1485,7 +1486,7 @@ export default function UsersPage() {
 
   // SWR data fetching
   const { data: usersData, error: usersError, isLoading: usersLoading, mutate: mutateUsers } = useUsers()
-  const { data: assignmentsData, mutate: mutateAssignments } = useRbacAssignments()
+  const { data: assignmentsData, error: assignmentsError, mutate: mutateAssignments } = useRbacAssignments()
   const { data: rolesData } = useRbacRoles(showRbac)
   const { data: tenantsData } = useTenants(enableTenantMgmt)
   const tenantsList = tenantsData?.data || []
@@ -1610,7 +1611,7 @@ export default function UsersPage() {
     if (usersData) mark(Date.now())
   }, [usersData])
   const cards = useCards(isAdmin ? 'users,sessions' : 'users', !loading)
-  const [sessionFilter, setSessionFilter] = useState('')
+  const [sessionFilter, setSessionFilter] = useState({ email: '', id: 0 })
   const [filters, apply] = useState({})
   const [hidden, setHidden] = useState([])
   const [menu, setMenu] = useState(null)
@@ -1652,7 +1653,7 @@ export default function UsersPage() {
     cards.go('users')
   }
   const sessions = (email = '') => {
-    setSessionFilter(email)
+    setSessionFilter(prev => ({ email, id: prev.id + 1 }))
     cards.go('sessions')
   }
   const cols = [
@@ -1669,7 +1670,7 @@ export default function UsersPage() {
             headerName: g('role'),
             width: '11%',
             value: roles,
-            renderCell: ({ row }) => <RoleChip roles={row.roles} t={t} />
+            renderCell: ({ row }) => (assignmentsError ? g('missing') : <RoleChip roles={row.roles} t={t} />)
           }
         ]
       : []),
@@ -1681,9 +1682,14 @@ export default function UsersPage() {
             value: tenant,
             renderCell: ({ row }) => (
               <span title={row.is_super_admin ? t('usersPage.tenantsAllTooltip') : tenant(row)}>
-                {row.is_super_admin || !row.tenants?.length
-                  ? tenant(row)
-                  : row.tenants[0].name + (row.tenants.length > 1 ? ' +' + (row.tenants.length - 1) : '')}
+                {row.is_super_admin || !row.tenants?.length ? (
+                  tenant(row)
+                ) : (
+                  <>
+                    <span style={{ fontWeight: row.tenants[0].isDefault ? 650 : 400 }}>{row.tenants[0].name}</span>
+                    {row.tenants.length > 1 ? ' +' + (row.tenants.length - 1) : ''}
+                  </>
+                )}
               </span>
             )
           }
@@ -1785,7 +1791,10 @@ export default function UsersPage() {
         title={t('navigation.users')}
         badge={ready ? g('accounts', { n: users.length }) : null}
         updated={updated}
-        onRefresh={revalidateAll}
+        onRefresh={() => {
+          revalidateAll()
+          mailReady.reload()
+        }}
       >
         {isAdmin && <Action label={g('manageSessions')} icon='computer' onClick={() => sessions()} />}
         <Tooltip title={!mailReady.ready ? mailReady.message || g('checkMail') : ''}>
@@ -1949,7 +1958,7 @@ export default function UsersPage() {
       </Panel>
       {isAdmin && (
         <Panel {...cards.fold('sessions')} title={g('live')} icon='computer'>
-          <AdminSessionsTab key={sessionFilter} initial={sessionFilter} t={t} refreshUsers={mutateUsers} />
+          <AdminSessionsTab key={sessionFilter.id} initial={sessionFilter.email} t={t} refreshUsers={mutateUsers} />
         </Panel>
       )}
       <Menu open={!!menu} anchorEl={menu?.anchor || null} onClose={() => setMenu(null)} onClick={() => setMenu(null)}>

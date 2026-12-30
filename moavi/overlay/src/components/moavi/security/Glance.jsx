@@ -127,7 +127,16 @@ export function Person({ user, self, onClick = undefined }) {
   )
 }
 
-export function Panel({ id = undefined, icon, title, count = null, tools = null, open = true, toggle = undefined, children }) {
+export function Panel({
+  id = undefined,
+  icon,
+  title,
+  count = null,
+  tools = null,
+  open = true,
+  toggle = undefined,
+  children
+}) {
   const label = (
     <>
       <Icon name={icon} />
@@ -156,10 +165,11 @@ export function Panel({ id = undefined, icon, title, count = null, tools = null,
 }
 
 export function Summary({ items, segments = [] }) {
+  const locale = useLocale()
   const g = useTranslations('securityGlance')
   let end = 0
   const sum = segments.reduce((n, [v]) => n + v, 0)
-  const parts = segments.map(([v, tone]) => {
+  const parts = (sum ? segments : []).map(([v, tone]) => {
     const start = end
     end += (100 * v) / sum
     return 'var(--sg-' + tone + ') ' + start + '% ' + end + '%'
@@ -171,7 +181,9 @@ export function Summary({ items, segments = [] }) {
         return (
           <Elem key={title} onClick={onClick} style={{ '--accent': 'var(--sg-' + tone + ')' }}>
             <strong>
-              <Icon name={icon} />
+              <span className='sg-symbol'>
+                <Icon name={icon} />
+              </span>
               {title}
             </strong>
             <div>
@@ -179,12 +191,12 @@ export function Summary({ items, segments = [] }) {
                 <small>{g('missing')}</small>
               ) : (
                 <>
-                  <b>{value.toLocaleString()}</b> {g(unit)}
+                  <b>{value.toLocaleString(locale)}</b> {g(unit)}
                 </>
               )}
             </div>
             <small>{hint}</small>
-            {!i && sum > 0 && (
+            {!i && sum > 0 && value < 100000 && (
               <span className='sg-ring' aria-hidden style={{ background: 'conic-gradient(' + parts.join(',') + ')' }} />
             )}
           </Elem>
@@ -197,13 +209,16 @@ export function Summary({ items, segments = [] }) {
 export function Review({ tasks, children }) {
   const g = useTranslations('securityGlance')
   const visible = tasks.filter(task => task && task.value > 0)
+  const unknown = tasks.some(v => v && v.value == null)
   return (
     <div className='sg-review'>
-      <Panel icon='list-check-2' title={g('tasks')} count={visible.length}>
+      <Panel icon='list-check-2' title={g('tasks')} count={unknown && !visible.length ? null : visible.length}>
         <div className='sg-tasks'>
           {visible.map(({ icon, tone, title, hint, action, onClick }) => (
             <div key={title} style={{ '--accent': 'var(--sg-' + tone + ')' }}>
-              <Icon name={icon} />
+              <span className='sg-symbol'>
+                <Icon name={icon} />
+              </span>
               <div>
                 <strong>{title}</strong> <small>{hint}</small>
               </div>
@@ -212,9 +227,7 @@ export function Review({ tasks, children }) {
               </Button>
             </div>
           ))}
-          {!visible.length && (
-            <small className='sg-empty'>{tasks.some(v => v && v.value == null) ? g('missing') : g('clear')}</small>
-          )}
+          {!visible.length && <small className='sg-empty'>{unknown ? g('missing') : g('clear')}</small>}
         </div>
       </Panel>
       {children}
@@ -308,7 +321,15 @@ export function Columns({ columns, hidden, set }) {
   )
 }
 
-export function Grid({ columns, rows, hidden = [], group = undefined, server = undefined, sizes = [10, 25, 50], compact = false }) {
+export function Grid({
+  columns,
+  rows,
+  hidden = [],
+  group = undefined,
+  server = undefined,
+  sizes = [10, 25, 50],
+  compact = false
+}) {
   const g = useTranslations('securityGlance')
   const locale = useLocale()
   const [sort, setSort] = useState({})

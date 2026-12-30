@@ -54,7 +54,7 @@ it('shows four metrics, filters policy edits and merges both role actions into s
   expect(dialog.getAllByText('demo@x')).toHaveLength(6)
   fireEvent.click(dialog.getByText('Next'))
   expect(dialog.getAllByText('demo@x')).toHaveLength(2)
-  fireEvent.click(dialog.getAllByRole('button', {name: /Details/})[0])
+  fireEvent.click(dialog.getAllByRole('button', { name: /Details/ })[0])
   expect(dialog.getByText(/rbac_role_/)).toBeTruthy()
   fireEvent.click(dialog.getByText('Back to list'))
   expect(dialog.getAllByText('demo@x')).toHaveLength(2)

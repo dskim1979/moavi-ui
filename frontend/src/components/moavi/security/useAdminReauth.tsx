@@ -39,7 +39,7 @@ function ReauthDialog({ ask, busy, onSubmit, onCancel }: { ask: Ask; busy: boole
   const ready = password !== '' && (!ask.totp || code.trim() !== '')
   const submit = () => { if (ready && !busy) onSubmit(ask.totp ? { password, totpCode: code.trim() } : { password }) }
   return (
-    <Dialog open onClose={busy ? undefined : onCancel} maxWidth='xs' fullWidth data-testid='admin-reauth'>
+    <Dialog scroll="body" open onClose={busy ? undefined : onCancel} maxWidth='xs' fullWidth data-testid='admin-reauth'>
       <DialogTitle>{L.title}</DialogTitle>
       <DialogContent>
         <Typography variant='body2' sx={{ color: 'text.secondary', mb: 1.5 }}>{ask.title ? `${ask.title} — ` : ''}{L.body}</Typography>

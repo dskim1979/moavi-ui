@@ -17,7 +17,7 @@ import {
 import { getDateLocale } from '@/lib/i18n/date'
 import { Action, Bars, Header, Panel, Person, Pick, Popup, Review, Search, Summary, Tag, Tool, stamp, useCards } from '@/components/moavi/security/Glance'
 import { pageOf } from '@/lib/paging'
-import { PAGE_SIZES, STICKY_PAGER_SX } from '@/components/ui/PagedRows'
+import { PAGE_SIZES } from '@/components/ui/PagedRows'
 import { usePageTitle } from "@/contexts/PageTitleContext"
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
@@ -265,7 +265,7 @@ return }
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog scroll="body" open={open} onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle><i className={isEdit ? 'ri-edit-line' : 'ri-add-line'} style={{marginRight:8}}/>{isEdit ? t('rbacPage.editRole') : t('rbacPage.newRole')}</DialogTitle>
       {/* DialogTitle zeroes the content's top padding: the first fields' floating labels were clipped. */}
       <DialogContent sx={{ pt: '20px !important' }}>
@@ -300,7 +300,7 @@ return }
           )}
         </Box>
         {role?.is_system && <Alert severity='info' sx={{ mb: 1 }}>{t('rbac.cannotModifySystem')}</Alert>}
-        <Paper variant='outlined' sx={{ maxHeight: 350, overflow: 'auto' }}>
+        <Paper variant='outlined'>
           {categories.map(cat => {
             const ids = cat.permissions.map(p => p.id)
             const sel = ids.filter(id => selectedPerms.has(id)).length
@@ -369,7 +369,7 @@ return n })}>
           <Typography variant='caption' sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
             {t('rbacPage.widgetVisibility.desc')}
           </Typography>
-          <Paper variant='outlined' sx={{ maxHeight: 280, overflow: 'auto' }}>
+          <Paper variant='outlined'>
             {WIDGET_CATEGORIES.map(wcat => {
               const widgets = Object.values(WIDGET_REGISTRY).filter(w => w.category === wcat.id && !w.isSection)
 
@@ -730,7 +730,7 @@ return
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={onClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-user-add-line' />
         {t('common.add')}
@@ -956,7 +956,7 @@ return
             ) : filteredOptions.length === 0 ? (
               <Alert severity='info'>{t('rbacPage.noResultsFor', { query: searchFilter })}</Alert>
             ) : (
-              <Paper variant='outlined' sx={{ maxHeight: 250, overflow: 'auto' }}>
+              <Paper variant='outlined'>
                 <List dense disablePadding>
                   {filteredOptions.map((option: any) => {
                     const alreadyAssigned = conflict.duplicateTargets.has(option.id)
@@ -1061,7 +1061,7 @@ return
 // Delete Dialog
 function DeleteDialog({ open, onClose, title, message, onConfirm, loading, t, errors = [] as string[] }) {
   return (
-    <Dialog open={open} onClose={onClose}>
+    <Dialog scroll="body" open={open} onClose={onClose}>
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Typography>{message}</Typography>
@@ -1452,6 +1452,7 @@ function Permissions({ fold, categories, t }: any) {
 }
 function AssignmentsTab({
   updated,
+  complete,
   categories,
   permissions,
   assignments,
@@ -1781,7 +1782,13 @@ function AssignmentsTab({
     <Chip
       label={role.is_system ? t(`rbac.roles.${role.id}`, { defaultValue: role.name }) : role.name}
       size='small'
-      sx={{ bgcolor: alpha(role.color, 0.15), color: role.color, fontWeight: 500, height: 24, maxWidth: '100%' }}
+      sx={{
+        bgcolor: alpha(role.color, 0.15),
+        color: moaviText(role.color),
+        fontWeight: 600,
+        height: 24,
+        maxWidth: '100%'
+      }}
     />
   )
 
@@ -1828,7 +1835,9 @@ function AssignmentsTab({
   const dateCell = (group: any) => (
     <Typography variant='body2' noWrap sx={{ color: 'text.secondary' }}>
       <span title={stamp(group.granted_at, dateLocale)}>{stamp(group.granted_at, dateLocale, 'short')}</span>
-      {group.granted_by_email && ` - ${group.granted_by_email.split('@')[0]}`}
+      {group.granted_by_email && (
+        <span title={group.granted_by_email}>{' · ' + group.granted_by_email.split('@')[0]}</span>
+      )}
     </Typography>
   )
 
@@ -1978,25 +1987,25 @@ function AssignmentsTab({
           {
             title: g('assign'),
             icon: 'user-settings',
-            value: raw,
+            value: complete ? raw : null,
             unit: 'events',
-            hint: g('groups', { n: groups }),
+            hint: complete ? g('groups', { n: groups }) : '',
             onClick: () => jump()
           },
           {
             title: g('assignedUsers'),
             icon: 'group',
-            value: userRows.length,
+            value: complete ? userRows.length : null,
             unit: 'people',
             tone: 'teal',
-            hint: g('multiple', { n: multi.length }),
+            hint: complete ? g('multiple', { n: multi.length }) : '',
             onClick: () => jump()
           },
           {
             title: g('global'),
             icon: 'global',
             tone: 'amber',
-            value: globalCount,
+            value: complete ? globalCount : null,
             unit: 'events',
             hint: g('accessAll'),
             onClick: () => jump('user', 'global')
@@ -2026,7 +2035,7 @@ function AssignmentsTab({
           {
             icon: 'global',
             tone: 'amber',
-            value: globalCount,
+            value: complete ? globalCount : null,
             title: g('globalCount', { n: globalCount }),
             hint: g('globalHint'),
             action: g('checkScope'),
@@ -2035,7 +2044,7 @@ function AssignmentsTab({
           {
             icon: 'group',
             tone: 'purple',
-            value: multi.length,
+            value: complete ? multi.length : null,
             title: g('multiple', { n: multi.length }),
             hint: g('multiHint'),
             action: g('compare'),
@@ -2052,8 +2061,12 @@ function AssignmentsTab({
           }
         ]}
       >
-        <Panel title={g('scopes')} icon='bar-chart-horizontal' tools={<small>{g('groupCount', { n: groups })}</small>}>
-          <Bars rows={scopes} />
+        <Panel
+          title={g('scopes')}
+          icon='bar-chart-horizontal'
+          tools={complete && <small>{g('groupCount', { n: groups })}</small>}
+        >
+          {complete ? <Bars rows={scopes} /> : <p className='sg-empty'>{g('missing')}</p>}
         </Panel>
       </Review>
       <Panel
@@ -2182,7 +2195,7 @@ function AssignmentsTab({
             }}
             rowsPerPageOptions={PAGE_SIZES}
             labelRowsPerPage={t('common.rowsPerPage')}
-            sx={STICKY_PAGER_SX}
+            sx={{ overflow: 'visible', '& .MuiToolbar-root': { flexWrap: 'wrap' } }}
           />
         )}
       </Panel>
@@ -2566,7 +2579,7 @@ function EditAssignmentDialog({
   if (!assignmentGroup) return null
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+    <Dialog scroll='body' open={open} onClose={onClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-edit-line' />
         {t('common.edit')}
@@ -2778,7 +2791,7 @@ function EditAssignmentDialog({
             ) : filteredOptions.length === 0 ? (
               <Alert severity='info'>{t('rbacPage.noResultsFor', { query: searchFilter })}</Alert>
             ) : (
-              <Paper variant='outlined' sx={{ maxHeight: 250, overflow: 'auto' }}>
+              <Paper variant='outlined'>
                 <List dense disablePadding>
                   {filteredOptions.map((option: any) => (
                     <ListItem
@@ -2871,6 +2884,7 @@ export default function RBACPage() {
   const enableTenantMgmt = showTenants && isInDefaultTenant
   const currentTenantId = session?.user?.tenantId || 'default'
 
+  const [complete, setComplete] = useState(false)
   const [updated, mark] = useState<number | null>(null)
   const [roles, setRoles] = useState([])
   const [permissions, setPermissions] = useState([])
@@ -2899,7 +2913,7 @@ export default function RBACPage() {
   const { setPageInfo } = usePageTitle()
 
   useEffect(() => {
-    setPageInfo(t('rbac.title'), t('navigation.rbacRoles'), 'ri-lock-2-line')
+    setPageInfo(t('securityGlance.rbac'), t('navigation.securityAccess'), 'ri-lock-2-line')
 
     return () => setPageInfo('', '', '')
   }, [setPageInfo, t])
@@ -2927,10 +2941,11 @@ export default function RBACPage() {
       const payloads = await Promise.all(responses.map(r => r.json().catch(() => ({}))))
       const [rolesData, permsData, assignData, usersData, tenantsData, sdData] = payloads
 
-      if (!rolesRes.ok || !permsRes.ok || !assignRes.ok ) {
+      if (!rolesRes.ok || !permsRes.ok || !assignRes.ok) {
         setError(t('errors.loadingError'))
         return
       }
+      setComplete(!enableTenantMgmt || !!sdRes?.ok)
       mark(Date.now())
       if (rolesRes.ok) setRoles(rolesData.data || [])
       if (permsRes.ok) {
@@ -2939,7 +2954,7 @@ export default function RBACPage() {
       }
       if (assignRes.ok) setAssignments(assignData.data || [])
       setUsers(usersRes.ok ? usersData.data || [] : [])
-      if (!usersRes.ok || (enableTenantMgmt && (!sdRes?.ok || !tenantsRes?.ok))) setError(t("errors.loadingError"))
+      if (!usersRes.ok || (enableTenantMgmt && (!sdRes?.ok || !tenantsRes?.ok))) setError(t('errors.loadingError'))
       if (enableTenantMgmt && tenantsRes?.ok) setTenants(tenantsData?.data || [])
       setServiceDeskAssignments(enableTenantMgmt && sdRes?.ok ? sdData?.data || [] : [])
     } catch (e) {
@@ -2960,7 +2975,7 @@ export default function RBACPage() {
           {error}
         </Alert>
       )}
-      {loading && (
+      {loading && !updated && (
         <Box>
           <CardsSkeleton count={3} columns={3} />
           <TableSkeleton rows={4} columns={5} />
@@ -2969,6 +2984,7 @@ export default function RBACPage() {
       {updated && (
         <AssignmentsTab
           updated={updated}
+          complete={complete}
           categories={categories}
           permissions={permissions}
           assignments={assignments}
