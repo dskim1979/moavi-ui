@@ -69,7 +69,7 @@ export function Evidence({ rows, partial }: { rows: Route[]; partial?: boolean }
         <strong>{t('matches', { n: rows.length })}</strong>
         <span className='muted'>
           {[
-            partial ? '—' : hits ? b('rankSub') + ' ' + hits.toLocaleString(locale) : '',
+            partial ? '—' : hits ? t('pendingHits') + ' ' + hits.toLocaleString(locale) + b('unitHits') : '',
             bytes ? t('hour') + ' ' + briefBytes(bytes) : '',
             t('vms', { n: vms.size }),
           ]

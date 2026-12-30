@@ -330,6 +330,7 @@ export default function DashboardTab({
           loading: listsPhase === 'loading',
           policyError: !!microsegPolicy.error,
           observationsError: !!pending.error,
+          observationLimit: pending.data?.length >= POSTURE_SUGGESTIONS_LIMIT ? POSTURE_SUGGESTIONS_LIMIT : undefined,
           coverageError: shown.some(id => !!coverage.errors[id]),
           coverage: postureCoverage,
           canWrite: msAccess.canWrite,

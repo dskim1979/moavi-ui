@@ -32,6 +32,7 @@ export type NetBoardProps = {
   loading?: boolean
   policyError?: boolean
   observationsError?: boolean
+  observationLimit?: number
   coverageError?: boolean
   coverage: { enabled: number; total: number } | null
   pendingChanges: number | null
@@ -261,6 +262,10 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         {cell('anomaly', 'ri-radar-line', anomalyError ? amber : anomalyList.length ? red : green, t('anomaly'), anomalyError ? '—' : anomalies.loading ? '…' : noSamples ? '—' : anomalyList.length, t('unitCases'), anomalyHint, p.onOpenAnomaly ? () => openFinding(anomalyList[0]) : undefined)}
       </Box>}
 
+      {!!p.observationLimit && !listError && !p.loading && (
+        <Typography role='status' sx={{ color: amber, fontSize: 13 }}>{one('observationScope', { n: p.observationLimit })}</Typography>
+      )}
+
       {/* 2단: 막힌 통신 추이(넓게) · 영역별 통신 */}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
         {p.timeline && (
@@ -337,7 +342,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               sx={{ px: 1.5, fontSize: 13, fontWeight: 700, color: tab === k ? blue : 'text.secondary', borderBottom: 2, borderColor: tab === k ? blue : 'transparent', gap: 0.6 }}>
               {k === 'live' && <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: red, '@keyframes moaviBlink': { '50%': { opacity: 0.25 } }, animation: 'moaviBlink 1.6s infinite', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />}
               {label}
-              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 12, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n ?? '—'}</Box>
+              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 12, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n == null ? '—' : k === 'live' && p.recent ? one('latest', { n }) : n}</Box>
             </ButtonBase>
           ))}
           <Box sx={{ ml: 'auto', alignSelf: 'center', fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, alignItems: 'center' }}>

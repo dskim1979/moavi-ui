@@ -32,7 +32,7 @@ import {
 } from '@mui/material'
 
 import { formatBytes } from '@/utils/format'
-import { groupKeyOf } from '@/lib/microseg/trafficLens'
+import { sankeyFlows, MAX_FLOWS } from '@/components/moavi/enterprise/network/overview/sankeyFlows'
 import { serviceLabel } from '@/lib/network/serviceNames'
 
 import {
@@ -72,9 +72,6 @@ interface SankeyLinkData {
 
 type SearchMode = 'highlight' | 'filter'
 
-// Flows drawn at once, beyond which the diagram becomes unreadable
-const MAX_FLOWS = 40
-
 // Color palette for flows
 const FLOW_COLORS = [
   '#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6',
@@ -85,7 +82,7 @@ const FLOW_COLORS = [
 // With a query the orchestrator filters before its top-N cut, so a quiet VM
 // outside the global top flows is still found.
 // MOAVI: 고른 연결(클러스터)의 흐름만 — 없으면 다른 클러스터의 VM 까지 섞여 보였음
-async function fetchIPPairs(query = '', connectionId?: string): Promise<IPPair[]> {
+export async function fetchIPPairs(query = '', connectionId?: string): Promise<IPPair[]> {
   const q = (query ? `&q=${encodeURIComponent(query)}` : '') + (connectionId ? `&connection_id=${encodeURIComponent(connectionId)}` : '')
   const res = await fetch(`/api/v1/orchestrator/sflow?endpoint=ip-pairs&n=100${q}`)
   if (!res.ok) throw new Error(String(res.status))
@@ -200,10 +197,6 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
   const q = normalizeQuery(query)
 
   // The node an address is drawn in (its zone in Zone mode) and the label of a node.
-  const endpointKey = useCallback(
-    (ip: string, vmid?: number) => (lens ? groupKeyOf(lens.resolve(ip, vmid)) : ip),
-    [lens],
-  )
   const nodeLabel = useCallback((name: string) => {
     if (lens) return lens.labelOf(name)
     return groupBy === 'ip' ? name : endpointLabel(name, endpointIndex.get(name))
@@ -239,8 +232,6 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     const serverMatches = matchedPairs.filter(pairMatches)
     let searched = pairs
     if (q) searched = mode === 'filter' ? mergePairs(pairs.filter(pairMatches), serverMatches) : mergePairs(pairs, serverMatches)
-    // In Zone mode the reply direction of a pair is folded into it, as in the pairs table.
-    const sourcePairs = lens ? lens.rows(searched) : searched
 
     const nodeMap = new Map<string, number>()
     const nodes: SankeyNodeData[] = []
@@ -260,51 +251,8 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
       return idx
     }
 
-    // Aggregate by src → service → dst
-    const aggregated = new Map<string, { bytes: number; packets: number; protocol: string; port: number; srcIP: string; dstIP: string; matched: boolean; anomaly: boolean }>()
-    const isAnomaly = (p: IPPair) => !!anomalyKeys?.has(`${p.src_ip}|${p.dst_ip}|${p.protocol}|${p.dst_port}`)
-
-    for (const pair of sourcePairs) {
-      const service = serviceLabel(pair.protocol, pair.dst_port || undefined)
-      const srcKey = endpointKey(pair.src_ip, pair.src_vmid)
-      const dstKey = endpointKey(pair.dst_ip, pair.dst_vmid)
-      const key = `${srcKey}|${service}|${dstKey}`
-
-      const existing = aggregated.get(key)
-      if (existing) {
-        existing.bytes += pair.bytes
-        existing.packets += pair.packets
-        // In Zone mode a node gathers several addresses: it matches when one of them does.
-        existing.matched = existing.matched || (!!q && pairMatches(pair))
-        existing.anomaly = existing.anomaly || isAnomaly(pair)
-      } else {
-        aggregated.set(key, {
-          bytes: pair.bytes,
-          packets: pair.packets,
-          protocol: pair.protocol,
-          port: pair.dst_port,
-          srcIP: srcKey,
-          dstIP: dstKey,
-          matched: !!q && pairMatches(pair),
-          anomaly: isAnomaly(pair),
-        })
-      }
-    }
-
-    // Only keep top flows to avoid visual clutter. When highlighting, every
-    // matching flow is kept first and the busiest other flows give it context.
-    // MOAVI: 이상만 보기 · 보여 줄 수(상위 10 / 20 / 전체) — 이상 경로는 늘 포함
-    const everyFlow = Array.from(aggregated.values()).sort((a, b) => b.bytes - a.bytes)
-    const allFlows = anomalyOnly ? everyFlow.filter(f => f.anomaly) : [...everyFlow.filter(f => f.anomaly), ...everyFlow.filter(f => !f.anomaly)]
-    const matchedFlows = allFlows.filter(f => f.matched)
-    let sortedFlows = allFlows.slice(0, Math.min(limit, MAX_FLOWS)).sort((a, b) => b.bytes - a.bytes)
-    if (q && mode === 'filter') {
-      sortedFlows = matchedFlows.slice(0, MAX_FLOWS)
-    } else if (q) {
-      const kept = matchedFlows.slice(0, MAX_FLOWS)
-      const context = allFlows.filter(f => !f.matched).slice(0, Math.max(10, MAX_FLOWS - kept.length))
-      sortedFlows = [...kept, ...context].sort((a, b) => b.bytes - a.bytes)
-    }
+    // 현황과 같은 sFlow 경로 집계, 이상 판정과 표시 우선순위
+    const { sortedFlows, matchCount } = sankeyFlows(searched, lens, anomalyKeys, anomalyOnly, limit, q ? pairMatches : undefined, mode)
 
     for (const flow of sortedFlows) {
       const service = serviceLabel(flow.protocol, flow.port || undefined)
@@ -318,8 +266,8 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
       links.push({ anomaly: flow.anomaly, tint: colorOfName(flow.srcIP), source: svcIdx, target: dstIdx, value: flow.bytes, protocol: flow.protocol, port: flow.port, packets: flow.packets, srcIP: flow.srcIP, dstIP: flow.dstIP, matched: flow.matched })
     }
 
-    return { nodes, links, matchCount: matchedFlows.length }
-  }, [pairs, matchedPairs, endpointIndex, q, mode, endpointKey, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])
+    return { nodes, links, matchCount }
+  }, [pairs, matchedPairs, endpointIndex, q, mode, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])
 
   // Compute Sankey layout
   const layout = useMemo(() => {

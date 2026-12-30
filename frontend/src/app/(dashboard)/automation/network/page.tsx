@@ -289,6 +289,9 @@ export default function NetworkAutomationPage() {
         display: 'flex', flexDirection: 'column',
       }}>
 
+        {/* 본문 길이가 달라도 머리줄 위치를 유지한다. 창이 열리면 스크롤 보정은 MUI가 맡는다. */}
+        <style>{'html:not(:has(body[style*="overflow: hidden"])) { scrollbar-gutter: stable }'}</style>
+
         {!selectedConnection && !waitingForVm && (
           <Alert severity="info" sx={{ mb: 3 }}>
             {t('networkPage.noPveConnection')}

@@ -142,7 +142,14 @@ function DetectionSettings({ onClose }: { onClose: () => void }) {
   )
 }
 
-function HeaderActions({ heading, expanded, complete, toggleGuide, canWrite, newRule }: {
+function HeaderActions({
+  heading,
+  expanded,
+  complete,
+  toggleGuide,
+  canWrite,
+  newRule,
+}: {
   heading: string
   expanded: boolean
   complete: boolean
@@ -168,7 +175,13 @@ function HeaderActions({ heading, expanded, complete, toggleGuide, canWrite, new
 }
 
 /** 다른 묶음에서는 구성 진행도에 필요한 자료만 읽고, 작업은 현황의 같은 창으로 연결한다. */
-export function TabActions({ connection, connections, licensed, firewall, onOpen }: {
+export function TabActions({
+  connection,
+  connections,
+  licensed,
+  firewall,
+  onOpen,
+}: {
   connection: string
   connections: Props['connections']
   licensed: boolean
@@ -180,22 +193,34 @@ export function TabActions({ connection, connections, licensed, firewall, onOpen
   const read = useMicrosegPolicy(connection || null)
   const policy = read.error ? undefined : read.data
   const scope = useMemo(() => policyScope(policy?.clusters, connection, connections), [policy, connection, connections])
-  const access = useMicrosegAccess(connection, policy?.clusters.map(c => c.connection_id) || [])
+  const access = useMicrosegAccess(connection, policy?.clusters.map((c) => c.connection_id) || [])
+  const rbac = useRBAC()
   const group = useGroupGuests(scope.readIds)
   const settings = useAnomalySettings(licensed && !!connection)
   const telemetry = useTelemetry(licensed && !!connection)
-  const enabled = !settings.error && kinds.some(k => settings.data?.data?.settings?.rules?.kinds?.[k])
-  const receiving = !telemetry.error && telemetry.data?.agents.some(a => a.connection_id === connection && a.state === 'receiving')
-  const assigned = useMemo(() => policy && (
-    inventory(policy, group.guests, {}).vm.some(g => g.zone) ||
-    policy.pending_members.some(m => m.zone_id && scope.readIds.includes(m.connection_id || connection))
-  ), [policy, group.guests, scope, connection])
+  const enabled = !settings.error && kinds.some((k) => settings.data?.data?.settings?.rules?.kinds?.[k])
+  const receiving = !telemetry.error && telemetry.data?.agents.some((a) => a.connection_id === connection && a.state === 'receiving')
+  const assigned = useMemo(
+    () =>
+      policy &&
+      (inventory(policy, group.guests, {}).vm.some((g) => g.zone) ||
+        policy.pending_members.some((m) => m.zone_id && scope.readIds.includes(m.connection_id || connection))),
+    [policy, group.guests, scope, connection],
+  )
   const setup = policy && !group.loading ? progress(policy, firewall, !!receiving && enabled, !!assigned, now) : null
-  return <>
-    <style>{overviewStyles}</style>
-    <HeaderActions heading={t('progress', { n: setup?.count ?? '—' })} complete={setup?.count === 6} expanded={false}
-      toggleGuide={() => onOpen('guide')} canWrite={!!policy && access.canWrite} newRule={() => onOpen('rule')} />
-  </>
+  return (
+    <>
+      <style>{overviewStyles}</style>
+      <HeaderActions
+        heading={t('progress', { n: setup?.count ?? '—' })}
+        complete={setup?.count === 6}
+        expanded={false}
+        toggleGuide={() => onOpen('guide')}
+        canWrite={!!policy && !rbac?.loading && access.canWrite}
+        newRule={() => onOpen('rule')}
+      />
+    </>
+  )
 }
 
 function useTelemetry(licensed: boolean) {
@@ -271,14 +296,17 @@ export default function Overview(p: Props) {
   const hosts = useMemo(() => inventory(policy, p.guests, p.coverage), [policy, p.guests, p.coverage])
   const { vm } = hosts
   const pendingRows = useMemo(
-    () => board.observationsError ? [] : board.suggestions.filter((s) => s.status === 'pending'),
+    () => (board.observationsError ? [] : board.suggestions.filter((s) => s.status === 'pending')),
     [board.suggestions, board.observationsError],
   )
   const graph = useMemo(
     () => paths(policy, hosts, pendingRows, conn, data?.pairsNow || [], data?.talkersNow || [], data?.anomalies || []),
     [policy, hosts, pendingRows, conn, data],
   )
-  const summary = useMemo(() => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: pendingRows }), [policy, pendingRows])
+  const summary = useMemo(
+    () => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: pendingRows }),
+    [policy, pendingRows],
+  )
   const setup = progress(
     policy,
     controls.firewall,
@@ -287,7 +315,9 @@ export default function Overview(p: Props) {
     now,
   )
   const [hidden, setHidden] = useStoredChoice('moavi.network.guide.' + conn, ['no', 'yes'] as const, 'no')
-  const [guide, setGuide] = useState<boolean>(controls.action === 'guide' ? true : controls.initialView || controls.targetVm ? false : undefined)
+  const [guide, setGuide] = useState<boolean>(
+    controls.action === 'guide' ? true : controls.initialView || controls.targetVm ? false : undefined,
+  )
   const empty = !policy.zones.length,
     expanded = guide ?? (empty && hidden !== 'yes')
   const [savedView, storeView] = useStoredChoice('moavi.network.view', views, 'zone')
@@ -300,7 +330,9 @@ export default function Overview(p: Props) {
     [actual, setActual] = useState(false)
   const [criteria, setCriteria] = useState(false),
     [auto, setAuto] = useState(false)
-  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>(() => controls.action === 'rule' ? { value: blankRule(policy), preview: false } : undefined)
+  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>(() =>
+    controls.action === 'rule' ? { value: blankRule(policy), preview: false } : undefined,
+  )
   const [response, setResponse] = useState<Response>()
   const [notice, setNotice] = useState('')
   const hero = useRef<HTMLDivElement>(null)
@@ -308,7 +340,7 @@ export default function Overview(p: Props) {
   const picked = active?.vmid ? graph.byVM.get(active.vmid) : undefined
   const reach = spread && picked && active?.id === selected ? reachFrom(policy, hosts, graph.samples, picked) : undefined
   const choice = prefer || savedView
-  const view = reach || (!licensed && choice === 'vm') ? 'zone' : choice
+  const view = reach || (!licensed && choice !== 'zone') ? 'zone' : choice
   const show = (value: View) => {
     setPrefer(undefined)
     storeView(value)
@@ -416,7 +448,16 @@ export default function Overview(p: Props) {
   useEffect(() => {
     if (controls.initialView) storeView(controls.initialView)
   }, [controls.initialView, storeView])
-  const header = <HeaderActions heading={heading} expanded={expanded} toggleGuide={toggleGuide} canWrite={canWrite} newRule={() => newRule()} complete={setup.count === 6} />
+  const header = (
+    <HeaderActions
+      heading={heading}
+      expanded={expanded}
+      toggleGuide={toggleGuide}
+      canWrite={canWrite}
+      newRule={() => newRule()}
+      complete={setup.count === 6}
+    />
+  )
   const bar = (a: number, total: number, watching = 0) => (
     <span className='meter'>
       <i style={{ width: (total ? (100 * a) / total : 0) + '%' }} />
@@ -440,6 +481,11 @@ export default function Overview(p: Props) {
           <Icon name={icon} size={17} />
         </span>
         {label}
+        {key === 'blocked' && !!board.observationLimit && !board.observationsError && !board.policyError && !board.loading && (
+          <span className='tag orange' title={t('observationScope', { n: board.observationLimit })}>
+            {t('atLimit')}
+          </span>
+        )}
         <span className='grow' />
         <Icon name='chev' size={14} />
       </span>
@@ -472,7 +518,13 @@ export default function Overview(p: Props) {
         b('sumBlocked'),
         board.observationsError || board.policyError ? '—' : board.loading ? '…' : summary.totals.hits.toLocaleString(locale),
         b('unitHits'),
-        board.policyError ? read('policy') : board.observationsError ? read('observations') : board.loading ? '…' : b('sumBlockedSub', { k: summary.totals.kinds }),
+        board.policyError
+          ? read('policy')
+          : board.observationsError
+            ? read('observations')
+            : board.loading
+              ? '…'
+              : b('sumBlockedSub', { k: summary.totals.kinds }),
         v('decide'),
         () => board.onOpenObservation({ kind: 'blocked' }),
       )}
@@ -749,7 +801,7 @@ export default function Overview(p: Props) {
           {r.bytes != null && <p>sFlow · {briefBytes(r.bytes)}</p>}
           {r.hits != null && (
             <p>
-              {b('rankSub')} · {r.hits.toLocaleString(locale)}
+              {t('pendingHits')} · {r.hits.toLocaleString(locale)}
               {b('unitHits')}
             </p>
           )}
@@ -1033,6 +1085,10 @@ export default function Overview(p: Props) {
             view={view}
             change={show}
             graph={graph}
+            issues={issues}
+            detectionError={!!error || anomalies.loading}
+            connections={p.connections}
+            selectedIssue={focused && selected ? active : undefined}
             licensed={licensed}
             known={p.known}
             zones={zones}
@@ -1116,7 +1172,7 @@ export default function Overview(p: Props) {
           saved={saved}
           firewall={firewall}
           canWrite={canWrite}
-          partial={!!board.observationsError}
+          partial={!!board.observationsError || !!board.observationLimit}
         />
       )}
       {response && (

@@ -28,17 +28,17 @@ vi.mock('@/app/(dashboard)/automation/network/components/usePolicyReads', () => 
     loading: false,
     byCluster: {
       c: Array.from({ length: state.capped ? 2000 : 1 }, (_, seq) => ({
-          seq,
-          ts: new Date(Date.now() - 1000).toISOString(),
-          src_zone: 'web',
-          zone: 'db',
-          direction: 'in',
-          src_ip: '10.0.0.1',
-          dst_ip: '10.0.0.2',
-          proto: 'tcp',
-          dport: 443,
-          verdict: 'blocked',
-        })),
+        seq,
+        ts: new Date(Date.now() - 1000).toISOString(),
+        src_zone: 'web',
+        zone: 'db',
+        direction: 'in',
+        src_ip: '10.0.0.1',
+        dst_ip: '10.0.0.2',
+        proto: 'tcp',
+        dport: 443,
+        verdict: 'blocked',
+      })),
     },
   }),
 }))
@@ -64,7 +64,7 @@ const guests = zones.map(({ name }, i) => ({
 }))
 const reload = vi.fn().mockResolvedValue(undefined)
 const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ agents: [], version: 2 }))
-function mount(empty = false, write = true) {
+function mount(empty = false, write = true, observationLimit?: number) {
   const p = empty ? { ...policy, zones: [] } : policy
   return renderWithProviders(
     <Overview
@@ -81,11 +81,27 @@ function mount(empty = false, write = true) {
         zones: p.zones,
         flows: [],
         observationsError: state.fail,
-        suggestions: [{
-          id: 'pending', status: 'pending', connection_id: 'c', kind: 'blocked', direction: 'in',
-          src_zone_id: 'web', dst_zone_id: 'db', src_ip: '10.0.0.1', dst_ip: '10.0.0.2',
-          proto: 'tcp', dport: '443', hits: 4686083, first_seen: '', last_seen: '', policy_id: '', src_key: '',
-        }],
+        observationLimit,
+        suggestions: [
+          {
+            id: 'pending',
+            status: 'pending',
+            connection_id: 'c',
+            kind: 'blocked',
+            direction: 'in',
+            src_zone_id: 'web',
+            dst_zone_id: 'db',
+            src_ip: '10.0.0.1',
+            dst_ip: '10.0.0.2',
+            proto: 'tcp',
+            dport: '443',
+            hits: 4686083,
+            first_seen: '',
+            last_seen: '',
+            policy_id: '',
+            src_key: '',
+          },
+        ],
         pendingChanges: 0,
         coverage: null,
         onOpenPolicy: vi.fn(),
@@ -135,9 +151,16 @@ describe('현황 한 페이지', () => {
     state.capped = true
     mount()
     for (const id of ['sum-blocked', 'rank-pairs', 'dist']) expect(screen.getByTestId('board-' + id)).toHaveTextContent('4,686,083')
+    expect(screen.getByTestId('board-sum-blocked')).not.toHaveTextContent('Query limit reached')
     expect(screen.getAllByTestId('board-event')).toHaveLength(30)
     expect(screen.getAllByTestId('board-event')[0].querySelector('.num')).toHaveTextContent('1')
     expect(screen.getByTestId('board-live')).not.toHaveTextContent('4,686,083')
+  })
+  it('보류 관찰 조회 자체가 한도에 도달한 경우에만 집계 범위를 알린다', () => {
+    mount(false, true, 200)
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('Query limit reached')
+    expect(screen.getByText(/pending observation query/)).toHaveTextContent('200')
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('4,686,083')
   })
   it('이벤트 조회가 실패해도 누적 자료를 표시한다', () => {
     state.eventsFailed = true

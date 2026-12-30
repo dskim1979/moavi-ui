@@ -74,23 +74,46 @@ describe('현황의 관찰 자료와 구성 단계', () => {
     expect(route.hits).toBe(2)
   })
   it('주소 쌍 일부에 영역 누적 횟수를 배분하지 않는다', () => {
-    const row = { connection_id: 'c', kind: 'blocked', src_zone_id: 'a', dst_zone_id: 'b',
-      proto: 'tcp', dport: '443', hits: 352549, src_ip: source.ips[0], dst_ip: dest.ips[0] } as MicrosegSuggestion
+    const row = {
+      connection_id: 'c',
+      kind: 'blocked',
+      src_zone_id: 'a',
+      dst_zone_id: 'b',
+      proto: 'tcp',
+      dport: '443',
+      hits: 352549,
+      src_ip: source.ips[0],
+      dst_ip: dest.ips[0],
+    } as MicrosegSuggestion
     const build = (record: MicrosegSuggestion) => paths(policy, { vm: [source, dest], members: new Map() }, [record], 'c', [], [], [])
     const graph = build({ ...row, pairs: [{ src_ip: row.src_ip, dst_ip: row.dst_ip, hits: 244 }] })
     expect(graph.zones[0].hits).toBe(352549)
     expect(graph.vm[0].hits).toBe(244)
     expect(build(row).vm[0].hits).toBeUndefined()
   })
-  it.each([4, 8, 9, 10, 12, 16])('영역 %i개와 외부·미배정 상자 및 우회선을 카드 안에 놓는다', n => {
-    for (const [w, h] of [[765, 465], [870, 330], [1110, 580]]) {
+  it.each([4, 8, 9, 10, 12, 16])('영역 %i개와 외부·미배정 상자 및 우회선을 카드 안에 놓는다', (n) => {
+    for (const [w, h] of [
+      [765, 465],
+      [870, 330],
+      [1110, 580],
+    ]) {
       const fit = zoneFit(n + 2, w, h)
       const points = Array.from({ length: n + 2 }, (_, i) => fit.point(i))
-      const inside = points.every(a => a.x >= fit.boxW/2 && a.y >= fit.boxH/2 && a.x + fit.boxW/2 <= w && a.y + fit.boxH/2 <= h &&
-        points.every(b => a === b || [0, 1, 2, 3, 4].every(i => {
-          const { d } = fit.connect(a, b, i)
-          return [...d.matchAll(/([HV])(-?[0-9.]+)/g)].every(([, cmd, pos]) => +pos >= 4 && +pos <= (cmd === 'H' ? w : h) - 4)
-        })))
+      const inside = points.every(
+        (a) =>
+          a.x >= fit.boxW / 2 &&
+          a.y >= fit.boxH / 2 &&
+          a.x + fit.boxW / 2 <= w &&
+          a.y + fit.boxH / 2 <= h &&
+          points.every(
+            (b) =>
+              a === b ||
+              [0, 1, 2, 3, 4].every((i) => {
+                const { d } = fit.connect(a, b, i)
+                return [...d.matchAll(/([HV])(-?[0-9.]+)/g)].every(([, cmd, pos]) => +pos >= 4 && +pos <= (cmd === 'H' ? w : h) - 4)
+              }),
+          ),
+      )
       expect(inside).toBe(true)
     }
   })

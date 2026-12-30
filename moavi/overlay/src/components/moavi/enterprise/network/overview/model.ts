@@ -172,9 +172,15 @@ export function paths(
   const logs = records.flatMap((s) => {
     const entries = s.pairs?.length
       ? s.pairs.map((p) => observed(s, p.src_ip, p.dst_ip, p.hits))
-      : s.src_ip && s.dst_ip ? [observed(s, s.src_ip, s.dst_ip, s.hits === 1 ? 1 : undefined)] : []
+      : s.src_ip && s.dst_ip
+        ? [observed(s, s.src_ip, s.dst_ip, s.hits === 1 ? 1 : undefined)]
+        : []
     if (s.connection_id === connection) {
-      for (const r of entries) byPair.set([r.from.ip, r.to.ip, r.proto, r.port].join('|'), r)
+      for (const r of entries) {
+        const key = [r.from.ip, r.to.ip, r.proto, r.port].join('|')
+        byPair.set(key, r)
+        r.alerts = issues.get(key) || issues.get([r.from.ip, r.to.ip, r.proto.toUpperCase(), r.port].join('|')) || []
+      }
     }
     return entries
   })
@@ -183,23 +189,23 @@ export function paths(
       .filter((f) => f.src_zone_id && f.dst_zone_id)
       .map((f) => [[f.src_zone_id, f.dst_zone_id, f.proto, f.dport].join('|'), f]),
   )
-  const samples = pairs
-    .map<Route>((p) => {
-      const from = end(p.src_ip, connection, p.src_vmid),
-        to = end(p.dst_ip, connection, p.dst_vmid)
-      const proto = p.protocol.toLowerCase(),
-        port = String(p.dst_port || '')
-      const rule = rules.get([from.zone, to.zone, proto, port].join('|'))
-      const key = pairKey(p)
-      const logged = byPair.get([from.ip, to.ip, proto, port].join('|'))
-      const alerts = issues.get(key) || []
-      if (logged) logged.alerts = alerts
-      const status =
-        logged?.status ||
-        (from.guest?.firewall === false || to.guest?.firewall === false ? 'unprotected' : rule ? 'allowed' : 'sample')
-      return { from, to, proto, port, bytes: p.bytes, alerts, status, rule }
-    })
-    .sort((a, b) => b.bytes - a.bytes)
+  const sampleOf = (p: Pair & { src_name?: string; dst_name?: string }): Route => {
+    const from = end(p.src_ip, connection, p.src_vmid),
+      to = end(p.dst_ip, connection, p.dst_vmid)
+    if (!from.guest && p.src_name) from.name = p.src_name
+    if (!to.guest && p.dst_name) to.name = p.dst_name
+    const proto = p.protocol.toLowerCase(),
+      port = String(p.dst_port || '')
+    const rule = rules.get([from.zone, to.zone, proto, port].join('|'))
+    const key = pairKey(p)
+    const logged = byPair.get([from.ip, to.ip, proto, port].join('|'))
+    const alerts = issues.get(key) || []
+
+    const status =
+      logged?.status || (from.guest?.firewall === false || to.guest?.firewall === false ? 'unprotected' : rule ? 'allowed' : 'sample')
+    return { from, to, proto, port, bytes: p.bytes, alerts, status, rule }
+  }
+  const samples = pairs.map(sampleOf).sort((a, b) => b.bytes - a.bytes)
   // 기존 영역 지도와 같은 영역 선별과 허용 흐름. 실제 표본이 없는 허용 규칙에는 횟수나 바이트가 없다.
   const pulse = buildFlowPulse(
     { zones: policy.zones, flows: policy.flows, suggestions: [], members: hosts.members },
@@ -222,7 +228,7 @@ export function paths(
   const zoneRows = [...samples, ...totals]
   const seen = new Set(zoneRows.map((r) => [r.from.zone, r.to.zone, r.proto, r.port].join('|')))
   const zones = combine([...zoneRows, ...draft.filter((r) => !seen.has([r.from.zone, r.to.zone, r.proto, r.port].join('|')))], true)
-  return { samples, vm, zones, logs, byVM, byIP }
+  return { samples, vm, zones, logs, byVM, byIP, sampleOf, pairs: pairs.map((p) => ({ ...p, packets: p.packets || 0 })) }
 }
 
 export function reachFrom(policy: MicrosegPolicy, hosts: ReturnType<typeof inventory>, samples: Route[], source: Guest) {
