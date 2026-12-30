@@ -11451,6 +11451,14 @@
     "every30": "Alle 30 s aktualisiert",
     "seeAllLog": "Alle im Protokoll anzeigen"
   },
+  "networkHints": {
+    "observe": "Nur protokollieren, nicht blockieren",
+    "drifts": "Abweichungen anzeigen",
+    "exfil": "Extern gesendet (mind. MiB)",
+    "spikeD": "Kritischer Anstieg (mind. MiB)",
+    "spikeW": "Warnschwelle (mind. MiB)",
+    "dropB": "Abfall · bisheriger Verkehr (mind. MiB)"
+  },
   "networkPage": {
     "loadError": "Einige Firewall-Daten konnten nicht geladen werden, die folgenden Listen sind möglicherweise unvollständig: {error}",
     "devNoticeTitle": "Feature under aktiv development",

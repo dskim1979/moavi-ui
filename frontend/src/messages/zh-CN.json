@@ -11491,6 +11491,14 @@
     "every30": "每 30 秒刷新",
     "seeAllLog": "查看全部通信记录"
   },
+  "networkHints": {
+    "observe": "仅记录，不拦截",
+    "drifts": "查看配置偏差",
+    "exfil": "疑似泄露 · 最小外发量 (MiB)",
+    "spikeD": "严重突增 · 最小流量 (MiB)",
+    "spikeW": "突增警告 · 最小流量 (MiB)",
+    "dropB": "骤降 · 平时最小流量 (MiB)"
+  },
   "networkPage": {
     "loadError": "部分防火墙数据无法加载，下方列表可能不完整：{error}",
     "devNoticeTitle": "功能正在开发中",

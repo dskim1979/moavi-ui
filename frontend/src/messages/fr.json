@@ -11491,6 +11491,14 @@
     "every30": "Toutes les 30 s",
     "seeAllLog": "Tout afficher dans le journal"
   },
+  "networkHints": {
+    "observe": "Journaliser sans bloquer",
+    "drifts": "Voir les écarts",
+    "exfil": "Envoi externe (min. MiB)",
+    "spikeD": "Pic critique (min. MiB)",
+    "spikeW": "Pic à surveiller (min. MiB)",
+    "dropB": "Baisse · trafic habituel (min. MiB)"
+  },
   "networkPage": {
     "loadError": "Une partie des données du pare-feu n'a pas pu être chargée, les listes ci-dessous peuvent être incomplètes : {error}",
     "devNoticeTitle": "Fonctionnalité en cours de développement",

@@ -8,7 +8,7 @@
 
 import { useMemo, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, Button, ButtonBase, IconButton, Menu, MenuItem, Typography, alpha, useTheme } from '@mui/material'
 
@@ -29,8 +29,8 @@ const TEXT = {
   ko: {
     in: '들어오기', out: '나가기', members: '구성원끼리', isolateOn: '서로 막음', isolateOff: '서로 허용',
     state: { disabled: '꺼짐', off: '꺼짐', observe: '관찰', enforce: '적용' } as Record<string, string>,
-    stateHint: { disabled: '막지도 기록하지도 않음', observe: '막지 않고 기록만', enforce: '허용 흐름 밖은 막음' } as Record<string, string>,
-    outBlock: '나가기 막기', outReopen: '나가기 다시 관찰', edit: '영역 고치기', more: '더보기', clean: '적용됨', dirty: '변경 대기', vmList: 'VM 목록', addFlow: '허용 흐름 추가', showAll: '전체 보기', flowsTitle: '허용 흐름', drifts: '설정 불일치 보기', del: '영역 지우기',
+    stateHint: { disabled: '막지도 기록하지도 않음', enforce: '허용 흐름 밖은 막음' } as Record<string, string>,
+    outBlock: '나가기 막기', outReopen: '나가기 다시 관찰', edit: '영역 고치기', more: '더보기', clean: '적용됨', dirty: '변경 대기', vmList: 'VM 목록', addFlow: '허용 흐름 추가', showAll: '전체 보기', flowsTitle: '허용 흐름', del: '영역 지우기',
     vms: (n: number) => `VM ${n}`, addVm: 'VM 넣기', noVm: '아직 VM 이 없습니다. VM 넣기로 이 영역에 넣으세요.', loadingVm: 'VM 읽는 중…',
     pending: '적용하면 들어옴', leaving: '적용하면 빠짐', remove: (n: string) => `${n} 빼기`,
     flows: '이 영역의 허용 흐름', flowsHint: '여기 적은 통신만 지나갑니다. 나머지는 들어오기 · 나가기 상태에 따라 막거나 기록합니다.',
@@ -44,8 +44,8 @@ const TEXT = {
   en: {
     in: 'Inbound', out: 'Outbound', members: 'Members', isolateOn: 'isolated', isolateOff: 'may talk',
     state: { disabled: 'off', off: 'off', observe: 'observe', enforce: 'enforce' } as Record<string, string>,
-    stateHint: { disabled: 'neither blocked nor logged', observe: 'logged, not blocked', enforce: 'all but the allowed flows blocked' } as Record<string, string>,
-    outBlock: 'Block outbound', outReopen: 'Observe outbound again', edit: 'Edit zone', more: 'More', clean: 'applied', dirty: 'changes pending', vmList: 'VMs', addFlow: 'Add allowed flow', showAll: 'See all', flowsTitle: 'Allowed flows', drifts: 'See drifts', del: 'Delete zone',
+    stateHint: { disabled: 'neither blocked nor logged', enforce: 'all but the allowed flows blocked' } as Record<string, string>,
+    outBlock: 'Block outbound', outReopen: 'Observe outbound again', edit: 'Edit zone', more: 'More', clean: 'applied', dirty: 'changes pending', vmList: 'VMs', addFlow: 'Add allowed flow', showAll: 'See all', flowsTitle: 'Allowed flows', del: 'Delete zone',
     vms: (n: number) => `${n} VMs`, addVm: 'Add VMs', noVm: 'No VM yet. Add VMs to this zone.', loadingVm: 'Reading VMs…',
     pending: 'joins on apply', leaving: 'leaves on apply', remove: (n: string) => `Remove ${n}`,
     flows: 'Allowed flows of this zone', flowsHint: 'Only these pass. The rest is blocked or logged as the inbound and outbound states say.',
@@ -86,6 +86,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   const { zone: z } = p
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const hints = useTranslations('networkHints')
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [stateMenu, setStateMenu] = useState<HTMLElement | null>(null)
@@ -122,7 +123,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <Typography component='span' sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
         {onOpen
-          ? <ButtonBase title={v === 'observe' ? L.stateHint.observe : undefined} data-testid={testid} aria-haspopup='menu' aria-label={`${label} ${text}`} disabled={!p.canWrite} onClick={e => onOpen(e.currentTarget)} sx={sx}>{body}</ButtonBase>
+          ? <ButtonBase title={v === 'observe' ? hints('observe') : undefined} data-testid={testid} aria-haspopup='menu' aria-label={`${label} ${text}`} disabled={!p.canWrite} onClick={e => onOpen(e.currentTarget)} sx={sx}>{body}</ButtonBase>
           : <Box component='span' data-testid={testid} sx={sx}>{body}</Box>}
       </Box>
     )
@@ -147,9 +148,9 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? '#ffca75' : '#884400') : (dark ? '#54dec1' : '#06624e'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
           <Box sx={{ flex: 1 }} />
           <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
-          <Button size='small' variant='outlined' color='inherit' title={L.drifts} aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
+          <Button size='small' variant='outlined' color='inherit' title={hints('drifts')} aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
           <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}><i aria-hidden className='ri-error-warning-fill' style={{ marginRight: 6, color: dark ? '#ffc56d' : '#995616' }} />{L.drifts}</MenuItem>
+            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}><i aria-hidden className='ri-error-warning-fill' style={{ marginRight: 6, color: dark ? '#ffc56d' : '#995616' }} />{hints('drifts')}</MenuItem>
             <MenuItem disabled={!p.canWrite} onClick={() => { setMenu(null); p.onDelete(z) }} sx={{ color: 'error.main' }}>{L.del}</MenuItem>
           </Menu>
         </Box>
@@ -171,7 +172,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           {STATES.map(s => (
             <MenuItem key={s} role='menuitemradio' aria-checked={z.state === s} disabled={z.state === s} data-testid={`moavi-zone-state-${s}`} onClick={() => { setStateMenu(null); p.onSetState(z, s) }} sx={{ gap: 1.25, fontSize: 14 }}>
               <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: tone(s)?.main ?? 'text.disabled' }} />
-              <b>{L.state[s]}</b><Box component='span' sx={{ color: 'text.secondary', fontSize: 12.5 }}>{L.stateHint[s]}</Box>
+              <b>{L.state[s]}</b><Box component='span' sx={{ color: 'text.secondary', fontSize: 12.5 }}>{s === 'observe' ? hints('observe') : L.stateHint[s]}</Box>
             </MenuItem>
           ))}
         </Menu>

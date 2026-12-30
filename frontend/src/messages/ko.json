@@ -11625,6 +11625,14 @@
     "every30": "30초마다 갱신",
     "seeAllLog": "통신 기록에서 모두 보기"
   },
+  "networkHints": {
+    "observe": "막지 않고 기록만",
+    "drifts": "설정 불일치 보기",
+    "exfil": "유출 의심 · 외부 송신량 (MiB 이상)",
+    "spikeD": "급증 위험 (MiB 이상)",
+    "spikeW": "급증 주의 (MiB 이상)",
+    "dropB": "급감 · 평소 통신량 (MiB 이상)"
+  },
   "networkPage": {
     "loadError": "일부 방화벽 데이터 로드 실패, 아래 목록이 불완전할 수 있음: {error}",
     "devNoticeTitle": "활발히 개발 중인 기능",

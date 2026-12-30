@@ -11491,6 +11491,14 @@
     "every30": "Cada 30 s",
     "seeAllLog": "Ver todo en el registro"
   },
+  "networkHints": {
+    "observe": "Registrar sin bloquear",
+    "drifts": "Ver discrepancias",
+    "exfil": "Envío externo (mín. MiB)",
+    "spikeD": "Pico crítico (mín. MiB)",
+    "spikeW": "Pico de alerta (mín. MiB)",
+    "dropB": "Caída · tráfico habitual (mín. MiB)"
+  },
   "networkPage": {
     "loadError": "No se pudieron cargar algunos datos del cortafuegos, por lo que las listas siguientes pueden estar incompletas: {error}",
     "devNoticeTitle": "Función en desarrollo activo",

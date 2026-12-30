@@ -9246,6 +9246,38 @@ n7("src/messages/zh-CN.json", [
      '  "networkDrift": {'),
 ])
 
+# 네트워크 보안 · 관찰·설정 불일치 도움말 및 이상 탐지 용량의 여섯 언어 표기
+n7("src/messages/de.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkHints": {\n    "observe": "Nur protokollieren, nicht blockieren",\n    "drifts": "Abweichungen anzeigen",\n    "exfil": "Extern gesendet (mind. MiB)",\n    "spikeD": "Kritischer Anstieg (mind. MiB)",\n    "spikeW": "Warnschwelle (mind. MiB)",\n    "dropB": "Abfall · bisheriger Verkehr (mind. MiB)"\n  },\n  "networkPage": {\n',
+     '  "networkHints": {'),
+])
+n7("src/messages/en.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkHints": {\n    "observe": "Logged without blocking",\n    "drifts": "See drifts",\n    "exfil": "Outbound to external IP (min. MiB)",\n    "spikeD": "Critical spike (min. MiB)",\n    "spikeW": "Warning spike (min. MiB)",\n    "dropB": "Drop · usual traffic (min. MiB)"\n  },\n  "networkPage": {\n',
+     '  "networkHints": {'),
+])
+n7("src/messages/es.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkHints": {\n    "observe": "Registrar sin bloquear",\n    "drifts": "Ver discrepancias",\n    "exfil": "Envío externo (mín. MiB)",\n    "spikeD": "Pico crítico (mín. MiB)",\n    "spikeW": "Pico de alerta (mín. MiB)",\n    "dropB": "Caída · tráfico habitual (mín. MiB)"\n  },\n  "networkPage": {\n',
+     '  "networkHints": {'),
+])
+n7("src/messages/fr.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkHints": {\n    "observe": "Journaliser sans bloquer",\n    "drifts": "Voir les écarts",\n    "exfil": "Envoi externe (min. MiB)",\n    "spikeD": "Pic critique (min. MiB)",\n    "spikeW": "Pic à surveiller (min. MiB)",\n    "dropB": "Baisse · trafic habituel (min. MiB)"\n  },\n  "networkPage": {\n',
+     '  "networkHints": {'),
+])
+n7("src/messages/ko.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkHints": {\n    "observe": "막지 않고 기록만",\n    "drifts": "설정 불일치 보기",\n    "exfil": "유출 의심 · 외부 송신량 (MiB 이상)",\n    "spikeD": "급증 위험 (MiB 이상)",\n    "spikeW": "급증 주의 (MiB 이상)",\n    "dropB": "급감 · 평소 통신량 (MiB 이상)"\n  },\n  "networkPage": {\n',
+     '  "networkHints": {'),
+])
+n7("src/messages/zh-CN.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkHints": {\n    "observe": "仅记录，不拦截",\n    "drifts": "查看配置偏差",\n    "exfil": "疑似泄露 · 最小外发量 (MiB)",\n    "spikeD": "严重突增 · 最小流量 (MiB)",\n    "spikeW": "突增警告 · 最小流量 (MiB)",\n    "dropB": "骤降 · 平时最小流量 (MiB)"\n  },\n  "networkPage": {\n',
+     '  "networkHints": {'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

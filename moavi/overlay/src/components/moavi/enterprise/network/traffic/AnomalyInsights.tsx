@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { useLocale, useTimeZone } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Switch, TextField, Typography, alpha } from '@mui/material'
 
 import { adviceOf, type Verdict } from './anomalyAdvice'
@@ -27,9 +27,9 @@ const T = {
     title: '탐지 결과와 권고', sub: '탐지마다 막아야 하는지, 확인 후 판단할지를 알려 줍니다', none: '지금 기간에 찾은 이상이 없습니다',
     block: '막기', isolate: '격리 (마이크로세그멘테이션)', restrict: '허용할 주소만 남기기 (방화벽)', ack: '정상으로 표시', show: 'VM 보기',
     criteria: '탐지 정책 · 알림', alertsOnShort: '알림 켜짐', alertsOffShort: '알림 꺼짐', critTitle: '이상 탐지 정책과 알림', critLead: '평소 = 지난 7일 동안 같은 길이 기간의 평균. 양이 작으면 배수가 커도 알리지 않습니다. 이 기준은 화면과 알림(서버가 5분마다 판정)에 같이 쓰입니다.',
-    exfil: '유출 의심 — 바깥 주소로 (MiB 이상)', exfilRatio: '… 그리고 새 주소이거나 평소의 (배 이상)',
-    spikeD: '급증 위험 — (MiB 이상)', spikeDR: '… 평소의 (배 이상)', spikeW: '급증 주의 — (MiB 이상)', spikeWR: '… 평소의 (배 이상)',
-    dropB: '급감 — 평소 (MiB 이상) 오가던 VM 이', dropR: '… 평소의 (비율 이하, 0.2 = 20%)',
+    exfilRatio: '… 그리고 새 주소이거나 평소의 (배 이상)',
+    spikeDR: '… 평소의 (배 이상)', spikeWR: '… 평소의 (배 이상)',
+    dropR: '… 평소의 (비율 이하, 0.2 = 20%)',
     scanT: '스캔 의심 — 대상 (곳 이상)', scanP: '… 또는 포트 (개 이상)',
     risky: '주의 포트 (바깥에서 들어오면 알림)', newLinks: '새 연결 — 7일 동안 없던 연결 (참고)',
     kindsTitle: '탐지할 이상', kindsLead: '끈 종류는 화면에도, 알림에도 나오지 않습니다',
@@ -46,9 +46,9 @@ const T = {
     title: 'Findings and advice', sub: 'For each finding: whether to block it, or check first', none: 'No anomaly in this window',
     block: 'Block', isolate: 'Isolate (micro-segmentation)', restrict: 'Allow listed sources only (firewall)', ack: 'Mark as normal', show: 'Show VM',
     criteria: 'Policy · alerts', alertsOnShort: 'alerts on', alertsOffShort: 'alerts off', critTitle: 'Anomaly policy and alerts', critLead: 'Usual = average of same-length windows over the last 7 days. Small volumes never alert, whatever the ratio. The same criteria drive this screen and the alerts (checked by the server every 5 minutes).',
-    exfil: 'Exfiltration — to an outside address (MiB or more)', exfilRatio: '… and a new address or (× the usual or more)',
-    spikeD: 'Spike, danger — (MiB or more)', spikeDR: '… (× the usual or more)', spikeW: 'Spike, warning — (MiB or more)', spikeWR: '… (× the usual or more)',
-    dropB: 'Drop — a VM usually moving (MiB or more)', dropR: '… falls to (ratio or less, 0.2 = 20%)',
+    exfilRatio: '… and a new address or (× the usual or more)',
+    spikeDR: '… (× the usual or more)', spikeWR: '… (× the usual or more)',
+    dropR: '… falls to (ratio or less, 0.2 = 20%)',
     scanT: 'Scan — (targets or more)', scanP: '… or (ports or more)',
     risky: 'Risky ports (alert when reached from outside)', newLinks: 'New links — unseen for 7 days (info)',
     kindsTitle: 'Detect', kindsLead: 'Kinds turned off appear neither on screen nor in alerts',
@@ -128,9 +128,9 @@ export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, d
 export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSaved }: {
   open: boolean; onClose: () => void; settings: NetSettings | null; canEdit: boolean; onSaved: (s: NetSettings) => void
 }) {
-  const ko = useLocale() !== 'en'
-  const L = T[ko ? 'ko' : 'en']
   const locale = useLocale()
+  const L = T[locale === 'en' ? 'en' : 'ko']
+  const hints = useTranslations('networkHints')
   const timeZone = useTimeZone()
   const [th, setTh] = useState<Thresholds>(DEFAULT_THRESHOLDS)
   const [rules, setRules] = useState<Rules>(DEFAULT_RULES)
@@ -209,10 +209,10 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
           </Box>
         </Box>
         <Typography sx={{ fontWeight: 700, fontSize: '0.85rem', borderTop: 1, borderColor: 'divider', pt: 1.5 }}>{L.thTitle}</Typography>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('exfilMB', L.exfil, 1, 'exfil')}{num('exfilRatio', L.exfilRatio, 0.5, 'exfil')}</Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeDangerMB', L.spikeD, 1, 'spike')}{num('spikeDangerRatio', L.spikeDR, 0.5, 'spike')}</Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeWarnMB', L.spikeW, 1, 'spike')}{num('spikeWarnRatio', L.spikeWR, 0.5, 'spike')}</Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('dropBaseMB', L.dropB, 1, 'drop')}{num('dropRatio', L.dropR, 0.05, 'drop')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('exfilMB', hints('exfil'), 1, 'exfil')}{num('exfilRatio', L.exfilRatio, 0.5, 'exfil')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeDangerMB', hints('spikeD'), 1, 'spike')}{num('spikeDangerRatio', L.spikeDR, 0.5, 'spike')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeWarnMB', hints('spikeW'), 1, 'spike')}{num('spikeWarnRatio', L.spikeWR, 0.5, 'spike')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('dropBaseMB', hints('dropB'), 1, 'drop')}{num('dropRatio', L.dropR, 0.05, 'drop')}</Box>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('scanTargets', L.scanT, 1, 'scan')}{num('scanPorts', L.scanP, 1, 'scan')}</Box>
         <Box sx={{ opacity: rules.kinds.risky ? 1 : 0.55 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>

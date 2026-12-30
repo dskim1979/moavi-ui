@@ -11606,6 +11606,14 @@
     "every30": "Updated every 30 s",
     "seeAllLog": "View all in traffic log"
   },
+  "networkHints": {
+    "observe": "Logged without blocking",
+    "drifts": "See drifts",
+    "exfil": "Outbound to external IP (min. MiB)",
+    "spikeD": "Critical spike (min. MiB)",
+    "spikeW": "Warning spike (min. MiB)",
+    "dropB": "Drop · usual traffic (min. MiB)"
+  },
   "networkPage": {
     "loadError": "Some firewall data could not be loaded, so the lists below may be incomplete: {error}",
     "devNoticeTitle": "Feature under active development",

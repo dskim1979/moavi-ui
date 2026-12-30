@@ -7,6 +7,11 @@ import { driftKey } from '@/app/(dashboard)/automation/network/components/micros
 import { microsegBaseUrl } from '@/lib/microseg/api'
 import type { MicrosegDrift } from '@/lib/microseg/types'
 import ko from '@/messages/ko.json'
+import en from '@/messages/en.json'
+import de from '@/messages/de.json'
+import es from '@/messages/es.json'
+import fr from '@/messages/fr.json'
+import zh from '@/messages/zh-CN.json'
 
 import MoaviDriftNotice from './MoaviDriftNotice'
 
@@ -19,7 +24,8 @@ afterEach(() => {
 const drift = (vmid: number): MicrosegDrift => ({ kind: 'unzoned_running', guest: { type: 'qemu', vmid, node: 'n1' } })
 
 // 최초 렌더에서 실제 SWR 키에 응답을 채워 0건과 아직 로딩 중인 상태를 구분한다.
-function show(counts: number[], failed?: string) {
+const translations = { ko, en, de, es, fr, 'zh-CN': zh }
+function show(counts: number[], failed?: string, locale: keyof typeof translations = 'ko') {
   const connections = counts.map((_, i) => ({ id: 'c' + (i + 1) }))
   const clusters = [...connections, { id: 'hidden' }].map(({ id }) => ({ connection_id: id }))
   const fallback: Record<string, unknown> = { [microsegBaseUrl('c1') + '/clusters']: { clusters } }
@@ -36,7 +42,7 @@ function show(counts: number[], failed?: string) {
     <SWRConfig value={{ fallback, revalidateOnMount: !!failed, errorRetryCount: 0 }}>
       <MoaviDriftNotice connectionId='c1' connections={connections} onOpenDrifts={onOpenDrifts} />
     </SWRConfig>,
-    { locale: 'ko', messages: ko },
+    { locale, messages: translations[locale] },
   )
   return onOpenDrifts
 }
@@ -66,6 +72,14 @@ describe('현황 설정 불일치 안내', () => {
     await screen.findByText(/일부 클러스터 확인 못 함/)
     expect(screen.getByRole('status')).toHaveTextContent('설정 불일치 3건')
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/hidden/'))).toBe(false)
+  })
+
+  it.each(Object.keys(translations) as (keyof typeof translations)[])('%s 안내와 확인 단추가 번역된다', locale => {
+    show([3], undefined, locale)
+    const labels = translations[locale].networkDrift
+    expect(screen.getByRole('status')).toHaveTextContent('3')
+    expect(screen.getByRole('status')).toHaveTextContent(labels.driftReason)
+    expect(screen.getByRole('button', { name: labels.driftReview })).toBeEnabled()
   })
 
   it('같은 VM 번호여도 무시한 클러스터에서만 제외한다', () => {
