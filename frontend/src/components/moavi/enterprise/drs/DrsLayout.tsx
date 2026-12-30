@@ -55,6 +55,8 @@ export function useDrsSections(ready: boolean, openSettings?: () => void) {
     const frame = requestAnimationFrame(() => {
       const el = document.getElementById('drs-' + target)
       el?.focus({ preventScroll: true })
+      // MOAVI: 이동 기록은 탭 — 맨 위(탭 스위치가 보이게)에서 시작, 칸으로 내려가지 않음
+      if (target === 'history') { window.scrollTo?.({ top: 0 }); setTarget(null); return }
       const smooth = target === 'rules' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       el?.scrollIntoView?.({ block: 'start', behavior: smooth ? 'smooth' : 'auto' })
       setTarget(null)
