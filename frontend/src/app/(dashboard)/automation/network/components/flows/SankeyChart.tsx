@@ -145,7 +145,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
   const t = useTranslations()
   const anomalyLabel = t('networkView.only')
   const topLabel = t('networkView.top')
-  const allLabel = t('networkView.all')
+  const allLabel = t('networkOne.maxFlows', { n: MAX_FLOWS })
   const theme = useTheme()
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -252,7 +252,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     }
 
     // 현황과 같은 sFlow 경로 집계, 이상 판정과 표시 우선순위
-    const { sortedFlows, matchCount } = sankeyFlows(searched, lens, anomalyKeys, anomalyOnly, limit, q ? pairMatches : undefined, mode)
+    const { sortedFlows, matchCount, omitted } = sankeyFlows(searched, lens, anomalyKeys, anomalyOnly, limit, q ? pairMatches : undefined, mode)
 
     for (const flow of sortedFlows) {
       const service = serviceLabel(flow.protocol, flow.port || undefined)
@@ -266,7 +266,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
       links.push({ anomaly: flow.anomaly, tint: colorOfName(flow.srcIP), source: svcIdx, target: dstIdx, value: flow.bytes, protocol: flow.protocol, port: flow.port, packets: flow.packets, srcIP: flow.srcIP, dstIP: flow.dstIP, matched: flow.matched })
     }
 
-    return { nodes, links, matchCount }
+    return { nodes, links, matchCount, omitted: omitted.length }
   }, [pairs, matchedPairs, endpointIndex, q, mode, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])
 
   // Compute Sankey layout
@@ -505,6 +505,8 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
               <ToggleButtonGroup size="small" exclusive value={limit} onChange={(_, v: number | null) => { if (v) setLimit(v) }} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: 12, py: 0.5, px: 1.1 } }}>
                 {SHOW_LIMITS.map(n => <ToggleButton key={n} value={n}>{n === MAX_FLOWS ? allLabel : `${topLabel} ${n}`}</ToggleButton>)}
               </ToggleButtonGroup>
+              {!!sankeyData?.omitted && <Typography variant="caption">{t('networkOne.omitted', { n: sankeyData.omitted })}</Typography>}
+              {(pairs.length >= 100 || matchedPairs.length >= 100) && <Typography variant="caption">{t('networkOne.atLimit')}</Typography>}
               {q && (
                 <Chip
                   size="small"

@@ -191,7 +191,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const subTab = onSubTabChange && shownSubTab !== undefined ? shownSubTab : ownSubTab
   // MOAVI: 흐름 지도에서 이상 경로를 빨갛게 — 지도를 볼 때만 읽음 (최근 1시간 · 7일)
   const anomalyData = useAnomalies(connectionId, 3600, subTab === 1).data
-  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.filter(a => a.kind !== 'new' && a.kind !== 'drop').flatMap(a => a.pairKeys)) : null), [anomalyData])
+  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.flatMap(a => a.pairKeys)) : null), [anomalyData])
 
   const [status, setStatus] = useState<SFlowStatus | null>(null)
   // Per-node telemetry verdict of the orchestrator (roadmap#52): configured

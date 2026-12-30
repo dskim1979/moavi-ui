@@ -5,7 +5,8 @@ import { loggedEnds } from '@/app/(dashboard)/automation/network/components/post
 import type { ClusterEvent } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
 import { guestId, zoneMembers, type PolicyGuest } from '@/app/(dashboard)/automation/network/components/microseg/zoneModel'
 import { bareIp, type MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
-import { buildFlowPulse, PULSE_LIMITS, pulseService } from '../flowPulse'
+import { mapGuests } from '@/app/(dashboard)/automation/network/components/microseg/mapClusters'
+import { pulseTraffic, pulseId, PULSE_UNZONED, pulseService, type PulseEnd } from '../flowPulse'
 import { blastRadius } from '../netBlast'
 import { pairKey, type Anomaly, type Pair, type Talker } from '../traffic/anomalyModel'
 
@@ -77,8 +78,10 @@ export function inventory(policy: MicrosegPolicy, guests: PolicyGuest[], coverag
       firewall.set(guestId({ connectionId, vmid: Number(row.vmid), type: row.type }), row.enabled)
   const vm = guests.map<Guest>((g) => ({ ...g, key: guestId(g), firewall: firewall.get(guestId(g)) }))
   const members = new Map<string, MapMember[]>()
+  const allMembers = new Map<string, ReturnType<typeof zoneMembers>>()
   for (const zone of policy.zones) {
     const list = zoneMembers(zone, policy.policy.tag_prefix, vm, policy.pending_members, policy.zones)
+    allMembers.set(zone.id, list)
     members.set(
       zone.id,
       list
@@ -90,7 +93,7 @@ export function inventory(policy: MicrosegPolicy, guests: PolicyGuest[], coverag
         }),
     )
   }
-  return { vm, members }
+  return { vm, members, unzoned: mapGuests(allMembers, vm, null).unzoned }
 }
 
 export function isMulticast(ip: string) {
@@ -114,6 +117,7 @@ export type Route = {
   hits?: number
   alerts: string[]
   rule?: MicrosegFlow
+  pulseId?: string
 }
 export const service = (r: Route) => pulseService(r.proto, r.port)
 export const routeId = (r: Route) => [r.from.key, r.to.key, r.proto, r.port, r.status].join('|')
@@ -126,6 +130,7 @@ export function combine(rows: Route[], byZone = false) {
     const prev = grouped.get(key)
     if (!prev) grouped.set(key, r)
     else {
+      if (r.pulseId) prev.pulseId = r.pulseId
       if (r.bytes != null) prev.bytes = (prev.bytes || 0) + r.bytes
       if (r.hits != null) prev.hits = (prev.hits || 0) + r.hits
       prev.alerts = [...new Set([...prev.alerts, ...r.alerts])]
@@ -136,7 +141,7 @@ export function combine(rows: Route[], byZone = false) {
 
 export function paths(
   policy: MicrosegPolicy,
-  hosts: ReturnType<typeof inventory>,
+  hosts: { vm: Guest[]; members: Map<string, MapMember[]>; unzoned?: MapMember[] },
   records: MicrosegSuggestion[],
   connection: string,
   pairs: Pair[],
@@ -174,12 +179,11 @@ export function paths(
     from: end(src, s.connection_id, undefined, s.src_zone_id),
     to: end(dst, s.connection_id, undefined, s.dst_zone_id),
     status: s.kind === 'blocked' ? 'blocked' : 'would',
-    proto: s.proto,
+    proto: (s.proto || 'any').toLowerCase(),
     port: s.dport,
     hits,
     alerts: [],
   })
-  const totals = records.map((s) => observed(s, s.src_ip, s.dst_ip, s.hits))
   const byPair = new Map<string, Route>()
   const logs = records.flatMap((s) => {
     const entries = s.pairs?.length
@@ -218,32 +222,50 @@ export function paths(
     return { from, to, proto, port, bytes: p.bytes, alerts, status, rule }
   }
   const samples = pairs.map(sampleOf).sort((a, b) => b.bytes - a.bytes)
-  // 기존 영역 지도와 같은 영역 선별과 허용 흐름. 실제 표본이 없는 허용 규칙에는 횟수나 바이트가 없다.
-  const pulse = buildFlowPulse(
-    { zones: policy.zones, flows: policy.flows, suggestions: [], members: hosts.members },
-    { ...PULSE_LIMITS, zones: policy.zones.length, rules: 0, links: Math.max(PULSE_LIMITS.links, policy.flows.length) },
-  )
-  const node = (id: string): Endpoint => ({ key: id || outside, zone: id || outside, ip: '', name: id })
-  const draft = pulse.links
-    .filter((l) => l.kind === 'allowed' && !!l.from.zone && !!l.to.zone)
-    .flatMap((l) =>
-      l.services.map<Route>((s) => ({
-        from: node(l.from.zone),
-        to: node(l.to.zone),
-        proto: s.proto,
-        port: String(s.port || ''),
-        status: 'allowed',
-        alerts: [],
-      })),
-    )
+  // 확장 지도와 같은 단위로 세되 내부 통신과 sFlow에서만 보이는 서비스도 그린다.
+  const { raw, totals } = pulseTraffic({
+    zones: policy.zones,
+    flows: policy.flows,
+    suggestions: records,
+    members: hosts.members,
+    unzoned: hosts.unzoned,
+  })
+  const node = (e: PulseEnd): Endpoint => {
+    const zone = e.zone === PULSE_UNZONED ? unassigned : e.zone || outside
+    return { key: zone, zone, ip: '', name: zone }
+  }
+  const policyRows = raw.map<Route>((r) => ({
+    from: node(r.from),
+    to: node(r.to),
+    proto: r.svc.proto,
+    port: r.port,
+    status: r.kind === 'unprotected' ? 'would' : r.kind,
+    hits: r.hits ?? undefined,
+    alerts: [],
+    pulseId: pulseId(r),
+  }))
   const vm = combine([...samples, ...logs])
-  const zoneRows = [...samples, ...totals]
-  const seen = new Set(zoneRows.map((r) => [r.from.zone, r.to.zone, r.proto, r.port].join('|')))
-  const zones = combine([...zoneRows, ...draft.filter((r) => !seen.has([r.from.zone, r.to.zone, r.proto, r.port].join('|')))], true)
-  return { samples, vm, zones, logs, byVM, byIP, sampleOf, pairs: pairs.map((p) => ({ ...p, packets: p.packets || 0 })) }
+  const zones = combine([...samples, ...policyRows], true)
+  return {
+    samples,
+    vm,
+    zones,
+    totals,
+    logs,
+    byVM,
+    byIP,
+    sampleOf,
+    anomalyKeys: new Set(issues.keys()),
+    pairs: pairs.map((p) => ({ ...p, packets: p.packets || 0 })),
+  }
 }
 
-export function reachFrom(policy: MicrosegPolicy, hosts: ReturnType<typeof inventory>, samples: Route[], source: Guest) {
+export function reachFrom(
+  policy: MicrosegPolicy,
+  hosts: Pick<ReturnType<typeof inventory>, 'members' | 'vm'>,
+  samples: Route[],
+  source: Guest,
+) {
   const zones = policy.zones.map((z) => ({ ...z, isolate: z.isolate_members, members: hosts.members.get(z.id)?.length || 0 }))
   const blast = source.zone ? blastRadius(zones, policy.flows, source.zone) : null
   const direct = combine(samples.filter((r) => r.from.key === source.key && r.to.key !== source.key))

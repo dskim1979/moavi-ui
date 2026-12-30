@@ -120,6 +120,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     return { ...built, links, external: links.some(l => l.from.kind === 'external' || l.to.kind === 'external'), outside: links.some(l => l.from.kind === 'outside' || l.to.kind === 'outside') }
   }, [built, only, filters, zoneOnly])
   const lay: GridLayout = useMemo(() => pulseGrid(model, l => linkLabel(L, l), new Set(model.expandable), compact), [model, L, compact])
+  // 접은 영역끼리의 흐름도 전체 수에 포함한다. 판정이나 영역을 고르면 선택한 선만 센다.
+  const kinds: PulseKind[] = ['allowed', 'blocked', 'unprotected']
+  const flowCount = only || zoneOnly || (filters && kinds.some(k => !filters[k])) ? model.links.length : built.flowCount
   const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix'>('flows')
   // 확대 · 축소 · 이동: 그림 크기는 그대로 두고 안쪽만 옮김. 휠은 마우스 자리를 중심으로, 끌면 옮김, 단추는 가운데 중심.
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
@@ -220,7 +223,6 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     </g>
   )
 
-  const kinds: PulseKind[] = ['allowed', 'blocked', 'unprotected']
   const selLink = selected ? built.links.find(l => l.id === selected) ?? null : null
   // 같은 두 곳 사이의 다른 흐름 (지도에서는 한 선)
   const pairOthers = selLink ? lay.routes.find(r => r.links.some(x => x.id === selLink.id))?.links.filter(x => x.id !== selLink.id) ?? [] : []
@@ -540,7 +542,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         )}
         <Box sx={{ borderBottom: 1, borderColor: 'divider', position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 1 }}>
           <Tabs value={panel} onChange={(_e, v) => setPanel(v)} variant='fullWidth' sx={{ minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
-            <Tab value='flows' label={`${L.flowList} ${model.links.length + built.hiddenLinks}`} />
+            <Tab value='flows' label={`${L.flowList} ${flowCount}`} />
             <Tab value='rules' label={L.rules} />
             <Tab value='matrix' label={L.matrix} />
           </Tabs>

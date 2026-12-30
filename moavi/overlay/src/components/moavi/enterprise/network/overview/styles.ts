@@ -341,7 +341,21 @@ export const overviewStyles = `
 .moavi-net .zone .net-canvas{min-width:0;min-height:0;width:100%;height:100%}
 .moavi-net .zone .net-canvas>svg{overflow:hidden}
 .moavi-net .zone .area{overflow:hidden;z-index:1}
-.moavi-net .area.outside{cursor:pointer}
+.moavi-net .area.outside{cursor:pointer;flex-direction:column;gap:0}
+.moavi-net .area .outside-open{gap:6px;max-width:100%;min-width:0;justify-content:center}
+.moavi-net .zone .area .inside-count{position:absolute;right:5px;bottom:4px;min-height:19px;background:var(--pale);color:var(--blue);border-radius:5px;font-size:11.5px;font-weight:700;padding:2px 5px;white-space:nowrap}
+.moavi-net .zone .area .inside-count.risk{background:var(--redbg);color:var(--red)}
+.moavi-net .zone .area .inside-count:hover{text-decoration:underline}
+.moavi-net .zone .area.has-inside .vms{padding-right:65px}
+.moavi-net .zone .dense .area.has-inside .top{align-content:flex-start;padding:2px 4px 0;gap:2px}
+.moavi-net .zone .dense .area.has-inside .end{display:none}
+.moavi-net .zone .dense .area.has-inside .inside-count{bottom:1px;right:3px;padding:1px 3px;line-height:16px}
+.moavi-net .zone .dense .area.has-inside .orange{display:none}
+.moavi-net .zone .area.outside:has(.inside-count) .outside-open{padding-right:55px}
+.moavi-net .zone .dense .area.outside .outside-open>.ico{display:none}
+.moavi-net .zone .routeLabel text{font-size:11.5px;font-weight:600}
+.moavi-net .net-flow .flow-legend .zone-totals{display:inline}
+.moavi-net .net-flow .flow-legend small{white-space:normal}
 .moavi-net .area.outside small{display:flex;align-items:center;justify-content:center;color:var(--blue);font-weight:600}
 .moavi-net .zone .dense .outside .clip{line-height:1.1}
 .moavi-net .zone .dense .outside small{font-size:11px}
@@ -353,7 +367,7 @@ export const overviewStyles = `
 .moavi-net .zone .narrow .top>.ico,.moavi-net .zone .narrow .flag>.ico,.moavi-net .zone .narrow .orange>.ico{display:none}
 .moavi-net .zone .narrow .area strong{font-size:13px}
 .moavi-net .zone .narrow .area :is(small,.flag,.orange,.moreVM){font-size:11px}
-.moavi-net .zone .narrow .area .chip{font-size:12px}
+.moavi-net .zone .narrow .area .chip{font-size:12px}.moavi-net .zone .narrow .chip>.ico{display:none}
 .moavi-net .zone .narrow .area.outside{gap:4px}
 .moavi-net .zone .narrow .outside>.ico{width:18px}
 .moavi-net .zone .dense .area .vms,.moavi-net .zone .dense .outside>.ico{display:none}
@@ -429,7 +443,7 @@ export const overviewStyles = `
 .moavi-net .hidden-flows .link{font-size:inherit;min-height:28px}
 @container (max-width:900px){
  .moavi-net .net-flow .legend.flow-legend{gap:4px;padding-inline:8px}
- .moavi-net .flow-legend .legend-toggle{padding-inline:4px}
+ .moavi-net .flow-legend .legend-toggle{padding-inline:3px;gap:3px}
  .moavi-net .legend-toggle svg:not(.ico){width:20px}
 }
 .moavi-net.traffic-detail{font-size:14px}

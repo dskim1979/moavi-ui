@@ -11236,7 +11236,7 @@ n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
      '    // 현황과 같은 sFlow 경로 집계, 이상 판정과 표시 우선순위'),
     ('    }\n\n    return { nodes, links, matchCount: matchedFlows.length }\n  }, [pairs, matchedPairs, endpointIndex, q, mode, endpointKey, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])\n\n  // Compute Sankey layout\n',
      '    }\n\n    return { nodes, links, matchCount }\n  }, [pairs, matchedPairs, endpointIndex, q, mode, nodeLabel, lens, anomalyKeys, anomalyOnly, limit])\n\n  // Compute Sankey layout\n',
-     '    return { nodes, links, matchCount }'),
+     '    return { nodes, links, matchCount'),
 ])
 
 n7("src/app/(dashboard)/automation/network/components/microseg/ClusterRunRow.tsx", [
@@ -11971,6 +11971,45 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible,',
      '&[data-pointer-focus] :is(button,'),
 ])
+
+# n7 · 영역 지도와 통신 흐름
+# 영역 지도 집계 기준을 안내하고, 확장 보기에도 정보 등급 이상과 표시 범위를 반영한다.
+_net_map_labels = {
+    'ko': ['내부 {n}', '허용 {allowed} · 차단 {blocked}', '{n}개 더 있음', '연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 확장 지도와 같이 서로 다른 영역 사이의 방향과 판정별로 셉니다. 허용과 차단은 초안 전체 건수입니다.'],
+    'en': ['Internal {n}', 'Allowed {allowed} · Blocked {blocked}', '{n} more', 'Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.'],
+    'de': ['Intern {n}', 'Erlaubt {allowed} · Blockiert {blocked}', '{n} weitere', 'Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.'],
+    'es': ['Internos {n}', 'Permitidos {allowed} · Bloqueados {blocked}', '{n} más', 'Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.'],
+    'fr': ['Internes {n}', 'Autorisés {allowed} · Bloqués {blocked}', '{n} de plus', 'Les lignes relient les paires de zones, sFlow compris. Comme sur la carte agrandie, les flux sont comptés par sens et par décision entre zones distinctes. Les totaux autorisés et bloqués couvrent tout le brouillon.'],
+    'zh-CN': ['内部 {n}', '允许 {allowed} · 拦截 {blocked}', '另有 {n} 个', '连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。'],
+}
+for _lang, _labels in _net_map_labels.items():
+    _prior = {'sourceAbsent': _net_rank[_lang][1]}
+    _add = dict(zip(('insideCount', 'policyCounts', 'omitted', 'flowBasis'), _labels))
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines(_prior), _net_lines({**_prior, **_add}), '    "flowBasis":'),
+    ])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ("anomalyData.anomalies.filter(a => a.kind !== 'new' && a.kind !== 'drop').flatMap",
+     'anomalyData.anomalies.flatMap',
+     'anomalyData.anomalies.flatMap'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
+    ("  const allLabel = t('networkView.all')",
+     "  const allLabel = t('networkOne.maxFlows', { n: MAX_FLOWS })",
+     "  const allLabel = t('networkOne.maxFlows', { n: MAX_FLOWS })"),
+    ('    const { sortedFlows, matchCount } = sankeyFlows',
+     '    const { sortedFlows, matchCount, omitted } = sankeyFlows',
+     '    const { sortedFlows, matchCount, omitted } = sankeyFlows'),
+    ('    return { nodes, links, matchCount }',
+     '    return { nodes, links, matchCount, omitted: omitted.length }',
+     '    return { nodes, links, matchCount, omitted: omitted.length }'),
+    ('              </ToggleButtonGroup>\n              {q && (',
+     '              </ToggleButtonGroup>\n              {!!sankeyData?.omitted && <Typography variant="caption">{t(\'networkOne.omitted\', { n: sankeyData.omitted })}</Typography>}\n              {(pairs.length >= 100 || matchedPairs.length >= 100) && <Typography variant="caption">{t(\'networkOne.atLimit\')}</Typography>}\n              {q && (',
+     '!!sankeyData?.omitted'),
+])
+
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
