@@ -11965,6 +11965,13 @@ for _lang, _silent, _collection in _net_setup:
          _net_lines({'silent': _silent, 'sourceRank': _rank, 'sourceAbsent': _absent}), '    "sourceRank":'),
     ])
 
+# n7 · 같은 SVG에 키보드 초점이 남아 있어도 마우스로 누를 때는 윤곽을 그리지 않는다.
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ('&[data-pointer-focus] :focus-visible,',
+     '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible,',
+     '&[data-pointer-focus] :is(button,'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

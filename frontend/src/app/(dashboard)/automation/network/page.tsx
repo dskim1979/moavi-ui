@@ -292,7 +292,7 @@ export default function NetworkAutomationPage() {
         onKeyDownCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
         onBlurCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
         sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
-        '&[data-pointer-focus] :focus-visible, &[data-pointer-focus] :focus-visible::before': { outline: 'none !important' },
+        '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible, &[data-pointer-focus] :focus-visible::before': { outline: 'none !important' },
         pb: '88px',
         '& .MuiTab-root': { whiteSpace: 'nowrap' },
         '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {
