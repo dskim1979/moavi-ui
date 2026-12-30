@@ -8316,6 +8316,206 @@ if 'keeps CSV on raw records' not in fe_path(FE / "src/components/changes/Change
   it('reads each row""", None),
     ])
 
+# MOAVI app/(dashboard)/operations/task-center/page.jsx — 한눈에
+if 'ops-bars' not in fe_path(FE / "src/app/(dashboard)/operations/task-center/page.jsx").read_text(encoding="utf-8"):
+    patch(FE / "src/app/(dashboard)/operations/task-center/page.jsx", [
+        (re.escape('  Box,\n  Button,\n  Card,\n  CardContent,\n  Chip,\n  CircularProgress,\n  FormControl,\n  IconButton,\n  InputAdornment,\n  LinearProgress,\n  MenuItem,\n  Select,\n  Snackbar,\n  TextField,\n'), """  Alert,
+  Box,
+  Button,
+  Chip,
+  LinearProgress,
+  Snackbar,
+""", None),
+        (re.escape("import { DataGrid } from '@mui/x-data-grid'\nimport { PieChart, Pie, Cell } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n"), """import { Choice, Header, Highlights, Overview, Panel, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import OperationsGrid from '@/components/moavi/operations/OperationsGrid'
+import { jobTypeIcon, JOB_TYPE_LABEL_KEYS } from '@/lib/tasks/jobTypes'
+import { parseUpid } from '@/lib/proxmox/upid'
+import TaskDetailDialog from '@/components/TaskDetailDialog'
+""", None),
+        (re.escape("import EmptyState from '@/components/EmptyState'\nimport { CardsSkeleton, TableSkeleton }"), 'import { CardsSkeleton }', None),
+        (re.escape("// Every control in the filter toolbar is normalised to this height: MUI gives\n// a size='small' TextField/Select 40px but a size='small' Button ~31px, so the\n// row looked ragged.\nconst CONTROL_HEIGHT = 40\n\n// Icon-only toolbar buttons keep the outlined look and the exact height of the\n// text field and the selectors next to them.\nconst CONTROL_ICON_BUTTON_SX = {\n  width: CONTROL_HEIGHT,\n  height: CONTROL_HEIGHT,\n  border: '1px solid',\n  borderColor: 'divider',\n  borderRadius: 1\n}\n\n/* --------------------------------\n   Components\n-------------------------------- */\n\n\n"), """const jobTypes = ['rolling_update', 'replication', 'drs', 'migration', 'replica', 'site_recovery', 'host_drain']
+const typeTones = ['blue', 'purple', 'teal', 'indigo', 'amber', 'green', 'red']
+const displayType = job => isReplicaRow(job) ? 'replica' : job.type
+const awaitingApproval = job => job.type === 'rolling_update' && job.status === 'paused' && job.metadata?.pendingApproval
+
+""", None),
+        (re.escape("  const moaviKo = useLocale() !== 'en'"), """  const tr = useTranslations('opsOverview')
+  const locale = useLocale()
+  const moaviKo = locale === 'ko'""", None),
+        (re.escape('  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 })'), '  const [taskLog, setTaskLog] = useState(null)', None),
+        (re.escape('  const stats = jobsResponse?.stats || { total: 0, running: 0, pending: 0, failed: 0 }\n  const loading = isLoading'), """  const stats = jobsResponse?.stats || {}
+  const ready = Array.isArray(jobsResponse?.data) && !error""", None),
+        (re.escape("status === 'failed' || status === 'cancelled'"), "status === 'failed' || status === 'cancelled' || !Number.isFinite(value)", None),
+        (re.escape('  // Time ago helper'), """  const typeNames = Object.fromEntries(jobTypes.map(key => [key, key === 'replica' ? tr('replica') : t(JOB_TYPE_LABEL_KEYS[key])]))
+  const statusNames = {
+    running: t('jobsPage.statusRunning'), queued: t('jobsPage.statusQueued'), paused: t('jobsPage.statusPaused'),
+    failed: tr('failed'), success: t('jobsPage.statusSuccess')
+  }
+  const counts = jobTypes.map(key => jobs.filter(job => displayType(job) === key).length)
+  const max = Math.max(1, ...counts)
+  const chooseStatus = status => {
+    setStatusFilter(status)
+    reveal('job-list')
+  }
+  const complete = stats.total === jobs.length
+  const failed = jobs.filter(job => job.status === 'failed')
+  const approvals = jobs.filter(awaitingApproval)
+  const hints = [
+    tr('protection'), tr('waiting'),
+    complete ? tr('approval', { count: approvals.length }) : tr('missing'),
+    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : tr('missing'),
+    tr('done')
+  ]
+  const distribution = Object.keys(statusNames).map((key, i) => ({
+    label: statusNames[key], value: stats[key === 'queued' ? 'pending' : key],
+    icon: ['ri-loader-4-line', 'ri-hourglass-line', 'ri-pause-circle-line', 'ri-close-circle-line', 'ri-checkbox-circle-line'][i],
+    tone: ['blue', 'amber', 'purple', 'red', 'green'][i], hint: hints[i],
+    onClick: () => chooseStatus(key), active: statusFilter === key
+  }))
+  const items = [{
+    label: tr('allJobs'), value: stats.total, tone: 'blue', icon: 'ri-stack-line',
+    hint: complete ? tr('typeCount', { count: counts.filter(Boolean).length }) : tr('jobHint'),
+    onClick: () => { setQ(''); setTypeFilter('all'); chooseStatus('all') }
+  }, ...distribution]
+
+  // Include both actionable approvals and failures, even in a long sequence of retries.
+  const review = [...new Set([failed[0], approvals[0], failed.find(job => job.type === 'site_recovery'), ...failed, ...approvals])]
+    .filter(Boolean).slice(0, 3).map(job => {
+      const approval = awaitingApproval(job)
+      const { taskId, connectionId } = job.metadata || {}
+      const task = !approval && connectionId && parseUpid(taskId)
+      return {
+        title: [job.name, approval || job.target].filter(Boolean).join(' · '),
+        detail: [typeNames[displayType(job)], job.metadata?.error || job.detail].filter(Boolean).join(' · '),
+        icon: approval ? 'ri-pause-circle-line' : 'ri-error-warning-line', tone: approval ? 'amber' : 'red',
+        label: approval ? tr('approve') : task ? t('tasks.viewLog') : tr('result'),
+        onClick: () => task ? setTaskLog({ id: taskId, node: task.node, connectionId, type: taskId.split(':')[5] || '', status: 'stopped' }) : handleRowClick({ row: job })
+      }
+    })
+
+  // Time ago helper""", None),
+        (re.escape("field: 'name',\n        headerName: t('jobsPage.columnJob'),\n        flex: 1.2,\n        minWidth: 220,\n        "), """field: 'name',
+        headerName: t('jobsPage.columnJob'),
+        flex: 1.57, minWidth: 126,
+        """, None),
+        (re.escape("field: 'type',\n        headerName: t('common.type'),\n        width: 150,\n        "), """field: 'type',
+        headerName: t('common.type'),
+        flex: 1.66, minWidth: 133,
+        """, None),
+        (re.escape("field: 'status',\n        headerName: t('jobsPage.columnStatus'),\n        width: 110,\n        "), """field: 'status',
+        headerName: t('jobsPage.columnStatus'),
+        flex: 1.15, minWidth: 92,
+        """, None),
+        (re.escape("field: 'progress',\n        headerName: t('jobsPage.columnProgress'),\n        width: 150,\n        "), """field: 'progress',
+        headerName: t('jobsPage.columnProgress'),
+        flex: 1.49, minWidth: 119,
+        """, None),
+        (re.escape("field: 'startedAt',\n        headerName: t('jobsPage.columnStarted'),\n        width: 140,\n        "), """field: 'startedAt',
+        headerName: t('jobsPage.columnStarted'),
+        flex: 1.03, minWidth: 82,
+        """, None),
+        (re.escape("field: 'target',\n        headerName: t('jobsPage.columnTarget'),\n        width: 180,\n        "), """field: 'target',
+        headerName: t('jobsPage.columnTarget'),
+        flex: 1.36, minWidth: 109,
+        """, None),
+        (re.escape("field: 'detail',\n        headerName: t('jobsPage.columnDetail'),\n        flex: 1,\n        minWidth: 200,\n        "), """field: 'detail',
+        headerName: t('jobsPage.columnDetail'),
+        flex: 2.38, minWidth: 190,
+        """, None),
+        (re.escape("            {params.row.startedAt ? timeAgo(params.row.startedAt) : '—'}"), """            <span title={params.row.startedAt ? new Date(params.row.startedAt).toLocaleString(locale, clockOptions(locale)) : ''}>
+              {params.row.startedAt ? timeAgo(params.row.startedAt) : '—'}
+            </span>""", None),
+        (re.escape("display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, height: '100%'"), "minWidth: 0, width: '100%'", None),
+        (re.escape("whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '50%'"), "whiteSpace: 'nowrap'", None),
+        (re.escape('[timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo]'), '[timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo, locale]', None),
+        (re.escape("      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>") + r"[\s\S]*?" + re.escape(" 'divider'\n                  },\n                }}\n              />\n            )}\n          </Box>\n        </Box>\n      </Card>\n\n") + r"(?=" + re.escape('      <StopTaskConfirmDialog\n        open={!!stop.target}\n        busy={stop.busy}\n        title={stop.target?') + ")", """      <Overview>
+        <Header title={t('jobs.title')} danger badge={ready && stats.failed > 0 && tr('failures', { count: stats.failed })}
+          interval={stats.running > 0 && isEnterprise ? 5000 : 0} busy={isValidating} refresh={() => mutate()}>
+          <Button variant='contained' startIcon={<i className='ri-play-circle-line' />} onClick={() => chooseStatus('running')}>
+            {tr('running')}
+          </Button>
+        </Header>
+        {isLoading && !jobsResponse ? <CardsSkeleton count={3} /> : !ready ?
+          <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>{error?.message || tr('missing')}</Alert> :
+          <>
+            <Summary items={items} segments={distribution} />
+            <Highlights actions={review}>
+              <Panel title={tr('types')} icon='ri-bar-chart-horizontal-line' extra={<small>{tr('typesHint', { count: jobs.length })}</small>}>
+                <div className='ops-bars'>
+                  {jobTypes.map((key, i) => (
+                    <button key={key} type='button' data-tone={typeTones[i]} aria-pressed={typeFilter === key}
+                      onClick={() => setTypeFilter(typeFilter === key ? 'all' : key)}>
+                      <i className={key === 'replica' ? 'ri-shield-check-line' : jobTypeIcon(key)} />
+                      {typeNames[key]}
+                      <span><em style={{ width: (counts[i] * 100 / max) + '%' }} /></span>
+                      <b>{counts[i]}</b>
+                    </button>
+                  ))}
+                </div>
+              </Panel>
+            </Highlights>
+            <Panel title={tr('jobs')} id='job-list' count={filtered.length} icon='ri-play-list-2-line' extra={<small>{tr('jobHint')}</small>}>
+              <OperationsGrid rows={filtered} columns={columns} openRow={handleRowClick} sizes={[20, 50, 100]}
+                filtersKey={JSON.stringify([q, typeFilter, statusFilter])}
+                search={{ value: q, set: setQ, label: tr('jobSearch') }}
+                groupOptions={{ type: tr('type'), status: tr('status'), target: tr('target') }}
+                groupLabel={(row, key) => key === 'type' ? typeNames[displayType(row)] : key === 'status'
+                  ? (row.status === 'cancelled' ? t('jobsPage.statusCancelled') : row.status === 'failed' ? t('jobsPage.statusFailed')
+                    : statusNames[{ completed: 'success', pending: 'queued' }[row.status] || row.status] || row.status)
+                  : row.target}
+                reset={() => { setQ(''); setTypeFilter('all'); setStatusFilter('all') }}>
+                <Choice label={t('common.type')} value={typeFilter} set={setTypeFilter} options={{ all: t('jobsPage.allTypes'), ...typeNames }} />
+                <Choice label={t('jobsPage.columnStatus')} value={statusFilter} set={setStatusFilter} options={{ all: t('jobsPage.allStatuses'), ...statusNames }} />
+              </OperationsGrid>
+            </Panel>
+          </>
+        }
+        {taskLog && <TaskDetailDialog open task={taskLog} onClose={() => setTaskLog(null)} />}
+""", None),
+        (re.escape('      </Box>\n    </EnterpriseGuard>'), """      </Overview>
+    </EnterpriseGuard>""", None),
+    ])
+
+# MOAVI components/tasks/JobDetailDialog.jsx — 한눈에
+if 'clockOptions' not in fe_path(FE / "src/components/tasks/JobDetailDialog.jsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/tasks/JobDetailDialog.jsx", [
+        (re.escape('import { paletteColor }'), """import { useLocale } from 'next-intl'
+import { clockOptions } from '@/components/moavi/operations/Overview'
+import { paletteColor }""", None),
+        (re.escape('function logsAsText(entries)'), 'function logsAsText(entries, locale)', None),
+        (re.escape('const ts = log.timestamp ? `[${new Date(log.timestamp).toLocaleTimeString()}]'), "const ts = log.timestamp ? `[${new Date(log.timestamp).toLocaleTimeString(locale, clockOptions(locale || ''))}]", None),
+        (re.escape('  const theme = useTheme()'), """  const theme = useTheme()
+  const locale = useLocale()""", None),
+        (re.escape('new Date(job.startedAt).toLocaleString()'), 'new Date(job.startedAt).toLocaleString(locale, clockOptions(locale))', None),
+        (re.escape('new Date(job.endedAt).toLocaleString()'), 'new Date(job.endedAt).toLocaleString(locale, clockOptions(locale))', None),
+        (re.escape('logsAsText(logs)'), 'logsAsText(logs, locale)', None),
+        (re.escape('new Date(log.timestamp).toLocaleTimeString()'), 'new Date(log.timestamp).toLocaleTimeString(locale, clockOptions(locale))', None),
+    ])
+
+# MOAVI components/tasks/JobDetailDialog.test.tsx — 한눈에
+if 'Korean log copies' not in fe_path(FE / "src/components/tasks/JobDetailDialog.test.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/tasks/JobDetailDialog.test.tsx", [
+        (re.escape('useTranslations: () => (key: string) => key'), 'useLocale: () => "en", useTranslations: () => (key: string) => key', None),
+        (re.escape('  it("carries the node'), """  it("uses a 24-hour clock for Korean log copies", () => {
+    expect(logsAsText([{ ts: new Date(2026, 7, 24, 16, 58, 41).toISOString(), msg: "OK" }], "ko")).toBe("[16:58:41] OK")
+  })
+
+  it("carries the node""", None),
+    ])
+
+# MOAVI app/(dashboard)/operations/task-center/page.jsx — 한눈에
+if 'aria-label={typeNames[key]' not in fe_path(FE / "src/app/(dashboard)/operations/task-center/page.jsx").read_text(encoding="utf-8"):
+    patch(FE / "src/app/(dashboard)/operations/task-center/page.jsx", [
+        (re.escape("<button key={key} type='button' data-tone={typeTones[i]}"), "<button key={key} type='button' aria-label={typeNames[key] + ' ' + tr('count', { count: counts[i] })} data-tone={typeTones[i]}", None),
+    ])
+
+# MOAVI components/tasks/JobDetailDialog.jsx — 한눈에
+if "timeStyle: 'medium'" not in fe_path(FE / "src/components/tasks/JobDetailDialog.jsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/tasks/JobDetailDialog.jsx", [
+        (re.escape("toLocaleTimeString(locale, clockOptions(locale || ''))"), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale || '') })", None),
+        (re.escape('toLocaleTimeString(locale, clockOptions(locale))'), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale) })", None),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
