@@ -28,6 +28,7 @@ const paper = {
   border: 1,
   borderColor: 'divider',
   minWidth: 0,
+  fontFamily: (theme: import('@mui/material').Theme) => theme.typography.fontFamily,
   overflowWrap: 'anywhere',
   scrollMarginTop: '88px'
 }
@@ -139,7 +140,7 @@ export function Panel({
             lineHeight: '22px',
             borderRadius: '12px',
             color: 'primary.main',
-            bgcolor: 'primary.lighterOpacity'
+            bgcolor: 'action.hover'
           }}
         >
           {count}
@@ -208,8 +209,8 @@ export type Action = Item & { action: string; onClick: () => void }
 function Badge({ icon, tone, size = 32 }: { icon: string; tone: Tone; size?: number }) {
   return (
     <Box
-      component='i'
-      className={icon}
+      component='span'
+      aria-hidden
       sx={theme => {
         const color = tones[tone][theme.palette.mode === 'dark' ? 1 : 0]
         return {
@@ -224,11 +225,14 @@ function Badge({ icon, tone, size = 32 }: { icon: string; tone: Tone; size?: num
           placeItems: 'center'
         }
       }}
-    />
+    >
+      <i className={icon} style={{fontSize:18}} />
+    </Box>
   )
 }
 
 const cell = {
+  fontFamily: 'inherit',
   display: 'flex',
   minWidth: 0,
   textAlign: 'left',
@@ -255,9 +259,9 @@ export function Summary({ items }: { items: Metric[] }) {
       }}
     >
       {items.map(item => (
-        <ButtonBase
+        <Box
           key={item.label}
-          component={item.onClick ? 'button' : 'div'}
+          component={item.onClick ? ButtonBase : 'div'}
           onClick={item.onClick}
           data-testid={item.testId}
           sx={{ ...cell, flexDirection: 'column', alignItems: 'stretch', gap: '4px' }}
@@ -282,7 +286,7 @@ export function Summary({ items }: { items: Metric[] }) {
             {item.extra}
           </Box>
           <Box sx={{ fontSize: 12, color: 'text.secondary', minHeight: 18 }}>{item.note}</Box>
-        </ButtonBase>
+        </Box>
       ))}
     </Paper>
   )
@@ -296,7 +300,7 @@ export function Tasks({ items }: { items: Action[] }) {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: 'repeat(3,minmax(0,1fr))' },
+          gridTemplateColumns: { xs: '1fr', md: 'repeat(' + Math.min(3,items.length) + ',minmax(0,1fr))' },
           py: '11px',
           rowGap: 3
         }}
@@ -306,7 +310,8 @@ export function Tasks({ items }: { items: Action[] }) {
             <Badge icon={icon} tone={tone} size={38} />
             <Box sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700 }}>
               {label}
-              <Box sx={{ fontSize: 12, fontWeight: 450, color: 'text.secondary' }}>{note}</Box>
+              <Box title={typeof note==='string'?note:undefined} sx={{ fontSize: 12, fontWeight: 450, color: 'text.secondary',
+                overflow:'hidden',display:'-webkit-box',WebkitBoxOrient:'vertical', WebkitLineClamp:2 }}>{note}</Box>
             </Box>
             <Box sx={{ ...row, gap: 0, fontSize: 12, fontWeight: 600, color: 'primary.main' }}>
               {action}
