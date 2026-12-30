@@ -148,7 +148,31 @@ export type MicrosegFlow = {
   comment: string
   origin: FlowOrigin
   created_by: string
+  /** MOAVI 규칙 관찰(엔진이 지원할 때만 옴): 없으면 지금까지처럼 적용된 허용 */
+  mode?: 'enforce' | 'observe'
+  observe_action?: 'allow' | 'block'
+  observe_since?: string | null
+  observe_target_days?: number | null
+  observe_paused?: boolean
+  observe_paused_at?: string | null
+  observe_ended_at?: string | null
+  observe_temporary?: boolean
 }
+
+/** MOAVI: 규칙 하나의 관찰 상태 — GET policy?rule_observations=1 의 rules[] (마지막 성공 반영 기준) */
+export type RuleObservationState = 'observe' | 'paused' | 'ended' | 'enforce'
+export type RuleObservation = MicrosegFlow & {
+  rule_id: string
+  state: RuleObservationState
+  /** 시작일을 1일째로 센 날 수, 모르면 null */
+  day: number | null
+  /** 관찰·정지 중 목표 기간을 넘김 — 검토 배지(자동 적용은 없음) */
+  target_passed: boolean
+  would_block: number
+}
+export type RuleChange = { rule_id: string; action: string; before: MicrosegFlow | null; after: MicrosegFlow | null }
+export type RuleObservationSummary = { version: number; applied_version?: number; rules: RuleObservation[]; pending: RuleChange[] }
+export type RuleObservationOp = 'start' | 'pause' | 'resume' | 'end' | 'enforce' | 'revert'
 
 /** A guest named by an exception: its name is the one it had when the exception was saved. */
 export type GuestRefLite = { type: GuestType; vmid: number; name: string }

@@ -186,6 +186,11 @@ export const overviewStyles = `
 .moavi-net .choices .on{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);background:var(--pale);color:var(--blue)}
 .moavi-net .choices.dual{grid-template-columns:1fr 1fr}
 .moavi-net .dual button{flex-direction:column;min-height:108px}
+.moavi-net .observe-start{display:grid;gap:8px;margin-top:4px}
+.moavi-net .observe-start .dual button{min-height:84px}
+.moavi-net .observe-start .goal{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
+.moavi-net .observe-start .goal input{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit;background:transparent;color:inherit}
+.moavi-net .observe-start .goal input[aria-invalid=true]{border-color:#e53935}
 .moavi-net .summaryline{background:var(--soft);padding:13px 16px;border-radius:8px;font-size:13px}
 .moavi-net .summaryline .between+.between{margin-top:8px}
 .moavi-net .impact{padding:16px;border:1px solid var(--border);border-radius:8px}

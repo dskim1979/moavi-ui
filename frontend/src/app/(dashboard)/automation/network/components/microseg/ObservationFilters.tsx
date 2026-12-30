@@ -70,19 +70,21 @@ function FilterSelect<T extends string>({ name, value, options, onChange }: Read
  * shared policy. On the row of the sub-tabs, next to Check now (SlotActions), as tall as its buttons; in place, above
  * the table, when the panel has no tab row.
  */
-export default function ObservationFilters({ values, zones, onChange, clusters = [] }: Props) {
+export default function ObservationFilters({ values, zones, onChange, clusters = [], hideKind = false }: Props & { hideKind?: boolean }) {
   const t = useTranslations('microsegPilot.observation')
   const one = useTranslations('networkOne')
   const inSlot = useContext(MicrosegActionsSlot) !== null
   return (
     <SlotActions order={1} grow>
       <Box data-testid='observation-filters' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, mb: inSlot ? 0 : 1.5 }}>
-        <FilterSelect
-          name={one('verdict')}
-          value={values.kind}
-          options={[{ value: '', label: t('filters.kindAll') }, ...KINDS.map(kind => ({ value: kind, label: t(`kind.${kind}`) }))]}
-          onChange={kind => onChange({ ...values, kind })}
-        />
+        {!hideKind && (
+          <FilterSelect
+            name={one('verdict')}
+            value={values.kind}
+            options={[{ value: '', label: t('filters.kindAll') }, ...KINDS.map(kind => ({ value: kind, label: t(`kind.${kind}`) }))]}
+            onChange={kind => onChange({ ...values, kind })}
+          />
+        )}
         <FilterSelect
           name={one('reviewStatus')}
           value={values.status}

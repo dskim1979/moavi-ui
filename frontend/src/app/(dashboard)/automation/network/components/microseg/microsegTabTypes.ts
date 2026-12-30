@@ -1,7 +1,8 @@
 import type { ClusterOptions, FirewallMode, FirewallRule } from '@/lib/api/firewall'
 import type { GroupRun, MicrosegPolicy, SuggestionKind } from '@/lib/microseg/types'
 
-export const MICROSEG_SUBTABS = ['overview', 'policy', 'observation', 'drifts', 'history'] as const
+// MOAVI: 'observe'(통신 기록 › 관찰)는 끝에 붙인다 — 앞 항목의 탭 번호가 바뀌지 않게
+export const MICROSEG_SUBTABS = ['overview', 'policy', 'observation', 'drifts', 'history', 'observe'] as const
 
 export type MicrosegSubTab = (typeof MICROSEG_SUBTABS)[number]
 

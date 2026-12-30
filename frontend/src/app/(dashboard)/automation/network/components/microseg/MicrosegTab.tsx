@@ -22,6 +22,7 @@ import MicrosegBanner from './MicrosegBanner'
 import EmergencyStopButton from './EmergencyStopButton'
 import MicrosegErrorAlert from './MicrosegErrorAlert'
 import ObservationPanel from './ObservationPanel'
+import MoaviObserveTab from '@/components/moavi/enterprise/network/observe/MoaviObserveTab'
 import PlanDialog from './PlanDialog'
 import PolicyPanel from './PolicyPanel'
 import PreflightPanel from './PreflightPanel'
@@ -55,7 +56,8 @@ function SubTabContent({ tab, ...props }: { tab: MicrosegSubTab } & MicrosegSubT
     <Box role='tabpanel' id={`microseg-panel-${tab}`} aria-labelledby={`microseg-tab-${tab}`} sx={{ pt: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {tab === 'overview' && <ZoneMap {...props} />}
       {tab === 'policy' && <PolicyPanel {...props} />}
-      {tab === 'observation' && <ObservationPanel {...props} />}
+      {tab === 'observation' && <ObservationPanel {...props} lockKind={props.moaviView ? props.observationFocus?.kind ?? 'blocked' : undefined} />}
+      {tab === 'observe' && <MoaviObserveTab {...props} />}
       {tab === 'drifts' && <DriftsPanel {...props} />}
       {tab === 'history' && <HistoryPanel {...props} />}
     </Box>
@@ -281,7 +283,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
           // Never narrower than the five sub-tabs from md up: the actions go to the next line instead of the tabs scrolling.
           sx={{ flex: '1 1 auto', minWidth: { xs: 0, md: 'max-content' } }}
         >
-          {MICROSEG_SUBTABS.map(tab => (
+          {MICROSEG_SUBTABS.filter(tab => tab !== 'observe').map(tab => (  // MOAVI 관찰 탭은 페이지 틀 안에서만
             <Tab
               key={tab}
               value={tab}

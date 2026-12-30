@@ -260,6 +260,8 @@ export default function NetworkAutomationPage() {
       { value: msValue('drifts'), label: enterpriseConnection ? <DriftTabLabel connectionId={enterpriseConnection} connections={connections} /> : nt('drifts') },
     ] },
     { key: 'traffic', label: nt('traffic'), icon: 'ri-arrow-left-right-line', tabs: [
+      // MOAVI: 막기 전에 지켜보는 '관찰'이 맨 앞, 실제로 막힌 것만 '막힌 통신'
+      { value: msValue('observe'), label: nt('observe'), icon: 'ri-eye-line' },
       { value: msValue('observation'), label: nt('decide'), icon: 'ri-forbid-line' },
       ...(flowsLicensed ? [
         { value: FLOW_BASE + 2, label: nt('anomaly'), icon: 'ri-radar-line' },

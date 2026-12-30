@@ -7,6 +7,7 @@ import type { useZoneEdits } from '@/app/(dashboard)/automation/network/componen
 import { pulseService } from '../flowPulse'
 import { Arrow, Icon } from './Elements'
 import { validPoint, validService, matchingRoutes, planRule, type Point, type Rule } from './rule'
+import { useRuleObservations } from '../observe/useRuleObservations'
 import { briefBytes } from './Maps'
 import type { Guest, Route } from './model'
 
@@ -136,7 +137,8 @@ function RuleChoice({
 export default function RuleDialog(p: Props) {
   const t = useTranslations('networkOne'),
     b = useTranslations('networkBoard'),
-    c = useTranslations('common')
+    c = useTranslations('common'),
+    o = useTranslations('networkObserve')
   const [step, setStep] = useState(p.preview ? 4 : 0),
     [r, setRule] = useState(p.initial)
   const { busy, error, run, reset } = useDialogAction()
@@ -159,8 +161,17 @@ export default function RuleDialog(p: Props) {
   const steps = [b('colFrom'), b('colTo'), b('bySvc'), t('decision'), t('preview')]
   const action = planRule(r, p.policy, p.vm)
   const reason = version !== p.policy.version ? 'changed' : action.problem
+  // MOAVI 규칙 관찰: 엔진이 지원하고 허용 흐름 하나로 표현되는 규칙(허용 추가·기존 허용 거두기)만 '관찰로 시작'을 고를 수 있다.
+  //  VM 쌍 예외는 관찰 대상이 아니다. 기간은 비워 둘 수 있고, 지나도 자동으로 막지 않는다.
+  const observeSupport = useRuleObservations(p.edits.connectionId, p.policy.version).rules
+  const observable = !!observeSupport && (!!action.values || !!action.remove)
+  const [start, setStart] = useState<'observe' | 'now'>('observe')
+  const [goalDays, setGoalDays] = useState('7')
+  const observing = observable && start === 'observe'
+  const goal = goalDays.trim() === '' ? null : Number(goalDays)
+  const goalOk = goal === null || (Number.isSafeInteger(goal) && goal > 0 && goal <= 365)
   const invalid =
-    step < 2 ? !validPoint(point, p.policy, p.vm) : step === 2 ? !validService(r) : step === 4 ? !!reason || !p.canWrite : false
+    step < 2 ? !validPoint(point, p.policy, p.vm) : step === 2 ? !validService(r) : step === 3 ? observing && !goalOk : step === 4 ? !!reason || !p.canWrite : false
   const matching = matchingRoutes(r, p.routes)
   async function next() {
     if (invalid || busy) return
@@ -169,7 +180,9 @@ export default function RuleDialog(p: Props) {
       return
     }
     const ok = await run(async () => {
-      if (action.remove) await p.edits.deleteFlow(action.remove)
+      if (observing && action.remove) await p.edits.stageRuleObservation(action.remove.id, { observation: 'start', observe_action: 'block', observe_target_days: goal })
+      else if (observing && action.values) await p.edits.saveFlow(null, { ...action.values, mode: 'observe', observe_action: 'allow', observe_target_days: goal } as typeof action.values)
+      else if (action.remove) await p.edits.deleteFlow(action.remove)
       else if (action.exception) await p.edits.saveException(action.zone, action.exception)
       else if (action.values) await p.edits.saveFlow(null, action.values)
       else throw Error(t('invalid'))
@@ -323,6 +336,27 @@ export default function RuleDialog(p: Props) {
           ))}
         </div>
       )}
+      {step === 3 && observable && (
+        <div className='observe-start' data-testid='rule-observe-start'>
+          <b>{o('rule.startTitle')}</b>
+          <div className='choices dual'>
+            {(['observe', 'now'] as const).map((k) => (
+              <button key={k} className={start === k ? 'on' : ''} aria-pressed={start === k} onClick={() => setStart(k)}>
+                <i className={k === 'observe' ? 'ri-eye-line' : 'ri-flashlight-line'} aria-hidden style={{ fontSize: 22 }} />
+                {o(`rule.${k}`)}
+                <small className='muted'>{o(`rule.${k}Hint.${r.block ? 'block' : 'allow'}`)}</small>
+              </button>
+            ))}
+          </div>
+          {observing && (
+            <label className='goal'>
+              {o('goal.pick')}
+              <input type='number' min={1} max={365} value={goalDays} placeholder={o('goal.none')} aria-invalid={!goalOk} onChange={(e) => setGoalDays(e.target.value)} style={{ width: 72 }} />
+              {o('goal.unit')} <small className='muted'>{o('goal.noAuto')}</small>
+            </label>
+          )}
+        </div>
+      )}
       {step === 4 && (
         <>
           <div className='summaryline'>
@@ -341,6 +375,7 @@ export default function RuleDialog(p: Props) {
             <div className='between'>
               <span>{t('decision')}</span>
               <b>
+                {observing && <span className='tag orange'>{o('rule.observeTag')}{goal ? ` · ${o('goal.days', { n: goal })}` : ''}</span>}{' '}
                 {r.block ? t('deny') : action.exception ? t('exception') : b('allow')}{' '}
                 {action.values && (action.values.src_cidr || action.values.dst_cidr)}
               </b>
@@ -360,8 +395,8 @@ export default function RuleDialog(p: Props) {
         </>
       )}
       {step >= 3 && (
-        <div className={r.block ? 'warning' : 'note'}>
-          {r.block ? (
+        <div className={r.block && !observing ? 'warning' : 'note'}>
+          {observing ? o(`rule.observeNote.${r.block ? 'block' : 'allow'}`) : r.block ? (
             <>
               <Icon name='alert' />
               {t('risk')}
