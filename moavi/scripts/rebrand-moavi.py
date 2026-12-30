@@ -3439,14 +3439,31 @@ patch(FE / "src/app/globals.css", [
 ])
 sub_file(FE / "src/components/settings/NotificationsTab.jsx", r"opacity: settings\.email\?\.enabled \? 1 : 0\.5,", "opacity: settings.email?.enabled ? 1 : 0.75,")
 
-# 스토리지 화면에 공유 스토리지 탭 (SAN 상태 · 공유 스토리지 추가 · 멀티패스 설정) — 메뉴 항목은 늘리지 않음
-#   overlay components/moavi/MoaviStorageTabs.tsx · MoaviSharedStorage.tsx, API api/v1/moavi/storage/{shared,san}
+# 스토리지 현황에서만 쓸 설정과 관측값. 공용 집계, 순서, 통계는 유지한다.
+patch(FE / "src/app/api/v1/storage/route.ts", [(re.escape(old), new, new) for old, new in [
+    ('import { aggregateStorage } from "@/lib/proxmox/storage"',
+     'import { aggregateStorage } from "@/lib/proxmox/storage"\nimport { collectStorageInfo, type StorageOverviewInfo } from "@/lib/moavi/storage/observations"'),
+    ('const allStorages: any[] = []', 'const allStorages: any[] = []\n    const overview = new Map<string, StorageOverviewInfo>()'),
+    ('          for (const r of storageResources) {',
+     '          collectStorageInfo(overview, conn.id, resources, configMap)\n          for (const r of storageResources) {'),
+    ('data: result,', 'data: result.map(s => ({ ...s, overview: overview.get(s.id) })),'),
+]])
+
+# 스토리지 한눈에 — upstream의 storage.admin 경계는 그대로 두고 본문만 교체.
 patch(FE / "src/app/(dashboard)/storage/overview/page.jsx", [
-    (r"(import PermissionGuard from '@/components/guards/PermissionGuard'\n)",
-     r"\1import MoaviStorageTabs from '@/components/moavi/MoaviStorageTabs' // MOAVI: 공유 스토리지 탭\n", "import MoaviStorageTabs"),
-    (r"(<PermissionGuard permission='storage\.admin'>\n\s*)<StorageOverviewPage />",
-     r"\1<MoaviStorageTabs><StorageOverviewPage /></MoaviStorageTabs>", "<MoaviStorageTabs><StorageOverviewPage />"),
+    (r"(?s)\A.*?(?=export default function StorageOverviewPageGuarded)",
+     "'use client'\n\nimport PermissionGuard from '@/components/guards/PermissionGuard'\n"
+     "import StorageOverview from '@/components/moavi/MoaviStorageTabs'\n\n", "import StorageOverview from '@/components/moavi/MoaviStorageTabs'"),
+    (r"(?:<MoaviStorageTabs>)?<StorageOverviewPage />(?:</MoaviStorageTabs>)?", "<StorageOverview />", "<StorageOverview />"),
 ])
+
+_storage_text = _json.loads((KIT / 'i18n/storage-overview.json').read_text(encoding='utf-8'))
+for _lang in ('ko', 'en', 'fr', 'es', 'de', 'zh-CN'):
+    _labels = {k: pair[0 if _lang == 'ko' else 1] for k, pair in _storage_text.items()}
+    _block = _json.dumps({'storageAtGlance': _labels}, indent=2, ensure_ascii=False)[2:-2] + ',\n'
+    patch(FE / f'src/messages/{_lang}.json', [
+        (r'(?ms)^(?:  "storageAtGlance": \{.*?^  \},\n)?(?=  "storageOverview": \{)', lambda _: _block, _block),
+    ])
 
 # VM 배포 메뉴 이름 (overlay @menu/moaviMenu.js 의 '/automation/deploy')
 for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
@@ -3995,7 +4012,6 @@ for _k, _en, _ko in (
 
 # 스토리지 종류 'Directory' (표시 이름 표 안에 있어 글자 자리 감싸기로는 못 잡음)
 for _rel, _pat, _imp in (
-    ("src/app/(dashboard)/storage/overview/page.jsx", r"'dir': 'Directory'", "'dir': mt('Directory')"),
     ("src/app/(dashboard)/infrastructure/inventory/components/StorageDetailPanel.tsx", r"dir: 'Directory'", "dir: mt('Directory')"),
     ("src/app/(dashboard)/infrastructure/inventory/helpers.ts", r"dir: 'Directory'", "dir: mt('Directory')"),
 ):
