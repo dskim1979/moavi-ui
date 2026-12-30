@@ -11091,6 +11091,21 @@
     "spike": "Spike",
     "drop": "Drop"
   },
+  "networkAdmin": {
+    "rules": "Reglas",
+    "addresses": "Direcciones",
+    "lists": "Listas de direcciones",
+    "names": "Alias de direcciones",
+    "advanced": "Avanzado",
+    "history": "Historial de cambios",
+    "audit": "Registro de auditoría",
+    "create": "Crear regla",
+    "path": "Buscar rutas de tráfico",
+    "volume": "Volumen de tráfico",
+    "view": "Vista",
+    "pending": "Cambios pendientes",
+    "draft": "Guardar borrador"
+  },
   "networkLayout": {
     "summary": "Summary",
     "policy": "Policy",

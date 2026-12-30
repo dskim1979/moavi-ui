@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NetDialog, netCard, netRow } from '@/components/moavi/enterprise/network/NetPanels'
 import { Alert, Box, Button, CircularProgress, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material'
-import { useLocale, useTranslations } from 'next-intl'
+import { useFormatter, useLocale, useTranslations } from 'next-intl'
 import { useSWRConfig } from 'swr'
 
 import { microsegApi, microsegBaseUrl } from '@/lib/microseg/api'
@@ -35,6 +35,8 @@ import { useResumeRuns } from './useResumeRuns'
 import { CHECK_STATUS_POLL_MS } from './useMicrosegCheck'
 import { MicrosegAccessProvider, MicrosegActionsSlot, useMicrosegAccess } from './microsegAccess'
 import ZoneMap from './ZoneMap'
+import { AdminContext, TOOLS } from '@/components/moavi/enterprise/network/NetworkShell'
+import NetworkCommands from '@/components/moavi/enterprise/network/NetworkCommands'
 import {
   MICROSEG_SUBTABS, MICROSEG_SUBTAB_KEY, isMicrosegSubTab, readStoredSubTab, type FirewallWizardData, type MicrosegSubTab, type MicrosegSubTabProps, type ObservationFocus,
 } from './microsegTabTypes'
@@ -125,6 +127,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const onOpenPlan = useCallback(() => setPlanOpen(true), [])
   const [toolsOpen, setToolsOpen] = useState(false)
   const nt = useTranslations('networkLayout')
+  const admin = useContext(AdminContext)
+  const format = useFormatter()
   const moaviKo = useLocale() === 'ko'
   const [settingsOpen, setSettingsOpen] = useState(false)
   const onOpenSettings = useCallback(() => setSettingsOpen(true), [])
@@ -263,13 +267,14 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
     <MicrosegActionsSlot.Provider value={actionsSlot}>
     <RunsInProgressProvider value={inProgress}>
     <Box sx={{ p: onSubTabChange ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {onSubTabChange && (
+      {admin && <NetworkCommands {...contentProps} />}
+      {onSubTabChange && (!admin || admin.value === TOOLS) && (
         <Box data-testid='microseg-actions' sx={{ ...netCard, ...netRow, px: 2, py: 1, minHeight: 58, mb: 1.5,
           backgroundImage: 'linear-gradient(105deg, rgba(var(--mui-palette-primary-mainChannel) / .08), transparent)' }}>
           <i className='ri-shield-check-line' />
           <strong>{nt('version', { version: policy.version })}</strong>
           {policy.last_revision?.created_at && <Typography variant='caption' color='text.secondary'>
-            {new Date(policy.last_revision.created_at).toLocaleString()}
+            {format.dateTime(new Date(policy.last_revision.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
           </Typography>}
           <Button size='small' onClick={() => goToSubTab('history')}>{nt('history')} ›</Button>
           <Button size='small' onClick={() => goToSubTab('drifts')}>{nt('drifts')} ›</Button>
@@ -285,7 +290,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
         clusterIds={group.loading ? undefined : group.ids}
       />
       <RunStrip connectionId={connectionId} runs={runs} onFinished={runFinished} onRemove={removeRun} clusterName={clusterName} inactiveClusters={inactiveClusters} />
-      {firstRun && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
+      {firstRun && !admin && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         {!onSubTabChange && <Tabs
           value={subTab}
@@ -311,7 +316,12 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
             MOAVI: 하위 탭을 페이지가 그리면(onSubTabChange) 단추는 위 띠(수집 로그 줄 오른쪽)로 — 빈 줄 하나를 없앰 */}
         {!onSubTabChange && <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0, flex: '1 1 auto' }}>{actionButtons}</Box>}
       </Box>
-      <SubTabContent tab={subTab} {...contentProps} />
+      {admin?.value === TOOLS ? (
+        <Box sx={{ ...netCard, ...netRow, p: 3 }}>
+          <Button variant='outlined' onClick={onOpenPreflight}>{t('policy.preflightButton')}</Button>
+          <Button variant='outlined' onClick={onOpenSettings}>{nt('settings')}</Button>
+        </Box>
+      ) : <SubTabContent tab={subTab} {...contentProps} />}
       <PlanDialog
         open={planOpen}
         connectionId={connectionId}

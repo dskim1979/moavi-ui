@@ -102,7 +102,7 @@ function open(search = '') {
   navigation.search = search
   return render(<NetworkAutomationPage />, {
     wrapper: ({ children }) => (
-      <NextIntlClientProvider locale='en' messages={enMessages as Record<string, unknown>}>
+      <NextIntlClientProvider locale='en' timeZone='Asia/Seoul' messages={enMessages as Record<string, unknown>}>
         <ThemeProvider theme={createTheme()}>
           <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
         </ThemeProvider>
@@ -111,7 +111,7 @@ function open(search = '') {
   })
 }
 
-const selectedName = () => screen.getByRole('combobox').textContent
+const selectedName = () => screen.getAllByRole('combobox')[0].textContent
 
 beforeEach(() => {
   fetchMock.mockClear()
@@ -129,18 +129,21 @@ afterEach(() => {
 })
 
 
-const DESTINATION: Record<string, string> = {
-  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',
-  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',
-}
 async function goTo(tab: string) {
-  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {
-    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))
+  const records = ['Network Flows', 'Logging'].includes(tab)
+  fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : records ? 'Records' : 'Rules' }))
+  if (tab === 'Dashboard' || tab === 'Micro-segmentation') return
+  if (tab === 'Firewalling' || tab === 'Security Groups') {
+    const advanced = screen.getByRole('button', { name: 'Advanced' })
+    if (advanced.getAttribute('aria-expanded') !== 'true') fireEvent.click(advanced)
+    fireEvent.click(screen.getByRole('button', { name: tab === 'Firewalling' ? 'Proxmox firewall rules' : 'Security groups' }))
     return
   }
-  fireEvent.click(screen.getByTestId('network-picker'))
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  if (!records) fireEvent.click(screen.getByRole('button', { name: 'Addresses' }))
+  if (tab === 'IP Sets') return
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'View' }))
+  fireEvent.click(await screen.findByRole('option', { name: records ? tab === 'Logging' ? 'Firewall logs' : 'Traffic volume' : 'Address aliases' }))
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
 }
 
 describe('?tab=', () => {
@@ -162,22 +165,30 @@ describe('the Network flows tab', () => {
   it('opens in Records and groups the pairs by the zones of the connection selected on the page', async () => {
     open('tab=flows&connection=dr')
     expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Rules', 'Records'])
     expect(screen.getByRole('tab', { name: 'Records' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('network-picker')).toHaveTextContent('sFlow volume')
-    for (const name of ['Blocked traffic', 'Anomalies', 'Firewall logs', 'Zone events', 'Decisions'])
-      expect(screen.getByRole('button', { name })).toBeEnabled()
+    const view = screen.getByRole('combobox', { name: 'View' })
+    expect(view).toHaveTextContent('Traffic volume')
+    fireEvent.mouseDown(view)
+    for (const name of ['Blocked traffic', 'Anomalies', 'Firewall logs', 'VM flow map'])
+      expect(screen.getByRole('option', { name })).toBeEnabled()
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Change history' }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'View' }))
+    for (const name of ['Zone events', 'Decisions']) expect(screen.getByRole('option', { name })).toBeEnabled()
   })
 
   it('is absent without the sFlow licence, and a link to it opens the Dashboard', async () => {
     licence.sflow = false
     open('tab=flows')
     expect(await screen.findByText('dashboard tab')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('network-picker'))
-    for (const name of ['sFlow volume', 'VM flow map', 'Anomalies'])
-      expect(within(screen.getByRole('dialog')).queryByRole('button', { name })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'View' }))
+    for (const name of ['Traffic volume', 'VM flow map', 'Anomalies'])
+      expect(screen.queryByRole('option', { name })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     expect(screen.queryByText('flows tab')).toBeNull()
     await goTo('Firewalling')
     expect(await screen.findByText('rules tab')).toBeInTheDocument()
@@ -186,15 +197,19 @@ describe('the Network flows tab', () => {
 
 describe('?sub=', () => {
   it.each([
-    ['overview', 'Summary', 'Flow map'], ['policy', 'Policy', 'Allowed flows'],
-    ['observation', 'Records', 'Blocked traffic'], ['history', 'Policy', 'Apply history'], ['drifts', 'Policy', 'Drifts'],
+    ['overview', 'Summary', 'Flow map'], ['policy', 'Rules', 'Rules'],
+    ['observation', 'Records', 'Blocked traffic'], ['history', 'Records', 'Apply history'], ['drifts', 'Rules', 'Drifts'],
   ])('keeps the old %s destination and returns to the section start', (sub, group, title) => {
     open(`tab=microseg&sub=${sub}`)
     const tab = screen.getByRole('tab', { name: group })
     expect(tab).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('network-picker')).toHaveTextContent(title)
+    if (group === 'Records') expect(screen.getByRole('combobox', { name: 'View' })).toHaveTextContent(title)
+    else if (group === 'Rules') expect(screen.getByRole('button', { name: title })).toHaveAttribute('aria-current', 'page')
+    else expect(screen.getByTestId('microseg').dataset.subtab).toBe('overview')
     fireEvent.click(tab)
-    expect(screen.getByTestId('network-picker')).toHaveTextContent(group === 'Summary' ? 'Details' : group === 'Policy' ? 'Allowed flows' : 'Blocked traffic')
+    if (group === 'Summary') expect(screen.getByText('dashboard tab')).toBeInTheDocument()
+    else if (group === 'Rules') expect(screen.getByRole('button', { name: 'Rules' })).toHaveAttribute('aria-current', 'page')
+    else expect(screen.getByRole('combobox', { name: 'View' })).toHaveTextContent('Blocked traffic')
   })
 
   it('opens Micro-segmentation on the sub-tab of the link, over the one remembered', async () => {
@@ -243,7 +258,7 @@ describe('?vm=', () => {
     expect(screen.getByTestId('microseg').dataset.subtab).toBe('overview')
     expect(screen.getByTestId('microseg').dataset.vm).toBe('98010')
     expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('network-picker')).toHaveTextContent('Flow map')
+    expect(screen.getByRole('button', { name: 'Search traffic paths' })).toBeEnabled()
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/inventory', expect.anything())
     // Nothing was computed for another connection while the guest was looked up.
     expect(asked.firewall.filter(Boolean)).not.toContain('a5000')

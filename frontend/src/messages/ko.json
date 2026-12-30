@@ -11225,6 +11225,21 @@
     "spike": "급증",
     "drop": "급감"
   },
+  "networkAdmin": {
+    "rules": "규칙",
+    "addresses": "주소 묶음",
+    "lists": "주소 목록",
+    "names": "주소 별칭",
+    "advanced": "고급",
+    "history": "변경 이력",
+    "audit": "감사 기록",
+    "create": "규칙 만들기",
+    "path": "통신 경로 검색",
+    "volume": "통신량",
+    "view": "보기",
+    "pending": "적용 대기",
+    "draft": "초안에 담기"
+  },
   "networkLayout": {
     "summary": "현황",
     "policy": "정책",

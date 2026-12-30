@@ -85,7 +85,7 @@ function open(search: string) {
   navigation.search = search
   return render(<NetworkAutomationPage />, {
     wrapper: ({ children }) => (
-      <NextIntlClientProvider locale='en' messages={enMessages as Record<string, unknown>}>
+      <NextIntlClientProvider locale='en' timeZone='Asia/Seoul' messages={enMessages as Record<string, unknown>}>
         <ThemeProvider theme={createTheme()}>
           <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
         </ThemeProvider>

@@ -88,18 +88,21 @@ const expectNoSummary = () => {
 }
 
 
-const DESTINATION: Record<string, string> = {
-  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',
-  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',
-}
 async function goTo(tab: string) {
-  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {
-    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))
+  const records = ['Network Flows', 'Logging'].includes(tab)
+  fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : records ? 'Records' : 'Rules' }))
+  if (tab === 'Dashboard' || tab === 'Micro-segmentation') return
+  if (tab === 'Firewalling' || tab === 'Security Groups') {
+    const advanced = screen.getByRole('button', { name: 'Advanced' })
+    if (advanced.getAttribute('aria-expanded') !== 'true') fireEvent.click(advanced)
+    fireEvent.click(screen.getByRole('button', { name: tab === 'Firewalling' ? 'Proxmox firewall rules' : 'Security groups' }))
     return
   }
-  fireEvent.click(screen.getByTestId('network-picker'))
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  if (!records) fireEvent.click(screen.getByRole('button', { name: 'Addresses' }))
+  if (tab === 'IP Sets') return
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'View' }))
+  fireEvent.click(await screen.findByRole('option', { name: records ? tab === 'Logging' ? 'Firewall logs' : 'Traffic volume' : 'Address aliases' }))
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
 }
 
 describe('network page header', () => {
@@ -109,8 +112,8 @@ describe('network page header', () => {
     const header = within(screen.getByTestId('network-header'))
     expect(header.getByRole('combobox')).toHaveTextContent('lab')
     expect(header.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()
-    expect(header.getByRole('button', { name: 'Details' })).toBeEnabled()
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])
+    expect(header.getByRole('button', { name: 'Search traffic paths' })).toBeEnabled()
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Rules', 'Records'])
   })
 
   it('still selects the connection and refreshes from the selector', async () => {
@@ -167,8 +170,9 @@ describe('network page Dashboard load (UA44)', () => {
     await screen.findByText(/dashboard tab/)
     expect(loadVMFirewallData).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Policy' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Rules' }))
     expect(loadVMFirewallData).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
     fireEvent.click(screen.getByRole('button', { name: 'Proxmox firewall rules' }))
 
     expect(await screen.findByText(/rules tab/)).toBeInTheDocument()
@@ -228,7 +232,7 @@ describe('network page: write access of the firewall tabs', () => {
 
   it.each([[false, 'false'], [true, 'true']])('hands node.manage on the connection (%s) down to the Firewalling tab', async (grant, shown) => {
     renderWithProviders(<RBACContext.Provider value={rbac(grant)}><NetworkAutomationPage /></RBACContext.Provider>)
-    await screen.findByRole('tab', { name: 'Policy' })
+    await screen.findByRole('tab', { name: 'Rules' })
     await goTo('Firewalling')
 
     expect((await screen.findByText(/rules tab/)).dataset.canWrite).toBe(shown)

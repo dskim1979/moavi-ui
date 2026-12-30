@@ -11091,6 +11091,21 @@
     "spike": "Spike",
     "drop": "Drop"
   },
+  "networkAdmin": {
+    "rules": "规则",
+    "addresses": "地址组",
+    "lists": "地址列表",
+    "names": "地址别名",
+    "advanced": "高级",
+    "history": "更改历史",
+    "audit": "审计日志",
+    "create": "创建规则",
+    "path": "搜索通信路径",
+    "volume": "流量",
+    "view": "视图",
+    "pending": "待应用",
+    "draft": "保存草稿"
+  },
   "networkLayout": {
     "summary": "Summary",
     "policy": "Policy",
