@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
+vi.mock('next-intl', () => ({ useLocale: () => 'ko', useTimeZone: () => 'Asia/Seoul' }))
 vi.mock('@/lib/microseg/api', () => ({ microsegBaseUrl: (id: string) => `/ms/${id}` }))
 
 import { matchMicrosegRoute } from '@/lib/microseg/proxyRoutes'

@@ -267,7 +267,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
       {exceptionSaved && <Alert severity='success' onClose={() => setExceptionSaved(false)} sx={{ mb: 1.5 }}>{t('exceptionSaved')}</Alert>}
 
       {/* One row: the legend, the bulk actions of a selection, the pager. */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 40 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', minHeight: 40 }}>
         <ObservationLegend onOpenSettings={onOpenSettings} />
         {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}
         <Box sx={{ flex: 1 }} />
@@ -283,7 +283,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
         </Box>
       )}
 
-      {data && (
+      {data && (!error || rows.length > 0) && (
         <>
           {rows.length === 0 ? (
             <Typography color='text.secondary' sx={{ py: 2 }}>{t('empty')}</Typography>

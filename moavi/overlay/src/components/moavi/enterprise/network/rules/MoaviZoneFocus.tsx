@@ -116,13 +116,13 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   }
   const stateChip = (label: string, v: string, text: string, onOpen?: (el: HTMLElement) => void, testid?: string) => {
     const c = chip(v, text)
-    const body = <>{c.text}{onOpen && <i className='ri-arrow-down-s-line' style={{ fontSize: 14, marginLeft: 2 }} />}</>
+    const body = <>{v === 'observe' && <i aria-hidden className='ri-eye-line' style={{ fontSize: 15, marginRight: 4 }} />}{c.text}{onOpen && <i className='ri-arrow-down-s-line' style={{ fontSize: 14, marginLeft: 2 }} />}</>
     const sx = { px: c.px, py: c.py, borderRadius: c.borderRadius, fontSize: c.fontSize, fontWeight: c.fontWeight, color: c.color, bgcolor: c.bgcolor, display: 'inline-flex', alignItems: 'center' } as const
     return (
       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <Typography component='span' sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
         {onOpen
-          ? <ButtonBase data-testid={testid} aria-haspopup='menu' aria-label={`${label} ${text}`} disabled={!p.canWrite} onClick={e => onOpen(e.currentTarget)} sx={sx}>{body}</ButtonBase>
+          ? <ButtonBase title={v === 'observe' ? L.stateHint.observe : undefined} data-testid={testid} aria-haspopup='menu' aria-label={`${label} ${text}`} disabled={!p.canWrite} onClick={e => onOpen(e.currentTarget)} sx={sx}>{body}</ButtonBase>
           : <Box component='span' data-testid={testid} sx={sx}>{body}</Box>}
       </Box>
     )
@@ -147,9 +147,9 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
           <Box sx={{ flex: 1 }} />
           <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
-          <Button size='small' variant='outlined' color='inherit' aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
+          <Button size='small' variant='outlined' color='inherit' title={L.drifts} aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
           <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}>{L.drifts}</MenuItem>
+            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}><i aria-hidden className='ri-error-warning-fill' style={{ marginRight: 6, color: dark ? '#ffc56d' : '#995616' }} />{L.drifts}</MenuItem>
             <MenuItem disabled={!p.canWrite} onClick={() => { setMenu(null); p.onDelete(z) }} sx={{ color: 'error.main' }}>{L.del}</MenuItem>
           </Menu>
         </Box>

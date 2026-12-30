@@ -8,7 +8,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, IconButton, InputAdornment, LinearProgress,
@@ -101,6 +101,8 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
   const theme = useTheme()
   const t = useTranslations()
   const locale = useLocale()
+  const timeZone = useTimeZone()
+  const view = useTranslations('networkView')
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
 
@@ -251,7 +253,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
     return r.actionInferred ? t('firewallLog.inferredTip') : ''
   }
 
-  const fmtTime = (ts: number) => new Date(ts).toLocaleString(locale, {
+  const fmtTime = (ts: number) => new Date(ts).toLocaleString(locale, { timeZone, hourCycle: 'h23',
     ...(windowSec > 86400 ? { day: '2-digit', month: '2-digit' } : {}),
     hour: '2-digit', minute: '2-digit', second: '2-digit',
   })
@@ -301,14 +303,14 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
       )}
 
       {filtersStart && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1, fontSize: 13 }}>
-        {locale === 'en' ? 'Matching records' : '조회 결과'} · {rows.length.toLocaleString()}
+        {view('matches', { count: rows.length })}
         {windowSec <= LIVE_MAX_WINDOW && <Button size='small' variant='outlined' disabled={!data}
           aria-pressed={!!frozen} onClick={() => setFrozen(frozen ? null : data)}>
-          {locale === 'en' ? (frozen ? 'Resume display' : 'Pause display') : (frozen ? '실시간 표시 시작' : '실시간 표시 정지')}
+          {view(frozen ? 'resume' : 'pause')}
         </Button>}
       </Box>}
       {/* Filters */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? { xs: 'wrap', lg: 'nowrap' } : 'wrap' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? 'nowrap' : 'wrap', '@media (max-width: 1399px)': { flexWrap: 'wrap' } }}>
         {filtersStart}
         <TextField
           size="small"
@@ -399,7 +401,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
                   <TableRow hover onClick={() => toggleRow(r.id)} sx={{ cursor: 'pointer', '& td': { borderBottom: isOpen ? 'none' : undefined } }}>
                     <TableCell sx={{ px: 1, py: 0.5 }}>
                       {filtersStart && <Button size='small' sx={{ minWidth: 44 }} aria-expanded={isOpen}>
-                        {locale === 'en' ? 'Raw' : '원문'}
+                        {view('raw')}
                       </Button>}
                       <i className={isOpen ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} style={{ fontSize: 16, opacity: 0.6 }} />
                     </TableCell>
@@ -489,6 +491,8 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
           {data?.truncated ? t('firewallLog.truncated', { count: data.rows.length }) : ''}
         </Typography>
         <TablePagination
+          labelDisplayedRows={({ from, to, count }) => view('page', { from, to, count })}
+          getItemAriaLabel={type => view(type === 'previous' || type === 'first' ? 'previous' : 'next')}
           component="div"
           count={rows.length}
           page={page}

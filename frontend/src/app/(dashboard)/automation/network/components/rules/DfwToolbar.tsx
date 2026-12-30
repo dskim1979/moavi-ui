@@ -31,12 +31,13 @@ type ViewToolbarProps = {
 function ViewFilters({ scope, onScope, filter, onFilter }: Pick<ViewToolbarProps, 'scope' | 'onScope' | 'filter' | 'onFilter'>) {
   const t = useTranslations('microsegPilot.dfw')
   const theme = useTheme()
+  const view = useTranslations('networkView')
   return (
     <>
       {/* No visible word: the values (All, Cluster, Hosts, Guests) say it; the name stays for screen readers. */}
       <Select size='small' value={scope} onChange={e => onScope(e.target.value as ScopeFilter)} SelectDisplayProps={{ 'aria-label': t('status.scope') }}
-        sx={{ ...SMALL_SELECT_SX, fontSize: 13, minWidth: 110 }}>
-        {SCOPE_FILTERS.map(s => <MenuItem key={s} value={s} sx={{ fontSize: 13 }}>{t(`scope.${s}`)}</MenuItem>)}
+        sx={{ ...SMALL_SELECT_SX, fontSize: 13, minWidth: 140 }}>
+        {SCOPE_FILTERS.map(s => <MenuItem key={s} value={s} sx={{ fontSize: 13 }}>{s === 'hosts' ? view('hosts') : t(`scope.${s}`)}</MenuItem>)}
       </Select>
       <TextField size='small' value={filter} onChange={e => onFilter(e.target.value)} placeholder={t('filter')}
         inputProps={{ 'aria-label': t('filter') }}

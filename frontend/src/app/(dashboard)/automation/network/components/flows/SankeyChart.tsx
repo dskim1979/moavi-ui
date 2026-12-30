@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { sankey, sankeyLinkHorizontal } from 'd3-sankey'
 import {
+  Alert,
   Box,
   Card,
   CardContent,
@@ -87,7 +88,7 @@ const FLOW_COLORS = [
 async function fetchIPPairs(query = '', connectionId?: string): Promise<IPPair[]> {
   const q = (query ? `&q=${encodeURIComponent(query)}` : '') + (connectionId ? `&connection_id=${encodeURIComponent(connectionId)}` : '')
   const res = await fetch(`/api/v1/orchestrator/sflow?endpoint=ip-pairs&n=100${q}`)
-  if (!res.ok) return []
+  if (!res.ok) throw new Error(String(res.status))
   const data = await res.json()
   return Array.isArray(data) ? data : []
 }
@@ -145,13 +146,13 @@ const SHOW_LIMITS = [10, 20, MAX_FLOWS] as const
 
 export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys = null, anomalyOnlyAtStart = false, connectionId }: Props = {}) {
   const t = useTranslations()
-  const ko = useLocale() !== 'en'
-  const anomalyLabel = ko ? '이상만 보기' : 'Anomalies only'
-  const topLabel = ko ? '상위' : 'Top'
-  const allLabel = ko ? '전체' : 'All'
+  const anomalyLabel = t('networkView.only')
+  const topLabel = t('networkView.top')
+  const allLabel = t('networkView.all')
   const theme = useTheme()
   const containerRef = useRef<HTMLDivElement>(null)
 
+  const [readFailed, setReadFailed] = useState(false)
   const [pairs, setPairs] = useState<IPPair[]>([])
   const [loading, setLoading] = useState(true)
   const [hoveredLink, setHoveredLink] = useState<number | null>(null)
@@ -173,11 +174,17 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const [top, matched] = await Promise.all([fetchIPPairs('', connectionId), query ? fetchIPPairs(query, connectionId) : Promise.resolve([])])
-      if (cancelled) return
-      setPairs(top)
-      setMatchedPairs(matched)
-      setLoading(false)
+      try {
+        const [top, matched] = await Promise.all([fetchIPPairs('', connectionId), query ? fetchIPPairs(query, connectionId) : Promise.resolve([])])
+        if (cancelled) return
+        setPairs(top)
+        setMatchedPairs(matched)
+        setReadFailed(false)
+      } catch {
+        if (!cancelled) setReadFailed(true)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     }
 
     void load()
@@ -212,7 +219,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     })
     observer.observe(containerRef.current)
     return () => observer.disconnect()
-  }, [loading])
+  }, [loading, pairs.length === 0])
 
   // SVG dimensions: full width, height = fill remaining viewport
   const svgWidth = containerWidth || 900
@@ -481,12 +488,14 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
     )
   }
 
-  if (pairs.length === 0 || (!layout && !q)) {
+  const warning = readFailed && <Alert severity='warning'>{t('networkRead.traffic')}</Alert>
+  if (!pairs.length && !q && !search) {
+    if (warning) return warning
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
-        <Box sx={{ textAlign: 'center', opacity: 0.5 }}>
+        <Box sx={{ textAlign: 'center', color: 'text.secondary' }}>
           <i className="ri-flow-chart" style={{ fontSize: 48 }} />
-          <Typography variant="body2" sx={{ mt: 1 }}>{t('networkFlows.waitingForData')}</Typography>
+          <Typography variant="body2" sx={{ mt: 1 }}>{t('networkView.noRecords')}</Typography>
         </Box>
       </Box>
     )
@@ -524,6 +533,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
 
   return (
     <>
+      {warning}
       <Card variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden', width: '100%' }}>
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1 }}>
@@ -533,7 +543,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
               {/* MOAVI: 이상만 보기 · 보여 줄 수 */}
-              {!!anomalyKeys?.size && (
+              {(anomalyOnly || !!anomalyKeys?.size) && (
                 <Chip
                   size="small"
                   clickable
@@ -568,7 +578,7 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                     startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 14, opacity: 0.5 }} /></InputAdornment>,
                     endAdornment: search ? (
                       <InputAdornment position="end">
-                        <IconButton size="small" aria-label="clear" onClick={() => setSearch('')}>
+                        <IconButton size="small" aria-label={t('networkView.clear')} onClick={() => setSearch('')}>
                           <i className="ri-close-line" style={{ fontSize: 14 }} />
                         </IconButton>
                       </InputAdornment>
@@ -595,11 +605,11 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             </Box>
           </Box>
 
-          {!layout && (
+          {!layout && !readFailed && (
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-              <Box sx={{ textAlign: 'center', opacity: 0.5 }}>
+              <Box sx={{ textAlign: 'center', color: 'text.secondary' }}>
                 <i className="ri-search-line" style={{ fontSize: 40 }} />
-                <Typography variant="body2" sx={{ mt: 1 }}>{t('networkFlows.searchNoMatch', { query })}</Typography>
+                <Typography variant="body2" sx={{ mt: 1 }}>{q ? t('networkFlows.searchNoMatch', { query }) : t('networkView.noPaths')}</Typography>
               </Box>
             </Box>
           )}
@@ -617,23 +627,23 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
             return (
               <Box data-testid="sankey-summary" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.3fr 1fr auto' }, gap: 2, alignItems: 'center', mb: 1.5, px: 1.5, py: 1, borderRadius: 2.5, bgcolor: 'action.hover' }}>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ko ? '가장 큰 길' : 'Busiest path'}</Typography>
+                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{t('networkView.busiest')}</Typography>
                   {top && (
-                    <Typography noWrap sx={{ fontSize: 13, fontWeight: 700 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 700, overflowWrap: 'anywhere' }}>
                       {(top.source as any).label} → {(top.target as any).name} → {(layout.links as any[])[(layout.links as any[]).indexOf(top) + 1] ? ((layout.links as any[])[(layout.links as any[]).indexOf(top) + 1].target as any).label : ''}
                       <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary', ml: 1 }}>{formatBytes(top.value)} · {Math.round((top.value / total) * 100)}%</Box>
                     </Typography>
                   )}
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ko ? '서비스 비율' : 'By service'}</Typography>
+                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{t('networkView.services')}</Typography>
                   <Box sx={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', my: 0.5 }}>
                     {svcs.map(([name, v], i) => <Box key={name} sx={{ width: `${(v / total) * 100}%`, bgcolor: SVC_COLORS[i] }} />)}
                   </Box>
-                  <Typography noWrap sx={{ fontSize: 11, color: 'text.secondary' }}>{svcs.map(([name, v]) => `${name} ${Math.round((v / total) * 100)}%`).join(' · ')}</Typography>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>{svcs.map(([name, v]) => `${name} ${Math.round((v / total) * 100)}%`).join(' · ')}</Typography>
                 </Box>
                 <Box sx={{ px: 1.25, py: 0.5, borderRadius: 2, bgcolor: odd ? `${ANOMALY_RED}1F` : 'transparent', color: moaviText(odd ? ANOMALY_RED : 'text.secondary'), fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
-                  {ko ? `이상 경로 ${odd}` : `${odd} anomalous`}
+                  {t('networkView.odd', { count: odd })}
                 </Box>
               </Box>
             )

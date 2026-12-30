@@ -264,7 +264,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
   // On a shared policy the runs are loading until one cluster answered or every one failed.
   const runsDone = !!runs.data || !!runs.error || (ids.length > 0 && Object.keys(runReads.errors).length === ids.length)
   const loading = (!revisions.data && !revisions.error) || !runsDone
-  const empty = !loading && rows.length === 0
+  const unread = (kind !== 'runs' && !!revisions.error) || (kind !== 'revisions' && Object.keys(runReads.errors).length > 0)
+  const empty = !loading && !unread && rows.length === 0
   const emptyText: Record<HistoryKind, string> = { all: t('table.empty'), revisions: t('revisions.empty'), runs: t('runs.empty') }
 
   return (
@@ -282,8 +283,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
           {KINDS.map(k => <ToggleButton key={k} value={k} data-testid={`history-kind-${k}`}>{t(`table.kind.${k}`)}</ToggleButton>)}
         </ToggleButtonGroup>
       </Box>
-      {revisions.error && !revisions.data && <MicrosegErrorAlert error={revisions.error} onRetry={revisions.reload} />}
-      {!!runs.error && !runs.data && <MicrosegErrorAlert error={runs.error} onRetry={runs.reload} />}
+      {revisions.error && <MicrosegErrorAlert error={revisions.error} onRetry={revisions.reload} />}
+      {!!runs.error && <MicrosegErrorAlert error={runs.error} onRetry={runs.reload} />}
       {shared && <ClusterUnreadLines errors={runReads.errors} tabConnection={connectionId} clusterName={clusterName} />}
       {loading && !failed && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1 }}>
@@ -315,7 +316,7 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
             </Table>
           </Box>
           {/* Pinned under the table: the caps, the rows per page and the pager. */}
-          <Box data-testid='history-footer' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, pt: 1, borderTop: 1, borderColor: 'divider', minHeight: 48 }}>
+          <Box data-testid='history-footer' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, flexShrink: 0, pt: 1, borderTop: 1, borderColor: 'divider', minHeight: 48 }}>
             <Typography variant='caption' color='text.secondary' sx={{ flex: 1, minWidth: 0 }} noWrap>
               {((revisions.data?.length ?? 0) >= REVISIONS_LIMIT || runs.capped) ? t('table.capped', { count: RUNS_READ }) : ''}
             </Typography>

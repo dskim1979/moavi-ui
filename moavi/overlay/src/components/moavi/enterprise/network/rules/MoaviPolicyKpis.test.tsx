@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import MoaviPolicyKpis from './MoaviPolicyKpis'
 
-vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl')
+  const messages = (await import('@/messages/ko.json')).default
+  return { useTranslations: () => createTranslator({ locale: 'ko', messages, namespace: 'networkPolicyCards' }) }
+})
 vi.mock('@/lib/microseg/useMicrosegLists', () => ({
   useMicrosegSuggestions: () => ({ data: [
     { id: 's1', dst_zone_id: 'db', src_zone_id: 'web', src_ip: '', proto: 'tcp', dport: '5355' },
@@ -23,6 +27,7 @@ describe('MoaviPolicyKpis', () => {
     expect(screen.getByTestId('policy-kpi-members')).toHaveTextContent('25 / 74')
     expect(screen.getByTestId('policy-kpi-members')).toHaveTextContent('영역 8개')
     expect(screen.getByTestId('policy-kpi-blocked')).toHaveTextContent('2종류')
+    expect(screen.getByTestId('policy-kpi-blocked')).toHaveTextContent('적용 시 차단 · 관찰 시 기록')
     expect(screen.getByTestId('policy-kpi-pending')).toHaveTextContent('변경 요청 없음')
     expect(screen.getByTestId('policy-kpi-last')).toHaveTextContent('5일 전')
     fireEvent.click(screen.getByTestId('policy-kpi-blocked'))

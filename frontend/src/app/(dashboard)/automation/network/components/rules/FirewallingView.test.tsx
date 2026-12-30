@@ -316,7 +316,7 @@ describe('Firewalling: a large publish', () => {
     // suite with coverage the CI runner needs more than the default second.
     await waitFor(() => expect(publishButton()).toHaveTextContent('Publish (4)'), { timeout: 10_000 })
     fetchSpy.mockRestore()
-  })
+  }, 40_000) // Rendering 104 draft rows twice can exceed the default 20 seconds on a shared runner.
 })
 
 describe('Firewalling: the engine block of a guest and the way out of a conflict', () => {

@@ -563,7 +563,9 @@ export default function FirewallingView(p: FirewallingViewProps) {
     const count = hasRules(s) ? t('ruleCount', { count: s.entries.length }) : tg('networkPage.rulesOnDemand.chip')
     return (
       <>
-        <Typography component='span' noWrap sx={{ fontSize: 12 }}>{objectName(s, t)} · {count}</Typography>
+        <Typography component='span' sx={{ fontSize: 12.5, fontWeight: s.kind === 'host' ? 650 : 500, overflowWrap: 'anywhere' }}>
+          {s.kind === 'host' ? tg('networkView.host', { node: s.node! }) : objectName(s, t)} · {count}
+        </Typography>
       </>
     )
   }
@@ -681,7 +683,7 @@ export default function FirewallingView(p: FirewallingViewProps) {
 
       <ZoneTools connectionId={p.connectionId} policy={policy} deployed={deployed} reloadPolicy={reloadPolicy} onRunFinished={p.reloadFirewall}>
       <TableContainer component={Paper} variant='outlined' sx={{ borderRadius: 2.5 }}>
-        <Table size='small' sx={{ minWidth: 1180 }}>
+        <Table size='small' sx={{ minWidth: 1024, fontVariantNumeric: 'tabular-nums' }}>
           <DfwHead />
           <TableBody>
             {shownFixed.map(s => renderSection(s))}

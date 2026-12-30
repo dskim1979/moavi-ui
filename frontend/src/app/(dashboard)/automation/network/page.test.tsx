@@ -124,7 +124,7 @@ describe('network page header', () => {
     const selector = screen.getByRole('combobox')
     const row = tablist.closest('.MuiTabs-root')!.parentElement!
     expect(row.contains(selector)).toBe(true)
-    expect(row.contains(screen.getByRole('button', { name: '' }))).toBe(true)
+    expect(row.contains(screen.getByRole('button', { name: 'Refresh' }))).toBe(true)
     const children = [...row.children]
     expect(children[0]).toBe(tablist.closest('.MuiTabs-root'))
     expect(children[children.length - 1].contains(selector)).toBe(true)
@@ -135,7 +135,7 @@ describe('network page header', () => {
     await screen.findByText(/dashboard tab/)
 
     expect(screen.getByRole('combobox')).toHaveTextContent('lab')
-    expect(screen.getByRole('button', { name: '' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
   })
 
   it('shows no StatCard and no firewall load error above the tabs, on any tab', async () => {
