@@ -447,7 +447,9 @@ export function DrRowActions({ actions, failedOver, ko }: { actions: DrCardActio
             <Tooltip key={k} title={a.desc} arrow>
               <span>
                 <Button size='small' variant='outlined' disabled={off} onClick={a.onClick} data-testid={'drcards-act-' + k} aria-busy={!!a.busy}
-                  startIcon={<i className={a.busy ? 'ri-loader-4-line animate-spin' : icon} aria-hidden />} sx={{ whiteSpace: 'nowrap', textTransform: 'none' }}>
+                  startIcon={<i className={a.busy ? 'ri-loader-4-line animate-spin' : icon} aria-hidden />}
+                  // MOAVI: 못 누르는 단추도 글자는 읽히게 (다크에서 거의 안 보였음) — 점선 테두리로 구분
+                  sx={{ whiteSpace: 'nowrap', textTransform: 'none', '&.Mui-disabled': { color: 'text.secondary', borderStyle: 'dashed', borderColor: 'divider', opacity: 0.85 } }}>
                   {title}
                   <Box component='span' sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}> — {a.desc}</Box>
                 </Button>

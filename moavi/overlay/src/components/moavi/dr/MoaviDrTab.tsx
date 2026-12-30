@@ -2228,7 +2228,8 @@ function RecoveryTitle({
   )
 }
 
-const formBody = { display: 'grid', gap: 1.5, p: 1.75, gridTemplateColumns: 'minmax(0,1fr)' }
+// MOAVI: 칸 사이를 넓혀 위 칸에 떠 있는 이름표가 붙어 보이지 않게
+const formBody = { display: 'grid', rowGap: 2.5, columnGap: 1.5, p: 1.75, pt: 2.25, gridTemplateColumns: 'minmax(0,1fr)' }
 // MOAVI: 배경은 입력 칸에만 — 전체에 깔면 이름표·아래 글까지 빨간 칸 안처럼 보였음
 const verifyStyle = { '& .MuiOutlinedInput-root': { bgcolor: 'action.hover' }, '& .MuiOutlinedInput-notchedOutline': { borderColor: 'error.main' } }
 
