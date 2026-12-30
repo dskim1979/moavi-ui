@@ -18,6 +18,7 @@ import { useTopologyNetworks } from './hooks/useTopologyNetworks'
 import TopologyCanvas from './components/TopologyCanvas'
 import TopologyToolbar from './components/TopologyToolbar'
 import TopologyDetailsSidebar from './components/TopologyDetailsSidebar'
+import NetworkCards from '@/components/moavi/ipmac/NetworkCards'
 import { Panel } from '@/components/moavi/glance/Glance'
 import { Suspense } from 'react' // MOAVI
 import type { IpMacHvConn } from '@/lib/moavi/ipmac/merge'
@@ -71,6 +72,7 @@ function NetworkOverview() {
   const t = useTranslations('topologyGlance')
   const [filters, setFilters] = useState<TopologyFilters>({ vmThreshold: 8, vmStatus: 'all' })
   const pbs = useMoaviPbsLinks()
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
 
   return (
     <MoaviIpMacTab>
@@ -78,8 +80,8 @@ function NetworkOverview() {
         <>
           <Diagram filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
           <Panel id='network' title={t('network')} icon='ri-node-tree' open={open} toggle={toggle}
-            hint='VLAN · VNet · SDN'>
-            <Diagram network filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
+            hint='VLAN · VNet · SDN' actions={open && <Box ref={setActions} />}>
+            <Diagram network actions={actions} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
           </Panel>
         </>
       )}
@@ -87,8 +89,9 @@ function NetworkOverview() {
   )
 }
 
-function Diagram({ network, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {
+function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {
   network?: boolean
+  actions?: HTMLElement | null
   filters: TopologyFilters
   connectionId: string
   hv: IpMacHvConn[] | null
@@ -108,7 +111,7 @@ function Diagram({ network, filters: shared, connectionId, hv: moaviHv, pbs: moa
 
   // Fetch network/VLAN data when groupByVlan is enabled or in network view
   const needsNetworkData = !!filters.groupByVlan || filters.viewMode === 'network'
-  const { networkMap } = useTopologyNetworks(connections, needsNetworkData)
+  const { networkMap, loading: networkLoading } = useTopologyNetworks(connections, needsNetworkData)
 
   // Second pass: build graph with networkMap when available
   const { nodes: pveNodes, edges: pveEdges } = useTopologyData(
@@ -156,12 +159,11 @@ function Diagram({ network, filters: shared, connectionId, hv: moaviHv, pbs: moa
   return (
     <ReactFlowProvider>
       {network ? (
-        <>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 1 }}>
-            <TopologyToolbar filters={filters} onChange={onChange} />
-          </Box>
+        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}
+          busy={isLoading || networkLoading || !moaviHv}
+          toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>
           {drawing}
-        </>
+        </NetworkCards>
       ) : (
         <Panel id='infra' icon='ri-organization-chart' title={t('map')}
           actions={<TopologyToolbar filters={filters} onChange={onChange} />}>

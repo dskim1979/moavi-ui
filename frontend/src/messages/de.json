@@ -1,4 +1,15 @@
 {
+  "networkCards": {
+    "unknown": "Unknown network",
+    "untagged": "No VLAN",
+    "count": "VMs {count}",
+    "state": "Unknown status",
+    "ip": "Unknown IP",
+    "graph": "Show diagram",
+    "cards": "Show cards",
+    "empty": "No matching VMs.",
+    "failed": "Could not save PNG."
+  },
   "templateGlance": {
     "unit": "",
     "count": "",

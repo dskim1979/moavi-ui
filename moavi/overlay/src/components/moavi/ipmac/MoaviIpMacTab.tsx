@@ -193,8 +193,12 @@ export default function MoaviIpMacTab({ children }: {
       setOnlyNoIp(false)
       setCollapsed(new Set())
     }
-    if (view || query) jumpTo(viewOf(view ?? 'ipam'))
   }, [view, query])
+
+  const ready = !!(vms || error) && hv !== null && !!(inv || inventory.error)
+  useEffect(() => {
+    if (ready && (view || query)) jumpTo(viewOf(view ?? 'ipam'))
+  }, [ready, view, query])
 
   const data = useMemo(() => buildIpMac(fromProxmox(inv, vms?.vms), fromHv(hv)), [inv, vms, hv])
   const kinds = useMemo(() => KIND_ORDER.filter(k => data.hosts.some(h => h.kind === k) || data.vms.some(v => v.kind === k)), [data])
@@ -228,7 +232,7 @@ export default function MoaviIpMacTab({ children }: {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
-  const addrProps = { staleTip: T.staleTip, staleLabel: T.stale, onPick: pick }
+  const addrProps = { staleTip: T.staleTip, staleLabel: T.stale, onPick: (address:string) => {setConnId(''); setKind(''); pick(address)} }
 
   // VM 의 MAC · IP · 네트워크 칸 — 카드별 정보가 있으면 카드마다 한 줄로 맞춤
   const nicLines = (v: IpMacVm) => {
@@ -243,7 +247,8 @@ export default function MoaviIpMacTab({ children }: {
     return <Chip size='small' label={T[h.status]} color={color as any} variant='outlined' sx={{ height: 20, fontSize: '0.7rem' }} />
   }
 
-  const shownGroups = groups.slice(page * perPage, page * perPage + perPage)
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(groups.length / perPage) - 1))
+  const shownGroups = groups.slice(currentPage * perPage, currentPage * perPage + perPage)
   const pending = (hv ?? []).filter(c => c.reading)
   const failed = (hv ?? []).filter(c => !c.reading && (!c.ok || c.addrError))
 
@@ -253,14 +258,17 @@ export default function MoaviIpMacTab({ children }: {
     setOnlyNoIp(filter === 'unknown')
     jumpTo('ipam')
   }
-  const known = !!vms || !!hv?.some(c => c.ok)
+  const pveScope = (!kind || kind === 'pve') && (!connId || inv?.clusters?.some(c=>c.id===connId))
+  const hvKnown = hv?.some(c=>c.ok && (!connId || connId===c.id) && (!kind || kind===c.type))
+  const hostsKnown = (pveScope && !!inv?.clusters) || hvKnown
+  const known = (pveScope && !!vms?.vms) || hvKnown
   const value = (n:number) => known ? n : null
   const tasks: Action[] = []
   for (const key of ['dupIps','dupMacs'] as const) {
     const first = [...scoped.hosts,...scoped.vms].find(row => row[key].length)?.[key][0]
     if (first) tasks.push({label:key === 'dupIps' ? T.dupIp : T.dupMac, note:first,
       tone:key === 'dupIps'?'red':'amber', icon:key === 'dupIps'?'ri-alert-line':'ri-link', action:tr('compare'),
-      onClick:()=>show('',first)})
+      onClick:()=>{setConnId('');setKind('');show('',first)}})
   }
   if (sum.noIp) tasks.push({label:tr('unknown',{count:sum.noIp}), note:scoped.vms.filter(v=>!v.template&&!v.ips.length&&!v.staleIps.length).slice(0,2).map(v=>v.name).join(' · '),
     tone:'blue', icon:'ri-search-line',action:tr('list'),onClick:()=>show('unknown')})
@@ -298,7 +306,7 @@ export default function MoaviIpMacTab({ children }: {
       <Button variant='outlined' startIcon={<i className='ri-price-tag-3-line'/>} onClick={()=>jumpTo('ipam')}>{tr('ipam')}</Button>
     </PageBar>
     <Summary items={[
-      {label:T.hosts,icon:'ri-server-line',tone:'blue',value:value(sum.hosts),unit:tr('unit'),note:known&&tr('hosts',{total:conns.filter(c=>(!connId||c.id===connId)&&(!kind||c.kind===kind)).length,online:scoped.hosts.filter(h=>h.status==='online').length}),onClick:()=>jumpTo('infra')},
+      {label:T.hosts,icon:'ri-server-line',tone:'blue',value:hostsKnown?sum.hosts:null,unit:tr('unit'),note:hostsKnown&&tr('hosts',{total:conns.filter(c=>(!connId||c.id===connId)&&(!kind||c.kind===kind)).length,online:scoped.hosts.filter(h=>h.status==='online').length}),onClick:()=>jumpTo('infra')},
       {label:tr('guests'),icon:'ri-computer-line',tone:'green',value:value(sum.guests),unit:tr('unit'),note:known&&[tr('running')+' '+scoped.vms.filter(v=>v.status==='running').length,tr('stopped')+' '+scoped.vms.filter(v=>v.status==='stopped').length].join(' · '),onClick:()=>show()},
       {label:T.colIp,icon:'ri-link',tone:'purple',value:value(sum.ips),unit:tr('count'),note:known&&T.colMac+' '+sum.macs,onClick:()=>show()},
       {label:tr('overlap'),icon:'ri-error-warning-line',tone:'red',value:value(sum.dupIps+sum.dupMacs),unit:tr('count'),note:known&&('IP '+sum.dupIps+' · MAC '+sum.dupMacs),onClick:()=>show('dup')},
@@ -322,7 +330,13 @@ export default function MoaviIpMacTab({ children }: {
 
       {children(connId,hv,network,()=>setNetwork(v=>!v))}
       <Panel id='ipam' title={tr('ipam')} icon='ri-list-unordered' count={groups.reduce((n,g)=>n+g.vms.length,0)} actions={actions}>
-        <TableContainer>
+        <TableContainer sx={{'@media (max-width: 760px)':{
+          '& thead': {display:'block',position:'absolute',width:'1px',height:'1px',overflow:'hidden',clipPath:'inset(50%)'},
+          '&& tbody td:first-child, && tbody td:last-child': {flex:'0 0 46px'},
+          '&& tbody td:nth-child(2)': {flex:'1 1 calc(100% - 48px)', minWidth:0},
+          '&& tbody td[data-label]': {textAlign:'left'},
+          '& td[data-label]::before': {display:'block',content:'attr(data-label)',fontSize:11,color:'text.secondary',mb:1}
+        }}}>
           <Table size='small'>
             <TableHead>
               <TableRow>
@@ -371,22 +385,22 @@ export default function MoaviIpMacTab({ children }: {
                           <Chip size='small' label={T.vmCount(list.length, total)} sx={{ height: 20, fontSize: '0.7rem' }} />
                         </Box>
                       </TableCell>
-                      <TableCell>{statusChip(h)}</TableCell>
-                      <TableCell align='right'><Typography variant='body2'>{pctText(h.cpuPct)}</Typography></TableCell>
-                      <TableCell align='right'><Typography variant='body2'>{pctText(h.memPct)}</Typography></TableCell>
-                      <TableCell>
+                      <TableCell data-label={tr('status')}>{statusChip(h)}</TableCell>
+                      <TableCell data-label={T.colCpu} align='right'><Typography variant='body2'>{pctText(h.cpuPct)}</Typography></TableCell>
+                      <TableCell data-label={T.colMem} align='right'><Typography variant='body2'>{pctText(h.memPct)}</Typography></TableCell>
+                      <TableCell data-label={T.colIp}>
                         {h.ips.length === 0
                           ? <Typography variant='body2' color='text.disabled'>—</Typography>
                           : h.ips.map(ip => <Box key={ip}><Addr value={ip} dup={h.dupIps.includes(ip)} tip={T.dupIpTip} {...addrProps} /></Box>)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={T.colMac}>
                         {h.macs.length === 0
                           ? <Tooltip title={h.kind === 'pve' ? T.noMacPve : ''}><Typography variant='body2' color='text.disabled'>—</Typography></Tooltip>
                           : h.nics.filter(n => n.mac).map((n, i) => (
                             <Box key={`${n.mac}-${i}`}><Addr value={n.mac} dup={h.dupMacs.includes(n.mac)} tip={T.dupMacTip} {...addrProps} /></Box>
                           ))}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={T.colNet}>
                         {h.nics.filter(n => n.label || n.network).map((n, i) => (
                           <Typography key={i} variant='caption' component='div' color='text.secondary' sx={{ lineHeight: 1.7 }}>
                             {[n.label, n.network].filter(Boolean).join(' · ')}
@@ -419,10 +433,10 @@ export default function MoaviIpMacTab({ children }: {
                               {!v.template && v.guestType === 'lxc' && <Chip size='small' label={T.ct} variant='outlined' sx={{ height: 18, fontSize: '0.7rem' }} />}
                             </Box>
                           </TableCell>
-                          <TableCell><Chip size='small' color={v.status==='running'?'success':'default'} label={v.status==='unknown'?T.unknown:tr(v.status)} /></TableCell>
-                          <TableCell align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.cpuPct) : '—'}</Typography></TableCell>
-                          <TableCell align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.memPct) : '—'}</Typography></TableCell>
-                          <TableCell>
+                          <TableCell data-label={tr('status')}><Chip size='small' color={v.status==='running'?'success':'default'} label={v.status==='unknown'?T.unknown:tr(v.status)} /></TableCell>
+                          <TableCell data-label={T.colCpu} align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.cpuPct) : '—'}</Typography></TableCell>
+                          <TableCell data-label={T.colMem} align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.memPct) : '—'}</Typography></TableCell>
+                          <TableCell data-label={T.colIp}>
                             {v.nics.length > 0
                               ? lines.map(l => (
                                 <Box key={l.key} sx={{ minHeight: 22 }}>
@@ -441,14 +455,14 @@ export default function MoaviIpMacTab({ children }: {
                                 </>
                               )}
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={T.colMac}>
                             {v.nics.length > 0
                               ? lines.map(l => <Box key={l.key} sx={{ minHeight: 22 }}>{l.mac ? <Addr value={l.mac} dup={v.dupMacs.includes(l.mac)} tip={T.dupMacTip} {...addrProps} /> : <Typography variant='body2' color='text.disabled'>—</Typography>}</Box>)
                               : v.macs.length === 0
                                 ? <Typography variant='body2' color='text.disabled'>—</Typography>
                                 : v.macs.map(m => <Box key={m}><Addr value={m} dup={v.dupMacs.includes(m)} tip={T.dupMacTip} {...addrProps} /></Box>)}
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={T.colNet}>
                             {v.nics.length > 0
                               ? lines.map(l => <Typography key={l.key} variant='caption' component='div' color='text.secondary' sx={{ minHeight: 22, lineHeight: '22px' }}>{l.net || '—'}</Typography>)
                               : <Typography variant='body2' color='text.disabled'>—</Typography>}
@@ -466,7 +480,7 @@ export default function MoaviIpMacTab({ children }: {
         <TablePagination
           component='div'
           count={groups.length}
-          page={Math.min(page, Math.max(0, Math.ceil(groups.length / perPage) - 1))}
+          page={currentPage}
           onPageChange={(_, p) => setPage(p)}
           rowsPerPage={perPage}
           onRowsPerPageChange={e => { setPerPage(Number(e.target.value)); setPage(0) }}

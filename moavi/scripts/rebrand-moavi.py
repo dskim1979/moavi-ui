@@ -8282,6 +8282,33 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
     _section = _json.dumps({"templateGlance": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"templateGlance": {')])
 
+# ==== MOAVI topology-cards 한눈에 ====
+n7("src/app/(dashboard)/infrastructure/topology/page.tsx", [
+    ("import TopologyDetailsSidebar from './components/TopologyDetailsSidebar'\nimport { Panel } from '@/components/moavi/glance/Glance'\n",
+     "import TopologyDetailsSidebar from './components/TopologyDetailsSidebar'\nimport NetworkCards from '@/components/moavi/ipmac/NetworkCards'\nimport { Panel } from '@/components/moavi/glance/Glance'\n",
+     "import NetworkCards from '@/components/moavi/ipmac/NetworkCards'"),
+    ('  const pbs = useMoaviPbsLinks()\n\n',
+     '  const pbs = useMoaviPbsLinks()\n  const [actions, setActions] = useState<HTMLDivElement | null>(null)\n\n',
+     '  const [actions, setActions] = useState<HTMLDivElement | null>(null)'),
+    ("          <Panel id='network' title={t('network')} icon='ri-node-tree' open={open} toggle={toggle}\n            hint='VLAN · VNet · SDN'>\n            <Diagram network filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />\n          </Panel>\n",
+     "          <Panel id='network' title={t('network')} icon='ri-node-tree' open={open} toggle={toggle}\n            hint='VLAN · VNet · SDN' actions={open && <Box ref={setActions} />}>\n            <Diagram network actions={actions} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />\n          </Panel>\n",
+     "            hint='VLAN · VNet · SDN' actions={open && <Box ref={setActions} />}>"),
+    ('\nfunction Diagram({ network, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {\n  network?: boolean\n  filters: TopologyFilters\n',
+     '\nfunction Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {\n  network?: boolean\n  actions?: HTMLElement | null\n  filters: TopologyFilters\n',
+     'function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {'),
+    ("  const needsNetworkData = !!filters.groupByVlan || filters.viewMode === 'network'\n  const { networkMap } = useTopologyNetworks(connections, needsNetworkData)\n\n",
+     "  const needsNetworkData = !!filters.groupByVlan || filters.viewMode === 'network'\n  const { networkMap, loading: networkLoading } = useTopologyNetworks(connections, needsNetworkData)\n\n",
+     '  const { networkMap, loading: networkLoading } = useTopologyNetworks(connections, needsNetworkData)'),
+    ("      {network ? (\n        <>\n          <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 1 }}>\n            <TopologyToolbar filters={filters} onChange={onChange} />\n          </Box>\n          {drawing}\n        </>\n      ) : (\n",
+     '      {network ? (\n        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}\n          busy={isLoading || networkLoading || !moaviHv}\n          toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>\n          {drawing}\n        </NetworkCards>\n      ) : (\n',
+     '        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}'),
+])
+_networkCards = {'unknown': ['네트워크 미확인', 'Unknown network'], 'untagged': ['VLAN 없음', 'No VLAN'], 'count': ['VM {count}대', 'VMs {count}'], 'state': ['상태 미확인', 'Unknown status'], 'ip': ['IP 미확인', 'Unknown IP'], 'graph': ['그림 보기', 'Show diagram'], 'cards': ['카드 보기', 'Show cards'], 'empty': ['일치하는 VM이 없습니다.', 'No matching VMs.'], 'failed': ['PNG 저장에 실패했습니다.', 'Could not save PNG.']}
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _words = {k: v[0 if _lang == "ko" else 1] for k, v in _networkCards.items()}
+    _section = _json.dumps({"networkCards": _words}, ensure_ascii=False, indent=2)[1:-2]
+    n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"networkCards": {')])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

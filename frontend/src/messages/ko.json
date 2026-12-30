@@ -1,4 +1,15 @@
 {
+  "networkCards": {
+    "unknown": "네트워크 미확인",
+    "untagged": "VLAN 없음",
+    "count": "VM {count}대",
+    "state": "상태 미확인",
+    "ip": "IP 미확인",
+    "graph": "그림 보기",
+    "cards": "카드 보기",
+    "empty": "일치하는 VM이 없습니다.",
+    "failed": "PNG 저장에 실패했습니다."
+  },
   "templateGlance": {
     "unit": "개",
     "count": "건",
