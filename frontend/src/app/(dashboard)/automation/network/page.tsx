@@ -28,7 +28,7 @@ import SecurityGroupsPanel from './components/rules/SecurityGroupsPanel'
 import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
 import MoaviDriftNotice from '@/components/moavi/enterprise/network/MoaviDriftNotice'
-import { MonitoringShortcuts } from '@/components/moavi/enterprise/network/overview/Overview'
+import { MonitoringShortcuts, TabActions } from '@/components/moavi/enterprise/network/overview/Overview'
 import { linkedView, type View } from '@/components/moavi/enterprise/network/overview/model'
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
@@ -67,6 +67,7 @@ export default function NetworkAutomationPage() {
   const [link] = useState(() => parseNetworkLink(params))
   const [initialView, setInitialView] = useState<View | undefined>(() => linkedView(params?.get('tab'), params?.get('sub'), link.vm))
   const [chosenTab, setActiveTab] = useState(initialView ? TAB.dashboard : link.tab ?? 0)
+  const [action, setAction] = useState<'guide' | 'rule'>()
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
   const [tools, setTools] = useState<'zone' | 'vm' | 'plan' | 'preflight'>()
   const [target, setTarget] = useState(link.vm)
@@ -92,6 +93,7 @@ export default function NetworkAutomationPage() {
   const changeTab = (tab: number) => {
     setAnomalyTarget(undefined)
     setTools(undefined)
+    setAction(undefined)
     setInitialView(undefined)
     setTarget(null)
     setMapAnomalyOnly(false)
@@ -300,15 +302,17 @@ export default function NetworkAutomationPage() {
           title={t('network.title')}
           status={netStatus}
           compactSingle
+          subActions={activeTab === ZONES_TAB && flowsLicensed && selectedConnection &&
+            <MonitoringShortcuts key={selectedConnection} collection={() => onShellChange(FLOW_BASE)} />}
           groups={netGroups}
           value={shellValue}
           onChange={onShellChange}
           actions={
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', pt: 0.75 }}>
-                  {activeTab === TAB.dashboard && <div ref={setHeader} />}
-                  {activeTab === ZONES_TAB && flowsLicensed && selectedConnection && (
-                    <MonitoringShortcuts key={selectedConnection} collection={() => onShellChange(FLOW_BASE)} />
-                  )}
+                  {activeTab === TAB.dashboard ? <div ref={setHeader} /> :
+                    <TabActions key={selectedConnection} connection={selectedConnection || ''} connections={connections}
+                      licensed={flowsLicensed} firewall={!loadError && currentOptions?.enable === 1}
+                      onOpen={next => { changeTab(TAB.dashboard); setAction(next) }} />}
                   <FormControl size="small" sx={{ minWidth: 200 }}>
                     <InputLabel>{t('firewall.connection')}</InputLabel>
                     {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
@@ -319,6 +323,7 @@ export default function NetworkAutomationPage() {
                         setAnomalyTarget(undefined)
                         setTools(undefined)
                         setTarget(null)
+                        setAction(undefined)
                         setPickedConnection(e.target.value)
                         setVMFirewallData([])
                       }}
@@ -381,7 +386,7 @@ export default function NetworkAutomationPage() {
             <DashboardTab
               key={selectedConnection}
               overview={{
-                header, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
+                header, action, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
                 firewall: !loadError && currentOptions?.enable === 1,
                 open: where => {
                   if (where === 'drifts') openMicroseg('drifts')

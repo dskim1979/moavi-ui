@@ -9,7 +9,9 @@ import { useRBAC } from '@/contexts/RBACContext'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import type { FirewallCoverage } from '@/hooks/useZeroTrust'
 import type { TelemetryHealth } from '@/lib/sflow/telemetryState'
-import { mergeClusterEvents } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
+import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
+import { useGroupGuests } from '@/app/(dashboard)/automation/network/components/microseg/useGroupGuests'
+import { mergeClusterEvents, policyScope } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
 import { EVENTS_PAGE, EVENTS_PAGES } from '@/app/(dashboard)/automation/network/components/postureTimeline'
 import { usePolicyEvents } from '@/app/(dashboard)/automation/network/components/usePolicyReads'
 import { useZoneEdits } from '@/app/(dashboard)/automation/network/components/microseg/useZoneEdits'
@@ -51,6 +53,7 @@ import { overviewStyles } from './styles'
 export type OverviewControls = {
   header: HTMLElement | null
   initialView?: View
+  action?: 'guide' | 'rule'
   targetVm?: number
   odd: boolean
   firewall: boolean
@@ -139,6 +142,69 @@ function DetectionSettings({ onClose }: { onClose: () => void }) {
   )
 }
 
+function HeaderActions({ heading, expanded, complete, toggleGuide, canWrite, newRule }: {
+  heading: string
+  expanded: boolean
+  complete: boolean
+  toggleGuide: () => void
+  canWrite: boolean
+  newRule: () => void
+}) {
+  const t = useTranslations('networkOne')
+  const theme = useTheme()
+  return (
+    <div className='moavi-net row' data-theme={theme.palette.mode}>
+      <button className='link muted' aria-expanded={expanded} onClick={toggleGuide}>
+        <Icon name={complete ? 'checked' : 'list'} className={complete ? 'green' : 'blue'} />
+        {heading}
+        <Icon name='chev' size={13} />
+      </button>
+      <button className='btn primary' disabled={!canWrite} onClick={newRule}>
+        <Icon name='plus' size={18} />
+        {t('create')}
+      </button>
+    </div>
+  )
+}
+
+/** 다른 묶음에서는 구성 진행도에 필요한 자료만 읽고, 작업은 현황의 같은 창으로 연결한다. */
+export function TabActions({ connection, connections, licensed, firewall, onOpen }: {
+  connection: string
+  connections: Props['connections']
+  licensed: boolean
+  firewall: boolean
+  onOpen: (action: 'guide' | 'rule') => void
+}) {
+  const t = useTranslations('networkOne')
+  const now = useNow(30000)
+  const read = useMicrosegPolicy(connection || null)
+  const policy = read.error ? undefined : read.data
+  const scope = useMemo(() => policyScope(policy?.clusters, connection, connections), [policy, connection, connections])
+  const access = useMicrosegAccess(connection, policy?.clusters.map(c => c.connection_id) || [])
+  const group = useGroupGuests(scope.readIds)
+  const settings = useAnomalySettings(licensed && !!connection)
+  const telemetry = useTelemetry(licensed && !!connection)
+  const enabled = !settings.error && kinds.some(k => settings.data?.data?.settings?.rules?.kinds?.[k])
+  const receiving = !telemetry.error && telemetry.data?.agents.some(a => a.connection_id === connection && a.state === 'receiving')
+  const assigned = useMemo(() => policy && (
+    inventory(policy, group.guests, {}).vm.some(g => g.zone) ||
+    policy.pending_members.some(m => m.zone_id && scope.readIds.includes(m.connection_id || connection))
+  ), [policy, group.guests, scope, connection])
+  const setup = policy && !group.loading ? progress(policy, firewall, !!receiving && enabled, !!assigned, now) : null
+  return <>
+    <style>{overviewStyles}</style>
+    <HeaderActions heading={t('progress', { n: setup?.count ?? '—' })} complete={setup?.count === 6} expanded={false}
+      toggleGuide={() => onOpen('guide')} canWrite={!!policy && access.canWrite} newRule={() => onOpen('rule')} />
+  </>
+}
+
+function useTelemetry(licensed: boolean) {
+  return useSWR(licensed ? '/api/v1/orchestrator/sflow?endpoint=health' : null, health, {
+    refreshInterval: 60000,
+    revalidateOnFocus: false,
+  })
+}
+
 export default function Overview(p: Props) {
   const { controls, policy, board } = p
   const { open } = controls
@@ -165,10 +231,7 @@ export default function Overview(p: Props) {
   const tracked = useTrackedRuns()
   const edits = useZoneEdits({ connectionId: conn, policy, reloadPolicy: p.reload, startRun: tracked.startRun })
   const anomalies = useAnomalies(conn, 3600, licensed)
-  const telemetry = useSWR(licensed ? '/api/v1/orchestrator/sflow?endpoint=health' : null, health, {
-    refreshInterval: 60000,
-    revalidateOnFocus: false,
-  })
+  const telemetry = useTelemetry(licensed)
   const agents = telemetry.error ? [] : telemetry.data?.agents.filter((a) => a.connection_id === conn) || []
   const receiving = agents.some((a) => a.state === 'receiving')
   const last = agents
@@ -224,7 +287,7 @@ export default function Overview(p: Props) {
     now,
   )
   const [hidden, setHidden] = useStoredChoice('moavi.network.guide.' + conn, ['no', 'yes'] as const, 'no')
-  const [guide, setGuide] = useState<boolean>(controls.initialView || controls.targetVm ? false : undefined)
+  const [guide, setGuide] = useState<boolean>(controls.action === 'guide' ? true : controls.initialView || controls.targetVm ? false : undefined)
   const empty = !policy.zones.length,
     expanded = guide ?? (empty && hidden !== 'yes')
   const [savedView, storeView] = useStoredChoice('moavi.network.view', views, 'zone')
@@ -237,7 +300,7 @@ export default function Overview(p: Props) {
     [actual, setActual] = useState(false)
   const [criteria, setCriteria] = useState(false),
     [auto, setAuto] = useState(false)
-  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>()
+  const [rule, setRule] = useState<{ value: Rule; preview: boolean }>(() => controls.action === 'rule' ? { value: blankRule(policy), preview: false } : undefined)
   const [response, setResponse] = useState<Response>()
   const [notice, setNotice] = useState('')
   const hero = useRef<HTMLDivElement>(null)
@@ -353,19 +416,7 @@ export default function Overview(p: Props) {
   useEffect(() => {
     if (controls.initialView) storeView(controls.initialView)
   }, [controls.initialView, storeView])
-  const header = (
-    <div className='moavi-net row' data-theme={theme.palette.mode}>
-      <button className='link muted' aria-expanded={expanded} onClick={toggleGuide}>
-        <Icon name={setup.count === 6 ? 'checked' : 'list'} className={setup.count === 6 ? 'green' : 'blue'} />
-        {heading}
-        <Icon name='chev' size={13} />
-      </button>
-      <button className='btn primary' disabled={!canWrite} onClick={() => newRule()}>
-        <Icon name='plus' size={18} />
-        {t('create')}
-      </button>
-    </div>
-  )
+  const header = <HeaderActions heading={heading} expanded={expanded} toggleGuide={toggleGuide} canWrite={canWrite} newRule={() => newRule()} complete={setup.count === 6} />
   const bar = (a: number, total: number, watching = 0) => (
     <span className='meter'>
       <i style={{ width: (total ? (100 * a) / total : 0) + '%' }} />
