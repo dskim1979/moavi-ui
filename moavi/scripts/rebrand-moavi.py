@@ -12928,6 +12928,13 @@ n7('src/components/dashboard/widgets/ZfsArcWidget.jsx', [
 ])
 
 
+# MOAVI: 스토리지 위젯이 9번째 저장소부터 표시 없이 빼던 것 — 목록은 스크롤되므로 전부 보임
+n7("src/components/dashboard/widgets/StoragePoolsWidget.jsx", [
+    ("      {storages.slice(0, 8).map((storage, idx) => {\n",
+     "      {storages.map((storage, idx) => {\n",
+     "      {storages.map((storage, idx) => {\n"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

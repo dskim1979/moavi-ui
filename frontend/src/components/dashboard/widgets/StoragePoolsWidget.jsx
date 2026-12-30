@@ -112,7 +112,7 @@ function StoragePoolsWidget({ data, loading, config }) {
         overflow: 'auto',
       }}
     >
-      {storages.slice(0, 8).map((storage, idx) => {
+      {storages.map((storage, idx) => {
         const usagePct = storage.total ? Math.round((storage.used / storage.total) * 100) : 0
         const color = usagePct > 90 ? '#DC2626' : usagePct > 75 ? '#D97706' : '#16A34A'
 
