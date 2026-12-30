@@ -859,14 +859,13 @@ export default function SankeyChart({ groupBy = 'vm', lens = null, anomalyKeys =
                         <TableRow key={i} hover>
                           <TableCell>
                             <Chip
-                              label={conn.direction === 'out' ? '→ OUT' : '← IN'}
+                              label={conn.direction === 'out' ? `→ ${t('networkView.outbound')}` : `← ${t('networkView.inbound')}`}
                               size="small"
                               sx={{
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: 700,
-                                fontFamily: 'JetBrains Mono, monospace',
                                 bgcolor: conn.direction === 'out' ? `${theme.palette.info.main}18` : `${theme.palette.success.main}18`,
-                                color: conn.direction === 'out' ? theme.palette.info.main : theme.palette.success.main,
+                                color: 'text.primary',
                               }}
                             />
                           </TableCell>

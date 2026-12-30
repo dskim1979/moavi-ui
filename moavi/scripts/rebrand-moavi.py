@@ -9278,6 +9278,13 @@ n7("src/messages/zh-CN.json", [
      '  "networkHints": {'),
 ])
 
+# 네트워크 보안 · VM 통신 상세 표에서 선택한 VM 기준으로 방향을 표시
+n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
+    ('                            <Chip\n                              label={conn.direction === \'out\' ? \'→ OUT\' : \'← IN\'}\n                              size="small"\n                              sx={{\n                                fontSize: 10,\n                                fontWeight: 700,\n                                fontFamily: \'JetBrains Mono, monospace\',\n                                bgcolor: conn.direction === \'out\' ? `${theme.palette.info.main}18` : `${theme.palette.success.main}18`,\n                                color: conn.direction === \'out\' ? theme.palette.info.main : theme.palette.success.main,\n                              }}\n',
+     '                            <Chip\n                              label={conn.direction === \'out\' ? `→ ${t(\'networkView.outbound\')}` : `← ${t(\'networkView.inbound\')}`}\n                              size="small"\n                              sx={{\n                                fontSize: 12,\n                                fontWeight: 700,\n                                bgcolor: conn.direction === \'out\' ? `${theme.palette.info.main}18` : `${theme.palette.success.main}18`,\n                                color: \'text.primary\',\n                              }}\n',
+     "                              label={conn.direction === 'out' ? `→ ${t('networkView.outbound')}` : `← ${t('networkView.inbound')}`}"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
