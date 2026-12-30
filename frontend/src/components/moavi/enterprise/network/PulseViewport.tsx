@@ -14,8 +14,8 @@ type Props = {
   tools: ReactNode
   legend: ReactNode
   clear: () => void
-  full: boolean
-  toggleFull: () => void
+  full?: boolean
+  toggleFull?: () => void
 }
 
 const fit = { k: 1, x: 0, y: 0 }
@@ -83,7 +83,7 @@ export default function PulseViewport({ layout, children, colors, tools, legend,
   )
   return (
     <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ flex: '1 0 auto', height: 'clamp(340px, 51vh, 620px)', position: 'relative', bgcolor: dark ? '#0d203b' : '#f7faff',
+      <Box sx={{ flex: full ? '1 1 0' : '1 0 auto', height: full ? 0 : 'clamp(340px, 51vh, 620px)', position: 'relative', bgcolor: dark ? '#0d203b' : '#f7faff',
         backgroundImage: `radial-gradient(${dark ? '#25436a' : '#d3e3fa'} 1px, transparent 1px)`, backgroundSize: '18px 18px',
         '& [tabindex]:focus': { outline: 'none' },
         '& [tabindex]:focus-visible > .pulse-ring': { stroke: dark ? '#85ccff' : '#145bc8', strokeWidth: 3, strokeDasharray: '4 2' },
@@ -119,16 +119,16 @@ export default function PulseViewport({ layout, children, colors, tools, legend,
           <g data-testid='pulse-viewport' transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>{children}</g>
         </svg>
       </Box>
-      <Box sx={{ ...netRow, borderTop: 1, borderColor: 'divider', px: 1.5, py: .75, fontSize: 12, columnGap: 1.25 }}>
+      <Box sx={{ ...netRow, borderTop: 1, borderColor: 'divider', px: 1.5, py: .75, fontSize: full ? 'inherit' : 12, columnGap: 1.25 }}>
         {legend}
-        <Box sx={{ ...netRow, ml: 'auto', justifyContent: 'flex-end' }}>
+        <Box className={full ? 'noc-tools' : undefined} sx={{ ...netRow, ml: 'auto', justifyContent: 'flex-end' }}>
           {tools}
           <Box sx={{ ...netRow, gap: .25, border: 1, borderColor: 'divider', borderRadius: '8px' }}>
             {button(tr('축소', 'Zoom out'), 'zoom-out-line', () => zoom(.8))}
             <b style={{ minWidth: 42, textAlign: 'center' }}>{Math.round(view.k * 100)}%</b>
             {button(tr('확대', 'Zoom in'), 'zoom-in-line', () => zoom(1.25))}
             {button(tr('화면에 맞춤', 'Fit to view'), 'focus-3-line', () => setView(fit))}
-            {button(full ? tr('전체 화면 닫기', 'Exit full screen') : tr('전체 화면', 'Full screen'), full ? 'fullscreen-exit-line' : 'fullscreen-line', toggleFull)}
+            {!full && toggleFull && button(tr('전체 화면', 'Full screen') + ' (F)', 'fullscreen-line', toggleFull)}
           </Box>
           <Box component='svg' tabIndex={0} role='group' data-testid='pulse-minimap'
             aria-label={tr('미니맵 · 방향키로 이동', 'Minimap · pan with arrow keys')}

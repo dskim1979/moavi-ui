@@ -24,6 +24,7 @@ import { EdgeVolumeContext, MapNamesContext, edgeAria, type EdgeT, type MapNames
 import MapToolbar, { ViewSwitch, useExternalAddresses, useFlowFilters, useMapView, type MapView } from './MapToolbar'
 import MoaviZoneIso from '@/components/moavi/enterprise/network/MoaviZoneIso'
 import MoaviZoneBlast from '@/components/moavi/enterprise/network/MoaviZoneBlast'
+import { isNocLink } from '@/components/moavi/enterprise/network/useNocMode'
 import MoaviFlowPulse from '@/components/moavi/enterprise/network/MoaviFlowPulse'
 import MoaviPathSearch from '@/components/moavi/enterprise/network/MoaviPathSearch'
 import { useMicrosegAccess } from './microsegAccess'
@@ -164,7 +165,10 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   // The services not drawn on the canvas (the matrix and the Sankey diagram draw every one).
   const [hiddenServices, setHiddenServices] = useState<ReadonlySet<string>>(() => new Set())
   const edits = useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onOpenPlan, clusterName })
-  const [view, setView] = useMapView()
+  const [savedView, setView] = useMapView()
+  // 즐겨찾기로 연 지도에서는 저장된 보기 설정을 덮어쓰지 않는다.
+  const [monitorLink, setMonitorLink] = useState(isNocLink)
+  const view = monitorLink ? 'pulse' : savedView
   const [centre, setCentre] = useState<string | null>(null)
   // The zone that was entered (a double click on it): the canvas shows its inside until the way back, without
   // changing the rendering kept in the browser. A zone deleted meanwhile brings the map back.
@@ -426,6 +430,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   }, [])
   // A zone panel stays open across renderings; an edge, a cell or a guest belongs to the rendering it was picked in.
   const changeView = useCallback((next: MapView) => {
+    setMonitorLink(false)
     setView(next)
     setInside(null)
     setSelection(s => (s?.kind === 'zone' ? s : null))
@@ -478,11 +483,12 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   }, [shown, graph.nodes, candidates, changeTarget])
   const openTargetZone = useCallback((zoneId: string) => { setResolved(null); setSelection({ kind: 'zone', id: zoneId }) }, [])
 
-  if (zones.length === 0) {
+  const createZone = <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => goToSubTab('policy')}>{t('createZone')}</Button>
+  if (zones.length === 0 && shown !== 'pulse') {
     return (
       <Box sx={{ px: 3, pb: 3 }}>
         <Typography color='text.secondary' sx={{ mb: 1.5 }}>{t('empty')}</Typography>
-        <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => goToSubTab('policy')}>{t('createZone')}</Button>
+        {createZone}
       </Box>
     )
   }
@@ -643,8 +649,14 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
             )}
             {!matrix && shown === 'pulse' && <MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}
+              noc={{
+                connectionId, name: clusterName?.(connectionId), readIds, policy, filtered: filtering, partial: !!partial,
+                pending: suggestions.error ? null : suggestions.data?.length ?? null,
+                loading: suggestions.loading || guestsStatus === 'loading',
+                mapError: !!suggestions.error || guestsStatus === 'error' || Object.keys(guestErrors).length > 0,
+              }}
               filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}
-              activeZone={selectedZone?.id} emptyMessage={filterEmpty ? t('target.empty') : undefined} targetKey={targetKey} targetZone={targetZone}
+              activeZone={selectedZone?.id} emptyMessage={!zones.length ? t('empty') : filterEmpty ? t('target.empty') : undefined} targetKey={targetKey} targetZone={targetZone}
               onClearPanel={() => { clear(); hidePanel() }}
               lead={<>
                 {partial && <Typography role='note' data-testid='map-partial' variant='caption'>{partial}</Typography>}
@@ -653,7 +665,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 </Box>
                 <ViewSwitch view={view} onView={changeView} />
               </>}
-              headerAction={pathOpen ? null : (
+              headerAction={!zones.length ? createZone : pathOpen ? null : (
               <Button size='small' variant='contained' disableElevation onClick={() => setPathOpen(true)} startIcon={<i className='ri-route-line' />} data-testid='path-open' sx={{ textTransform: 'none', flexShrink: 0 }}>
                 {locale === 'ko' ? '정책 및 경로 검색' : 'Policy & path search'}
               </Button>
