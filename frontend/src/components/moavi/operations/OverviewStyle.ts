@@ -1,4 +1,7 @@
-.page {
+import { styled } from '@mui/material/styles'
+
+export const OverviewStyle = styled('div')`
+& {
   --blue: #1664e5;
   --red: #d82844;
   --amber: #a85000;
@@ -21,7 +24,7 @@
   font-size: 13px;
   container-type: inline-size;
 }
-.page[data-mode='dark'] {
+&[data-mode='dark'] {
   --blue: #79b2ff;
   --red: #ff8094;
   --amber: #ffc276;
@@ -31,68 +34,68 @@
   --indigo: #99a7ff;
   color-scheme: dark;
 }
-.page [data-tone='red'] {
+& [data-tone='red'] {
   --tone: var(--red);
 }
-.page [data-tone='blue'] {
+& [data-tone='blue'] {
   --tone: var(--blue);
 }
-.page [data-tone='amber'] {
+& [data-tone='amber'] {
   --tone: var(--amber);
 }
-.page [data-tone='purple'] {
+& [data-tone='purple'] {
   --tone: var(--purple);
 }
-.page [data-tone='teal'] {
+& [data-tone='teal'] {
   --tone: var(--teal);
 }
-.page [data-tone='green'] {
+& [data-tone='green'] {
   --tone: var(--green);
 }
-.page [data-tone='indigo'] {
+& [data-tone='indigo'] {
   --tone: var(--indigo);
 }
-.header,
-.actions,
-.heading,
-.filters,
-.summary strong,
-.review button,
-.review button > span:last-child,
-.search,
-.actions small {
+.ops-header,
+.ops-actions,
+.ops-heading,
+.ops-filters,
+.ops-summary strong,
+.ops-review button,
+.ops-review button > span:last-child,
+.ops-search,
+.ops-actions small {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.header {
+.ops-header {
   min-height: 40px;
   flex-wrap: wrap;
 }
-.header h1 {
+.ops-header h1 {
   font-size: 25px;
   margin: 0 6px 0 0;
   font-weight: 750;
   letter-spacing: -0.04em;
 }
-.page small {
+& small {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
 }
-.actions {
+.ops-actions {
   margin-left: auto;
   flex-wrap: wrap;
 }
-.actions :global(.MuiButton-root),
-.filters :global(.MuiButton-root) {
+.ops-actions .MuiButton-root,
+.ops-filters .MuiButton-root {
   height: 36px;
   white-space: nowrap;
   font-size: 13px;
   padding-inline: 14px;
 }
-.actions :global(.MuiIconButton-root),
-.filters :global(.MuiIconButton-root) {
+.ops-actions .MuiIconButton-root,
+.ops-filters .MuiIconButton-root {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper);
@@ -100,17 +103,17 @@
   width: 37px;
   height: 36px;
 }
-.actions i,
-.filters i,
-.heading > i {
+.ops-actions i,
+.ops-filters i,
+.ops-heading > i {
   font-size: 17px;
   flex-shrink: 0;
 }
-.actions small i {
+.ops-actions small i {
   font-size: 14px;
 }
-.card,
-.summary {
+.ops-card,
+.ops-summary {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--paper);
@@ -118,10 +121,10 @@
   box-shadow: 0 2px 5px #21356304;
   scroll-margin-top: 78px;
 }
-.card {
+.ops-card {
   overflow: clip;
 }
-.summary {
+.ops-summary {
   display: flex;
   background: linear-gradient(
     112deg,
@@ -131,11 +134,11 @@
     color-mix(in srgb, var(--purple) 5%, var(--paper))
   );
 }
-.summary button,
-.review button,
-.bars button,
-.heading button,
-.segments button {
+.ops-summary button,
+.ops-review button,
+.ops-bars button,
+.ops-heading button,
+.ops-segments button {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -143,7 +146,7 @@
   background: none;
   border: none;
 }
-.summary button {
+.ops-summary button {
   position: relative;
   flex: 1;
   display: grid;
@@ -154,10 +157,10 @@
   min-width: 0;
   border-radius: 12px;
 }
-.summary button:first-child {
+.ops-summary button:first-child {
   flex: 1.25;
 }
-.summary button + button:before {
+.ops-summary button + button:before {
   content: '';
   position: absolute;
   left: 0;
@@ -165,23 +168,23 @@
   bottom: 18px;
   border-left: 1px solid var(--line);
 }
-.summary strong,
-.summary button > small,
-.review strong,
-.review small,
-.search input {
+.ops-summary strong,
+.ops-summary button > small,
+.ops-review strong,
+.ops-review small,
+.ops-search input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
-.summary button > small i,
-.review span i {
+.ops-summary button > small i,
+.ops-review span i {
   font-size: 13px;
   vertical-align: middle;
 }
-.summary strong i,
-.review button > i {
+.ops-summary strong i,
+.ops-review button > i {
   display: grid;
   place-items: center;
   width: 32px;
@@ -192,24 +195,24 @@
   font-size: 18px;
   flex-shrink: 0;
 }
-.summary b {
+.ops-summary b {
   color: var(--tone);
   font-size: 30px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
-.summary b small {
+.ops-summary b small {
   font-size: 15px;
   margin-left: 4px;
 }
-.summary button:hover,
-.summary button[aria-pressed='true'],
-.review button:hover,
-.bars button:hover,
-.bars button[aria-pressed='true'] {
+.ops-summary button:hover,
+.ops-summary button[aria-pressed='true'],
+.ops-review button:hover,
+.ops-bars button:hover,
+.ops-bars button[aria-pressed='true'] {
   background: var(--wash);
 }
-.ring {
+.ops-ring {
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -218,32 +221,32 @@
   top: 48px;
   mask: radial-gradient(transparent 44%, black 47%);
 }
-.highlights {
+.ops-highlights {
   display: grid;
   grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
   gap: 16px;
 }
-.heading {
+.ops-heading {
   padding: 0 18px;
   min-height: 50px;
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.heading h2 {
+.ops-heading h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.025em;
 }
-.heading > i,
-.heading button {
+.ops-heading > i,
+.ops-heading button {
   color: var(--blue);
 }
-.heading small,
-.heading button {
+.ops-heading small,
+.ops-heading button {
   margin-left: auto;
 }
-.badge {
+.ops-badge {
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 10%, transparent);
   border-radius: 6px;
@@ -251,26 +254,26 @@
   font-size: 12px;
   font-weight: 650;
 }
-.review {
+.ops-review {
   padding: 0 18px;
   min-height: 196px;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
-.review button {
+.ops-review button {
   gap: 12px;
   padding: 0;
   min-height: 65px;
   width: 100%;
 }
-.review button + button {
+.ops-review button + button {
   border-top: 1px solid var(--line);
 }
-.review button > span {
+.ops-review button > span {
   min-width: 0;
 }
-.review button > span:last-child {
+.ops-review button > span:last-child {
   margin-left: auto;
   white-space: nowrap;
   flex-shrink: 0;
@@ -279,19 +282,19 @@
   gap: 3px;
   font-weight: 600;
 }
-.review strong,
-.review small {
+.ops-review strong,
+.ops-review small {
   display: block;
 }
-.review strong {
+.ops-review strong {
   font-size: 14px;
   margin-bottom: 3px;
 }
-.filters {
+.ops-filters {
   padding: 13px 18px;
 }
-.filters select,
-.search {
+.ops-filters select,
+.ops-search {
   height: 36px;
   border: 1px solid color-mix(in srgb, var(--muted) 38%, transparent);
   border-radius: 7px;
@@ -301,18 +304,18 @@
   background: var(--paper);
   min-width: 0;
 }
-.filters select {
+.ops-filters select {
   flex: 0 1 145px;
   cursor: pointer;
 }
-.search {
+.ops-search {
   flex: 1 1 50%;
   color: var(--muted);
 }
-.search:focus-within {
+.ops-search:focus-within {
   outline: 2px solid var(--blue);
 }
-.search input {
+.ops-search input {
   border: none;
   outline: none;
   background: none;
@@ -320,16 +323,16 @@
   color: var(--ink);
   font: inherit;
 }
-.search input::placeholder {
+.ops-search input::placeholder {
   color: var(--muted);
 }
-.bars {
+.ops-bars {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 24px;
   padding: 10px 18px;
 }
-.bars button {
+.ops-bars button {
   display: grid;
   grid-template-columns: 16px minmax(95px, auto) minmax(30px, 1fr) 20px;
   align-items: center;
@@ -339,92 +342,93 @@
   font-size: 12px;
   font-weight: 600;
 }
-.bars b {
+.ops-bars b {
   text-align: right;
 }
-.bars span {
+.ops-bars span {
   border-radius: 8px;
   height: 10px;
   background: var(--wash);
 }
-.bars em {
+.ops-bars em {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 60%, var(--paper)), var(--tone));
 }
-.segments {
+.ops-segments {
   margin-left: auto;
   background: var(--wash);
   border-radius: 8px;
   padding: 3px;
 }
-.segments button {
+.ops-segments button {
   font-size: 12px;
   padding: 5px 10px;
   color: var(--muted);
 }
-.segments button[aria-pressed='true'] {
+.ops-segments button[aria-pressed='true'] {
   background: var(--paper);
   color: var(--blue);
   border-radius: 6px;
   box-shadow: 0 1px 4px #17244c19;
 }
 @container (max-width:1040px) {
-  .summary button {
+  .ops-summary button {
     padding-inline: 10px;
   }
-  .ring {
+  .ops-ring {
     display: none;
   }
-  .heading {
+  .ops-heading {
     padding: 6px 10px;
   }
-  .filters {
+  .ops-filters {
     padding-inline: 10px;
     gap: 6px;
   }
-  .bars {
+  .ops-bars {
     gap: 4px 12px;
     padding-inline: 10px;
   }
 }
 @container (max-width:860px) {
-  .highlights {
+  .ops-highlights {
     grid-template-columns: minmax(0, 1fr);
   }
-  .summary,
-  .filters {
+  .ops-summary,
+  .ops-filters {
     flex-wrap: wrap;
   }
-  .summary button,
-  .summary button:first-child {
+  .ops-summary button,
+  .ops-summary button:first-child {
     flex: 1 0 30%;
   }
-  .filters select,
-  .search {
+  .ops-filters select,
+  .ops-search {
     flex: 1 1 135px;
   }
-  .actions small,
-  .heading small {
+  .ops-actions small,
+  .ops-heading small {
     display: none;
   }
 }
 @container (max-width:480px) {
-  .summary button,
-  .summary button:first-child {
+  .ops-summary button,
+  .ops-summary button:first-child {
     flex-basis: 48%;
   }
-  .bars {
+  .ops-bars {
     grid-template-columns: minmax(0, 1fr);
   }
-  .actions {
+  .ops-actions {
     margin: 0;
   }
-  .review {
+  .ops-review {
     padding-inline: 8px;
   }
-  .review button > i {
+  .ops-review button > i {
     display: none;
   }
 }
+`

@@ -2,9 +2,9 @@
 
 import type { ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { Box, Button, IconButton, Tooltip, useTheme } from '@mui/material'
+import { Button, IconButton, Tooltip, useTheme } from '@mui/material'
 
-import s from './Overview.module.css'
+import { OverviewStyle } from './OverviewStyle'
 
 export const clockOptions = (locale: string): Intl.DateTimeFormatOptions =>
   locale.startsWith('ko') ? { hourCycle: 'h23' } : {}
@@ -16,9 +16,9 @@ export function reveal(id: string) {
 export function Overview({ children }: { children: ReactNode }) {
   const theme = useTheme()
   return (
-    <Box className={s.page} data-mode={theme.palette.mode}>
+    <OverviewStyle data-mode={theme.palette.mode}>
       {children}
-    </Box>
+    </OverviewStyle>
   )
 }
 
@@ -35,14 +35,14 @@ type HeaderProps = {
 export function Header({ title, badge, danger, children, interval, busy, refresh }: HeaderProps) {
   const t = useTranslations()
   return (
-    <div className={s.header}>
+    <div className='ops-header'>
       <h1>{title}</h1>
       {badge && (
-        <span className={s.badge} data-tone={danger ? 'red' : 'blue'}>
+        <span className='ops-badge' data-tone={danger ? 'red' : 'blue'}>
           {badge}
         </span>
       )}
-      <div className={s.actions}>
+      <div className='ops-actions'>
         {!!interval && (
           <small>
             <i className='ri-time-line' />
@@ -87,7 +87,7 @@ export function Summary({ items, segments }: { items: Stat[]; segments: Stat[] }
         })
       : []
   return (
-    <div className={s.summary}>
+    <div className='ops-summary'>
       {items.map(({ label, value, icon, tone, hint, onClick, active, unit }, index) => (
         <button key={label} type='button' onClick={onClick} data-tone={tone} aria-pressed={active}>
           <strong>
@@ -110,7 +110,7 @@ export function Summary({ items, segments }: { items: Stat[]; segments: Stat[] }
           {!index && !!slices.length && (
             <span
               aria-hidden
-              className={s.ring}
+              className='ops-ring'
               style={{
                 background: 'conic-gradient(' + [...slices, 'var(--line) ' + cursor + '% 100%'].join(',') + ')'
               }}
@@ -135,11 +135,11 @@ type CardProps = {
 export function CardHeading({ title, icon, count, danger, extra }: CardProps) {
   const t = useTranslations('opsOverview')
   return (
-    <div className={s.heading}>
+    <div className='ops-heading'>
       <i className={icon} />
       <h2>{title}</h2>
       {count != null && (
-        <span className={s.badge} data-tone={danger ? 'red' : 'blue'}>
+        <span className='ops-badge' data-tone={danger ? 'red' : 'blue'}>
           {t('count', { count })}
         </span>
       )}
@@ -150,7 +150,7 @@ export function CardHeading({ title, icon, count, danger, extra }: CardProps) {
 
 export function Panel({ children, id, ...heading }: CardProps) {
   return (
-    <section id={id} className={s.card}>
+    <section id={id} className='ops-card'>
       <CardHeading {...heading} />
       {children}
     </section>
@@ -170,7 +170,7 @@ export function Highlights({
 }) {
   const t = useTranslations('opsOverview')
   return (
-    <div className={s.highlights}>
+    <div className='ops-highlights'>
       <Panel
         title={t('review')}
         icon='ri-list-check-2'
@@ -178,7 +178,7 @@ export function Highlights({
         danger
         extra={<small>{t('recentOnly')}</small>}
       >
-        <div className={s.review}>
+        <div className='ops-review'>
           {actions.map(({ title, detail, icon, tone, label, onClick }, i) => (
             <button type='button' key={i} onClick={onClick} data-tone={tone}>
               <i className={icon} />
@@ -210,7 +210,7 @@ export function Filters({
 }) {
   const t = useTranslations()
   return (
-    <div className={s.filters}>
+    <div className='ops-filters'>
       {children}
       <Button size='small' variant='outlined' startIcon={<i className='ri-filter-off-line' />} onClick={reset}>
         {t('common.reset')}
@@ -231,7 +231,7 @@ export function Filters({
 
 export function Search({ value, set, label }: { value: string; set: (v: string) => void; label: string }) {
   return (
-    <label className={s.search}>
+    <label className='ops-search'>
       <i className='ri-search-line' />
       <input type='search' aria-label={label} placeholder={label} value={value} onChange={e => set(e.target.value)} />
     </label>
