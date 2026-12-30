@@ -1,49 +1,30 @@
 'use client'
 
-// MOAVI DRS 호스트 지도 — 노드마다 VM 블록(크기 = 메모리 또는 쓰는 CPU), 권고 이동은 번호 붙은 점선 블록과 아래 목록 (카드가 여러 줄이어도 맞게)
-//  계산은 drsModel.drsHostTiles — 여기는 그리기만
-// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/drs/ 로 복사합니다. 수정은 moavi/overlay 에서.
-
 import { useEffect, useRef, useState } from 'react'
+import { useFormatter, useTranslations } from 'next-intl'
+import { useMediaQuery } from '@mui/material'
 
-import { useLocale } from 'next-intl'
+import { DrsDialog, DrsFoldTools } from './DrsLayout'
+import { DrsMaintenance, DrsScoreInfo } from './DrsInfo'
+import { Average, DrsServers, HostStatus, percent, type ServerInfo } from './DrsServers'
+import { drsTileLayout, type DrsMetric, type HostBlock } from './drsModel'
 
-import { Box, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
-
-import { MOAVI_BLUE } from '../MoaviEnterpriseModule'
-import { DrsFoldTools } from './DrsLayout'
-import { drsLoadTone, drsTileLayout, type DrsMetric, type HostTile } from './drsModel'
-
-const TONE = { hot: '#E24B4A', warm: '#EF9F27', ok: '#1D9E75' } as const
-
-const TEXT = {
-  ko: {
-    title: 'VM 배치 지도', hint: '블록 = VM (메모리 많이 쓰는 순) · 점선 = 추천 이동', hintCpu: '블록 = VM (CPU 많이 쓰는 순) · 점선 = 추천 이동',
-    memory: '메모리', cpu: 'CPU', vms: (n: number) => `VM ${n}대`, more: (n: number) => `+${n}`, off: '꺼짐', maint: '점검 중',
-    avg: (v: number) => `평균 ${v.toFixed(0)}%`, empty: 'VM 없음', play: '움직임 보기', pause: '움직임 멈추기', moving: (to: string) => `${to} 로 옮기라는 추천`, incoming: (from: string) => `${from} 에서 옮겨 올 VM`,
-  },
-  en: {
-    title: 'Host map', hint: 'Block = VM (most memory first) · dashed = recommended move', hintCpu: 'Block = VM (most CPU first) · dashed = recommended move',
-    memory: 'Memory', cpu: 'CPU', vms: (n: number) => `${n} VM${n === 1 ? '' : 's'}`, more: (n: number) => `+${n}`, off: 'Offline', maint: 'Maintenance',
-    avg: (v: number) => `avg ${v.toFixed(0)}%`, empty: 'No VMs', play: 'Play moves', pause: 'Pause moves', moving: (to: string) => `Recommended to move to ${to}`, incoming: (from: string) => `Coming from ${from}`,
-  },
-}
-
-export interface MoaviDrsHostMapProps {
-  tiles: HostTile[]
+export interface MoaviDrsHostMapProps extends ServerInfo {
   metric: DrsMetric
-  onMetric: (m: DrsMetric) => void
-  /** 켜진 노드의 평균 사용률 (지금 고른 기준) */
-  avg: number
-  /** 이동 블록을 누르면 그 권고를 엶 */
-  onOpenRec?: (recId: string) => void
+  onMetric: (metric: DrsMetric) => void
+  onOpenRec: (id: string) => void
 }
 
-export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRec }: MoaviDrsHostMapProps) {
-  const theme = useTheme()
-  const dark = theme.palette.mode === 'dark'
-  const L = TEXT[useLocale() === 'ko' ? 'ko' : 'en']
-
+export default function MoaviDrsHostMap(props: MoaviDrsHostMapProps) {
+  const { tiles, cluster, metric, onMetric, onOpenRec, recommendations, jump } = props
+  const t = useTranslations('drsDetail')
+  const o = useTranslations('drsOverview')
+  const format = useFormatter()
+  const [dialog, setDialog] = useState<'servers' | 'score' | null>(null)
+  const [selected, setSelected] = useState<{ node: string; vmid?: number } | null>(null)
+  const current = tiles.find(tile => tile.node === selected?.node)
+  const byNode = new Map(tiles.map(tile => [tile.node, tile]))
+  const guests = new Map(cluster.vms?.map(vm => [vm.vmid, vm]))
   const moves = tiles.flatMap(tile => tile.blocks.flatMap(b => (b.kind === 'incoming' ? [{ vmid: b.vmid, name: b.name, from: b.from, to: tile.node, rec: b.rec }] : [])))
   const numberOf = new Map(moves.map((m, i) => [m.rec, i + 1]))
 
@@ -62,7 +43,7 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
 
   useEffect(() => {
     const box = wrap.current, el = flyer.current
-    if (!activeRec || !box || !el || typeof el.animate !== 'function') return
+    if (!playing || !activeRec || !box || !el || typeof el.animate !== 'function') return
     let anim: Animation | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     const fly = () => {
@@ -86,144 +67,163 @@ export default function MoaviDrsHostMap({ tiles, metric, onMetric, avg, onOpenRe
     const next = () => { timer = setTimeout(() => { if (single) fly(); else setStep(n => n + 1) }, 500) }
     fly()
     return () => { if (anim) { anim.onfinish = null; anim.cancel() } clearTimeout(timer) }
-  }, [activeRec, single, step])
+  }, [activeRec, single, step, playing, metric])
 
-  const fmt = (v: number) => `${Math.round(v)}%`
+  // 실제로 마주 보는 두 블록 사이에만 연결선을 그린다. 줄바꿈·먼 경로는 번호로 연결한다.
+  const [arrows, setArrows] = useState<Array<{ id: string; x: number; y: number; reverse: boolean }>>([])
+  useEffect(() => {
+    const box = wrap.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const rect = box.getBoundingClientRect()
+      const sources = new Map([...box.querySelectorAll<HTMLElement>('[data-move-from]')]
+        .map(el => [el.dataset.moveFrom, el.getBoundingClientRect()]))
+      setArrows([...box.querySelectorAll<HTMLElement>('[data-move-to]')].flatMap(el => {
+        const id = el.dataset.moveTo!
+        const a = sources.get(id), b = el.getBoundingClientRect()
+        if (!a) return []
+        const reverse = a.left > b.left
+        const left = reverse ? b.right : a.right
+        const gap = (reverse ? a.left : b.left) - left
+        const top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom)
+        if (Math.abs(gap - 24) > 1 || bottom - top < 22) return []
+        return [{ id, x: left - rect.left - 5, y: (top + bottom) / 2 - rect.top - 11, reverse }]
+      }))
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    box.querySelectorAll('.da-vm').forEach(el => observer.observe(el))
+    return () => observer.disconnect()
+  }, [tiles])
 
-  return (
-    <Box id='drs-map' tabIndex={-1} data-testid='drs-host-map' aria-label={L.title}>
-      <DrsFoldTools>
-        <small>{L.avg(avg)}</small>
-        {moves.length > 0 && (
-          <Tooltip title={playing ? L.pause : L.play} arrow>
-            <IconButton size='small' aria-label={playing ? L.pause : L.play} onClick={() => setChoice(!playing)} sx={{ color: MOAVI_BLUE }}>
-              <i className={playing ? 'ri-pause-circle-line' : 'ri-play-circle-line'} style={{ fontSize: 18 }} aria-hidden='true' />
-            </IconButton>
-          </Tooltip>
-        )}
-        <ToggleButtonGroup
-          size='small' exclusive value={metric} onChange={(_, v) => v && onMetric(v)}
-          sx={{ '& .MuiToggleButton-root': { py: 0.25, px: 1.25, fontSize: '0.74rem', textTransform: 'none' }, '& .Mui-selected': { color: `${MOAVI_BLUE} !important`, bgcolor: `${alpha(MOAVI_BLUE, 0.1)} !important`, fontWeight: 600 } }}
-        >
-          <ToggleButton value='memory'>{L.memory}</ToggleButton>
-          <ToggleButton value='cpu'>{L.cpu}</ToggleButton>
-        </ToggleButtonGroup>
-      </DrsFoldTools>
+  const highlight = (id: string) => ({
+    onMouseEnter: () => setHover(id), onMouseLeave: () => setHover(null),
+    onFocus: () => setHover(id), onBlur: () => setHover(null),
+  })
+  const usage = (id: number, resource: DrsMetric) => {
+    const vm = guests.get(id)
+    if (!vm) return '—'
+    if (resource === 'cpu') {
+      if (vm.cpu_usage == null || vm.cpus == null) return '—'
+      return t('cores', { n: format.number(vm.cpu_usage * vm.cpus / 100, { maximumFractionDigits: 2 }) })
+    }
+    if (vm.memory_used == null) return '—'
+    const gib = vm.memory_used / 1024 ** 3
+    return gib > 0 && gib < 1 ? format.number(Math.round(gib * 1024)) + ' MiB'
+      : format.number(gib, { maximumFractionDigits: 2 }) + ' GiB'
+  }
+  const renderBlock = (node: string, b: HostBlock) => {
+    const incoming = b.kind === 'incoming'
+    const rec = b.kind === 'incoming' ? b.rec : b.moving
+    const off = b.kind === 'vm' && !b.running
+    const value = off ? t('off') : usage(b.vmid, metric)
+    const note = b.kind === 'incoming' ? t('incoming', { from: b.from })
+      : rec ? t('moving', { to: moves.find(m => m.rec === rec)?.to || '' }) : ''
+    const title = [b.name, '#' + b.vmid, value, note].filter(Boolean).join(' · ')
+    return <button key={rec || b.vmid} type="button" title={title} aria-label={title}
+      className={'da-vm ' + (incoming ? 'incoming' : rec ? 'outgoing' : '') + (off ? ' off' : '')}
+      style={{ flexGrow: b.size }} data-lit={!!rec && rec === activeRec}
+      data-move-from={incoming ? undefined : rec} data-move-to={incoming ? rec : undefined}
+      data-testid={incoming ? 'drs-incoming-' + b.vmid : rec ? 'drs-moving-' + b.vmid : undefined}
+      {...(rec ? highlight(rec) : {})}
+      onClick={() => rec ? onOpenRec(rec) : setSelected({ node, vmid: b.vmid })}>
+      <b>{rec && <span>{numberOf.get(rec)}</span>}<strong>{b.name}</strong></b>
+      <small>{value}</small>
+    </button>
+  }
 
-      <Box ref={wrap} sx={{ position: 'relative' }}>
-        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', mb: 1 }}>{L.title} · {metric === 'memory' ? L.hint : L.hintCpu}</Typography>
-        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, 315px), 1fr))`, gap: 1.5 }}>
-          {tiles.map(tile => {
-            const level = drsLoadTone(tile.usage, avg)
-            const tone = !tile.online ? null : TONE[level]
-            const color = tone || theme.palette.text.disabled
-            const { shown, hidden } = drsTileLayout(tile.blocks)
-            return (
-              <Box
-                key={tile.node}
-                data-testid={`drs-host-${tile.node}`}
-                sx={{ border: '1px solid', borderColor: tone === TONE.hot ? alpha(TONE.hot, 0.7) : 'divider', borderRadius: 2, transition: 'box-shadow .3s',
-                  boxShadow: active && (active.from === tile.node || active.to === tile.node) ? `0 0 0 2px ${active.to === tile.node ? MOAVI_BLUE : alpha(MOAVI_BLUE, 0.4)}` : 'none', overflow: 'hidden', opacity: tile.online ? 1 : 0.55 }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.75, bgcolor: alpha(color, dark ? 0.2 : 0.1) }}>
-                  <i className='ri-server-line' style={{ fontSize: 14, color }} aria-hidden='true' />
-                  <Typography noWrap title={tile.node} sx={{ fontWeight: 600, fontSize: '0.8rem', color, flex: 1, minWidth: 0 }}>{tile.node}</Typography>
-                  {!tile.online ? (
-                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color }}>{L.off}</Typography>
-                  ) : (
-                    <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                      {fmt(tile.usage)}{tile.usageAfter !== null && <Box component='span' sx={{ color: MOAVI_BLUE }}> → {fmt(tile.usageAfter)}</Box>}
-                    </Typography>
-                  )}
-                </Box>
-                <Box sx={{ height: 4, bgcolor: 'action.hover' }}>
-                  <Box sx={{ height: '100%', width: `${Math.min(100, tile.usage)}%`, background: `linear-gradient(90deg, ${alpha(color, 0.55)}, ${color})` }} />
-                </Box>
-                <Box sx={{ height: 109, p: 0.75, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridAutoRows: 22, gridAutoFlow: 'row dense', gap: '3px', overflow: 'hidden' }}>
-                  {shown.length === 0 && <Typography sx={{ fontSize: '0.72rem', color: 'text.disabled', gridColumn: 'span 2', gridRow: 'span 4', placeSelf: 'center' }}>{L.empty}</Typography>}
-                  {shown.map(({ block: b, cols, rows }) => {
-                    const incoming = b.kind === 'incoming'
-                    const recId = b.kind === 'incoming' ? b.rec : b.moving
-                    const no = recId ? numberOf.get(recId) : undefined
-                    const off = b.kind === 'vm' && !b.running
-                    const tip = b.kind === 'incoming' ? `${b.name} — ${L.incoming(b.from)}` : recId ? `${b.name} — ${L.moving(moves.find(m => m.rec === recId)?.to || '')}` : b.name
-                    return (
-                      <Tooltip key={`${b.kind}-${b.vmid}`} title={tip} arrow disableInteractive>
-                        <Box
-                          component={recId && onOpenRec ? 'button' : 'div'}
-                          onClick={recId && onOpenRec ? () => onOpenRec(recId) : undefined}
-                          data-move-from={b.kind === 'vm' ? recId : undefined}
-                          data-move-to={incoming ? recId : undefined}
-                          data-testid={incoming ? `drs-incoming-${b.vmid}` : recId ? `drs-moving-${b.vmid}` : undefined}
-                          sx={{
-                            border: 0, gridColumn: `span ${cols}`, gridRow: `span ${rows}`, minWidth: 0, borderRadius: 0.75, px: 0.6, py: 0.2,
-                            fontSize: '0.68rem', lineHeight: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                            cursor: recId && onOpenRec ? 'pointer' : 'default',
-                            ...(incoming
-                              ? { border: `1.5px dashed ${MOAVI_BLUE}`, lineHeight: '15px', color: dark ? '#45d3cb' : '#00847f', bgcolor: alpha('#15b69b', 0.12), fontWeight: 600 }
-                              : {
-                                  color: off ? 'text.secondary' : 'text.primary',
-                                  bgcolor: off ? 'action.disabledBackground' : alpha(recId ? MOAVI_BLUE : color, dark ? 0.23 : 0.1),
-                                  outline: recId ? `2px dashed ${MOAVI_BLUE}` : 'none', outlineOffset: -2,
-                                }),
-                          }}
-                        >
-                          {no !== undefined && <MoveNo n={no} />}{incoming ? `+ ${b.name}` : b.name}
-                        </Box>
-                      </Tooltip>
-                    )
-                  })}
-                  {hidden > 0 && (
-                    <Box sx={{ height: 22, px: 0.75, borderRadius: 0.75, fontSize: '0.66rem', lineHeight: '22px', color: 'text.secondary', bgcolor: 'action.hover' }}>{L.more(hidden)}</Box>
-                  )}
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', px: 1.25, pb: 0.75 }}>
-                  <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>{L.vms(tile.vmCount)}</Typography>
-                  {tile.maintenance && <Typography sx={{ fontSize: '0.68rem', color: 'warning.main', fontWeight: 600 }}>{L.maint}</Typography>}
-                </Box>
-              </Box>
-            )
-          })}
-        </Box>
-
-        {/* 추천 이동 목록 — 번호는 위 점선 블록과 같음 */}
-        {moves.length > 0 && (
-          <Box data-testid='drs-map-moves' sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', columnGap: 2, rowGap: 0.25, mt: 1.25 }}>
-            {moves.map(m => (
-              <Box
-                key={m.rec} component={onOpenRec ? 'button' : 'div'} type={onOpenRec ? 'button' : undefined} onClick={onOpenRec ? () => onOpenRec(m.rec) : undefined}
-                onMouseEnter={() => setHover(m.rec)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(m.rec)} onBlur={() => setHover(null)}
-                sx={{
-                  display: 'flex', alignItems: 'center', minWidth: 0, textAlign: 'left', border: 0, bgcolor: active?.rec === m.rec ? alpha(MOAVI_BLUE, 0.1) : 'transparent', transition: 'background-color .3s', color: 'text.primary', font: 'inherit', fontSize: '0.76rem',
-                  px: 0.5, py: 0.4, borderRadius: 1, cursor: onOpenRec ? 'pointer' : 'default', '&:hover': onOpenRec ? { bgcolor: 'action.hover' } : undefined,
-                }}
-              >
-                <MoveNo n={numberOf.get(m.rec)!} />
-                <Box component='span' sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mr: 1 }}>{m.name}</Box>
-                <Box component='span' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{m.from} → {m.to}</Box>
-              </Box>
+  return <section id="drs-map" tabIndex={-1} data-testid="drs-host-map" aria-label={t('map')}>
+    <DrsFoldTools>
+      <Average cluster={cluster} />
+      {recommendations > 0 && <button className="da-link" onClick={() => jump('moves')}>
+        <i className="ri-arrow-up-line" />{t('recommendations', { n: recommendations })}
+      </button>}
+    </DrsFoldTools>
+    <div className="da-head">
+      <i className="ri-map-2-line" /><h3>{t('map')}</h3>
+      <small className="da-size-key">{t('hint', { metric: o(metric) })}</small>
+      <div className="da-end">
+        {!!moves.length && <button className="da-link" onClick={() => setChoice(!playing)}>
+          <i className={playing ? 'ri-pause-line' : 'ri-play-line'} />{t(playing ? 'pause' : 'play')}
+        </button>}
+        <div className="da-seg" role="group" aria-label={o('resource')}>
+          {(['memory', 'cpu'] as const).map(m =>
+            <button key={m} aria-pressed={metric === m} onClick={() => onMetric(m)}>{o(m)}</button>)}
+        </div>
+      </div>
+    </div>
+    <div className="da-hosts" ref={wrap}>
+      {!tiles.length && <small>{t('missing')}</small>}
+      {tiles.map(tile => {
+        const { shown, hidden } = drsTileLayout(tile.blocks)
+        const columns = [0, 1].map(i => shown.filter((_, j) => j % 2 === i).map(s => s.block))
+        const excluded = !!props.excludedCluster || !!props.excludedNodes?.includes(tile.node)
+        const open = () => setSelected({ node: tile.node })
+        return <div className="da-host" key={tile.node} data-testid={'drs-host-' + tile.node}>
+          <div className="da-host-head">
+            <button className="da-host-name" title={tile.node} onClick={open}>
+              <i className="ri-server-line" /><strong>{tile.node}</strong>
+            </button>
+            <HostStatus tile={tile} excluded={excluded} />
+            <small>{t('counts', { n: tile.vmCount, running: tile.running })}</small>
+          </div>
+          <div className="da-measures">
+            <span>{o('memory')} <b className="da-memory">{percent(tile.memory)}</b></span>
+            <span>CPU <b className="da-cpu">{percent(tile.cpu)}</b></span>
+          </div>
+          <div className="da-blocks">
+            {!shown.length && <small>{t(tile.vmCount || !cluster.vms ? 'missing' : 'empty')}</small>}
+            {columns.map((col, i) => col.length > 0 && (
+              <div key={i} style={{ flexGrow: col.reduce((sum, b) => sum + b.size, 0) }}>
+                {col.map(b => renderBlock(tile.node, b))}
+                {hidden > 0 && i === 1 && <button className="da-vm da-more" onClick={open}>+{hidden}</button>}
+              </div>
             ))}
-          </Box>
-        )}
-
-        {/* 날아가는 VM */}
-        <Box
-          ref={flyer} aria-hidden='true' data-testid='drs-map-flyer'
-          sx={{
-            position: 'absolute', top: 0, left: 0, opacity: 0, pointerEvents: 'none', zIndex: 2, height: 22, px: 0.6, borderRadius: 0.75, bgcolor: MOAVI_BLUE, color: '#fff',
-            fontSize: '0.68rem', fontWeight: 600, lineHeight: '22px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: '0 4px 12px rgba(0,0,0,.35)',
-          }}
-        >
-          {active?.name}
-        </Box>
-      </Box>
-    </Box>
-  )
-}
-
-/** 추천 이동 번호 — 점선 블록과 아래 목록을 잇는 표시 */
-function MoveNo({ n }: { n: number }) {
-  return (
-    <Box component='span' sx={{ display: 'inline-block', flexShrink: 0, minWidth: 14, height: 14, px: '3px', mr: '4px', borderRadius: '7px', bgcolor: MOAVI_BLUE, color: '#fff', fontSize: '0.6rem', fontWeight: 700, lineHeight: '14px', textAlign: 'center', verticalAlign: '1px' }}>{n}</Box>
-  )
+          </div>
+        </div>
+      })}
+      {arrows.map(a => <svg key={a.id} className="da-map-arrow" width="34" height="22" aria-hidden="true"
+        style={{ left: a.x, top: a.y, transform: a.reverse ? 'scaleX(-1)' : undefined }}>
+        <path d="M2 11H31M24 4L31 11 24 18" stroke="var(--paper)" strokeWidth="6" fill="none" />
+        <path d="M2 11H31M24 4L31 11 24 18" stroke="var(--teal)" strokeWidth="2.5" fill="none" />
+        <circle cx="3" cy="11" r="3" fill="var(--blue)" />
+      </svg>)}
+      <div ref={flyer} className="da-flyer" aria-hidden="true" data-testid="drs-map-flyer">{playing && active?.name}</div>
+    </div>
+    <div className="da-map-foot">
+      {!!moves.length && <div className="da-map-routes" data-testid="drs-map-moves">
+        {moves.map(m => <button key={m.rec} className="da-map-route" data-lit={activeRec === m.rec}
+          {...highlight(m.rec)} onClick={() => onOpenRec(m.rec)}>
+          <b className="da-memory">{numberOf.get(m.rec)}</b>{m.name}
+          <small>{t('after', { metric: o(metric) })}</small>
+          {m.from} <b className="da-memory">{percent(byNode.get(m.from)?.usageAfter)}</b>
+          <i className="ri-arrow-right-line" />{m.to} <b className="da-cpu">{percent(byNode.get(m.to)?.usageAfter)}</b>
+          <i className="ri-arrow-right-s-line" />
+        </button>)}
+      </div>}
+      {!!moves.length && <small className="da-ghost">{t('ghost')}</small>}
+      <div className="da-end">
+        <DrsMaintenance tiles={tiles} />
+        <button className="da-link" onClick={() => setDialog('servers')}><i className="ri-server-line" />{o('servers')}</button>
+      </div>
+    </div>
+    {dialog === 'servers' && <DrsServers info={props} onNode={node => setSelected({ node })}
+      close={() => setDialog(null)} onScore={() => setDialog('score')} />}
+    {dialog === 'score' && <DrsScoreInfo cluster={cluster} close={() => setDialog(null)} trend={() => jump('trend')} />}
+    {current && <DrsDialog open title={current.node} icon="ri-server-line" onClose={() => setSelected(null)} width={680}>
+      <div className="da-pad da-stack">
+        <strong>{t('counts', { n: current.vmCount, running: current.running })}</strong>
+        {!current.blocks.some(b => b.kind === 'vm') && t(current.vmCount || !cluster.vms ? 'missing' : 'empty')}
+        <table className="da-table"><thead><tr><th>VM</th><th>{o('memory')}</th><th>CPU</th></tr></thead>
+          <tbody>{current.blocks.map(b => b.kind === 'vm' && <tr key={b.vmid} data-lit={selected?.vmid === b.vmid}>
+            <td>{b.name} <small>#{b.vmid}</small>{!b.running && ' · ' + t('off')}
+              {b.moving && <button className="da-link" onClick={() => { setSelected(null); setDialog(null); onOpenRec(b.moving!) }}>
+                {o('detailTitle')} {numberOf.get(b.moving)}</button>}
+            </td>
+            <td>{usage(b.vmid, 'memory')}</td><td>{usage(b.vmid, 'cpu')}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </DrsDialog>}
+  </section>
 }

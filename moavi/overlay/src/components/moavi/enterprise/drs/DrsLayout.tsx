@@ -106,8 +106,8 @@ export function DrsHistoryTools({ active, children }: { active: number; children
   </>
 }
 
-export function DrsFold({ name, expanded, toggle, hint, children }: {
-  name: Fold; expanded: boolean; toggle: () => void; hint?: ReactNode; children: ReactNode
+export function DrsFold({ name, expanded, toggle, hint, expandedHint, children }: {
+  name: Fold; expanded: boolean; toggle: () => void; hint?: ReactNode; expandedHint?: ReactNode; children: ReactNode
 }) {
   const t = useTranslations('drsOverview')
   const [tools, setTools] = useState<HTMLDivElement | null>(null)
@@ -118,7 +118,7 @@ export function DrsFold({ name, expanded, toggle, hint, children }: {
         <button type="button" id={'drs-' + name} className="da-toggle" aria-expanded={expanded}
           aria-controls={expanded ? 'drs-panel-' + name : undefined} onClick={toggle}>
           <i className={'ri-' + icon + '-line'} aria-hidden="true" />{t(name)}
-          {!expanded && hint && <small>{hint}</small>}
+          {(expanded ? expandedHint : hint) && <small>{expanded ? expandedHint : hint}</small>}
           <i className={expanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} aria-hidden="true" />
         </button>
       </h2>

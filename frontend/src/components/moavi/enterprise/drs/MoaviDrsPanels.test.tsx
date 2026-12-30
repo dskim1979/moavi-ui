@@ -6,6 +6,7 @@ import { cleanup, fireEvent, within } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
+import en from '@/messages/en.json'
 import MoaviDrsHostMap from './MoaviDrsHostMap'
 import MoaviDrsOverview from './MoaviDrsOverview'
 import { drsHostTiles } from './drsModel'
@@ -92,18 +93,37 @@ describe('MoaviDrsOverview', () => {
 describe('MoaviDrsHostMap', () => {
   it('marks the guest that leaves and the one that arrives', () => {
     const onOpenRec = vi.fn()
-    renderWithProviders(<MoaviDrsHostMap tiles={drsHostTiles(cluster, [rec], 'memory')} metric='memory' onMetric={vi.fn()} avg={50} onOpenRec={onOpenRec} />)
+    renderWithProviders(<MoaviDrsHostMap tiles={drsHostTiles(cluster, [rec], 'memory')} metric='memory' onMetric={vi.fn()} cluster={cluster} name="A" mode="manual" domains={[]} recommendations={1} jump={vi.fn()} onOpenRec={onOpenRec} />)
     expect(screen.getByTestId('drs-moving-1')).toBeInTheDocument()
     expect(screen.getByTestId('drs-moving-1')).toHaveTextContent('1db')
-    expect(screen.getByTestId('drs-incoming-1')).toHaveTextContent('1+ db')
-    expect(screen.getByTestId('drs-map-moves')).toHaveTextContent('1dbpve-a → pve-b')
+    expect(screen.getByTestId('drs-incoming-1')).toHaveTextContent('1db30 GiB')
+    expect(screen.getByTestId('drs-map-moves')).toHaveTextContent(/1db.*pve-a 50%.*pve-b 50%/)
     expect(screen.getByTestId('drs-map-flyer')).toHaveTextContent('db')
     fireEvent.click(screen.getByRole('button', { name: /움직임 멈추기|Pause moves/ }))
     expect(screen.getByTestId('drs-map-flyer')).toBeEmptyDOMElement()
     expect(screen.getByRole('button', { name: /움직임 보기|Play moves/ })).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('drs-incoming-1'))
     expect(onOpenRec).toHaveBeenCalledWith('r1')
-    expect(screen.getByTestId('drs-host-pve-a')).toHaveTextContent('80% → 50%')
+    expect(screen.getByTestId('drs-host-pve-a')).toHaveTextContent('80%')
+    expect(screen.getByTestId('drs-host-pve-b')).toHaveTextContent('VMs 0 · running 0')
+    fireEvent.click(screen.getByTestId('drs-moving-1'))
+    fireEvent.click(within(screen.getByTestId('drs-map-moves')).getByRole('button'))
+    expect(onOpenRec).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps maintenance and exclusions together and opens a complete node list from the comparison', () => {
+    renderWithProviders(<MoaviDrsHostMap tiles={drsHostTiles(cluster, [rec], 'memory', new Set(['pve-a']))}
+      cluster={cluster} name="A" mode="manual" domains={[]} recommendations={1} jump={vi.fn()}
+      metric="memory" onMetric={vi.fn()} excludedNodes={['pve-a']} onOpenRec={vi.fn()} />)
+    const host = screen.getByTestId('drs-host-pve-a')
+    expect(host).toHaveTextContent('Maintenance')
+    expect(host).toHaveTextContent('Excluded from DRS')
+    fireEvent.click(screen.getByText(en.drsOverview.servers))
+    const table = within(screen.getByRole('dialog'))
+    expect(table.getAllByRole('row')[1]).toHaveTextContent('2 / 2')
+    expect(table.getAllByRole('row')[2]).toHaveTextContent('Possible target')
+    fireEvent.click(table.getByRole('button', { name: 'pve-a' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('web #2')
   })
 })
 

@@ -5,18 +5,20 @@ import { useTranslations } from 'next-intl'
 
 import { computeDrsHealthScore } from '@/lib/utils/drs-health'
 import { DrsDialog } from './DrsLayout'
-import { drsSpread, type DrsClusterIn, type HostBar } from './drsModel'
+import { drsSpread, type DrsClusterIn, type HostBar, type HostTile } from './drsModel'
 
-export function DrsMaintenance() {
+export function DrsMaintenance({ tiles }: { tiles: HostTile[] }) {
+  const detail = useTranslations('drsDetail')
   const [open, setOpen] = useState(false)
   const t = useTranslations('drsOverview')
   return <>
-    <div className="da-head">
-      <i className="ri-server-line" /><h2>{t('servers')}</h2>
-      <button className="da-link" onClick={() => setOpen(true)}><i className="ri-tools-line" />{t('maintenanceLink')}</button>
-    </div>
+    <button className="da-link" onClick={() => setOpen(true)}><i className="ri-tools-line" />{t('maintenanceLink')}</button>
     <DrsDialog title={t('drain')} icon="ri-tools-line" open={open} onClose={() => setOpen(false)}>
       <div className="da-pad da-stack">
+        {tiles.filter(tile => tile.maintenance).map(tile =>
+          <strong key={tile.node}>{detail('remaining', {
+            node: tile.node, n: tile.vmCount, moves: tile.blocks.filter(b => b.kind === 'vm' && b.moving).length,
+          })}</strong>)}
         <div className="da-note">{t('maintenance')}</div>
         <span>{t('drainMode')}</span><span>{t('drainSteps')}</span>
       </div>

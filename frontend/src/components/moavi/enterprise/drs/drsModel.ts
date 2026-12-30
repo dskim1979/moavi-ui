@@ -16,6 +16,8 @@ export interface DrsNodeIn {
   memory_total: number
   memory_usage: number
   in_maintenance?: boolean
+  vm_count?: number
+  running_vms?: number
 }
 
 export interface DrsVmIn {
@@ -103,6 +105,10 @@ export interface HostTile {
   usage: number
   usageAfter: number | null
   vmCount: number
+  running: number
+  memory: number
+  cpu: number
+  status?: string
   blocks: HostBlock[]
 }
 
@@ -144,7 +150,9 @@ export function drsHostTiles(cluster: DrsClusterIn, recs: DrsRecIn[], metric: Dr
       maintenance: !!n.in_maintenance || maintenance.has(n.node),
       usage,
       usageAfter: moved && a ? (metric === 'memory' ? a.memory_usage : a.cpu_usage) : null,
-      vmCount: mine.length,
+      vmCount: n.vm_count ?? mine.length,
+      running: n.running_vms ?? mine.filter(vm => vm.status === 'running').length,
+      memory: n.memory_usage, cpu: n.cpu_usage, status: n.status,
       blocks,
     }
   })

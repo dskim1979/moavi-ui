@@ -135,8 +135,18 @@ describe('DRS single-page sections', () => {
     expect(drsRecentMoves(Array(200).fill(move), 'se', now).limited).toBe(true)
   })
 
-  it('supplies Korean and English and keeps four English fallbacks in sync', () => {
+  it('keeps keys and placeholders in sync and localizes node details in all six languages', () => {
     expect(Object.keys(ko.drsOverview).sort()).toEqual(Object.keys(en.drsOverview).sort())
-    for (const messages of [de, fr, es, zh]) expect(messages.drsOverview).toEqual(en.drsOverview)
+    for (const messages of [ko, de, fr, es, zh]) {
+      for (const name of ['drsOverview', 'drsDetail'] as const) {
+        expect(Object.keys(messages[name]).sort()).toEqual(Object.keys(en[name]).sort())
+        for (const [key, value] of Object.entries(messages[name])) {
+          const params = (s: string) => [...s.matchAll(/\{(\w+)(?:,|\})/g)].map(m => m[1]).sort()
+          expect(params(value), key).toEqual(params((en[name] as Record<string, string>)[key]))
+        }
+      }
+      expect(messages.drsOverview.detailsHint).not.toEqual(en.drsOverview.detailsHint)
+      expect(messages.drsDetail.roleHint).not.toEqual(en.drsDetail.roleHint)
+    }
   })
 })
