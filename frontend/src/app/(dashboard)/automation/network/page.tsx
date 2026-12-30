@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Button, Card, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,
+  Alert, Box, Button, Card, Dialog, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,
   Select, useTheme, alpha
 } from '@mui/material'
 
@@ -28,7 +28,9 @@ import SecurityGroupsPanel from './components/rules/SecurityGroupsPanel'
 import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
 import MoaviDriftNotice from '@/components/moavi/enterprise/network/MoaviDriftNotice'
-import MoaviEnterpriseModule, { groupOf, type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+import { MonitoringShortcuts } from '@/components/moavi/enterprise/network/overview/Overview'
+import { linkedView, type View } from '@/components/moavi/enterprise/network/overview/model'
+import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
 import FlowsTab from './components/flows/FlowsTab'
 import ClusterGroupProbe from './components/microseg/ClusterGroupProbe'
@@ -63,7 +65,11 @@ export default function NetworkAutomationPage() {
   // A link (?tab, ?sub, ?connection, ?vm) decides the tab, the sub-tab and the connection the page opens on; read once.
   const params = useSearchParams()
   const [link] = useState(() => parseNetworkLink(params))
-  const [chosenTab, setActiveTab] = useState(link.tab ?? 0)
+  const [initialView, setInitialView] = useState<View | undefined>(() => linkedView(params?.get('tab'), params?.get('sub'), link.vm))
+  const [chosenTab, setActiveTab] = useState(initialView ? TAB.dashboard : link.tab ?? 0)
+  const [header, setHeader] = useState<HTMLDivElement | null>(null)
+  const [tools, setTools] = useState<'zone' | 'vm' | 'plan' | 'preflight'>()
+  const [target, setTarget] = useState(link.vm)
   // A link to the flows tab without the sFlow licence opens the Dashboard.
   const activeTab = chosenTab === TAB.flows && !flowsLicensed ? TAB.dashboard : chosenTab
   const [rulesSubTab, setRulesSubTab] = useState(0)
@@ -75,13 +81,20 @@ export default function NetworkAutomationPage() {
   const [microsegSubTab, setMicrosegSubTab] = useState<MicrosegSubTab | null>(link.sub)
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(null)
   // MOAVI: 묶음 틀이 그리는 하위 탭 — 마이크로세그(마지막에 본 것 기억)·흐름
-  const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
+  const [msSub, setMsSub] = useState<MicrosegSubTab>(() => {
+    const sub = link.sub ?? readStoredSubTab()
+    return !sub || sub === 'overview' ? 'policy' : sub
+  })
   const [flowSub, setFlowSub] = useState(0)
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)
   const [mapAnomalyOnly, setMapAnomalyOnly] = useState(false)
   const [anomalyTarget, setAnomalyTarget] = useState<{ id: string; vmid?: number }>()
   const changeTab = (tab: number) => {
     setAnomalyTarget(undefined)
+    setTools(undefined)
+    setInitialView(undefined)
+    setTarget(null)
+    setMapAnomalyOnly(false)
     setActiveTab(tab)
     setGuestFilter(null)
     setMicrosegSubTab(null)
@@ -89,6 +102,7 @@ export default function NetworkAutomationPage() {
   }
 
   const openMicroseg = (subTab?: MicrosegSubTab, focus?: ObservationFocus) => {
+    if (subTab === 'overview') { changeTab(TAB.dashboard); setInitialView('zone'); return }
     changeTab(TAB.microseg)
     setMicrosegSubTab(subTab ?? null)
     if (subTab) setMsSub(subTab)
@@ -217,6 +231,11 @@ export default function NetworkAutomationPage() {
     : activeTab === TAB.flows ? FLOW_BASE + flowSub
       : activeTab
   const onShellChange = (v: number) => {
+    if (v === FLOW_BASE + 1 || v === MS_BASE) {
+      changeTab(TAB.dashboard)
+      setInitialView(v === MS_BASE ? 'zone' : 'vm')
+      return
+    }
     if (v >= FLOW_BASE) { if (activeTab !== TAB.flows) changeTab(TAB.flows); setMapAnomalyOnly(false); setFlowSub(v - FLOW_BASE); return }
     if (v >= MS_BASE) { if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
     changeTab(v)
@@ -227,8 +246,6 @@ export default function NetworkAutomationPage() {
   const netGroups: MoaviModuleGroup[] = [
     { key: 'overview', label: nt('overview'), icon: 'ri-dashboard-3-line', tabs: [
       { value: TAB.dashboard, label: nt('summary'), icon: 'ri-dashboard-line' },
-      { value: msValue('overview'), label: nt('map'), icon: 'ri-map-2-line' },
-      ...(flowsLicensed ? [{ value: FLOW_BASE + 1, label: nt('vmMap'), icon: 'ri-flow-chart' }] : []),
     ] },
     { key: 'zones', label: nt('zones'), icon: 'ri-shield-check-line', tabs: [
       { value: msValue('policy'), label: nt('ruleList'), icon: 'ri-list-check-3' },
@@ -282,11 +299,16 @@ export default function NetworkAutomationPage() {
         <MoaviEnterpriseModule
           title={t('network.title')}
           status={netStatus}
+          compactSingle
           groups={netGroups}
           value={shellValue}
           onChange={onShellChange}
           actions={
-                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0, pt: 0.75 }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', pt: 0.75 }}>
+                  {activeTab === TAB.dashboard && <div ref={setHeader} />}
+                  {activeTab === ZONES_TAB && flowsLicensed && selectedConnection && (
+                    <MonitoringShortcuts key={selectedConnection} collection={() => onShellChange(FLOW_BASE)} />
+                  )}
                   <FormControl size="small" sx={{ minWidth: 200 }}>
                     <InputLabel>{t('firewall.connection')}</InputLabel>
                     {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
@@ -295,6 +317,8 @@ export default function NetworkAutomationPage() {
                       label={t('firewall.connection')}
                       onChange={(e) => {
                         setAnomalyTarget(undefined)
+                        setTools(undefined)
+                        setTarget(null)
                         setPickedConnection(e.target.value)
                         setVMFirewallData([])
                       }}
@@ -352,13 +376,21 @@ export default function NetworkAutomationPage() {
             </Box>
           )}
 
-          {enterpriseConnection && groupOf(netGroups, shellValue)?.key === 'overview' && (
-            <MoaviDriftNotice connectionId={enterpriseConnection} connections={connections} onOpenDrifts={() => openMicroseg('drifts')} />
-          )}
-
           {/* Tab: Dashboard */}
           {activeTab === TAB.dashboard && (
             <DashboardTab
+              key={selectedConnection}
+              overview={{
+                header, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
+                firewall: !loadError && currentOptions?.enable === 1,
+                open: where => {
+                  if (where === 'drifts') openMicroseg('drifts')
+                  else if (where === 'zones') changeTab(ZONES_TAB)
+                  else if (where === 'collection') onShellChange(FLOW_BASE)
+                  else if (where === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
+                  else setTools(where)
+                },
+              }}
               securityGroups={securityGroups}
               clusterOptions={clusterOptions}
               clusterRules={clusterRules}
@@ -477,13 +509,30 @@ export default function NetworkAutomationPage() {
               initialTarget={anomalyTarget}
               connectionId={selectedConnection || undefined}
               onOpenFirewall={() => onShellChange(TAB.firewalling)}
-              onOpenMap={() => { setMapAnomalyOnly(true); setFlowSub(1) }}
+              onOpenMap={() => { onShellChange(FLOW_BASE + 1); setMapAnomalyOnly(true) }}
               onOpenMicroseg={() => onShellChange(msValue('overview'))} // MOAVI: 스캔 의심 VM 격리
             />
           )}
           {activeTab === TAB.flows && flowSub !== 2 && (
-            <FlowsTab key={mapAnomalyOnly ? 'anomaly' : 'all'} connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={setFlowSub} anomalyOnlyAtStart={mapAnomalyOnly && flowSub === 1} />
+            <FlowsTab key={mapAnomalyOnly ? 'anomaly' : 'all'} connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={sub => onShellChange(FLOW_BASE + sub)} anomalyOnlyAtStart={mapAnomalyOnly && flowSub === 1} />
           )}
+
+          {tools && <Dialog open fullScreen onClose={() => setTools(undefined)} aria-label={nt(tools === 'vm' ? 'vmMap' : 'map')}>
+            <Box sx={{ display: 'flex', alignItems: 'center', px: 3, py: 1, gap: 2, borderBottom: 1, borderColor: 'divider' }}>
+              <Button onClick={() => setTools(undefined)} startIcon={<i className='ri-arrow-left-line' />}>{nt('overview')}</Button>
+              <strong>{nt(tools === 'vm' ? 'vmMap' : 'map')}</strong>
+            </Box>
+            {(tools === 'vm' || tools === 'zone') && enterpriseConnection && (
+              <MoaviDriftNotice connectionId={enterpriseConnection} connections={connections} onOpenDrifts={() => openMicroseg('drifts')} />
+            )}
+            {tools === 'vm' ? flowsLicensed && <FlowsTab connectionId={selectedConnection} subTab={1} onSubTabChange={sub => onShellChange(FLOW_BASE + sub)} anomalyOnlyAtStart={mapAnomalyOnly} /> :
+              <MicrosegTab
+                key={selectedConnection} connectionId={selectedConnection} connectionName={connections.find(c => c.id === selectedConnection)?.name}
+                subTab="overview" initialSubTab="overview" initialTool={tools} targetVm={target == null ? null : linkedVm}
+                onSubTabChange={sub => openMicroseg(sub)} connections={connections} groupedConnections={groupedConnections}
+                onDissociated={followGroup} firewall={{ clusterOptions, clusterRules, nodesList, nodeStatus, firewallMode, onComplete: loadFirewallData }}
+              />}
+          </Dialog>}
 
           {/* Tab: Micro-segmentation (keyed: another connection starts from no state) */}
           {activeTab === TAB.microseg && (
@@ -493,7 +542,7 @@ export default function NetworkAutomationPage() {
               connectionName={connections.find(c => c.id === selectedConnection)?.name}
               initialSubTab={microsegSubTab ?? undefined}
               subTab={msSub}
-              onSubTabChange={setMsSub}
+              onSubTabChange={sub => sub === 'overview' ? openMicroseg(sub) : setMsSub(sub)}
               initialObservation={observationFocus}
               targetVm={linkedVm}
               connections={connections}

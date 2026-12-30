@@ -16,6 +16,7 @@ import { Box, Button, ButtonBase, Skeleton, Typography, alpha, useTheme } from '
 
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
+import { Arrow } from './overview/Elements'
 import { netBoard, type BoardSlice, type BoardStates } from './netBoard'
 import { eventStamp, serverClock } from './networkDisplay'
 import { useAnomalies } from './traffic/MoaviAnomalyTab'
@@ -41,6 +42,11 @@ export type NetBoardProps = {
   onOpenPolicy: () => void
   onOpenGuests?: () => void
   /** 시간대 그래프 (현황의 TrafficTimeline) */
+  hero?: ReactNode
+  recent?: MicrosegSuggestion[]
+  endpointName?: (ip: string, connection: string) => string | undefined
+  partial?: boolean
+  onRule?: (ids: string[], live: boolean) => void
   timeline?: ReactNode
 }
 
@@ -116,7 +122,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const timeZone = useTimeZone()
   const clock = useMemo(() => serverClock(timeZone), [timeZone])
   const today = clock(Date.now()).date
-  const b = useMemo(() => netBoard({ zones: p.zones, flows: p.flows, suggestions: p.suggestions }), [p.zones, p.flows, p.suggestions])
+  const one = useTranslations('networkOne')
+  const recentById = useMemo(() => new Map(p.recent?.map(r => [r.id, r])), [p.recent])
+  const b = useMemo(() => netBoard({ zones: p.zones, flows: p.flows, suggestions: p.recent ?? p.suggestions }), [p.zones, p.flows, p.suggestions, p.recent])
   const zoneById = useMemo(() => new Map(p.zones.map(z => [z.id, z])), [p.zones])
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -141,6 +149,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const zname = (id: string, fallback: string) => (id ? zoneById.get(id)?.name ?? id : fallback || t('outside'))
   const zdot = (id: string) => { const c = id ? zoneById.get(id)?.color : undefined; return c ? <Box component='span' sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', bgcolor: c, mr: 0.6 }} /> : null }
 
+  const endpoint = (id: string, side: 'src_ip' | 'dst_ip', fallback: string) => {
+    const row = recentById.get(id)
+    if (!row?.[side]) return fallback
+    const name = p.endpointName?.(row[side], row.connection_id)
+    return name ? <span title={row[side]}>{name} · {row[side]}</span> : row[side]
+  }
+
   const resolve = async (ids: string[], key: string, action: 'accept' | 'dismiss') => {
     if (!p.onResolve) return
     setBusy(key)
@@ -148,13 +163,19 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   }
   /** 허용 · 무시 단추, 처리한 줄은 결과 글 */
   const decide = (ids: string[], key: string) => {
+    const live = !key.startsWith('pair:')
+    const sample = recentById.get(ids[0])
+    const pending = sample ? p.suggestions.filter(s => s.connection_id === sample.connection_id && s.status === 'pending' &&
+      s.kind === sample.kind && (s.direction || 'in') === (sample.direction || 'in') && s.proto === sample.proto && s.dport === sample.dport &&
+      s.src_zone_id === sample.src_zone_id && s.dst_zone_id === sample.dst_zone_id &&
+      (s.src_zone_id || s.src_ip === sample.src_ip) && (s.dst_zone_id || s.dst_ip === sample.dst_ip)).map(s => s.id) : ids
     const st = done[key]
     if (st) return <Typography sx={{ fontSize: 12, fontWeight: 700, color: st === 'accept' ? green : 'text.secondary', whiteSpace: 'nowrap' }}>{st === 'accept' ? t('allowed') : t('dismissed')}</Typography>
     if (!p.canWrite || !p.onResolve) return null
     return (
       <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
-        <Button size='small' variant='contained' disableElevation disabled={busy === key} onClick={e => { e.stopPropagation(); resolve(ids, key, 'accept') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } }}>{t('allow')}</Button>
-        <Button size='small' variant='outlined' disabled={busy === key} onClick={e => { e.stopPropagation(); resolve(ids, key, 'dismiss') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', borderColor: alpha(blue, 0.55), color: blue }}>{t('dismiss')}</Button>
+        <Button size='small' variant='contained' disableElevation disabled={busy === key} onClick={e => { e.stopPropagation(); if (p.onRule) p.onRule(ids, live); else void resolve(ids, key, 'accept') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } }}>{p.onRule ? one('allowRule') : t('allow')}</Button>
+        <Button size='small' variant='outlined' disabled={busy === key || !pending.length} onClick={e => { e.stopPropagation(); if (!sample || window.confirm(one('ignoreConfirm'))) void resolve(pending, key, 'dismiss') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', borderColor: alpha(blue, 0.55), color: blue }}>{t('dismiss')}</Button>
       </Box>
     )
   }
@@ -221,12 +242,12 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   })
 
   return (
-    <Box data-testid='net-board' sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2,
+    <Box data-testid='net-board' sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: p.hero ? '16px' : 2,
       '& :focus-visible': { outline: '2px solid', outlineColor: blue, outlineOffset: -2 },
       '& .MuiButton-text': { color: blue },
     }}>
       {/* 1단: 한 줄 요약 */}
-      <Box data-testid='board-summary' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr 1fr 1fr 1fr' }, border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      {p.hero ?? <Box data-testid='board-summary' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr 1fr 1fr 1fr' }, border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
         {cell('blocked', 'ri-forbid-2-line', red, t('sumBlocked'), listError || p.loading ? unknown : b.totals.hits.toLocaleString(locale), t('unitHits'), listError || (p.loading ? '…' : t('sumBlockedSub', { k: b.totals.kinds })), () => p.onOpenObservation({ kind: 'blocked' }), undefined, true)}
         {cell('pending', 'ri-upload-cloud-2-line', p.pendingChanges ? amber : green, t('pending'), p.policyError ? '—' : p.pendingChanges ?? unknown, t('unitCount'), policyError || (p.pendingChanges == null ? unknown : t(p.pendingChanges ? 'pendingSub' : 'noChanges')), p.onOpenPolicy)}
         {cell('zones', 'ri-layout-grid-line', blue, t('sumZones'), policyError || p.loading ? unknown : b.ingress.enforce, policyError || p.loading ? '' : t('sumZonesOf', { n: nz }), policyError || (p.loading ? '…' : t('sumZonesSub', { o: b.ingress.observe, f: b.ingress.off, e: b.egress.enforce })), p.onOpenPolicy, !policyError && zoneMix)}
@@ -234,7 +255,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           {cell('vms', 'ri-computer-line', blue, t('sumVms'), p.coverageError ? '—' : p.coverage?.enabled ?? unknown, p.coverageError || !p.coverage ? '' : t('sumVmsOf', { n: p.coverage.total }), p.coverageError ? read('coverage') : unprotected == null ? unknown : t('sumVmsSub', { n: unprotected }), p.onOpenGuests)}
         </Box>
         {cell('anomaly', 'ri-radar-line', anomalyError ? amber : anomalyList.length ? red : green, t('anomaly'), anomalyError ? '—' : anomalies.loading ? '…' : noSamples ? '—' : anomalyList.length, t('unitCases'), anomalyHint, p.onOpenAnomaly ? () => openFinding(anomalyList[0]) : undefined)}
-      </Box>
+      </Box>}
 
       {/* 2단: 막힌 통신 추이(넓게) · 영역별 통신 */}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
@@ -265,16 +286,16 @@ export default function MoaviNetBoard(p: NetBoardProps) {
 
       {/* 3단: 막힌 통신 순위 표 · 분포 도넛 */}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
-        <Panel title={t('rank')} testid='board-rank' sub={t('rankSub')} sx={{ height: { lg: 300 } }}
+        <Panel title={t('rank')} testid='board-rank' sub={p.recent ? one(p.partial ? 'partial' : 'hour') : t('rankSub')} sx={{ height: { lg: 342 } }}
           action={<Seg<'pair' | 'svc'> testid='board-rank-by' value={rankBy} onChange={setRankBy} items={[['pair', t('byPair')], ['svc', t('bySvc')]]} />}>
           {listError ? warning(listError) : p.loading ? skeleton : rankBy === 'pair' ? (b.pairs.length === 0 ? empty(t('none')) : (
             <Box component='table' data-testid='board-rank-pairs' sx={{ ...tableSx, height: '100%' }}>
-              <thead><tr><th>#</th><th>{t('byPair')}</th><th>{t('colSvc')}</th><th style={{ width: '30%' }}>{t('colHits')}</th><th className='num'>{t('unitHits')}</th><th aria-label={t('actions')} /></tr></thead>
+              <thead><tr><th>#</th><th>{p.recent ? <>{t('colFrom')} <Arrow /> {t('colTo')}</> : t('byPair')}</th><th>{t('colSvc')}</th><th style={{ width: '30%' }}>{t('colHits')}</th><th className='num'>{t('unitHits')}</th><th aria-label={t('actions')} /></tr></thead>
               <tbody>
                 {b.pairs.map((r, i) => (
                   <tr key={r.ids[0]} {...linkRow(() => p.onOpenObservation({ zoneId: r.dstZone || undefined }))}>
                     <td>{i + 1}</td>
-                    <td>{zdot(r.srcZone)}{zname(r.srcZone, r.src)} → {zdot(r.dstZone)}{zname(r.dstZone, r.dst)}</td>
+                    <td>{zdot(r.srcZone)}{zname(r.srcZone, r.src)} {p.recent ? <Arrow /> : '→'} {zdot(r.dstZone)}{zname(r.dstZone, r.dst)}</td>
                     <td>{r.service}</td>
                     <td>{meter(r.hits, rmax)}</td>
                     <td className='num'>{r.hits.toLocaleString(locale)}</td>
@@ -296,7 +317,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             </Box>
           ))}
         </Panel>
-        <Panel title={t('dist')} testid='board-dist' sx={{ height: { lg: 300 } }}
+        <Panel title={t('dist')} testid='board-dist' sx={{ height: { lg: 342 } }}
           action={<Seg<'zone' | 'cat'> testid='board-dist-by' value={distBy} onChange={setDistBy} items={[['zone', t('byZone')], ['cat', t('byCat')]]} />}>
           {listError ? warning(listError) : p.loading ? skeleton : (distBy === 'zone' ? !b.byZone.length : !b.byCat.length) ? empty(t('none')) : distBy === 'zone'
             ? <Donut slices={b.byZone} colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]} labelOf={s => s.label || t('other')} totalLabel={t('total')} />
@@ -316,7 +337,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             </ButtonBase>
           ))}
           <Box sx={{ ml: 'auto', alignSelf: 'center', fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, alignItems: 'center' }}>
-            {tab === 'live' && <><span>{t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
+            {tab === 'live' && <><span>{p.recent ? one('everyMinute') : t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
             {tab === 'anomaly' && <><span>{t('anomalySub')}</span>{p.onOpenAnomaly && <Button size='small' onClick={() => openFinding()} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('all')}</Button>}</>}
           </Box>
         </Box>
@@ -328,9 +349,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 {b.events.map(e => (
                   <tr key={e.id} data-testid='board-event' {...linkRow(() => p.onOpenObservation({ zoneId: e.dstZone || undefined }))}>
                     <td style={{ color: theme.palette.text.secondary }}>{eventStamp(e.lastSeen, clock, today)}</td>
-                    <td>{zdot(e.srcZone)}{zname(e.srcZone, e.src)}</td>
-                    <td style={{ color: theme.palette.text.secondary, paddingLeft: 0, paddingRight: 0 }}>→</td>
-                    <td>{zdot(e.dstZone)}{zname(e.dstZone, e.dst)}</td>
+                    <td>{zdot(e.srcZone)}{endpoint(e.id, 'src_ip', zname(e.srcZone, e.src))}</td>
+                    <td style={{ color: theme.palette.text.secondary, paddingLeft: 0, paddingRight: 0 }}><Arrow /></td>
+                    <td>{zdot(e.dstZone)}{endpoint(e.id, 'dst_ip', zname(e.dstZone, e.dst))}</td>
                     <td>{e.service}</td>
                     <td className='num'>{e.hits.toLocaleString(locale)}</td>
                     <td><Box component='span' sx={{ px: 1, py: 0.1, borderRadius: 9, fontSize: 12, fontWeight: 700, bgcolor: alpha(e.blocked ? red : amber, 0.12), color: e.blocked ? red : amber }}>{e.blocked ? t('isBlocked') : t('isWould')}</Box></td>
@@ -346,7 +367,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 12.5 }}>
                   <Box component='span' sx={{ fontWeight: 700, color: a.level === 'danger' ? red : a.level === 'warn' ? amber : 'text.primary', mr: 1 }}>{t(a.kind)}</Box>
-                  {a.who}{a.target ? ` → ${a.target}` : ''}
+                  {a.who}{a.target ? (p.recent ? <> <Arrow /> {a.target}</> : ` → ${a.target}`) : ''}
                 </Typography>
                 {(a.service || a.count) && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{[a.service, a.count ? read(a.kind === 'new' ? 'pairs' : a.kind === 'risky' ? 'sources' : a.count === a.targets ? 'targets' : 'ports', { count: a.count }) : ''].filter(Boolean).join(' · ')}</Typography>}
               </Box>

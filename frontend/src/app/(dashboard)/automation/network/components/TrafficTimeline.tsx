@@ -133,6 +133,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const format = useFormatter()
   const t = useTranslations('networkPage.dashboard')
   const [hover, setHover] = useState<number | null>(null)
+  const one = useTranslations('networkOne')
   const gradient = useId().replace(/:/g, '')
   const { buckets } = timeline
   const peak = Math.max(1, timeline.max, below?.max ?? 0)
@@ -198,6 +199,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         <line x1={box.left} x2={box.left + box.width} y1={TOP} y2={TOP} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />
         <line data-testid='timeline-baseline' x1={box.left} x2={box.left + box.width} y1={baseline} y2={baseline} stroke={paletteAlpha(theme, 'text.primary', 0.3)} />
         <text x={left - 6} y={TOP + 4} textAnchor='end' fontSize={11} fill={theme.palette.text.secondary} data-testid='timeline-max'>{scaleText}</text>
+        <text x={left + 6} y={TOP + 4} fontSize={11} fill={theme.palette.text.secondary}>{one('interval', { n: timeline.stepMs / 60000 })}</text>
         <text x={left - 6} y={baseline + (below ? 3 : 0)} textAnchor='end' fontSize={11} fill={theme.palette.text.secondary}>0</text>
         {below && <text x={left - 6} y={TOP + box.height} textAnchor='end' fontSize={11} fill={theme.palette.text.secondary} data-testid='timeline-max-below'>{scaleText}</text>}
         {/* MOAVI: each band fades from its line down (as the replication bandwidth chart), a 2 px line on top. */}

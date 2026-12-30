@@ -1,0 +1,359 @@
+import { Fragment, useState } from 'react'
+import { Dialog, useTheme } from '@mui/material'
+import { useTranslations, useLocale } from 'next-intl'
+import type { MicrosegPolicy } from '@/lib/microseg/types'
+import { useDialogAction } from '@/app/(dashboard)/automation/network/components/microseg/dialogParts'
+import type { useZoneEdits } from '@/app/(dashboard)/automation/network/components/microseg/useZoneEdits'
+import { pulseService } from '../flowPulse'
+import { Arrow, Icon } from './Elements'
+import { validPoint, validService, matchingRoutes, planRule, type Point, type Rule } from './rule'
+import { briefBytes } from './Maps'
+import type { Guest, Route } from './model'
+
+export type Edits = ReturnType<typeof useZoneEdits>
+export function Modal({
+  title,
+  children,
+  footer,
+  busy,
+  close,
+  wizard = false,
+}: {
+  title: string
+  children: React.ReactNode
+  footer: React.ReactNode
+  busy: boolean
+  close: () => void
+  wizard?: boolean
+}) {
+  const t = useTranslations()
+  return (
+    <Dialog
+      open
+      maxWidth={false}
+      aria-labelledby='network-dialog-title'
+      onClose={() => !busy && close()}
+      PaperProps={{ sx: { m: 1, maxWidth: '96vw', borderRadius: '14px' } }}
+    >
+      <div className='moavi-net' data-theme={useTheme().palette.mode}>
+        <div className={'dialog ' + (wizard ? 'wizard' : '')}>
+          <div className='cap'>
+            <h2 id='network-dialog-title'>{title}</h2>
+            <button className='iconbtn' aria-label={t('common.close')} disabled={busy} onClick={close}>
+              <Icon name='close' />
+            </button>
+          </div>
+          <div className='dialogBody'>{children}</div>
+          <footer>{footer}</footer>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+export function Evidence({ rows, partial }: { rows: Route[]; partial?: boolean }) {
+  const t = useTranslations('networkOne'),
+    b = useTranslations('networkBoard'),
+    locale = useLocale()
+  const vms = new Set(
+    rows
+      .flatMap((r) => [r.from, r.to])
+      .filter((e) => e.vmid)
+      .map((e) => e.key),
+  )
+  const hits = rows.reduce((n, r) => n + (r.hits || 0), 0),
+    bytes = rows.reduce((n, r) => n + (r.bytes || 0), 0)
+  return (
+    <div className='impact'>
+      <div className='between'>
+        <strong>{t('matches', { n: rows.length })}</strong>
+        <span className='muted'>
+          {[
+            partial ? t('partial') : t('hour'),
+            hits ? hits.toLocaleString(locale) + b('unitHits') : '',
+            bytes ? briefBytes(bytes) : '',
+            t('vms', { n: vms.size }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </div>
+      {rows.slice(0, 3).map((r, i) => (
+        <div className='between listline' key={i}>
+          <span>
+            {r.from.name} <Arrow /> {r.to.name}
+          </span>
+          <span>{r.hits != null ? r.hits.toLocaleString(locale) + b('unitHits') : briefBytes(r.bytes)}</span>
+          <span className={'tag ' + (r.status === 'blocked' ? 'red' : r.status === 'would' ? 'orange' : '')}>{t(r.status)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+type Props = {
+  policy: MicrosegPolicy
+  vm: Guest[]
+  routes: Route[]
+  initial: Rule
+  preview: boolean
+  edits: Edits
+  close: () => void
+  saved: () => void
+  firewall: () => void
+  canWrite: boolean
+  partial: boolean
+}
+const services = ['443', '80', '22', '3306', '5432', '3389', '445', '53', '9100']
+export default function RuleDialog(p: Props) {
+  const t = useTranslations('networkOne'),
+    b = useTranslations('networkBoard'),
+    c = useTranslations('common')
+  const [step, setStep] = useState(p.preview ? 4 : 0),
+    [r, setRule] = useState(p.initial)
+  const { busy, error, run, reset } = useDialogAction()
+  const [version] = useState(p.policy.version)
+  const side = step === 0 ? 'src' : 'dst',
+    point = r[side]
+  const update = (patch: Partial<Rule>) => setRule((prev) => ({ ...prev, ...patch }))
+  const setPoint = (kind: Point['kind'], value: string) => update({ [side]: { kind, value } })
+  const label = (x: Point) =>
+    x.kind === 'zone'
+      ? p.policy.zones.find((z) => z.id === x.value)?.name
+      : x.kind === 'vm'
+        ? p.vm.find((g) => g.key === x.value)?.name
+        : x.value
+  const path = (
+    <>
+      {label(r.src)} <Arrow /> {label(r.dst)}
+    </>
+  )
+  const steps = [b('colFrom'), b('colTo'), b('bySvc'), t('decision'), t('preview')]
+  const action = planRule(r, p.policy, p.vm)
+  const reason = version !== p.policy.version ? 'changed' : action.problem
+  const invalid =
+    step < 2 ? !validPoint(point, p.policy, p.vm) : step === 2 ? !validService(r) : step === 4 ? !!reason || !p.canWrite : false
+  const matching = matchingRoutes(r, p.routes)
+  async function next() {
+    if (invalid || busy) return
+    if (step < 4) {
+      setStep(step + 1)
+      return
+    }
+    const ok = await run(async () => {
+      if (action.remove) await p.edits.deleteFlow(action.remove)
+      else if (action.exception) await p.edits.saveException(action.zone, action.exception)
+      else if (action.values) await p.edits.saveFlow(null, action.values)
+      else throw Error(t('invalid'))
+    })
+    if (ok) p.saved()
+  }
+  const footer = (
+    <>
+      <small className='muted'>{t('step', { n: step + 1 })}</small>
+      <span className='grow' />
+      <button
+        className='btn'
+        disabled={busy}
+        onClick={() => {
+          reset()
+          step ? setStep(step - 1) : p.close()
+        }}
+      >
+        {step ? t('prev') : c('cancel')}
+      </button>
+      {step === 4 && reason && (
+        <button className='btn' onClick={p.firewall}>
+          {t('firewall')}
+        </button>
+      )}
+      <button className='btn primary' data-testid='rule-next' disabled={invalid || busy} onClick={next}>
+        {step === 4 ? t('draft') : step === 3 ? t('preview') : t('next')}
+        {step < 4 && <Arrow />}
+      </button>
+    </>
+  )
+  return (
+    <Modal title={t('create')} busy={busy} close={p.close} wizard footer={footer}>
+      <div className='steps'>
+        {steps.map((s, i) => (
+          <Fragment key={i}>
+            {!!i && <hr />}
+            <div className={'step ' + (step === i ? 'now' : step > i ? 'done' : '')} aria-current={step === i ? 'step' : undefined}>
+              <i>{step > i ? <Icon name='check' /> : i + 1}</i>
+              <span>{s}</span>
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      <div>
+        <h3>{t('question' + step)}</h3>
+        <p className='muted'>
+          {step === 0 ? (
+            t('pick')
+          ) : step === 1 ? (
+            label(r.src)
+          ) : step < 4 ? (
+            <>
+              {path} {step === 3 && ' · ' + pulseService(r.proto, r.port)}
+            </>
+          ) : null}
+        </p>
+      </div>
+      {step <= 1 && (
+        <>
+          <div className='choices'>
+            {(['zone', 'vm', 'ip'] as const).map((kind, i) => (
+              <button
+                key={kind}
+                disabled={i === 0 ? !p.policy.zones.length : i === 1 ? !p.vm.length : false}
+                className={point.kind === kind ? 'on' : ''}
+                aria-pressed={point.kind === kind}
+                onClick={() => setPoint(kind, i === 0 ? p.policy.zones[0].id : i === 1 ? p.vm[0].key : '')}
+              >
+                <Icon name={i === 0 ? 'grid' : i === 1 ? 'vm' : 'web'} />
+                {t(kind)}
+              </button>
+            ))}
+          </div>
+          <label className='field'>
+            {steps[step]} {t(point.kind)}
+            {point.kind === 'ip' ? (
+              <input
+                value={point.value}
+                maxLength={45}
+                onChange={(e) => setPoint('ip', e.target.value.trim())}
+                aria-invalid={invalid}
+              />
+            ) : (
+              <select value={point.value} onChange={(e) => setPoint(point.kind, e.target.value)}>
+                {point.kind === 'zone'
+                  ? p.policy.zones.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name} · {t('vms', { n: p.vm.filter((g) => g.zone === z.id).length })}
+                      </option>
+                    ))
+                  : p.vm.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        {g.name} · {g.vmid} · {g.node} · {g.ips?.join(', ')}
+                      </option>
+                    ))}
+              </select>
+            )}
+          </label>
+          <div className='note'>{t(!p.policy.zones.length ? 'emptyRule' : point.kind + 'Hint')}</div>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <label className='field'>
+            {b('colSvc')}
+            <select
+              value={services.includes(r.port) ? r.port : ''}
+              onChange={(e) => update({ port: e.target.value, proto: e.target.value === '53' ? 'udp' : 'tcp' })}
+            >
+              <option value=''>{t('manual')}</option>
+              {services.map((s) => (
+                <option value={s} key={s}>
+                  {pulseService(s === '53' ? 'udp' : 'tcp', s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className='choices dual'>
+            <label className='field'>
+              {t('protocol')}
+              <select
+                value={r.proto}
+                onChange={(e) => update({ proto: e.target.value, port: e.target.value.startsWith('icmp') ? '' : r.port })}
+              >
+                {['tcp', 'udp', 'icmp', 'icmpv6'].map((k) => (
+                  <option key={k} value={k}>
+                    {k.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className='field'>
+              {t('port')}
+              <input
+                type='number'
+                min='1'
+                max='65535'
+                disabled={r.proto.startsWith('icmp')}
+                value={r.port}
+                aria-invalid={invalid}
+                onChange={(e) => update({ port: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className='note'>{t('portHint')}</div>
+        </>
+      )}
+      {step === 3 && (
+        <div className='choices dual'>
+          {[false, true].map((block) => (
+            <button
+              key={String(block)}
+              className={block === r.block ? 'on' : ''}
+              aria-pressed={block === r.block}
+              onClick={() => update({ block })}
+            >
+              <Icon name={block ? 'ban' : 'checked'} className={block ? 'red' : 'green'} size={24} />
+              {block ? t('deny') : b('allow')}
+              <small className='muted'>{t(block ? 'denyHint' : 'allowHint')}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {step === 4 && (
+        <>
+          <div className='summaryline'>
+            <div className='between'>
+              <span>
+                {b('colFrom')} <Arrow /> {b('colTo')}
+              </span>
+              <b>{path}</b>
+            </div>
+            <div className='between'>
+              <span>{b('bySvc')}</span>
+              <b>
+                {pulseService(r.proto, r.port)} · {r.proto.toUpperCase()}
+              </b>
+            </div>
+            <div className='between'>
+              <span>{t('decision')}</span>
+              <b>
+                {r.block ? t('deny') : action.exception ? t('exception') : b('allow')}{' '}
+                {action.values && (action.values.src_cidr || action.values.dst_cidr)}
+              </b>
+            </div>
+          </div>
+          <Evidence rows={matching} partial={p.partial} />
+          {reason && (
+            <div role='alert' className='prereq'>
+              {t(reason)}
+            </div>
+          )}
+          {error && (
+            <div role='alert' className='warning'>
+              {error}
+            </div>
+          )}
+        </>
+      )}
+      {step >= 3 && (
+        <div className={r.block ? 'warning' : 'note'}>
+          {r.block ? (
+            <>
+              <Icon name='alert' />
+              {t('risk')}
+            </>
+          ) : (
+            t('draftHint')
+          )}
+        </div>
+      )}
+    </Modal>
+  )
+}
