@@ -37,6 +37,7 @@ import {
   useTheme,
 } from '@mui/material'
 
+import { byteAxis } from '@/components/moavi/enterprise/network/networkDisplay'
 import { formatBytes } from '@/utils/format'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { SFLOW_MIN_SAMPLING } from '@/lib/ssh/sudo'
@@ -159,7 +160,7 @@ const panelSx = (accent: string) => ({
   borderRadius: 1.5, borderColor: 'var(--moavi-panel-line)', borderLeft: `4px solid ${accent}`,
   boxShadow: '0 1px 3px rgba(16,24,40,0.08)', overflow: 'hidden',
 }) as const
-const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
+const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 42, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
 const panelTitleSx = { fontSize: 14.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.75 } as const
 
 // MOAVI: 표 글자 — 작고 얇아 회색처럼 보이던 것, 13px · 본문색 · 머리 줄 회색 띠
@@ -335,7 +336,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
 
   // Fetch VM network RRD when VM dialog opens
   useEffect(() => {
-    if (!selectedVM) { setVmTimeSeries([]); return }
+    if (!selectedVM) { setVmTimeSeries([]); setVmTsFailed(false); return }
     if (!selectedVM.connection_id || !selectedVM.node) { setVmTimeSeries([]); return }
     setVmTsFailed(false)
     setVmTsLoading(true)
@@ -528,6 +529,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const talkers = topTalkers.filter(row => !talkerQuery || (row.vm_name || `VM ${row.vmid}`).toLowerCase().includes(talkerQuery) || String(row.vmid).includes(talkerQuery))
   const pairs = (lensRows ?? topPairs).filter(row => !pairQuery || row.src_ip.toLowerCase().includes(pairQuery) || row.dst_ip.toLowerCase().includes(pairQuery) || String(row.dst_port).includes(pairQuery))
   const noMatch = <Typography role="status" sx={{ py: 3, textAlign: 'center', color: 'text.secondary', fontSize: 13 }}>{t('networkView.noMatch')}</Typography>
+  const tick = { fontSize: 12, fill: theme.palette.text.secondary }
+  const portAxis = byteAxis(topPorts.reduce((max, p) => Math.max(max, p.bytes || 0), 0))
+  const vmAxis = byteAxis(vmTimeSeries.reduce((max, p) => Math.max(max, p.bytes_in || 0, p.bytes_out || 0), 0))
+  const pairAxis = byteAxis(pairTimeSeries.reduce((max, p) => Math.max(max, p.bytes_in || 0), 0))
   const detailError = <Alert severity="warning">{t('networkView.readError')}</Alert>
 
   // ── sFlow collector status ──
@@ -658,7 +663,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             <Card variant="outlined" sx={{ ...panelSx('#1D9E75'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                 <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 46, cursor: 'pointer', userSelect: 'none', bgcolor: 'var(--moavi-panel-head)', '&:hover': { bgcolor: 'action.hover' } }}
+                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 42, cursor: 'pointer', userSelect: 'none', bgcolor: 'var(--moavi-panel-head)', '&:hover': { bgcolor: 'action.hover' } }}
                   onClick={() => setAgentsExpanded(prev => !prev)}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -876,7 +881,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
                                       {sflowAgent ? sflowAgent.sample_count.toLocaleString(locale) : '—'}
                                       {datagrams != null && datagrams > 0 && (
-                                        <Typography variant="caption" display="block" sx={{ fontSize: '0.65rem', color: 'text.disabled' }}>
+                                        <Typography variant="caption" display="block" sx={{ fontSize: 12, color: 'text.secondary' }}>
                                           {t('networkFlows.datagramCount', { count: datagrams })}
                                         </Typography>
                                       )}
@@ -884,7 +889,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     <TableCell sx={{ py: 0.75, fontSize: '0.75rem', color: 'text.secondary' }} data-testid={`last-received-${agent.node}`}>
                                       {lastReceived}
                                       {elapsed && (
-                                        <Typography variant="caption" display="block" sx={{ fontSize: '0.65rem', color: verdict?.state === 'missing' ? 'error.main' : 'text.disabled' }}>
+                                        <Typography variant="caption" display="block" sx={{ fontSize: 12, color: verdict?.state === 'missing' ? 'error.main' : 'text.secondary' }}>
                                           {t('networkFlows.elapsedAgo', { elapsed })}
                                         </Typography>
                                       )}
@@ -943,7 +948,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   sx={{ mb: 1 }}
                   fullWidth
                   InputProps={{
-                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 14, opacity: 0.5 }} /></InputAdornment>,
+                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 15 }} /></InputAdornment>,
                     sx: { fontSize: '0.8rem', height: 32 }
                   }}
                 />
@@ -965,7 +970,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                           <TableRow key={talker.vmid} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedVM(talker)}>
                             <TableCell sx={{ py: 0.75, fontSize: '0.8rem' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                <i className="ri-computer-line" style={{ fontSize: 14, opacity: 0.5 }} />
+                                <i className="ri-computer-line" style={{ fontSize: 15 }} />
                                 <Typography variant="body2" fontWeight={500} sx={{ fontSize: '0.8rem' }}>
                                   {talker.vm_name || `VM ${talker.vmid}`}
                                 </Typography>
@@ -1036,7 +1041,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   sx={{ mb: 1 }}
                   fullWidth
                   InputProps={{
-                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 14, opacity: 0.5 }} /></InputAdornment>,
+                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 15 }} /></InputAdornment>,
                     sx: { fontSize: '0.8rem', height: 32 }
                   }}
                 />
@@ -1131,8 +1136,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       layout="vertical"
                       margin={{ top: 5, right: 60, left: 10, bottom: 5 }}
                     >
-                      <XAxis type="number" tickFormatter={(v) => formatBytes(v)} tick={{ fontSize: 11 }} />
-                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={140} />
+                      <XAxis type="number" {...portAxis} tickFormatter={(v) => formatBytes(v)} tick={tick} />
+                      <YAxis type="category" dataKey="name" tick={tick} width={140} />
                       <RechartsTooltip
                         cursor={{ fill: theme.palette.action.hover }}
                         formatter={(value: number) => [formatBytes(value), t('networkView.volume')]}
@@ -1222,8 +1227,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <ChartContainer>
                       <AreaChart data={vmTimeSeries.map(p => ({ time: p.time * 1000, in: p.bytes_in || 0, out: p.bytes_out || 0 }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(v)} tick={{ fontSize: 10 }} />
-                        <YAxis tickFormatter={(v) => `${formatBytes(v)}/s`} tick={{ fontSize: 10 }} width={70} />
+                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(v)} tick={tick} />
+                        <YAxis {...vmAxis} tickFormatter={(v) => `${formatBytes(v)}/s`} tick={tick} width={94} />
                         <RechartsTooltip
                           labelFormatter={(v) => clock(v as number, true)}
                           formatter={(value: number, name: string) => [`${formatBytes(value)}/s`, name === 'in' ? `↓ ${t('networkView.inbound')}` : `↑ ${t('networkView.outbound')}`]}
@@ -1314,8 +1319,8 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <ChartContainer>
                       <AreaChart data={pairTimeSeries.map(p => ({ time: p.time * 1000, bytes: p.bytes_in || 0 }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(v)} tick={{ fontSize: 10 }} />
-                        <YAxis tickFormatter={(v) => formatBytes(v)} tick={{ fontSize: 10 }} width={60} />
+                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(v)} tick={tick} />
+                        <YAxis {...pairAxis} tickFormatter={(v) => formatBytes(v)} tick={tick} width={82} />
                         <RechartsTooltip
                           labelFormatter={(v) => clock(v as number, true)}
                           formatter={(value: number) => [formatBytes(value), t('networkView.volume')]}

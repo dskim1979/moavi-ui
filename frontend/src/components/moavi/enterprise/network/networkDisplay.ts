@@ -9,6 +9,13 @@ export function axisScale(peak: number, unit = 1) {
   return { max, ticks }
 }
 
+// sFlow 막대와 상세 그래프에서도 바이트 단위에 맞춰 같은 간격을 쓴다.
+export function byteAxis(peak: number) {
+  const value = Math.max(1, peak)
+  const { max, ticks } = axisScale(value, 1024 ** Math.floor(Math.log2(value) / 10))
+  return { domain: [0, max], ticks: [0, ...ticks, max] }
+}
+
 // 서버에서 보이는 날짜와 시각을 기준으로 자정과 날짜 경계를 구분한다.
 // 각 표본을 별도로 변환하므로 일광 절약 시간 전환일도 같은 시각끼리 비교한다.
 export function serverClock(timeZone?: string) {

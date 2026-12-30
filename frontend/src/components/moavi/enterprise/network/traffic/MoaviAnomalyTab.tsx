@@ -27,7 +27,6 @@ import {
 
 const RED = '#ca3342'
 const AMBER = '#aa5605'
-const GREEN = '#1D9E75'
 const RANGES = { '1h': 3600, '6h': 6 * 3600, '24h': 86_400 } as const
 type Range = keyof typeof RANGES
 const ROWS = 12
@@ -191,6 +190,8 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
 }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const blue = dark ? '#9bc6ff' : '#1855a5'
+  const green = dark ? '#54dec1' : '#087359'
   const danger = dark ? '#ff919b' : RED
   const warn = dark ? '#ffc374' : AMBER
   const locale = useLocale()
@@ -301,14 +302,14 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
   const hasRecords = !!data && !!(data.talkersNow.length || data.pairsNow.length || anomalies.length)
   const byKind = (k: AnomalyKind) => anomalies.filter(a => a.kind === k)
 
-  const tone = (r: VmRow) => (r.level === 'danger' ? danger : r.level === 'warn' ? warn : r.level === 'drop' ? MOAVI_BLUE : null)
+  const tone = (r: VmRow) => (r.level === 'danger' ? danger : r.level === 'warn' ? warn : r.level === 'drop' ? blue : null)
   const ratioText = (r: VmRow) => (!r.baseKnown ? '—' : r.ratio === Infinity ? L.newDest : r.ratio >= 10 ? `×${Math.round(r.ratio)}` : `×${r.ratio >= 1 ? r.ratio.toFixed(1) : r.ratio.toFixed(2)}`)
 
   const cards: Array<{ kind: AnomalyKind; icon: string; color: string; text: (a: Anomaly) => string }> = [
     { kind: 'exfil', icon: 'ri-upload-2-line', color: danger, text: L.exfil },
     { kind: 'scan', icon: 'ri-radar-line', color: warn, text: L.scan },
     { kind: 'risky', icon: 'ri-plug-line', color: warn, text: L.risky },
-    { kind: 'new', icon: 'ri-sparkling-line', color: MOAVI_BLUE, text: L.newLink },
+    { kind: 'new', icon: 'ri-sparkling-line', color: blue, text: L.newLink },
   ]
 
   return (
@@ -318,8 +319,8 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
         <Button size='small' variant='outlined' color='inherit' startIcon={<i className='ri-equalizer-line' />} onClick={() => setCritOpen(true)} data-testid='anomaly-criteria' sx={{ textTransform: 'none', mr: 'auto' }}>
           {IT.criteria}{settings ? ` · ${settings.alerts.enabled ? IT.alertsOnShort : IT.alertsOffShort}` : ''}
         </Button>
-        {!!data?.ackedAnomalies.length && <Typography data-testid='anomaly-acked-count' sx={{ fontSize: '0.78rem', color: GREEN, fontWeight: 600 }}><i className='ri-checkbox-circle-line' /> {L.acked(data.ackedAnomalies.length)}</Typography>}
-        <ToggleButtonGroup size='small' exclusive value={range} onChange={(_, v) => v && setRange(v)} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5, py: 0.4 }, '& .Mui-selected': { color: `${MOAVI_BLUE} !important`, bgcolor: `${alpha(MOAVI_BLUE, 0.1)} !important`, fontWeight: 600 } }}>
+        {!!data?.ackedAnomalies.length && <Typography data-testid='anomaly-acked-count' sx={{ fontSize: '0.78rem', color: green, fontWeight: 600 }}><i className='ri-checkbox-circle-line' /> {L.acked(data.ackedAnomalies.length)}</Typography>}
+        <ToggleButtonGroup size='small' exclusive value={range} onChange={(_, v) => v && setRange(v)} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5, py: 0.4 }, '& .Mui-selected': { color: `${blue} !important`, bgcolor: `${alpha(MOAVI_BLUE, 0.1)} !important`, fontWeight: 600 } }}>
           {(Object.keys(RANGES) as Range[]).map(r => <ToggleButton key={r} value={r}>{L.range[r]}</ToggleButton>)}
         </ToggleButtonGroup>
       </Box>
@@ -347,13 +348,13 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                 opacity: 1, '&.Mui-disabled': { opacity: 1 }, '&:focus-visible': { outline: '2px solid', outlineOffset: 2 },
               }}
             >
-              <Box sx={{ width: 48, height: 48, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: hot ? c.color : alpha(c.color, dark ? 0.22 : 0.12), color: hot ? (dark && c.kind !== 'new' ? '#102044' : '#fff') : c.color, flexShrink: 0 }}>
+              <Box sx={{ width: 48, height: 48, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: hot ? c.color : alpha(c.color, dark ? 0.22 : 0.12), color: hot ? (dark ? '#102044' : '#fff') : c.color, flexShrink: 0 }}>
                 <i className={c.icon} style={{ fontSize: 24 }} aria-hidden='true' />
               </Box>
               <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{L.kinds[c.kind]}</Typography>
                 <Typography sx={{ fontSize: 12.5, color: hot ? 'text.primary' : 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, overflowWrap: 'anywhere' }}>
-                  {hasRecords && !hot && rules.kinds[c.kind] !== false && <i className='ri-checkbox-circle-fill' style={{ color: GREEN, fontSize: 14 }} aria-hidden='true' />}
+                  {hasRecords && !hot && rules.kinds[c.kind] !== false && <i className='ri-checkbox-circle-fill' style={{ color: green, fontSize: 14 }} aria-hidden='true' />}
                   {loading ? '…' : !hasRecords ? '—' : top ? c.text(top) : rules.kinds[c.kind] === false ? L.kindOff : L.none}
                 </Typography>
               </Box>
@@ -383,7 +384,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
 
       {/* VM 별 표 */}
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 42, gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
           <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.title(dir)}</Typography>
           <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{L.baseNote}</Typography>
           <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
@@ -425,16 +426,16 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                     boxShadow: c ? `inset 3px 0 0 ${c}` : 'none', '&:hover': { bgcolor: 'action.hover' },
                   }}
                 >
-                  <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }} noWrap>{r.name}</Typography><Typography sx={{ fontSize: '0.7rem', color: 'text.secondary' }} noWrap>{r.node}</Typography></Box>
-                  <Typography sx={{ textAlign: 'right', fontWeight: 700, fontSize: '0.8rem', color: r.level === 'danger' ? RED : 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{size(r.now)}</Typography>
+                  <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }} noWrap>{r.name}</Typography><Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>{r.node}</Typography></Box>
+                  <Typography sx={{ textAlign: 'right', fontWeight: 700, fontSize: '0.8rem', color: r.level === 'danger' ? danger : 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{size(r.now)}</Typography>
                   <Typography sx={{ textAlign: 'right', fontSize: '0.76rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }} title={r.baseKnown ? undefined : L.noBase}>{r.baseKnown ? size(r.base) : '—'}</Typography>
                   <Box sx={{ textAlign: 'center' }}>
-                    <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.3, borderRadius: 1.5, fontWeight: 700, fontSize: '0.76rem', ...(r.level === 'danger' ? { bgcolor: RED, color: '#fff' } : r.level === 'warn' ? { bgcolor: alpha(AMBER, 0.2), color: dark ? '#FAC775' : 'var(--mui-palette-warning-main)' } : r.level === 'drop' ? { bgcolor: alpha(MOAVI_BLUE, 0.12), color: MOAVI_BLUE } : { bgcolor: 'action.hover', color: 'text.secondary' }) }}>
+                    <Box component='span' sx={{ display: 'inline-block', px: 1, py: 0.3, borderRadius: 1.5, fontWeight: 700, fontSize: '0.76rem', ...(r.level === 'danger' ? { bgcolor: RED, color: '#fff' } : r.level === 'warn' ? { bgcolor: alpha(AMBER, 0.2), color: warn } : r.level === 'drop' ? { bgcolor: alpha(MOAVI_BLUE, 0.12), color: blue } : { bgcolor: 'action.hover', color: 'text.secondary' }) }}>
                       {ratioText(r)}
                     </Box>
                   </Box>
                   <Box sx={{ display: { xs: 'none', md: 'block' }, color: 'text.primary', minWidth: 0 }}>
-                    {rrd.isLoading && !days ? <Skeleton height={30} /> : <Spark series={last24} band={band} color={c ?? MOAVI_BLUE} />}
+                    {rrd.isLoading && !days ? <Skeleton height={30} /> : <Spark series={last24} band={band} color={c ?? blue} />}
                   </Box>
                   <Box sx={{ display: { xs: 'none', md: 'block' }, minWidth: 0 }}>
                     {dest ? (
@@ -451,7 +452,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
 
         {/* 고른 VM */}
         {selected && (
-          <Box ref={detail} tabIndex={-1} data-testid='anomaly-detail' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) 300px' }, borderTop: 1, borderColor: 'divider', bgcolor: alpha(MOAVI_BLUE, dark ? 0.06 : 0.03) }}>
+          <Box ref={detail} tabIndex={-1} data-testid='anomaly-detail' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr) 300px' }, '&:focus': { outline: '2px solid', outlineColor: blue, outlineOffset: -2 }, borderTop: 1, borderColor: 'divider', bgcolor: alpha(MOAVI_BLUE, dark ? 0.06 : 0.03) }}>
             <Box sx={{ p: 2 }}>
               <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary', mb: 1 }}>{L.days(selected.name)}</Typography>
               {(() => {
@@ -460,7 +461,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                 const max = Math.max(1, ...days.flat().map(p => p.v))
                 const W = 600, H = 130
                 const line = (d: Array<{ s: number; v: number }>) => d.map(p => `${((p.s / 86_400) * W).toFixed(1)},${(H - 4 - (p.v / max) * (H - 12)).toFixed(1)}`).join(' ')
-                const c = tone(selected) ?? MOAVI_BLUE
+                const c = tone(selected) ?? blue
                 return (
                   <Box component='svg' viewBox={`0 0 ${W} ${H + 14}`} sx={{ width: '100%', maxWidth: W, display: 'block', color: 'text.secondary' }} role='img' aria-label={L.days(selected.name)}>
                     {days.slice(1).map((d, i) => d.length > 1 && <polyline key={i} points={line(d)} fill='none' stroke='currentColor' strokeOpacity={0.35} strokeWidth={1.5} />)}
@@ -476,7 +477,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                 <Box key={d.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.6, '& + &': { borderTop: 1, borderColor: 'divider' } }}>
                   <Typography sx={{ fontSize: '0.76rem', minWidth: 0 }} noWrap>
                     {d.label} <Box component='span' sx={{ color: 'text.secondary' }}>· {d.service}</Box>
-                    {d.isNew && <Box component='span' sx={{ ml: 0.5, px: 0.6, borderRadius: 1, fontSize: '0.66rem', fontWeight: 700, color: '#fff', bgcolor: RED }}>{L.newDest}</Box>}
+                    {d.isNew && <Box component='span' sx={{ ml: 0.5, px: 0.6, borderRadius: 1, fontSize: 12, fontWeight: 700, color: '#fff', bgcolor: RED }}>{L.newDest}</Box>}
                   </Typography>
                   <Typography sx={{ fontSize: '0.76rem', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}><b>{size(d.now)}</b> <Box component='span' sx={{ color: 'text.secondary' }}>/ {size(d.week)}</Box></Typography>
                 </Box>
@@ -487,7 +488,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                   <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary', mb: 0.5 }}>{L.thisVm}</Typography>
                   {anomalies.filter(a => a.vmid === selected.vmid).map(a => (
                     <Box key={a.id} data-testid={`anomaly-item-${a.id}`} sx={{ py: 0.75, '& + &': { borderTop: 1, borderColor: 'divider' } }}>
-                      <Typography sx={{ fontSize: '0.76rem', fontWeight: 600, color: a.level === 'danger' ? RED : 'text.primary' }}>{L.kinds[a.kind]} — {L.kindText(a)}</Typography>
+                      <Typography sx={{ fontSize: '0.76rem', fontWeight: 600, color: a.level === 'danger' ? danger : 'text.primary' }}>{L.kinds[a.kind]} — {L.kindText(a)}</Typography>
                       <Box sx={{ display: 'flex', gap: 0.75, mt: 0.5 }}>
                         {blockRuleOf(a) && <Button size='small' variant='contained' disableElevation color='error' onClick={() => setBlocking(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.blockBtn}</Button>}
                         <Button size='small' disabled={ackBusy} onClick={() => void ack(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25, bgcolor: 'action.hover', color: 'text.secondary' }}>{L.ackBtn}</Button>
@@ -498,7 +499,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                     const row = data!.acked.get(a.id)!
                     return (
                       <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.6 }}>
-                        <i className='ri-checkbox-circle-line' style={{ color: GREEN }} />
+                        <i className='ri-checkbox-circle-line' style={{ color: green }} />
                         <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', flex: 1 }}>{L.kinds[a.kind]} · {L.ackDone(row.acked_by, new Date(row.expires_at).toLocaleDateString(locale, { timeZone }))}</Typography>
                         <Button size='small' disabled={ackBusy} onClick={() => void unack(a.id)} sx={{ textTransform: 'none', minWidth: 0 }}>{L.undo}</Button>
                       </Box>
@@ -534,7 +535,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                 {rows.map(([k, v]) => (
                   <Box key={k} sx={{ display: 'flex', gap: 2, px: 1.75, py: 1, '& + &': { borderTop: 1, borderColor: 'divider' } }}>
                     <Typography sx={{ width: 70, fontSize: '0.76rem', color: 'text.secondary', flexShrink: 0 }}>{k}</Typography>
-                    <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, wordBreak: 'break-all', color: k === L.ruleAction ? RED : 'text.primary' }}>{v}</Typography>
+                    <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, wordBreak: 'break-all', color: k === L.ruleAction ? danger : 'text.primary' }}>{v}</Typography>
                   </Box>
                 ))}
               </Box>

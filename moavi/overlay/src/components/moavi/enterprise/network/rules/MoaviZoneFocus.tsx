@@ -144,7 +144,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', px: 1.5, py: 1.1, borderBottom: 1, borderColor: line, bgcolor: alpha(color, dark ? 0.26 : 0.16) }}>
           <Box sx={{ width: 11, height: 11, borderRadius: '50%', bgcolor: color, boxShadow: `0 0 0 2px ${dark ? 'rgba(0,0,0,0.3)' : '#fff'}` }} />
           <Typography sx={{ fontSize: 15, fontWeight: 700, minWidth: 0 }} noWrap>{z.name}</Typography>
-          <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
+          <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? '#ffca75' : '#884400') : (dark ? '#54dec1' : '#06624e'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
           <Box sx={{ flex: 1 }} />
           <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
           <Button size='small' variant='outlined' color='inherit' title={L.drifts} aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
@@ -161,9 +161,9 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           {stateChip(L.members, z.isolate_members ? 'enforce' : 'off', z.isolate_members ? L.isolateOn : L.isolateOff)}
           {/* 막힌(또는 막힐) 통신: 따로 줄을 두지 않고 이 줄 오른쪽에 */}
           {blocked > 0 && (
-            <ButtonBase data-testid='moavi-zone-blocked' onClick={() => p.onOpenBlocked(z)} sx={{ ml: 'auto', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 1.5, border: 1, borderColor: alpha(theme.palette.error.main, 0.35), bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.07), color: dark ? 'error.light' : 'error.dark', fontSize: 12.5, fontWeight: 600 }}>
+            <ButtonBase data-testid='moavi-zone-blocked' onClick={() => p.onOpenBlocked(z)} sx={{ ml: 'auto', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 1.5, border: 1, borderColor: alpha(theme.palette.error.main, 0.35), bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.07), color: dark ? '#ff9ca6' : '#ae2334', fontSize: 12.5, fontWeight: 600 }}>
               <i className='ri-error-warning-fill' style={{ fontSize: 15 }} />{L.blocked(blocked)}
-              <Box component='span' sx={{ fontWeight: 500, opacity: 0.85 }}>· {L.openBlocked} →</Box>
+              <Box component='span' sx={{ fontWeight: 600 }}>· {L.openBlocked} →</Box>
             </ButtonBase>
           )}
         </Box>
@@ -240,7 +240,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>{pulseService(f.proto, f.dport)}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <Box component='span' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: d ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(d ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{d ? L.diff[d] : L.applied}</Box>
+                        <Box component='span' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: d ? (dark ? '#ffca75' : '#884400') : (dark ? '#54dec1' : '#06624e'), bgcolor: alpha(d ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{d ? L.diff[d] : L.applied}</Box>
                       </td>
                       <td style={{ color: theme.palette.text.secondary }}>{f.comment || '—'}</td>
                       <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>

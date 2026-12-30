@@ -260,7 +260,15 @@ export default function NetworkAutomationPage() {
     <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>
       <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
         '& .MuiTabs-root .MuiTab-root .ri-error-warning-fill': { color: theme.palette.mode === 'dark' ? '#ffc56d' : '#995616' },
-        '& .MuiTab-root': { whiteSpace: 'nowrap' }, display: 'flex', flexDirection: 'column' }}>
+        '& .MuiTab-root': { whiteSpace: 'nowrap' },
+        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {
+          color: theme.palette.mode === 'dark' ? '#a6cdff' : '#144f9f',
+        },
+        '& .MuiButton-outlinedError:not(.Mui-disabled)': { color: theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334' },
+        '& .MuiButton-containedPrimary:not(.Mui-disabled)': { bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } },
+        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },
+        display: 'flex', flexDirection: 'column',
+      }}>
 
         {!selectedConnection && !waitingForVm && (
           <Alert severity="info" sx={{ mb: 3 }}>
