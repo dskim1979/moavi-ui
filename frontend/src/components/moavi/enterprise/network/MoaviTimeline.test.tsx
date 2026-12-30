@@ -3,6 +3,7 @@ import { countAxis, OverviewTitle } from './OverviewTrend'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent } from '@testing-library/react'
 
+import ko from '@/messages/ko.json'
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 import TrafficTimeline from '@/app/(dashboard)/automation/network/components/TrafficTimeline'
 import type { PostureTimeline } from '@/app/(dashboard)/automation/network/components/postureTimeline'
@@ -16,7 +17,7 @@ it('rounds the overview count scale without changing the recorded peak', () => {
   data.max = data.total = data.buckets[0].total = data.buckets[0].counts.one = 3952
   renderWithProviders(<OverviewTitle.Provider value='추이'>
     <TrafficTimeline compact fill phase='ready' timeline={data} verdict='all' onVerdict={vi.fn()} range='1h' onRange={vi.fn()} />
-  </OverviewTitle.Provider>, { locale: 'ko' })
+  </OverviewTitle.Provider>, { locale: 'ko', messages: ko })
   expect(screen.getByTestId('timeline-max')).toHaveTextContent('4천회')
   expect(screen.getByText('1천회')).toBeInTheDocument()
   expect(data.max).toBe(3952)
