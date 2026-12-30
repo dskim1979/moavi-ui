@@ -82,7 +82,7 @@ export function shownClusterName(id: string, tabConnection: string, clusterName?
 function StatusMark({ status }: { status: ClusterRunStatus }) {
   const t = useTranslations('microsegPilot.plan.stepState')
   if (status === 'warning') {
-    return <Box component='i' role='img' aria-label={t('failed')} className='ri-error-warning-line' sx={{ width: 18, textAlign: 'center', fontSize: 18, lineHeight: 1, color: 'warning.main', flexShrink: 0 }} />
+    return <Box component='i' role='img' aria-label={t('failed')} className='ri-alert-line' sx={{ width: 18, textAlign: 'center', fontSize: 18, lineHeight: 1, color: 'warning.main', flexShrink: 0 }} />
   }
   return <StepMark state={status === 'skipped' ? 'notRun' : status} />
 }

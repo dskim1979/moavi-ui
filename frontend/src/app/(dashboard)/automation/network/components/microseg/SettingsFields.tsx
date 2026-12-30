@@ -96,7 +96,7 @@ function TextRow({ label, hint, tip, value, invalid, disabled, unit, placeholder
       ? (
         <InputAdornment position='end'>
           <Tooltip title={warning} describeChild>
-            <Box component='i' className='ri-error-warning-line' role='img' aria-label={warning} data-testid='settings-field-warning' sx={{ fontSize: 18, color: 'warning.main', cursor: 'help' }} />
+            <Box component='i' className='ri-alert-line' role='img' aria-label={warning} data-testid='settings-field-warning' sx={{ fontSize: 18, color: 'warning.main', cursor: 'help' }} />
           </Tooltip>
         </InputAdornment>
       )

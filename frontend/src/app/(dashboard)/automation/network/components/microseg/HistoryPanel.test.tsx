@@ -65,7 +65,7 @@ describe('the history table', () => {
     const head = within(screen.getByRole('table', { name: 'History' })).getAllByRole('columnheader').map(h => h.textContent)
     expect(head).toEqual(['Date', 'Type', 'Actor', 'Summary', 'Result', 'Duration', 'Actions'])
     expect(dataRows().map(r => r.getAttribute('aria-label'))).toEqual([
-      'Full check, started Nov 2, 2026, 12:00 PM', 'Version 9', 'Apply, started Nov 2, 2026, 10:00 AM', 'Version 8',
+      'Full check, started 11/02/2026, 12:00:00', 'Version 9', 'Apply, started 11/02/2026, 10:00:00', 'Version 8',
     ])
   })
 
@@ -226,14 +226,14 @@ describe('restore', () => {
 describe('runs', () => {
   it('shows a row per run: type, actor, writes and calls, the error, status and duration', async () => {
     setup({ runs: [runOf(1), runOf(2, { kind: 'full', status: 'failed', api_calls: 1, writes: 1, duration_ms: 90, error: 'cluster unreachable' })] })
-    const ok = await rowOf('Apply, started Nov 2, 2026, 10:00 AM')
+    const ok = await rowOf('Apply, started 11/02/2026, 10:00:00')
     expect(within(ok).getByText('Run: Apply')).toBeTruthy()
     expect(within(ok).getByText('Administrator')).toBeTruthy()
     expect(within(ok).getByTestId('history-summary').textContent).toBe('4 writes · 12 API calls')
     expect(within(ok).getByText('Done')).toBeTruthy()
     expect(within(ok).getByText('1.5s')).toBeTruthy()
 
-    const failed = screen.getByRole('row', { name: 'Full check, started Nov 2, 2026, 10:00 AM' })
+    const failed = screen.getByRole('row', { name: 'Full check, started 11/02/2026, 10:00:00' })
     expect(within(failed).getByText('Engine')).toBeTruthy()
     expect(within(failed).getByText('Failed')).toBeTruthy()
     expect(within(failed).getByTestId('history-summary').textContent).toBe('1 write · 1 API call')

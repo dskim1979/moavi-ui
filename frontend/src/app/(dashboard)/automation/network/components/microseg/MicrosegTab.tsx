@@ -216,7 +216,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   }
 
   const actionButtons = (<>
-          <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />
+          <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end',
+            '&:has([data-testid="observation-filters"])': { minHeight: 30, order: 1, flexBasis: '100%' } }} />
           <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />
           <CheckNowButton
             connectionId={connectionId}

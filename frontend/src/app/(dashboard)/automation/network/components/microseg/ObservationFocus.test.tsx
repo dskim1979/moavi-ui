@@ -34,7 +34,7 @@ describe('Observation opened from the Dashboard', () => {
     setup()
     renderTab(<MicrosegTab connectionId='c1' initialSubTab='observation' initialObservation={{ kind: 'blocked' }} />)
 
-    expect((await screen.findByRole('combobox', { name: 'Type' })).textContent).toBe('TypeBlocked')
+    expect((await screen.findByRole('combobox', { name: 'Firewall verdict' })).textContent).toBe('Firewall verdictBlocked')
     await waitFor(() => expect(listCalls()).toContain('/suggestions?kind=blocked&limit=26&status=pending'))
     expect(screen.queryByTestId('observation-service-filter')).toBeNull()
   })

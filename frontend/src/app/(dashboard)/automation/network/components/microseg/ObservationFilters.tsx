@@ -31,10 +31,9 @@ const COMPACT_SELECT_SX = {
   height: 30,
   // The type of a small button (pxToRem(13)), so it follows the root size the way the buttons do.
   fontSize: '0.8125rem',
-  // The filters share the room left on the row of the tabs, each growing from the width of its own content (its name and
-  // value), so a longer one takes more than a short one; never narrower than a short value, then its value is cut.
-  flex: '1 1 auto',
-  minWidth: 130,
+  // 상태·도구가 늦게 도착해도 같은 폭과 줄 수를 유지한다.
+  flex: '0 1 174px',
+  minWidth: 156,
   // The right padding is the room of the arrow: the value is cut by an ellipsis (in its own box below) before it.
   '& .MuiSelect-select': { py: 0, pl: 1.25, pr: '32px !important', display: 'flex', alignItems: 'center', minHeight: 0, minWidth: 0 },
 } as const
@@ -73,18 +72,19 @@ function FilterSelect<T extends string>({ name, value, options, onChange }: Read
  */
 export default function ObservationFilters({ values, zones, onChange, clusters = [] }: Props) {
   const t = useTranslations('microsegPilot.observation')
+  const one = useTranslations('networkOne')
   const inSlot = useContext(MicrosegActionsSlot) !== null
   return (
     <SlotActions order={1} grow>
       <Box data-testid='observation-filters' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, mb: inSlot ? 0 : 1.5 }}>
         <FilterSelect
-          name={t('filters.kind')}
+          name={one('verdict')}
           value={values.kind}
           options={[{ value: '', label: t('filters.kindAll') }, ...KINDS.map(kind => ({ value: kind, label: t(`kind.${kind}`) }))]}
           onChange={kind => onChange({ ...values, kind })}
         />
         <FilterSelect
-          name={t('filters.status')}
+          name={one('reviewStatus')}
           value={values.status}
           options={[{ value: '', label: t('filters.statusAll') }, ...STATUSES.map(status => ({ value: status, label: t(`status.${status}`) }))]}
           onChange={status => onChange({ ...values, status })}

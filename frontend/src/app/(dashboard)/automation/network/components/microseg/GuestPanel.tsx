@@ -225,7 +225,7 @@ function LogLine({ line, onOpen }: { line: Line; onOpen: OpenLine }) {
         {parsed ? (
           <>
             <Typography variant='caption' color='text.secondary' noWrap sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-              {format.dateTime(new Date(parsed.ts), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              {format.dateTime(new Date(parsed.ts), { day: '2-digit', month: '2-digit', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </Typography>
             <DirectionGlyph direction={parsed.direction} />
             <Typography variant='caption' fontWeight={600} noWrap sx={{ flexShrink: 0, color: ACTION_COLOUR[parsed.action ?? ''] ?? 'text.secondary' }}>{actionText(parsed)}</Typography>

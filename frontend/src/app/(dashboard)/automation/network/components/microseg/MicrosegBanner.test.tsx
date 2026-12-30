@@ -420,7 +420,7 @@ describe('banner: the log reader load', () => {
   it('neither recommends it nor says the log is behind once the cluster is in forwarder mode', async () => {
     mock.routes['GET /status'] = () => reply(200, status({ engine: { paused_until: null, held: false, last_runs: {}, last_log: null, log_nodes: [node({ full_pages_24h: 3, source: 'forwarder', state: 'installed', last_line_at: new Date().toISOString() })] } }))
     renderTab()
-    await screen.findByText('Logs by forwarder')
+    await screen.findByText('Forwarded log collection status')
     expect(screen.queryByTestId('log-forwarder-advice')).toBeNull()
     expect(screen.queryByText('Log behind')).toBeNull()
   })
@@ -446,7 +446,7 @@ describe('banner: a cluster whose logs come by forwarder', () => {
   it('says the source with a plain chip, and the reader of each node on hover', async () => {
     mock.routes['GET /status'] = () => reply(200, engine([fwd(), fwd({ node: 'pve2', lines_per_min_15m: 5 })]))
     renderTab()
-    const chip = await screen.findByText('Logs by forwarder')
+    const chip = await screen.findByText('Forwarded log collection status')
 
     expect(chip.closest('.MuiChip-colorWarning')).toBeNull()
     expect(screen.queryByText('Log behind')).toBeNull()
@@ -475,6 +475,6 @@ describe('banner: a cluster whose logs come by forwarder', () => {
     renderTab()
     await bannerReady()
 
-    expect(screen.queryByText('Logs by forwarder')).toBeNull()
+    expect(screen.queryByText('Forwarded log collection status')).toBeNull()
   })
 })

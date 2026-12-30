@@ -19,7 +19,7 @@ import TruncatedText from './TruncatedText'
 const OBJECT_GLYPH: Record<string, string> = {
   foreign_accept: 'ri-shield-line',
   ipset_out_of_sync: 'ri-list-settings-line',
-  object_collision: 'ri-error-warning-line',
+  object_collision: 'ri-alert-line',
   local_set_desync: 'ri-list-settings-line',
   peer_unreadable: 'ri-link-unlink',
   stop_lift_held: 'ri-shield-cross-line',
