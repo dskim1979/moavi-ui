@@ -27,6 +27,8 @@ describe('MoaviNetBoard', () => {
       coverage={{ enabled: 25, total: 73 }} pendingChanges={2} canWrite onResolve={onResolve}
       onOpenObservation={onOpenObservation} onOpenAnomaly={onOpenAnomaly} onOpenPolicy={onOpenPolicy} timeline={<div data-testid='the-timeline' />} />)
     expect(screen.getByTestId('board-time')).toContainElement(screen.getByTestId('the-timeline'))
+    expect(Array.from(screen.getByTestId('board-summary').querySelectorAll('button'), el => el.dataset.testid))
+      .toEqual(['board-sum-blocked', 'board-sum-pending', 'board-sum-zones', 'board-sum-vms', 'board-sum-anomaly'])
     // 한 줄 요약: 막힌 횟수 합 · VM 방화벽
     expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('35')
     expect(screen.getByTestId('board-vms')).toHaveTextContent('25')
@@ -41,6 +43,9 @@ describe('MoaviNetBoard', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Allow' })[0])
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith(['a'], 'accept'))
     await screen.findByText('allowed · waiting to apply')
+    fireEvent.keyDown(screen.getAllByTestId('board-event')[0], { key: 'Enter' })
+    expect(onOpenObservation).toHaveBeenCalledWith({ zoneId: 'db' })
+    onOpenObservation.mockClear()
     fireEvent.click(screen.getByTestId('board-zone-db'))
     expect(onOpenObservation).toHaveBeenCalledWith({ zoneId: 'db' })
     fireEvent.click(screen.getByTestId('board-tab-anomaly'))
