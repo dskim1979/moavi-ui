@@ -8786,6 +8786,71 @@ n7("src/messages/zh-CN.json", [
      '  "networkDrift": {'),
 ])
 
+# 네트워크 보안 · 이상 트래픽 상세 바로가기와 조회 상태 구분
+n7("src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [
+    ('  /** MOAVI: 통신 기록 > 이상 트래픽 */\n  onOpenAnomaly?: () => void\n}\n',
+     '  /** MOAVI: 통신 기록 > 이상 트래픽 */\n  onOpenAnomaly?: (target?: { id: string; vmid?: number }) => void\n}\n',
+     '  onOpenAnomaly?: (target?: { id: string; vmid?: number }) => void'),
+    ("          loading: listsPhase === 'loading',\n          coverage: postureCoverage,\n",
+     "          loading: listsPhase === 'loading',\n          policyError: !!microsegPolicy.error,\n          observationsError: !!pending.error,\n          coverageError: shown.some(id => !!coverage.errors[id]),\n          coverage: postureCoverage,\n",
+     '          policyError: !!microsegPolicy.error,'),
+])
+n7("src/app/(dashboard)/automation/network/page.test.tsx", [
+    ("vi.mock('./components/DashboardTab', () => ({\n  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg }: { loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => (\n    <div data-connection={connectionName}>\n      dashboard tab{loadError ? ` (error: ${loadError})` : ''}\n",
+     "vi.mock('./components/DashboardTab', () => ({\n  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg, onOpenAnomaly }: { onOpenAnomaly: (target: { id: string; vmid: number }) => void; loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => (\n    <div data-connection={connectionName}>\n      <button onClick={() => onOpenAnomaly({ id: 'scan', vmid: 101 })}>open anomaly</button>\n      dashboard tab{loadError ? ` (error: ${loadError})` : ''}\n",
+     '  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg, onOpenAnomaly }: { onOpenAnomaly: (target: { id: string; vmid: number }) => void; loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => ('),
+    ("vi.mock('./components/LoggingTab', () => ({ default: () => <div>logging tab</div> }))\nvi.mock('./components/flows/FlowsTab', () => ({ default: () => <div>flows tab</div> }))\n",
+     "vi.mock('./components/LoggingTab', () => ({ default: () => <div>logging tab</div> }))\nvi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({\n  default: ({ initialTarget }: { initialTarget?: { vmid: number } }) => <div>anomaly detail {initialTarget?.vmid}</div>,\n}))\nvi.mock('./components/flows/FlowsTab', () => ({ default: () => <div>flows tab</div> }))\n",
+     "vi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({"),
+    ("describe('network page header', () => {\n  it('puts the connection selector on the row of the tabs, at its right end', async () => {\n",
+     "describe('network page header', () => {\n  it('renders the linked anomaly, and clears the target on a normal tab change', async () => {\n    renderWithProviders(<NetworkAutomationPage />)\n    fireEvent.click(await screen.findByText('open anomaly'))\n    expect(await screen.findByText('anomaly detail 101')).toBeInTheDocument()\n    expect(screen.getByRole('tab', { name: 'Anomalies' })).toHaveAttribute('aria-selected', 'true')\n    fireEvent.click(screen.getByRole('tab', { name: 'Summary' }))\n    fireEvent.click(screen.getByRole('tab', { name: 'Traffic log' }))\n    expect(await screen.findByText('anomaly detail')).toBeInTheDocument()\n  })\n\n  it('puts the connection selector on the row of the tabs, at its right end', async () => {\n",
+     "  it('renders the linked anomaly, and clears the target on a normal tab change', async () => {"),
+])
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ('  const [mapAnomalyOnly, setMapAnomalyOnly] = useState(false)\n  const changeTab = (tab: number) => {\n    setActiveTab(tab)\n',
+     '  const [mapAnomalyOnly, setMapAnomalyOnly] = useState(false)\n  const [anomalyTarget, setAnomalyTarget] = useState<{ id: string; vmid?: number }>()\n  const changeTab = (tab: number) => {\n    setAnomalyTarget(undefined)\n    setActiveTab(tab)\n',
+     '  const [anomalyTarget, setAnomalyTarget] = useState<{ id: string; vmid?: number }>()'),
+    ('                      onChange={(e) => {\n                        setPickedConnection(e.target.value)\n',
+     '                      onChange={(e) => {\n                        setAnomalyTarget(undefined)\n                        setPickedConnection(e.target.value)\n',
+     '                        setAnomalyTarget(undefined)'),
+    ('              onOpenMicroseg={openMicroseg}\n              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}\n            />\n',
+     '              onOpenMicroseg={openMicroseg}\n              onOpenAnomaly={flowsLicensed ? target => {\n                onShellChange(FLOW_BASE + 2)\n                setAnomalyTarget(target)\n              } : undefined}\n            />\n',
+     '              onOpenAnomaly={flowsLicensed ? target => {'),
+    ('            <MoaviAnomalyTab\n              connectionId={selectedConnection || undefined}\n',
+     '            <MoaviAnomalyTab\n              key={selectedConnection}\n              initialTarget={anomalyTarget}\n              connectionId={selectedConnection || undefined}\n',
+     '              initialTarget={anomalyTarget}'),
+])
+n7("src/messages/de.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkRead": {\n    "traffic": "Die sFlow-Daten konnten nicht geladen werden.",\n    "empty": "Keine sFlow-Daten in der letzten Stunde.",\n    "policy": "Die Zonenrichtlinie konnte nicht geladen werden.",\n    "observations": "Beobachtungen konnten nicht geladen werden.",\n    "coverage": "VM-Firewallstatus nicht verfügbar.",\n    "pairs": "{count, number} neue Verbindungen",\n    "sources": "{count, number} Quellen",\n    "targets": "{count, number} Ziele",\n    "ports": "{count, number} Ports"\n  },\n  "networkPage": {\n',
+     '  "networkRead": {'),
+])
+n7("src/messages/en.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkRead": {\n    "traffic": "Could not load sFlow traffic.",\n    "empty": "No sFlow records in the last hour.",\n    "policy": "Could not load the zone policy.",\n    "observations": "Could not load observations.",\n    "coverage": "VM firewall status unavailable.",\n    "pairs": "{count, number} new connections",\n    "sources": "{count, number} sources",\n    "targets": "{count, number} targets",\n    "ports": "{count, number} ports"\n  },\n  "networkPage": {\n',
+     '  "networkRead": {'),
+])
+n7("src/messages/es.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkRead": {\n    "traffic": "No se pudo cargar el tráfico de sFlow.",\n    "empty": "No hay registros de sFlow en la última hora.",\n    "policy": "No se pudo cargar la política de zonas.",\n    "observations": "No se pudieron cargar las observaciones.",\n    "coverage": "Estado del cortafuegos de las VM no disponible.",\n    "pairs": "Conexiones nuevas {count, number}",\n    "sources": "Orígenes {count, number}",\n    "targets": "Destinos {count, number}",\n    "ports": "Puertos {count, number}"\n  },\n  "networkPage": {\n',
+     '  "networkRead": {'),
+])
+n7("src/messages/fr.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkRead": {\n    "traffic": "Impossible de charger le trafic sFlow.",\n    "empty": "Aucun relevé sFlow au cours de la dernière heure.",\n    "policy": "Impossible de charger la politique des zones.",\n    "observations": "Impossible de charger les observations.",\n    "coverage": "État du pare-feu des VM indisponible.",\n    "pairs": "Nouvelles connexions {count, number}",\n    "sources": "Sources {count, number}",\n    "targets": "Cibles {count, number}",\n    "ports": "Ports {count, number}"\n  },\n  "networkPage": {\n',
+     '  "networkRead": {'),
+])
+n7("src/messages/ko.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkRead": {\n    "traffic": "sFlow 통신 기록을 불러오지 못했습니다.",\n    "empty": "최근 1시간에 수집된 sFlow 기록이 없습니다.",\n    "policy": "영역 정책을 불러오지 못했습니다.",\n    "observations": "관찰 기록을 불러오지 못했습니다.",\n    "coverage": "VM 방화벽 상태를 확인하지 못했습니다.",\n    "pairs": "새 연결 {count, number}개",\n    "sources": "출발지 {count, number}곳",\n    "targets": "대상 {count, number}곳",\n    "ports": "포트 {count, number}개"\n  },\n  "networkPage": {\n',
+     '  "networkRead": {'),
+])
+n7("src/messages/zh-CN.json", [
+    ('  },\n  "networkPage": {\n',
+     '  },\n  "networkRead": {\n    "traffic": "无法加载 sFlow 流量记录。",\n    "empty": "过去一小时没有 sFlow 记录。",\n    "policy": "无法加载区域策略。",\n    "observations": "无法加载观测记录。",\n    "coverage": "无法获取虚拟机防火墙状态。",\n    "pairs": "新增连接 {count, number} 个",\n    "sources": "来源 {count, number} 个",\n    "targets": "目标 {count, number} 个",\n    "ports": "端口 {count, number} 个"\n  },\n  "networkPage": {\n',
+     '  "networkRead": {'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

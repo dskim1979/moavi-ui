@@ -11326,6 +11326,17 @@
     "driftPartial": "部分集群无法检查",
     "driftReview": "查看"
   },
+  "networkRead": {
+    "traffic": "无法加载 sFlow 流量记录。",
+    "empty": "过去一小时没有 sFlow 记录。",
+    "policy": "无法加载区域策略。",
+    "observations": "无法加载观测记录。",
+    "coverage": "无法获取虚拟机防火墙状态。",
+    "pairs": "新增连接 {count, number} 个",
+    "sources": "来源 {count, number} 个",
+    "targets": "目标 {count, number} 个",
+    "ports": "端口 {count, number} 个"
+  },
   "networkPage": {
     "loadError": "部分防火墙数据无法加载，下方列表可能不完整：{error}",
     "devNoticeTitle": "功能正在开发中",

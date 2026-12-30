@@ -11326,6 +11326,17 @@
     "driftPartial": "Impossible de vérifier certains clusters",
     "driftReview": "Vérifier"
   },
+  "networkRead": {
+    "traffic": "Impossible de charger le trafic sFlow.",
+    "empty": "Aucun relevé sFlow au cours de la dernière heure.",
+    "policy": "Impossible de charger la politique des zones.",
+    "observations": "Impossible de charger les observations.",
+    "coverage": "État du pare-feu des VM indisponible.",
+    "pairs": "Nouvelles connexions {count, number}",
+    "sources": "Sources {count, number}",
+    "targets": "Cibles {count, number}",
+    "ports": "Ports {count, number}"
+  },
   "networkPage": {
     "loadError": "Une partie des données du pare-feu n'a pas pu être chargée, les listes ci-dessous peuvent être incomplètes : {error}",
     "devNoticeTitle": "Fonctionnalité en cours de développement",

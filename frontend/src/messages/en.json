@@ -11441,6 +11441,17 @@
     "driftPartial": "Some clusters could not be checked",
     "driftReview": "Review"
   },
+  "networkRead": {
+    "traffic": "Could not load sFlow traffic.",
+    "empty": "No sFlow records in the last hour.",
+    "policy": "Could not load the zone policy.",
+    "observations": "Could not load observations.",
+    "coverage": "VM firewall status unavailable.",
+    "pairs": "{count, number} new connections",
+    "sources": "{count, number} sources",
+    "targets": "{count, number} targets",
+    "ports": "{count, number} ports"
+  },
   "networkPage": {
     "loadError": "Some firewall data could not be loaded, so the lists below may be incomplete: {error}",
     "devNoticeTitle": "Feature under active development",

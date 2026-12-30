@@ -41,8 +41,9 @@ vi.mock('@/hooks/useHostFirewallRules', () => ({
   }),
 }))
 vi.mock('./components/DashboardTab', () => ({
-  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg }: { loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => (
+  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg, onOpenAnomaly }: { onOpenAnomaly: (target: { id: string; vmid: number }) => void; loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => (
     <div data-connection={connectionName}>
+      <button onClick={() => onOpenAnomaly({ id: 'scan', vmid: 101 })}>open anomaly</button>
       dashboard tab{loadError ? ` (error: ${loadError})` : ''}
       <button onClick={() => onOpenGuests?.('unprotected')}>todo guests</button>
       <button onClick={() => onOpenMicroseg?.('drifts')}>todo drifts</button>
@@ -66,6 +67,9 @@ vi.mock('./components/RulesTab', async () => {
 vi.mock('./components/ObjectsTab', () => ({ default: ({ loadError }: { loadError?: string | null }) => <div>objects tab{loadError ? ` (error: ${loadError})` : ''}</div> }))
 vi.mock('./components/rules/SecurityGroupsPanel', () => ({ default: ({ loadError }: { loadError?: string | null }) => <div>groups tab{loadError ? ` (error: ${loadError})` : ''}</div> }))
 vi.mock('./components/LoggingTab', () => ({ default: () => <div>logging tab</div> }))
+vi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({
+  default: ({ initialTarget }: { initialTarget?: { vmid: number } }) => <div>anomaly detail {initialTarget?.vmid}</div>,
+}))
 vi.mock('./components/flows/FlowsTab', () => ({ default: () => <div>flows tab</div> }))
 vi.mock('./components/microseg/MicrosegTab', () => ({ default: ({ initialSubTab }: { initialSubTab?: string }) => <div data-subtab={initialSubTab ?? ''}>microseg tab</div> }))
 
@@ -101,6 +105,16 @@ function goTo(tab: string) {
 }
 
 describe('network page header', () => {
+  it('renders the linked anomaly, and clears the target on a normal tab change', async () => {
+    renderWithProviders(<NetworkAutomationPage />)
+    fireEvent.click(await screen.findByText('open anomaly'))
+    expect(await screen.findByText('anomaly detail 101')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Anomalies' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Summary' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Traffic log' }))
+    expect(await screen.findByText('anomaly detail')).toBeInTheDocument()
+  })
+
   it('puts the connection selector on the row of the tabs, at its right end', async () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)

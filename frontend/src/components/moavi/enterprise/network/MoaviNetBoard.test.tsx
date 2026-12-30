@@ -46,9 +46,20 @@ describe('MoaviNetBoard', () => {
     fireEvent.click(screen.getByTestId('board-tab-anomaly'))
     expect(screen.getByTestId('board-anomaly-row')).toHaveTextContent('203.0.113.7 → web')
     fireEvent.click(screen.getByTestId('board-anomaly-row'))
-    expect(onOpenAnomaly).toHaveBeenCalled()
+    expect(onOpenAnomaly).toHaveBeenCalledWith({ id: 'x', vmid: undefined })
+    fireEvent.click(screen.getByTestId('board-sum-anomaly'))
+    expect(onOpenAnomaly).toHaveBeenCalledTimes(2)
+    expect(onOpenAnomaly).toHaveBeenLastCalledWith({ id: 'x', vmid: undefined })
     fireEvent.click(screen.getByTestId('board-tab-status'))
     expect(screen.getByTestId('board-status')).toHaveTextContent('Inbound')
+  })
+
+  it('distinguishes a failed read from an empty list', () => {
+    renderWithProviders(<MoaviNetBoard zones={[]} flows={[]} suggestions={[]} coverage={null} pendingChanges={null}
+      observationsError coverageError onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />)
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('Could not load observations')
+    expect(screen.getByTestId('board-sum-vms')).toHaveTextContent('VM firewall status unavailable')
+    expect(screen.getByTestId('board-rank')).not.toHaveTextContent('Nothing blocked')
   })
 
   it('has no allow button without the write right', () => {

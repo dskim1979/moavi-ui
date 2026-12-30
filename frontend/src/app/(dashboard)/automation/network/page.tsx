@@ -95,7 +95,9 @@ export default function NetworkAutomationPage() {
   const [flowSub, setFlowSub] = useState(0)
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)
   const [mapAnomalyOnly, setMapAnomalyOnly] = useState(false)
+  const [anomalyTarget, setAnomalyTarget] = useState<{ id: string; vmid?: number }>()
   const changeTab = (tab: number) => {
+    setAnomalyTarget(undefined)
     setActiveTab(tab)
     setGuestFilter(null)
     setMicrosegSubTab(null)
@@ -298,6 +300,7 @@ export default function NetworkAutomationPage() {
                       value={selectorValue}
                       label={t('firewall.connection')}
                       onChange={(e) => {
+                        setAnomalyTarget(undefined)
                         setPickedConnection(e.target.value)
                         setVMFirewallData([])
                       }}
@@ -382,7 +385,10 @@ export default function NetworkAutomationPage() {
               onNavigateRulesSubTab={setRulesSubTab}
               onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}
               onOpenMicroseg={openMicroseg}
-              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}
+              onOpenAnomaly={flowsLicensed ? target => {
+                onShellChange(FLOW_BASE + 2)
+                setAnomalyTarget(target)
+              } : undefined}
             />
           )}
 
@@ -473,6 +479,8 @@ export default function NetworkAutomationPage() {
           {/* MOAVI: 트래픽 › 이상 트래픽 */}
           {activeTab === TAB.flows && flowSub === 2 && (
             <MoaviAnomalyTab
+              key={selectedConnection}
+              initialTarget={anomalyTarget}
               connectionId={selectedConnection || undefined}
               onOpenFirewall={() => onShellChange(TAB.firewalling)}
               onOpenMap={() => { setMapAnomalyOnly(true); setFlowSub(1) }}

@@ -32,6 +32,48 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('MoaviAnomalyTab', () => {
+  it('opens the VM detail once when coming from the board', async () => {
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' initialTarget={{ id: 'exfil', vmid: 1 }} />
+      </SWRConfig>,
+    )
+    expect(await screen.findByTestId('anomaly-detail')).toHaveTextContent('db-01')
+    await waitFor(() => expect(screen.getByTestId('anomaly-detail')).toHaveFocus())
+  })
+
+  it('opens a VM or focuses the matching advice when a summary has no VM', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = new URL(url, 'http://x')
+      const week = u.searchParams.get('window') === '604800'
+      if (u.searchParams.get('endpoint') === 'top-talkers') return Response.json(talkers(week))
+      if (u.searchParams.get('endpoint') === 'ip-pairs') return Response.json(week ? [] : pairs)
+      return Response.json([])
+    }))
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    await screen.findByTestId('advice-new')
+    fireEvent.click(screen.getByTestId('anomaly-card-exfil'))
+    expect(await screen.findByTestId('anomaly-detail')).toHaveFocus()
+    fireEvent.click(screen.getByTestId('anomaly-card-new'))
+    expect(screen.getByTestId('advice-new')).toHaveFocus()
+    expect(screen.queryByTestId('anomaly-detail')).toBeNull()
+  })
+
+  it('reports an unavailable baseline instead of reporting a clean interval', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('604800') ? Response.error() : Response.json([])))
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true, shouldRetryOnError: false }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load sFlow traffic')
+    expect(screen.queryByTestId('anomaly-advice')).toBeNull()
+  })
+
   it('flags the large send to a new outside address and shows the VM against its usual', async () => {
     const onOpenMap = vi.fn()
     renderWithProviders(

@@ -10,7 +10,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, Button, ButtonBase, Skeleton, Typography, alpha, useTheme } from '@mui/material'
 
@@ -73,12 +73,15 @@ export type NetBoardProps = {
   flows: MicrosegFlow[]
   suggestions: MicrosegSuggestion[]
   loading?: boolean
+  policyError?: boolean
+  observationsError?: boolean
+  coverageError?: boolean
   coverage: { enabled: number; total: number } | null
   pendingChanges: number | null
   canWrite?: boolean
   onResolve?: (ids: string[], action: 'accept' | 'dismiss') => Promise<boolean>
   onOpenObservation: (focus?: { zoneId?: string; kind?: 'blocked' }) => void
-  onOpenAnomaly?: () => void
+  onOpenAnomaly?: (target?: { id: string; vmid?: number }) => void
   onOpenPolicy: () => void
   onOpenGuests?: () => void
   /** 시간대 그래프 (현황의 TrafficTimeline) */
@@ -168,7 +171,15 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const [rankBy, setRankBy] = useState<'pair' | 'svc'>('pair')
   const [distBy, setDistBy] = useState<'zone' | 'cat'>('zone')
   const [tab, setTab] = useState<'live' | 'anomaly' | 'status'>('live')
-  const anomalies = useAnomalies(p.connectionId, 3600, !!p.connectionId)
+  const read = useTranslations('networkRead')
+  const anomalies = useAnomalies(p.connectionId, 3600, !!p.connectionId && !!p.onOpenAnomaly)
+  const warning = (message: string) => (
+    <Typography role='status' sx={{ p: 1.5, fontSize: 13, color: dark ? '#ffc374' : '#944300' }}>
+      <i className='ri-error-warning-line' aria-hidden /> {message}
+    </Typography>
+  )
+  const policyError = p.policyError ? read('policy') : ''
+  const listError = policyError || (p.observationsError ? read('observations') : '')
 
   const green = theme.palette.success.main, amber = theme.palette.warning.main, red = theme.palette.error.main, blue = theme.palette.primary.main
   const barBlue = '#3d8be0', barRed = '#e5534b'
@@ -218,6 +229,11 @@ export default function MoaviNetBoard(p: NetBoardProps) {
 
   const unprotected = p.coverage ? Math.max(0, p.coverage.total - p.coverage.enabled) : null
   const anomalyList = anomalies.data?.anomalies ?? []
+  const noSamples = !anomalyList.length && !anomalies.data?.talkersNow?.length && !anomalies.data?.pairsNow?.length
+  const anomalyError = !p.onOpenAnomaly ? L.anomalyOff : anomalies.error ? read('traffic') : ''
+  const anomalyHint = anomalyError || (anomalies.loading ? L.anomalyLoading : noSamples ? read('empty') : L.anomalySub)
+  const openFinding = (a?: typeof anomalyList[number]) => p.onOpenAnomaly?.(a ? { id: a.id, vmid: a.vmid } : undefined)
+  const unknown = p.loading ? '…' : '—'
 
   // ── 1단: 한 줄 요약
   const cell = (key: string, icon: string, color: string, label: string, value: ReactNode, unit: ReactNode, sub: ReactNode, onClick?: () => void, extra?: ReactNode, hero = false) => (
@@ -244,13 +260,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     <Box data-testid='net-board' sx={{ display: 'grid', gap: 1.25 }}>
       {/* 1단: 한 줄 요약 */}
       <Box data-testid='board-summary' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr 1fr 1fr 1fr' }, border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
-        {cell('blocked', 'ri-forbid-2-line', red, L.sumBlocked, p.loading ? '…' : b.totals.hits.toLocaleString(), L.unitHits, L.sumBlockedSub(b.totals.kinds), () => p.onOpenObservation({ kind: 'blocked' }), undefined, true)}
-        {cell('pending', 'ri-upload-cloud-2-line', p.pendingChanges ? amber : green, L.sumPending, p.pendingChanges ?? '—', L.unitCount, L.sumPendingSub(p.pendingChanges), p.onOpenPolicy)}
-        {cell('zones', 'ri-layout-grid-line', blue, L.sumZones, b.ingress.enforce, L.sumZonesOf(nz), L.sumZonesSub(b.ingress.observe, b.ingress.off, b.egress.enforce), p.onOpenPolicy, zoneMix)}
+        {cell('blocked', 'ri-forbid-2-line', red, L.sumBlocked, listError || p.loading ? unknown : b.totals.hits.toLocaleString(), L.unitHits, listError || (p.loading ? '…' : L.sumBlockedSub(b.totals.kinds)), () => p.onOpenObservation({ kind: 'blocked' }), undefined, true)}
+        {cell('pending', 'ri-upload-cloud-2-line', p.pendingChanges ? amber : green, L.sumPending, p.policyError ? '—' : p.pendingChanges ?? unknown, L.unitCount, policyError || (p.pendingChanges == null ? unknown : L.sumPendingSub(p.pendingChanges)), p.onOpenPolicy)}
+        {cell('zones', 'ri-layout-grid-line', blue, L.sumZones, policyError || p.loading ? unknown : b.ingress.enforce, policyError || p.loading ? '' : L.sumZonesOf(nz), policyError || (p.loading ? '…' : L.sumZonesSub(b.ingress.observe, b.ingress.off, b.egress.enforce)), p.onOpenPolicy, !policyError && zoneMix)}
         <Box data-testid='board-vms' sx={{ display: 'contents' }}>
-          {cell('vms', 'ri-computer-line', blue, L.sumVms, p.coverage?.enabled ?? '—', L.sumVmsOf(p.coverage?.total ?? '—'), L.sumVmsSub(unprotected ?? '—'), p.onOpenGuests)}
+          {cell('vms', 'ri-computer-line', blue, L.sumVms, p.coverageError ? '—' : p.coverage?.enabled ?? unknown, p.coverageError ? '' : L.sumVmsOf(p.coverage?.total ?? '—'), p.coverageError ? read('coverage') : L.sumVmsSub(unprotected ?? '—'), p.onOpenGuests)}
         </Box>
-        {cell('anomaly', 'ri-radar-line', anomalyList.length ? red : green, L.sumAnomaly, anomalies.error ? '—' : anomalies.loading ? '…' : anomalyList.length, L.unitCases, anomalies.error ? L.anomalyOff : L.anomalySub, () => { setTab('anomaly'); p.onOpenAnomaly?.() })}
+        {cell('anomaly', 'ri-radar-line', anomalyError ? amber : anomalyList.length ? red : green, L.sumAnomaly, anomalyError ? '—' : anomalies.loading ? '…' : noSamples ? '—' : anomalyList.length, L.unitCases, anomalyHint, p.onOpenAnomaly ? () => openFinding(anomalyList[0]) : undefined)}
       </Box>
 
       {/* 2단: 막힌 통신 추이(넓게) · 영역별 통신 */}
@@ -262,7 +278,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         )}
         <Panel title={L.zoneBars} testid='board-zones' sx={{ height: { lg: 380 }, gridColumn: p.timeline ? undefined : { lg: '1 / -1' } }}
           sub={<><Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barBlue, borderRadius: 0.5 }} />{L.allowFlows}<Box component='span' sx={{ display: 'inline-block', width: 9, height: 9, bgcolor: barRed, borderRadius: 0.5, ml: 0.5 }} />{L.blockedKinds}</>}>
-          {p.loading ? skeleton : b.zoneBars.length === 0 ? empty(L.noZones) : (
+          {listError ? warning(listError) : p.loading ? skeleton : b.zoneBars.length === 0 ? empty(L.noZones) : (
             <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
               {b.zoneBars.map(z => (
                 <ButtonBase key={z.id} data-testid={`board-zone-${z.id}`} onClick={() => p.onOpenObservation({ zoneId: z.id })} title={`${z.name} · ${L.allowFlows} ${z.flows} · ${L.blockedKinds} ${z.blocked}`}
@@ -284,7 +300,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
         <Panel title={L.rank} testid='board-rank' sub={L.rankSub} sx={{ height: { lg: 300 } }}
           action={<Seg<'pair' | 'svc'> testid='board-rank-by' value={rankBy} onChange={setRankBy} items={[['pair', L.byPair], ['svc', L.bySvc]]} />}>
-          {p.loading ? skeleton : rankBy === 'pair' ? (b.pairs.length === 0 ? empty(L.none) : (
+          {listError ? warning(listError) : p.loading ? skeleton : rankBy === 'pair' ? (b.pairs.length === 0 ? empty(L.none) : (
             <Box component='table' data-testid='board-rank-pairs' sx={{ ...tableSx, height: '100%' }}>
               <thead><tr><th>{L.colNo}</th><th>{L.colPair}</th><th>{L.colSvc}</th><th style={{ width: '30%' }}>{L.colHits}</th><th className='num'>{L.colTimes}</th><th aria-label='actions' /></tr></thead>
               <tbody>
@@ -315,7 +331,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         </Panel>
         <Panel title={L.dist} testid='board-dist' sx={{ height: { lg: 300 } }}
           action={<Seg<'zone' | 'cat'> testid='board-dist-by' value={distBy} onChange={setDistBy} items={[['zone', L.byZone], ['cat', L.byCat]]} />}>
-          {p.loading ? skeleton : b.byZone.length === 0 ? empty(L.none) : distBy === 'zone'
+          {listError ? warning(listError) : p.loading ? skeleton : b.byZone.length === 0 ? empty(L.none) : distBy === 'zone'
             ? <Donut slices={b.byZone} colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]} labelOf={s => s.label || L.other} totalLabel={L.sum} />
             : <Donut slices={b.byCat} colorOf={s => CAT_COLORS[s.key] ?? '#94a3b8'} labelOf={s => L.cat[s.key as PortCat] ?? L.other} totalLabel={L.sum} />}
         </Panel>
@@ -324,21 +340,21 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       {/* 4단: 아래 탭 — 실시간 막힌 통신 · 이상 트래픽 · 영역 현황 */}
       <Box data-testid='board-tabs' sx={{ border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
         <Box role='tablist' sx={{ display: 'flex', alignItems: 'stretch', gap: 0.25, height: 42, px: 1, bgcolor: headBg, borderBottom: 1, borderColor: line }}>
-          {([['live', L.tabLive, b.events.length, true], ['anomaly', L.tabAnomaly, anomalyList.length, anomalyList.length > 0], ['status', L.tabStatus, nz, false]] as const).map(([k, label, n, hot]) => (
+          {([['live', L.tabLive, listError || p.loading ? null : b.events.length, true], ['anomaly', L.tabAnomaly, anomalyError || noSamples ? null : anomalyList.length, anomalyList.length > 0], ['status', L.tabStatus, policyError || p.loading ? null : nz, false]] as const).map(([k, label, n, hot]) => (
             <ButtonBase key={k} role='tab' aria-selected={tab === k} data-testid={`board-tab-${k}`} onClick={() => setTab(k)}
               sx={{ px: 1.5, fontSize: 13, fontWeight: 700, color: tab === k ? 'primary.main' : 'text.secondary', borderBottom: 2, borderColor: tab === k ? 'primary.main' : 'transparent', gap: 0.6 }}>
               {k === 'live' && <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: red, '@keyframes moaviBlink': { '50%': { opacity: 0.25 } }, animation: 'moaviBlink 1.6s infinite', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />}
               {label}
-              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 11, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n}</Box>
+              <Box component='span' sx={{ px: 0.75, borderRadius: 9, fontSize: 11, bgcolor: hot && n ? alpha(red, 0.12) : alpha(theme.palette.text.primary, 0.07), color: hot && n ? (dark ? 'error.light' : 'error.dark') : 'text.secondary' }}>{n ?? '—'}</Box>
             </ButtonBase>
           ))}
           <Box sx={{ ml: 'auto', alignSelf: 'center', fontSize: 11.5, color: 'text.secondary', display: 'flex', gap: 1, alignItems: 'center' }}>
             {tab === 'live' && <><span>{L.every30}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{L.seeAllLog}</Button></>}
-            {tab === 'anomaly' && <><span>{L.anomalySub}</span>{p.onOpenAnomaly && <Button size='small' onClick={p.onOpenAnomaly} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{L.all}</Button>}</>}
+            {tab === 'anomaly' && <><span>{L.anomalySub}</span>{p.onOpenAnomaly && <Button size='small' onClick={() => openFinding()} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{L.all}</Button>}</>}
           </Box>
         </Box>
         <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
-          {tab === 'live' && (p.loading ? skeleton : b.events.length === 0 ? empty(L.liveNone) : (
+          {tab === 'live' && (listError ? warning(listError) : p.loading ? skeleton : b.events.length === 0 ? empty(L.liveNone) : (
             <Box component='table' data-testid='board-live' sx={tableSx}>
               <thead><tr><th style={{ width: 90 }}>{L.colTime}</th><th style={{ width: '18%' }}>{L.colFrom}</th><th style={{ width: 16 }} /><th style={{ width: '18%' }}>{L.colTo}</th><th>{L.colSvc}</th><th className='num'>{L.colTimes}</th><th>{L.colState}</th><th aria-label='actions' /></tr></thead>
               <tbody>
@@ -357,21 +373,21 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               </tbody>
             </Box>
           ))}
-          {tab === 'anomaly' && (anomalies.error ? empty(L.anomalyOff) : anomalies.loading ? empty(L.anomalyLoading) : anomalyList.length === 0 ? empty(L.anomalyNone) : anomalyList.slice(0, 20).map(a => (
-            <ButtonBase key={a.id} onClick={p.onOpenAnomaly} data-testid='board-anomaly-row' sx={{ width: '100%', display: 'flex', gap: 1, alignItems: 'flex-start', justifyContent: 'flex-start', px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', textAlign: 'left', '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
+          {tab === 'anomaly' && (anomalyError ? warning(anomalyError) : anomalies.loading ? empty(L.anomalyLoading) : noSamples ? empty(read('empty')) : anomalyList.length === 0 ? empty(L.anomalyNone) : anomalyList.slice(0, 20).map(a => (
+            <ButtonBase key={a.id} onClick={() => openFinding(a)} data-testid='board-anomaly-row' sx={{ width: '100%', display: 'flex', gap: 1, alignItems: 'flex-start', justifyContent: 'flex-start', px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', textAlign: 'left', '&:hover': { bgcolor: alpha(blue, 0.04) } }}>
               <i className='ri-alarm-warning-line' style={{ color: a.level === 'danger' ? red : a.level === 'warn' ? amber : theme.palette.text.secondary, marginTop: 2, flexShrink: 0 }} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 12.5 }}>
                   <Box component='span' sx={{ fontWeight: 700, color: a.level === 'danger' ? red : a.level === 'warn' ? amber : 'text.primary', mr: 1 }}>{L.kinds[a.kind]}</Box>
                   {a.who}{a.target ? ` → ${a.target}` : ''}
                 </Typography>
-                {(a.service || a.count) && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{[a.service, a.count ? `${a.count}` : ''].filter(Boolean).join(' · ')}</Typography>}
+                {(a.service || a.count) && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{[a.service, a.count ? read(a.kind === 'new' ? 'pairs' : a.kind === 'risky' ? 'sources' : a.count === a.targets ? 'targets' : 'ports', { count: a.count }) : ''].filter(Boolean).join(' · ')}</Typography>}
               </Box>
             </ButtonBase>
           )))}
           {tab === 'status' && (
             <Box data-testid='board-status' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-              <ButtonBase onClick={p.onOpenPolicy} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.5, textAlign: 'left' }}>
+              {policyError ? warning(policyError) : p.loading ? skeleton : <ButtonBase onClick={p.onOpenPolicy} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.5, textAlign: 'left' }}>
                 {iconCell('ri-shield-keyhole-line', L.zones)}
                 <Box component='table' sx={matrixSx}>
                   <thead><tr><th>{L.kind}</th><th>{L.enforce}</th><th>{L.observe}</th><th>{L.off}</th></tr></thead>
@@ -381,8 +397,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                     <tr><td>{L.isolate}</td><td style={{ color: b.isolated ? green : undefined, fontWeight: 700 }}>{b.isolated}</td><td>—</td><td>{nz - b.isolated}</td></tr>
                   </tbody>
                 </Box>
-              </ButtonBase>
-              <ButtonBase onClick={p.onOpenGuests} disabled={!p.onOpenGuests} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.5, textAlign: 'left', borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderColor: 'divider' }}>
+              </ButtonBase>}
+              {p.coverageError ? warning(read('coverage')) : <ButtonBase onClick={p.onOpenGuests} disabled={!p.onOpenGuests} sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 1.25, alignItems: 'center', p: 1.5, textAlign: 'left', borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderColor: 'divider' }}>
                 {iconCell('ri-computer-line', L.vms)}
                 <Box component='table' sx={matrixSx}>
                   <thead><tr><th>{L.kind}</th><th>{L.fwOn}</th><th>{L.fwOff}</th><th>{L.total}</th></tr></thead>
@@ -391,7 +407,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                     <tr><td>{L.pending}</td><td colSpan={3} style={{ color: p.pendingChanges ? blue : undefined, fontWeight: 700 }}>{L.changes(p.pendingChanges)}</td></tr>
                   </tbody>
                 </Box>
-              </ButtonBase>
+              </ButtonBase>}
             </Box>
           )}
         </Box>

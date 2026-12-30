@@ -11286,6 +11286,17 @@
     "driftPartial": "Einige Cluster konnten nicht geprüft werden",
     "driftReview": "Prüfen"
   },
+  "networkRead": {
+    "traffic": "Die sFlow-Daten konnten nicht geladen werden.",
+    "empty": "Keine sFlow-Daten in der letzten Stunde.",
+    "policy": "Die Zonenrichtlinie konnte nicht geladen werden.",
+    "observations": "Beobachtungen konnten nicht geladen werden.",
+    "coverage": "VM-Firewallstatus nicht verfügbar.",
+    "pairs": "{count, number} neue Verbindungen",
+    "sources": "{count, number} Quellen",
+    "targets": "{count, number} Ziele",
+    "ports": "{count, number} Ports"
+  },
   "networkPage": {
     "loadError": "Einige Firewall-Daten konnten nicht geladen werden, die folgenden Listen sind möglicherweise unvollständig: {error}",
     "devNoticeTitle": "Feature under aktiv development",

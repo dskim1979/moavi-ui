@@ -73,7 +73,7 @@ interface DashboardTabProps {
   /** The Micro-segmentation tab, on one of its sub-tabs when asked; the Observation one on a type of flow or a service. */
   onOpenMicroseg?: (subTab?: MicrosegSubTab, focus?: ObservationFocus) => void
   /** MOAVI: 통신 기록 > 이상 트래픽 */
-  onOpenAnomaly?: () => void
+  onOpenAnomaly?: (target?: { id: string; vmid?: number }) => void
 }
 
 /** The pending observed flows, the same page as the zone map (one SWR key, one read for both). */
@@ -324,6 +324,9 @@ export default function DashboardTab({
           flows: policy?.flows ?? NO_FLOWS,
           suggestions: observed ?? NO_SUGGESTIONS,
           loading: listsPhase === 'loading',
+          policyError: !!microsegPolicy.error,
+          observationsError: !!pending.error,
+          coverageError: shown.some(id => !!coverage.errors[id]),
           coverage: postureCoverage,
           canWrite: msAccess.canWrite,
           onResolve: policy ? async (ids: string[], action: 'accept' | 'dismiss') => !!(await resolveObserved(ids, action))?.resolved : undefined,

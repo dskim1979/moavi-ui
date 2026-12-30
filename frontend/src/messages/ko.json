@@ -11460,6 +11460,17 @@
     "driftPartial": "일부 클러스터 확인 못 함",
     "driftReview": "확인"
   },
+  "networkRead": {
+    "traffic": "sFlow 통신 기록을 불러오지 못했습니다.",
+    "empty": "최근 1시간에 수집된 sFlow 기록이 없습니다.",
+    "policy": "영역 정책을 불러오지 못했습니다.",
+    "observations": "관찰 기록을 불러오지 못했습니다.",
+    "coverage": "VM 방화벽 상태를 확인하지 못했습니다.",
+    "pairs": "새 연결 {count, number}개",
+    "sources": "출발지 {count, number}곳",
+    "targets": "대상 {count, number}곳",
+    "ports": "포트 {count, number}개"
+  },
   "networkPage": {
     "loadError": "일부 방화벽 데이터 로드 실패, 아래 목록이 불완전할 수 있음: {error}",
     "devNoticeTitle": "활발히 개발 중인 기능",

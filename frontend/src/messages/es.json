@@ -11326,6 +11326,17 @@
     "driftPartial": "No se pudieron comprobar algunos clústeres",
     "driftReview": "Revisar"
   },
+  "networkRead": {
+    "traffic": "No se pudo cargar el tráfico de sFlow.",
+    "empty": "No hay registros de sFlow en la última hora.",
+    "policy": "No se pudo cargar la política de zonas.",
+    "observations": "No se pudieron cargar las observaciones.",
+    "coverage": "Estado del cortafuegos de las VM no disponible.",
+    "pairs": "Conexiones nuevas {count, number}",
+    "sources": "Orígenes {count, number}",
+    "targets": "Destinos {count, number}",
+    "ports": "Puertos {count, number}"
+  },
   "networkPage": {
     "loadError": "No se pudieron cargar algunos datos del cortafuegos, por lo que las listas siguientes pueden estar incompletas: {error}",
     "devNoticeTitle": "Función en desarrollo activo",

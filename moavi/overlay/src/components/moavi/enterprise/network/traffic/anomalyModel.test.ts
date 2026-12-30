@@ -9,6 +9,12 @@ const t = (vmid: number, out: number, inn = 0, name = `vm${vmid}`) => ({ vmid, v
 const p = (src: string, dst: string, bytes: number, port = 443, sv?: number, dv?: number) => ({ src_ip: src, dst_ip: dst, src_vmid: sv, dst_vmid: dv, bytes, protocol: 'tcp', dst_port: port })
 
 describe('anomalyModel', () => {
+  it('compares server-local hours across the spring clock change', () => {
+    const t = Date.parse('2026-03-08T07:00:00Z')
+    const days = splitDays([{ t, v: 2 }, { t: t - 23 * 3600_000, v: 1 }], t, 'America/New_York')
+    expect(days).toEqual([[{ s: 10800, v: 2 }], [{ s: 10800, v: 1 }]])
+  })
+
   it('the usual amount is the rest of the week spread over windows of the same length', () => {
     expect(restWindows(H)).toBe(167)
     // 7일 합 168 MB, 지금 1 시간 1 MB → 평소 1 MB, 배수 1
