@@ -1,5 +1,7 @@
 import { useId, useMemo, useState, type CSSProperties } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { useBoxSize } from '@/app/(dashboard)/automation/network/components/microseg/useBoxSize'
+import { zoneFit } from './zoneFit'
 import type { MicrosegZone } from '@/lib/microseg/types'
 import { Icon, Switch, Cap } from './Elements'
 import {
@@ -154,6 +156,7 @@ export default function Maps(p: Props) {
     [limit, setLimit] = useState('10')
   const [odd, setOdd] = useState(p.anomalyOnly),
     [measure, setMeasure] = useState('bytes')
+  const [sceneRef, size] = useBoxSize<HTMLDivElement>(0)
   const uid = useId().replaceAll(':', '')
   const zones = new Map(p.zones.map((z) => [z.id, z]))
   const name = (id: string) => zones.get(id)?.name || (id === other ? b('other') : id === unassigned ? t('unassigned') : t('outside'))
@@ -305,58 +308,36 @@ export default function Maps(p: Props) {
     const ids = [
       ...new Set([
         ...p.zones.map((z) => z.id),
+        ...(p.vm.some(g => !g.zone) ? [unassigned] : []),
+        ...(p.graph.zones.some(r => r.from.zone === outside || r.to.zone === outside) ? [outside] : []),
         ...layoutEdges.flatMap((r) => [r.from.zone, r.to.zone]),
         ...rows.flatMap((r) => [r.from.zone, r.to.zone]),
         ...(p.reach ? [origin] : []),
       ]),
     ]
-    const cols = Math.min(ids.length, 3),
-      count = Math.ceil(ids.length / cols)
-    const order = ids.length <= 16 ? gridOrder(ids, layoutEdges, cols) : ids
-    const w = 3 * 310,
-      h = Math.max(1, count) * 142
-    const at = new Map(
-      order.map((id, i) => [id, { x: (i % cols) * 310 + 155 + (3 - cols) * 155, y: Math.floor(i / cols) * 142 + 71 }]),
-    )
+    const { cols, w, h, boxW, boxH, dx, dy, point, connect } = zoneFit(ids.length, size?.width || 900, size?.height || 360)
+    const order = ids.length <= 18 ? gridOrder(ids, layoutEdges, cols) : ids
+    const at = new Map(order.map((id, i) => [id, point(i)]))
+    const dense = boxH < 54 || boxW < 159
+    const narrow = boxW < 198
+    const chipsShown = dense ? 0 : boxW < 226 ? 1 : 2
     const labels: React.ReactNode[] = []
     const lines = rows.map((r, i) => {
       const a = at.get(r.from.zone),
         b = at.get(r.to.zone)
       if (!a || !b || a === b) return null
-      const dx = Math.sign(b.x - a.x),
-        dy = Math.sign(b.y - a.y)
-      const directX = a.y === b.y && Math.abs(a.x - b.x) === 310
-      const directY = a.x === b.x && Math.abs(a.y - b.y) === 142
-      let x = b.x - dx * 121,
-        y = b.y,
-        d = '',
-        angle = dx > 0 ? 0 : 180
-      if (directX) d = 'M' + (a.x + dx * 113) + ' ' + a.y + 'H' + x
-      else if (directY) {
-        x = b.x
-        y = b.y - dy * 53
-        angle = dy * 90
-        d = 'M' + a.x + ' ' + (a.y + dy * 45) + 'V' + y
-      } else {
-        const side = dx || 1,
-          lane = ((i % 5) - 2) * 4
-        const midX = a.x + side * 145 + lane,
-          midY = b.y - (dy || 1) * 65 + lane
-        x = b.x + lane * 3
-        y = b.y - (dy || 1) * 53
-        angle = (dy || 1) * 90
-        d = 'M' + (a.x + side * 113) + ' ' + (a.y + lane * 3) + 'H' + midX + 'V' + midY + 'H' + x + 'V' + y
-      }
-      if (directX || directY)
+      const { d, x, y, angle, horizontal, vertical } = connect(a, b, i)
+      if ((horizontal && dx - boxW >= 72) || (vertical && dy - boxH >= 27 && boxW >= 122)) {
         labels.push(
           <g key={i} className={'routeLabel ' + state(r)}>
-            {label((a.x + b.x) / 2 + (directY ? 36 : 0), (a.y + b.y) / 2, shortened(r.port || r.proto, 6), ink(r), 50)}
+            {label((a.x + b.x) / 2 + (vertical ? 33 : -Math.sign(b.x - a.x) * 7), (a.y + b.y) / 2, shortened(r.port || r.proto, 6), ink(r), 46)}
           </g>,
         )
+      }
       return route(r, d, Math.min(5, 2 + Math.log10(1 + (r.hits ?? (r.bytes || 0) / 1048576))), x, y, angle)
     })
     return (
-      <div className='net-canvas' style={{ minHeight: h * 0.82, maxHeight: count * 185, marginBlock: 'auto' }}>
+      <div className={'net-canvas' + (narrow ? ' narrow' : '') + (dense ? ' dense' : '')}>
         <svg viewBox={'0 0 ' + w + ' ' + h} preserveAspectRatio='none'>
           {lines}
           {labels}
@@ -367,7 +348,7 @@ export default function Maps(p: Props) {
           const issues = p.issueVMs.filter(
             (vmid) => vmid != null && guests.some((g) => g.connectionId === p.connection && g.vmid === vmid),
           )
-          const chips = guests.sort((a, b) => Number(highlight(b)) - Number(highlight(a))).slice(0, 2)
+          const chips = guests.sort((a, b) => Number(highlight(b)) - Number(highlight(a))).slice(0, chipsShown)
           const step = level.get(id),
             accent = step != null ? stages[step] : 'var(--zone' + (i % 8) + ')'
           const external = id === outside
@@ -375,10 +356,10 @@ export default function Maps(p: Props) {
             rows.find((r) => lit(r) && (r.from.zone === id || r.to.zone === id)) ||
             rows.find((r) => r.from.zone === id || r.to.zone === id)
           const style = {
-            left: (100 * (x - 113)) / w + '%',
-            top: (100 * (y - 45)) / h + '%',
-            width: 22600 / w + '%',
-            height: 9000 / h + '%',
+            left: (100 * (x - boxW / 2)) / w + '%',
+            top: (100 * (y - boxH / 2)) / h + '%',
+            width: 100 * boxW / w + '%',
+            height: 100 * boxH / h + '%',
             '--accent': accent,
             ...(step != null ? { border: '2px solid ' + accent } : {}),
           } as CSSProperties
@@ -387,13 +368,13 @@ export default function Maps(p: Props) {
             return (
               <button
                 key={id}
-                className={cls + ' outside'}
+                className={cls + ' outside'} title={name(id)}
                 style={style}
                 {...events(id)}
                 onClick={() => externalRoute && p.onEdge(externalRoute)}
               >
                 <Icon name='cloud' size={28} />
-                <span>
+                <span className='clip'>
                   <strong>{name(id)}</strong>
                   <br />
                   <small>{externalRoute?.from.zone === id ? externalRoute.from.ip : externalRoute?.to.ip}</small>
@@ -433,7 +414,7 @@ export default function Maps(p: Props) {
                     <span>{g.name}</span>
                   </button>
                 ))}
-                {guests.length > 2 && <button onClick={() => p.onZone(id)}>+{guests.length - 2}</button>}
+                {guests.length > chipsShown && <button className='moreVM' onClick={() => p.onZone(id)}>+{guests.length - chipsShown}</button>}
               </div>
             </div>
           )
@@ -673,7 +654,7 @@ export default function Maps(p: Props) {
           )}
         </div>
       )}
-      <div id={uid} className={'net-scene ' + (!vmMode && !volume ? 'zone' : '')}>
+      <div ref={sceneRef} id={uid} className={'net-scene ' + (!vmMode && !volume ? 'zone' : '')}>
         {vmMode || volume ? rows.length ? columns() : <div className='empty'>{odd ? v('noPaths') : v('noRecords')}</div> : zoneMap()}
       </div>
       <div className='legend'>

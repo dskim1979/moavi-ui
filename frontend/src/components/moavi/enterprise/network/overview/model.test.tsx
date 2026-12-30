@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MicrosegPolicy, MicrosegSuggestion } from '@/lib/microseg/types'
 import { combine, paths, linkedView, major, other, progress, reachFrom, recentEvents, type Route, type Guest } from './model'
+import { zoneFit } from './zoneFit'
 import { blankRule, fromRow, planRule, validService } from './rule'
 const now = Date.parse('2026-10-20T13:00Z')
 const source = { key: 'c/qemu/1', type: 'qemu', name: 'web', connectionId: 'c', zone: 'a', vmid: 1, ips: ['10.1.1.1'] } as Guest
@@ -80,6 +81,18 @@ describe('현황의 관찰 자료와 구성 단계', () => {
     expect(graph.zones[0].hits).toBe(352549)
     expect(graph.vm[0].hits).toBe(244)
     expect(build(row).vm[0].hits).toBeUndefined()
+  })
+  it.each([4, 8, 9, 10, 12, 16])('영역 %i개와 외부·미배정 상자 및 우회선을 카드 안에 놓는다', n => {
+    for (const [w, h] of [[765, 465], [870, 330], [1110, 580]]) {
+      const fit = zoneFit(n + 2, w, h)
+      const points = Array.from({ length: n + 2 }, (_, i) => fit.point(i))
+      const inside = points.every(a => a.x >= fit.boxW/2 && a.y >= fit.boxH/2 && a.x + fit.boxW/2 <= w && a.y + fit.boxH/2 <= h &&
+        points.every(b => a === b || [0, 1, 2, 3, 4].every(i => {
+          const { d } = fit.connect(a, b, i)
+          return [...d.matchAll(/([HV])(-?[0-9.]+)/g)].every(([, cmd, pos]) => +pos >= 4 && +pos <= (cmd === 'H' ? w : h) - 4)
+        })))
+      expect(inside).toBe(true)
+    }
   })
   it('직접 통신은 대상의 중복과 출발 VM을 제외한다', () => {
     const reach = reachFrom(

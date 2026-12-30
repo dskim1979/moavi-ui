@@ -337,4 +337,38 @@ export const overviewStyles = `
  .moavi-net .nodelist{grid-template-columns:1fr}
 }
 
+
+.moavi-net .net-scene.zone{overflow:hidden}
+.moavi-net .zone .net-canvas{min-width:0;min-height:0;width:100%;height:100%}
+.moavi-net .zone .net-canvas>svg{overflow:hidden}
+.moavi-net .zone .area{overflow:hidden}
+.moavi-net .zone .area .top,.moavi-net .zone .area .vms{gap:4px;padding-inline:7px}
+.moavi-net .zone .area .chip{min-width:0;max-width:none;padding:2px 4px}
+.moavi-net .zone .area .moreVM{flex:none;white-space:nowrap;color:var(--muted)}
+.moavi-net .zone .narrow .top>.ico,.moavi-net .zone .narrow .flag>.ico,.moavi-net .zone .narrow .orange>.ico{display:none}
+.moavi-net .zone .narrow .area strong{font-size:13px}
+.moavi-net .zone .narrow .area :is(small,.flag,.orange,.moreVM){font-size:11px}
+.moavi-net .zone .narrow .area .chip{font-size:12px}
+.moavi-net .zone .narrow .area.outside{gap:4px}
+.moavi-net .zone .narrow .outside>.ico{width:18px}
+.moavi-net .zone .dense .area .vms,.moavi-net .zone .dense .outside :is(br,small,.ico){display:none}
+.moavi-net .zone .dense .top{border-radius:8px;padding-inline:6px;gap:1px 4px;flex-wrap:wrap;align-content:center;line-height:1.3}
+.moavi-net .zone .dense .area strong{width:100%;text-align:left;font-size:13px}
+.moavi-net .zone .dense .area .flag{padding:1px 3px}
+.moavi-net .net-side{container-type:size}
+@container (max-height:490px){
+ .moavi-net .net-side .clock{min-height:26px;font-size:11px}
+ .moavi-net .net-side .event{min-height:80px;line-height:1.15;padding:4px 9px}
+ .moavi-net .net-side .event .item{font-size:13px;line-height:1.2}
+ .moavi-net .net-side .event .link,.moavi-net .net-side .event time{font-size:11px}
+ .moavi-net .net-side .responses{padding:6px 12px 8px;gap:4px}
+ .moavi-net .net-side .responses .btn{min-height:29px}
+}
+@media(max-height:800px) and (min-width:1101px){
+ .moavi-net{--head:48px;--gap:10px}
+ .moavi-net .net-primary{grid-template-rows:clamp(380px,var(--available,55vh),705px)}
+ .moavi-net .stat{min-height:100px;padding-block:8px}
+ .moavi-net .notice{min-height:36px;margin-top:7px}
+ .moavi-net .legend{min-height:38px;padding-block:4px}
+}
 `
