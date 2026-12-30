@@ -1,3 +1,6 @@
+import { NextIntlClientProvider } from 'next-intl'
+import { SWRConfig } from 'swr'
+import { MoaviDrsTrend } from './MoaviDrsPanels'
 // MOAVI DRS 지금 상태 — 결론 문장 · 서버 막대(지금/옮긴 뒤) · 골라서 옮기기 · 자동 전환 확인 · VM 배치 지도
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/drs/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
@@ -6,6 +9,7 @@ import { cleanup, fireEvent, within } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
+import en from '@/messages/en.json'
 import MoaviDrsHostMap from './MoaviDrsHostMap'
 import MoaviDrsOverview from './MoaviDrsOverview'
 import { drsHostTiles } from './drsModel'
@@ -92,18 +96,37 @@ describe('MoaviDrsOverview', () => {
 describe('MoaviDrsHostMap', () => {
   it('marks the guest that leaves and the one that arrives', () => {
     const onOpenRec = vi.fn()
-    renderWithProviders(<MoaviDrsHostMap tiles={drsHostTiles(cluster, [rec], 'memory')} metric='memory' onMetric={vi.fn()} avg={50} onOpenRec={onOpenRec} />)
+    renderWithProviders(<MoaviDrsHostMap tiles={drsHostTiles(cluster, [rec], 'memory')} metric='memory' onMetric={vi.fn()} cluster={cluster} name="A" mode="manual" domains={[]} recommendations={1} jump={vi.fn()} onOpenRec={onOpenRec} />)
     expect(screen.getByTestId('drs-moving-1')).toBeInTheDocument()
     expect(screen.getByTestId('drs-moving-1')).toHaveTextContent('1db')
-    expect(screen.getByTestId('drs-incoming-1')).toHaveTextContent('1+ db')
-    expect(screen.getByTestId('drs-map-moves')).toHaveTextContent('1dbpve-a → pve-b')
+    expect(screen.getByTestId('drs-incoming-1')).toHaveTextContent('1db30 GiB')
+    expect(screen.getByTestId('drs-map-moves')).toHaveTextContent(/1db.*pve-a 50%.*pve-b 50%/)
     expect(screen.getByTestId('drs-map-flyer')).toHaveTextContent('db')
     fireEvent.click(screen.getByRole('button', { name: /움직임 멈추기|Pause moves/ }))
     expect(screen.getByTestId('drs-map-flyer')).toBeEmptyDOMElement()
     expect(screen.getByRole('button', { name: /움직임 보기|Play moves/ })).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('drs-incoming-1'))
     expect(onOpenRec).toHaveBeenCalledWith('r1')
-    expect(screen.getByTestId('drs-host-pve-a')).toHaveTextContent('80% → 50%')
+    expect(screen.getByTestId('drs-host-pve-a')).toHaveTextContent('80%')
+    expect(screen.getByTestId('drs-host-pve-b')).toHaveTextContent('VMs 0 · running 0')
+    fireEvent.click(screen.getByTestId('drs-moving-1'))
+    fireEvent.click(within(screen.getByTestId('drs-map-moves')).getByRole('button'))
+    expect(onOpenRec).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps maintenance and exclusions together and opens a complete node list from the comparison', () => {
+    renderWithProviders(<MoaviDrsHostMap tiles={drsHostTiles(cluster, [rec], 'memory', new Set(['pve-a']))}
+      cluster={cluster} name="A" mode="manual" domains={[]} recommendations={1} jump={vi.fn()}
+      metric="memory" onMetric={vi.fn()} excludedNodes={['pve-a']} onOpenRec={vi.fn()} />)
+    const host = screen.getByTestId('drs-host-pve-a')
+    expect(host).toHaveTextContent('Maintenance')
+    expect(host).toHaveTextContent('Excluded from DRS')
+    fireEvent.click(screen.getByText(en.drsOverview.servers))
+    const table = within(screen.getByRole('dialog'))
+    expect(table.getAllByRole('row')[1]).toHaveTextContent('2 / 2')
+    expect(table.getAllByRole('row')[2]).toHaveTextContent('Possible target')
+    fireEvent.click(table.getByRole('button', { name: 'pve-a' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('web #2')
   })
 })
 
@@ -167,5 +190,71 @@ describe('DRS summary dialogs', () => {
     rerender(<MoaviDrsOverview {...base} rows={[rec, rec2]} onApply={onApply} />)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move 1 VM' }))
     expect(onApply).toHaveBeenCalledWith(['r1'])
+  })
+})
+
+describe('MoaviDrsTrend', () => {
+  const now = Date.parse('2026-12-30T06:00:00Z')
+  const collected_at = '2026-12-30T05:30:00Z'
+  const started_at = '2026-12-30T02:00:00Z'
+  const onHistory = vi.fn()
+  const show = (rows: unknown[], summary = true) => renderWithProviders(
+    <NextIntlClientProvider timeZone="Asia/Seoul" locale="en" messages={en}>
+      <SWRConfig value={{ fallbackData: rows }}>
+        <MoaviDrsTrend cluster={{ ...cluster, summary: summary ? cluster.summary : null, collected_at }}
+          now={now} connectionId="a" onHistory={onHistory}
+          migrations={['failed', 'completed', 'running'].map(status => ({ connection_id: 'a', status, started_at }))} />
+      </SWRConfig>
+    </NextIntlClientProvider>,
+  )
+
+  it('separates metrics from the last sample, uses server time and opens history from an event', () => {
+    show([{ ...cluster, collected_at: started_at }, { ...cluster, collected_at: '2026-12-30T05:00:00Z' }])
+    const trend = screen.getByTestId('drs-trend')
+    expect(trend).toHaveTextContent('55 / 100 points')
+    expect(trend).toHaveTextContent(/Metrics .*14:30:00/)
+    expect(trend).toHaveTextContent(/Last sample .*14:00:00/)
+    expect(trend).toHaveTextContent('Completed 1Failed 1')
+    const slider = screen.getByRole('slider')
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(slider.getAttribute('aria-valuetext')).toContain('11:00:00')
+    fireEvent.keyDown(screen.getByRole('button', { name: /11:00:00.*Failed/ }), { key: 'Enter' })
+    expect(onHistory).toHaveBeenCalledOnce()
+  })
+
+  it('does not turn missing metrics into a perfect score', () => {
+    show([{ collected_at }, { ...cluster, collected_at: started_at }], false)
+    expect(screen.getByText(en.drsTrend.empty)).toBeInTheDocument()
+    expect(screen.getByText(en.drsDetail.missing)).toBeInTheDocument()
+    expect(screen.queryByRole('slider')).toBeNull()
+  })
+})
+
+describe('DRS node detail edge cases', () => {
+  const props = { metric: 'memory' as const, onMetric: vi.fn(), name: 'A', mode: 'manual',
+    domains: [], recommendations: 1, jump: vi.fn(), onOpenRec: vi.fn() }
+
+  it('prioritizes a small recommended guest and lists every name behind the overflow count', () => {
+    const vms = Array.from({ length: 15 }, (_, i) => ({
+      ...cluster.vms[0], vmid: i + 1, memory_used: i + 1, name: 'long-guest-name-' + (i + 1),
+    }))
+    const many = { ...cluster, vms }
+    renderWithProviders(<MoaviDrsHostMap {...props} cluster={many} tiles={drsHostTiles(many, [rec], 'memory')} />)
+    expect(screen.getByTestId('drs-moving-1')).toHaveTextContent('long-guest-name-1')
+    fireEvent.click(screen.getByRole('button', { name: '+8' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getAllByRole('row')).toHaveLength(16)
+    expect(dialog).toHaveTextContent('long-guest-name-2 #2')
+  })
+
+  it('avoids roles for offline or excluded hosts and does not project zero for missing capacity', () => {
+    const partial = { ...cluster, nodes: [{ ...cluster.nodes[0], memory_total: 0 }, { ...cluster.nodes[1], status: 'offline' }] }
+    renderWithProviders(<MoaviDrsHostMap {...props} cluster={partial} tiles={drsHostTiles(partial, [rec], 'memory')} excludedCluster />)
+    expect(screen.getByTestId('drs-map-moves')).toHaveTextContent('pve-a —')
+    expect(screen.getByTestId('drs-host-pve-b')).toHaveTextContent('Offline')
+    fireEvent.click(screen.getByText(en.drsOverview.servers))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(en.drsOverview.excluded)
+    expect(dialog).not.toHaveTextContent(/Possible (source|target)/)
   })
 })

@@ -56,7 +56,7 @@
 .da-head .da-end {gap:12px}
 .da-fold-head,.da-fold-tools {display:flex; align-items:center; gap:10px}
 .da-fold-head h2 {flex:none; margin:0; min-width:0; font-size:15.5px}
-.drs-a .da-toggle {width:100%; justify-content:flex-start; gap:9px; padding:0 18px; min-height:52px; border-radius:12px; font-weight:720; white-space:nowrap}
+.drs-a .da-toggle {width:100%; justify-content:flex-start; gap:9px; padding:0 18px; min-height:50px; border-radius:12px; font-weight:720; white-space:nowrap}
 .da-toggle i {font-size:18px; color:var(--blue); flex:none}
 .da-toggle i:last-child {color:var(--muted)}
 .da-toggle[aria-expanded=false] i:last-child {margin-left:auto}
@@ -227,10 +227,6 @@
   .drs-a .da-log {display:flex; flex-wrap:wrap; white-space:normal; gap:6px 12px}
   .drs-a .da-constraints>div {display:flex; flex-wrap:wrap; gap:8px}
 }
-.da-trend-key span:first-child:before {width:16px; height:3px}
-.da-trend-key span:nth-child(2):before,.da-trend-key span:nth-child(3):before {border:0; width:8px; height:8px; border-radius:50%; background:#347ff7}
-.da-trend-key span:nth-child(3):before {background:#ed5466}
-.da-trend-foot {justify-content:space-between; padding:8px 18px; border-top:var(--line)}
 .drs-a .da-cell:first-child strong {max-width:100%}
 .da-chart:has(.da-bar small) .da-bar>span:last-child {display:grid; justify-content:end; text-align:right; gap:0; line-height:1.25}
 .da-verdict>span:not(.da-sr) {display:block; font-weight:650}
@@ -257,7 +253,6 @@
   .drs-a .da-toolbar .da-rules-jump {padding-inline:7px; gap:4px; font-size:13px}
 }
 .da-cell:last-child strong small {display:inline-flex}
-.da-servers .da-head,#drs-placement .da-head {border-bottom:var(--line)}
 .drs-a .da-groups {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:22px; align-items:start}
 .da-groups>.MuiTypography-root,.da-groups>.MuiDivider-root {grid-column:1/-1}
 .da-groups>div:only-of-type {grid-column:1/-1}
@@ -286,4 +281,118 @@
   .da-modal .MuiTab-root {min-width:0; width:50%}
   .da-modal .MuiTabs-indicator {display:none}
   .da-modal .MuiTab-root.Mui-selected {background:var(--soft); border-radius:6px}
+}
+
+/* 노드 상세 — 접이식 본문 안에서는 구분선만 쓴다. */
+.drs-a .da-head,.drs-a .da-toggle {box-sizing:border-box}
+.da-fold-head:has(#drs-details[aria-expanded=true]) {background:color-mix(in srgb,var(--blue) 4%,var(--paper)); border-radius:13px 13px 0 0}
+.da-fold-head:has(#drs-details) h2 {flex:auto}
+#drs-panel-details {padding:0 20px; gap:0}
+#drs-panel-details>section {padding-top:5px; min-width:0}
+#drs-panel-details>section+section {border-top:var(--line)}
+#drs-panel-details .da-head {padding:0; border:0}
+#drs-panel-details h3 {font-size:15.5px; font-weight:720; letter-spacing:-.027em; margin:0}
+.da-tools-details {flex:none; gap:13px}
+.da-size-key,.da-ghost {display:flex; align-items:center; gap:7px; margin-left:8px}
+.da-size-key:before {content:""; width:14px; height:13px; border-radius:2px; margin-left:11px; background:color-mix(in srgb,var(--blue) 60%,var(--paper)); box-shadow:-12px 3px 0 -2.5px color-mix(in srgb,var(--blue) 60%,var(--paper))}
+.da-hosts {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,314px),1fr)); gap:24px; position:relative; margin-top:4px; overflow:clip}
+.da-host {min-width:0; position:relative; display:flex; flex-direction:column}
+.da-host+.da-host:before {content:""; position:absolute; inset:0 auto 0 -12px; border-left:var(--line)}
+.da-host-head,.da-map-foot,.da-measures {display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px}
+.da-host-head {min-height:27px}
+.da-host-head small {margin-left:auto}
+.da-host-head .da-chip {font-size:12px; gap:4px; padding-inline:7px}
+.drs-a .da-host-name {font-size:16px; max-width:100%; gap:6px; border-radius:5px}
+.da-host-name i,.da-measures {color:var(--muted)}
+.da-host-name strong,.da-vm strong,.da-flyer {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.da-measures {margin:9px 0 12px; gap:15px}
+.da-measures b {font-size:14px; margin-left:2px}
+.da-measures span+span {border-left:var(--line); padding-left:15px}
+.da-host-memory {color:var(--blue)}
+.da-cpu {color:var(--teal)}
+.da-blocks,.da-blocks>div {display:flex; gap:5px}
+.da-blocks {min-height:153px; margin-top:auto; align-items:stretch}
+.da-hosts:not(:has(.da-blocks>div .da-vm:nth-child(2))) .da-blocks {min-height:88px}
+.da-blocks>small {margin:auto}
+.da-blocks>div {flex-direction:column; flex-basis:0; min-width:min(118px,48%)}
+.da-blocks>div:only-child {min-width:100%}
+.drs-a .da-vm {box-sizing:border-box; flex-basis:0; min-height:53px; flex-direction:column; align-items:flex-start; text-align:left; border-radius:7px; padding:5px 12px; line-height:1.34; gap:2px; font-size:14px; background:var(--soft)}
+.drs-a .da-vm b {display:flex; align-items:center; gap:5px; max-width:100%}
+.da-vm strong {font-weight:660}
+.da-vm small {font-size:13px; font-weight:520}
+.drs-a .da-vm.outgoing {border:1.5px solid var(--blue); background:color-mix(in srgb,#287af4 19%,var(--paper))}
+.da-vm.outgoing b {color:var(--blue)}
+.drs-a .da-vm.incoming,.da-ghost:before {border:1.5px dashed var(--teal); background:color-mix(in srgb,var(--teal) 10%,var(--paper)); color:var(--teal)}
+.da-vm:is(.outgoing,.incoming) small {color:inherit}
+.drs-a .da-vm.off {background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--muted) 6%,transparent) 6px 8px),color-mix(in srgb,var(--muted) 7%,var(--paper)); color:var(--muted)}
+.da-vm b span {display:grid; place-items:center; min-width:18px; height:18px; border-radius:10px; background:#1668e3; color:white; font-size:12px}
+.da-vm.incoming b span {background:#007973}
+.drs-a .da-vm.da-more {align-items:center; color:var(--blue)}
+.drs-a .da-vm:hover,.da-vm[data-lit=true] {box-shadow:inset 0 0 0 2px var(--blue)}
+.da-map-arrow,.da-flyer {position:absolute; pointer-events:none; z-index:1}
+.da-flyer {top:0; left:0; opacity:0; background:#1668e3; color:white; padding:6px; border-radius:7px; text-align:center}
+.da-map-foot {min-height:55px; gap:12px; padding-block:5px; box-sizing:border-box}
+.da-map-routes {display:grid; gap:3px}
+.drs-a .da-map-route {flex-wrap:wrap; justify-content:flex-start; border-radius:6px; padding:5px 7px; gap:10px; font-size:13.5px}
+.da-map-route i {color:var(--blue)}
+.da-ghost {border-left:var(--line); padding-left:20px}
+.da-ghost:before {content:""; width:17px; height:12px; border-radius:3px}
+.da-server-scroll {overflow:auto}
+.da-server-scroll table {min-width:700px}
+@container (max-width:800px) {
+  #drs-panel-details {padding:0 12px}
+  #drs-panel-details .da-head {padding:7px 0}
+  .da-tools-details small,#drs-details[aria-expanded=true] small {display:none}
+  .da-tools-details {max-width:48%}
+  .da-size-key {order:3; width:100%; margin:0}
+  .da-map-foot .da-end {flex-wrap:wrap}
+  .drs-a .da-vm {padding-inline:7px}
+}
+#drs-trend,#drs-placement {padding-bottom:15px}
+.da-trend-key {color:var(--muted); font-size:12.5px; flex-wrap:wrap}
+.da-trend-key span {display:flex; align-items:center; gap:6px}
+.da-trend-key span:before {content:""; width:8px; height:8px; border-radius:50%; background:var(--teal)}
+.da-trend-key span:first-child:before {background:none; width:18px; height:0; border-radius:0; border-top:2px dashed currentColor}
+.da-trend-key span:last-of-type:before {border-radius:1px; background:var(--red); transform:rotate(45deg)}
+.da-trend-body {display:grid; grid-template-columns:177px minmax(0,1fr); align-items:center; gap:18px; padding-top:2px}
+.da-score {display:flex; align-items:flex-start; flex-direction:column; gap:4px}
+.da-score strong {font-size:40px; line-height:1.16; letter-spacing:-.04em; font-weight:760}
+.da-score strong small {font-size:16px; letter-spacing:0; font-weight:600}
+.da-score .da-link {margin-left:-5px}
+.da-plot {position:relative; color:var(--muted); min-width:0}
+.da-plot:has(input:focus-visible) {outline:2px solid var(--blue)}
+.da-plot svg {display:block; overflow:visible; fill:currentColor; font-size:12.5px}
+.da-plot output {position:absolute; top:0; transform:translateX(-50%); padding:5px 9px; white-space:nowrap; border-radius:6px; background:var(--fg); color:var(--paper); font-size:12px; pointer-events:none}
+.da-plot>small {display:block; text-align:center}
+@container (max-width:690px) {
+  .da-trend-body {grid-template-columns:minmax(0,1fr)}
+  .da-score {flex-direction:row; flex-wrap:wrap; align-items:center; gap:9px}
+  .da-plot output {left:50%!important}
+}
+.da-placement-table {margin-top:4px; font-size:13px}
+.da-placement-table th:first-child {width:17%; border-radius:6px 0 0 6px}
+.da-placement-table th:nth-child(2) {width:26%}
+.da-placement-table th:last-child {border-radius:0 6px 6px 0}
+.da-placement-table tr td {height:43px}
+.da-placement-table strong {display:inline-flex; gap:8px; align-items:center}
+.da-placement-table i {color:var(--color); font-size:16px}
+.da-placement-foot {justify-content:space-between; margin-top:8px}
+.drs-a .da-constraint-detail .MuiCard-root {border:0; background:transparent; box-shadow:none}
+.drs-a .da-constraint-detail .da-groups {grid-template-columns:minmax(0,1fr)}
+.da-blocks>div:last-child:not(:only-child) {min-width:min(140px,44%)}
+.da-map-route .da-host-memory:first-child {display:grid; place-items:center; min-width:18px; height:18px; padding-inline:3px; border-radius:10px; background:#1668e3; color:white; font-size:12px}
+.da-server-scroll .da-chip {margin:2px 4px 2px 0}
+.da-server-scroll .da-table {table-layout:auto}
+.drs-a:not([data-theme=dark]) .da-vm.incoming,.drs-a:not([data-theme=dark]) .da-host-head .da-chip.teal {color:#00736d}
+@container (max-width:690px) {
+  #drs-panel-details .da-head {min-height:80px; align-content:center; row-gap:6px}
+  #drs-panel-details .da-head>small {order:3; width:100%}
+  #drs-trend .da-head .da-trend-key {width:100%; gap:8px; justify-content:space-between}
+  #drs-trend .da-head>small {display:none}
+  .da-trend-key span {font-size:11px; gap:3px}
+  .da-trend-key span:first-child:before {width:10px}
+  #drs-panel-details .da-head .da-link {font-size:12px; gap:3px; padding-inline:2px}
+  #drs-panel-details .da-head h3 {font-size:14px}
+  .da-placement-table th:first-child,.da-placement-table th:nth-child(2) {width:1px}
+  .da-placement-table tr td {height:auto}
 }
