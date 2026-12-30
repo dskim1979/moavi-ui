@@ -232,6 +232,8 @@ export default function NetworkCards({
                   <ButtonBase
                     onClick={() => setSelected({ id })}
                     sx={{
+                      // MOAVI: 짧은 이름 뒤에 설명이 같은 줄로 붙던 것 (VLAN 없음FC-DC) — 이름은 한 줄 차지
+                      display: 'flex',
                       textAlign: 'left',
                       fontFamily: 'inherit',
                       fontWeight: 750,
