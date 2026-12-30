@@ -30,6 +30,7 @@ type Props = {
   tooltip: (link: PulseLink) => ReactNode
   describe: (link: PulseLink) => string
   metric: PulseMetric
+  noc?: boolean
   still: boolean
 }
 
@@ -54,7 +55,7 @@ function glyph(kind: string) {
 }
 
 export default function PulseScene({ layout, input, model, L, colors, focus, hover, active, selected, zoneOnly,
-  select, selectZone, selectVm, isolate, expand, tooltip, describe, metric, still }: Props) {
+  select, selectZone, selectVm, isolate, expand, tooltip, describe, noc, metric, still }: Props) {
   const uid = useId().replace(/:/g, '')
   const theme = useTheme()
   const tr = useNetText()
@@ -93,7 +94,7 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
       const hot = focus === 'link:' + l.id
       const { width: weight, dots, seconds } = pulseReading(l, metric)
       return (
-        <Tooltip key={l.id} title={tooltip(l)} slotProps={EDGE_CARD_TOOLTIP} followCursor disableInteractive enterDelay={350}>
+        <Tooltip key={l.id} title={tooltip(l)} slotProps={noc ? { tooltip: { sx: { fontSize: 16, color: '#eef6ff', bgcolor: '#1c385a', maxWidth: 420, p: 2 } } } : EDGE_CARD_TOOLTIP} followCursor disableInteractive enterDelay={350}>
           <g {...interactive('link:' + l.id, describe(l), () => select(l.id))}
             data-testid={'pulse-link-' + i} data-kind={l.kind} data-scan={l.scan || undefined} aria-pressed={selected === l.id}
             style={{ opacity: active(l) ? 1 : .1, transition: 'opacity .15s' }}>
@@ -107,6 +108,9 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
                   <animateMotion path={d} dur={seconds + 's'} begin={-(i * .43 + j * seconds / dots) + 's'} repeatCount='indefinite'/>
                 </circle>)}
             {l.kind === 'blocked' && <g transform={`translate(${end.x} ${end.y})`} data-testid='pulse-cross'>
+              {noc && !still && <circle r={14} fill={blocked} pointerEvents='none'>
+                <animate attributeName='opacity' values='.06;.36;.06' dur='2.8s' repeatCount='indefinite'/>
+              </circle>}
               <circle r={9} fill={blocked} stroke={paper} strokeWidth={2} />
               <path d='M-3 -3L3 3M3 -3L-3 3' stroke='white' strokeWidth={2} strokeLinecap='round'/>
             </g>}
@@ -142,7 +146,7 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
       const mine = focus?.startsWith('vm:') && z?.vms.some(v => focus === 'vm:' + v.key)
       const highlighted = focus === key || mine
       const dots = z?.vms.slice(0, model.zones.length > 18 && !highlighted ? 0 : 6) ?? []
-      const click = z && !z.unzoned && selectZone ? () => selectZone(z.id) : undefined
+      const click = z && (noc || !z.unzoned) && selectZone ? () => selectZone(z.id) : undefined
       return <g key={key} transform={`translate(${x - w / 2} ${y - h / 2})`}
         data-testid={'pulse-' + (z ? 'zone-' + z.id : kind)}
         style={{ opacity: !focus || highlighted || ends.has(key) ? 1 : .32, transition: 'opacity .15s' }}>
@@ -166,7 +170,7 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
         </g>
         {z && dots.map((v, i) => {
           const vmKey = 'vm:' + v.key
-          const label = [name, v.name, v.ip, v.running ? tr('실행 중', 'Running') : tr('중지됨', 'Stopped'), v.running && selectVm && L.vmHint].filter(Boolean).join(' · ')
+          const label = [name, v.name, v.ip, v.running ? tr('실행 중', 'Running') : tr('중지됨', 'Stopped'), v.running && selectVm && (noc ? tr('VM 상세 보기', 'View VM details') : L.vmHint)].filter(Boolean).join(' · ')
           return <g key={v.key} transform={`translate(${16 + i * 16} 69)`} data-testid={'pulse-vm-' + v.key}
             {...interactive(vmKey, label, selectVm && v.running ? () => selectVm(v.key) : undefined)}
             style={{ opacity: !focus || focus === key || focus === vmKey || vms.has(v.key) ? 1 : .6 }}>
@@ -177,7 +181,7 @@ export default function PulseScene({ layout, input, model, L, colors, focus, hov
         })}
         {z && z.vms.length > dots.length && dots.length > 0 &&
           <text x={105} y={73} fontSize={11} fill={sub}>+{z.vms.length - dots.length + z.more}</text>}
-        {z && !z.unzoned && <g transform={`translate(${w - 46} 68)`} data-testid={'pulse-focus-' + z.id}
+        {!noc && z && !z.unzoned && <g transform={`translate(${w - 46} 68)`} data-testid={'pulse-focus-' + z.id}
           {...interactive(key, zoneOnly === z.id ? L.focusOff : L.focusZone, () => isolate(zoneOnly === z.id ? null : z.id))}
           aria-pressed={zoneOnly === z.id}>
           <title>{zoneOnly === z.id ? L.focusOff : L.focusZone}</title>

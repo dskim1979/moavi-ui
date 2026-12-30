@@ -7,6 +7,7 @@ import { NetSearch, NetSelect, netCard, netHead, netRow, useNetText } from '@/co
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useLocale } from 'next-intl'
+import { flowTime } from './flowTime'
 
 import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
@@ -20,6 +21,8 @@ import { HEAD, pulseGrid, type GridLayout } from './pulseGrid'
 import type { MicrosegVolume } from '@/lib/microseg/types'
 import { PulseScale, usePulseDescription } from './PulseScale'
 import { pulseMetric } from './pulseVolume'
+import { useNocMode } from './useNocMode'
+import PulseNoc, { type NocContext } from './PulseNoc'
 import PulseScene from './PulseScene'
 import PulseViewport from './PulseViewport'
 import { pairKey, pulseLayout } from './pulseLayout'
@@ -108,6 +111,7 @@ export type PulseText = Text
 
 type Props = {
   input: MapInput
+  noc?: NocContext
   volume?: MicrosegVolume | null
   headerAction?: ReactNode
   emptyMessage?: string
@@ -191,12 +195,13 @@ function pulseColors(dark: boolean) {
   return { C, tone }
 }
 
-function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
+function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
   targetZone, emptyMessage, headerAction, lead, hideSide, onClearPanel, onSelectZone, onSelectVm, onOpenObservation, onPickLink }: Props) {
   const tr = useNetText()
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const L = useLocale() === 'ko' ? mapText.ko : mapText.en
+  const locale = useLocale()
+  const L = locale === 'ko' ? mapText.ko : mapText.en
   const { C, tone } = useMemo(() => pulseColors(dark), [dark])
   const rowBg = theme.palette.action.hover
   const [local, setLocal] = useState<FlowFilters>({ allowed: true, blocked: true, unprotected: true })
@@ -216,8 +221,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix' | 'scan' | 'ungroup'>('flows')
   const [query, setQuery] = useState('')
-  const [fullscreen, setFull] = useState(false)
-  const full = fullscreen && !hideSide
+  const mode = useNocMode(!!noc)
   const [limit, setLimit] = useState(pageSize)
   const inspector = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -273,10 +277,10 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
     setFocus(null)
     const link = model.links.find(l => l.id === id)
     if (link) onPickLink?.(link)
-    if (!full && window.matchMedia?.('(max-width: 1199px)').matches) {
+    if (window.matchMedia?.('(max-width: 1199px)').matches) {
       requestAnimationFrame(() => inspector.current?.scrollIntoView?.({ block: 'nearest' }))
     }
-  }, [onClearPanel, selLink, model, onPickLink, full])
+  }, [onClearPanel, selLink, model, onPickLink])
   const choose = useCallback((id: string) => {
     pick(id)
     requestAnimationFrame(() => inspector.current?.scrollIntoView?.({ block: 'nearest' }))
@@ -286,14 +290,19 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
   const more = (count: number) => count > limit && (
     <Button size='small' onClick={() => setLimit(n => n + pageSize)}>{tr('더 보기', 'Show more')} (+{count - limit})</Button>
   )
+  const zoneName = (id?: string) => (id === PULSE_UNZONED ? L.unzoned : zoneById.get(id ?? '')?.name ?? '')
+  const endText = (e: PulseEnd) => (e.kind === 'zone' ? zoneName(e.zone) : e.kind === 'others' ? L.others(built.hiddenZones) : e.kind === 'external' ? L.external : L.outside)
+  if (mode.open && noc) return <PulseNoc mode={mode} context={noc} input={input} model={model} layout={layout}
+    metric={metric} L={L} colors={pulseColors(true).C} endText={endText} reduced={reduced} paused={paused} pause={setPaused}
+    filtered={!!(noc.filtered || period !== 'all' || service || only || zoneOnly || kinds.some(k => !filters[k]))} />
   if (!built.zones.length) {
     return <Box sx={netCard}>
-      <Box sx={netHead}>{lead}{headerAction}</Box>
+      <Box sx={netHead}>{lead}{headerAction}
+        {noc && <Button onClick={mode.enter}>{tr('전체 화면', 'Full screen')} (F)</Button>}
+      </Box>
       <Box sx={{ p: 3, color: 'text.secondary', textAlign: 'center' }}>{emptyMessage ?? L.empty}</Box>
     </Box>
   }
-  const zoneName = (id?: string) => (id === PULSE_UNZONED ? L.unzoned : zoneById.get(id ?? '')?.name ?? '')
-  const endText = (e: PulseEnd) => (e.kind === 'zone' ? zoneName(e.zone) : e.kind === 'others' ? L.others(built.hiddenZones) : e.kind === 'external' ? L.external : L.outside)
   const lit = (l: PulseLink) => !focus || touches(l, focus)
   const vmLit = (zoneId: string, key: string) => !focus || focus === `vm:${key}` || focus === `zone:${zoneId}` || model.links.some(l => touches(l, focus) && (l.fromVms.includes(key) || l.toVms.includes(key)))
   const { hoverProps, dot, press, portGroups, card } = flowDetails(L, setFocus, C, rowBg, endText)
@@ -313,7 +322,6 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
     clear()
     switchKind(null)
     setQuery('')
-    setFull(false)
     setLimit(pageSize)
     setPanel(tab)
     requestAnimationFrame(() => list.current?.scrollIntoView?.({ block: 'nearest' }))
@@ -338,13 +346,12 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
     )}
   </>
   return (
-    <Box data-testid='flow-pulse' onKeyDown={e => { if (e.key === 'Escape') { if (full) setFull(false); else clear() } }} sx={{ minWidth: 0,
-      ...(full && { position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', overflow: 'auto' }),
+    <Box data-testid='flow-pulse' onKeyDown={e => { if (e.key === 'Escape') { clear() } }} sx={{ minWidth: 0,
       '& .MuiAutocomplete-root': { maxWidth: '100%' },
       '& select, & input': { fontFamily: 'inherit' },
       '& :focus:not(:focus-visible)': { outline: 'none' },
       '& [tabindex]:not(svg *):focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
-      <Box sx={{ ...netCard, overflow: 'hidden', ...(full && { display: 'flex', flexDirection: 'column', flex: '1 0 auto' }) }}>
+      <Box sx={{ ...netCard, overflow: 'hidden' }}>
         <Box sx={{ ...netHead, gap: 1.5 }}>
           <i className='ri-node-tree' aria-hidden />
           <strong style={{ fontSize: 17 }}>{tr('흐름 지도', 'Flow map')}</strong>
@@ -408,14 +415,14 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
                 </Button>)}
               </Box>
               {more(openZone.vms.length)}
-            </Box> : <PulseViewport key={layout.width + '/' + layout.height} full={full} toggleFull={() => setFull(!full)} layout={layout} colors={C} clear={clear} legend={legend} tools={tools}>
+            </Box> : <PulseViewport key={layout.width + '/' + layout.height} toggleFull={noc ? mode.enter : undefined} layout={layout} colors={C} clear={clear} legend={legend} tools={tools}>
               <PulseScene input={input} model={model} layout={layout} colors={C} L={L} focus={focus} hover={setFocus}
                 selected={selLink?.id ?? null} active={lit} select={pick} still={paused || reduced} metric={metric}
                 tooltip={l => <>{card(l)}<Box sx={{ px: 1.25, pb: 1.25, maxWidth: 340, fontSize: 13 }}>{describeVolume(l)}</Box></>}
                 describe={l => L.kind[l.kind] + ' · ' + endText(l.from) + ' → ' + endText(l.to) + ' · ' + linkLabel(L, l) + ' · ' + describeVolume(l)}
-                zoneOnly={zoneOnly} isolate={setZoneOnly} expand={id => { clear(); setFull(false); setLimit(pageSize); setExpanded(id) }}
-                selectZone={onSelectZone && (id => { setFull(false); setSelected(null); setShowTop(false); if (id === activeZone) clear(); else onSelectZone(id) })}
-                selectVm={onSelectVm && (id => { setFull(false); setSelected(null); setShowTop(false); setFocus(null); onSelectVm(id) })} />
+                zoneOnly={zoneOnly} isolate={setZoneOnly} expand={id => { clear(); setLimit(pageSize); setExpanded(id) }}
+                selectZone={onSelectZone && (id => { setSelected(null); setShowTop(false); if (id === activeZone) clear(); else onSelectZone(id) })}
+                selectVm={onSelectVm && (id => { setSelected(null); setShowTop(false); setFocus(null); onSelectVm(id) })} />
             </PulseViewport>}
             {!model.links.length && <Box sx={{ px: 2, py: 1, fontSize: 13 }}>{total.links.length ? L.noFlowShown : L.noFlow}</Box>}
             {model.links.length > shownLinks.length && <Box sx={{ px: 2, py: 1, fontSize: 13 }} data-testid='pulse-more-links'>
@@ -423,7 +430,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
             </Box>}
           </Box>
           {side && (
-            <Box ref={inspector} sx={{ ...netCard, borderRadius: 0, overflowY: 'auto', maxHeight: full ? '80vh' : 'clamp(400px, 58vh, 690px)' }} data-testid='pulse-side'>
+            <Box ref={inspector} sx={{ ...netCard, borderRadius: 0, overflowY: 'auto', maxHeight: 'clamp(400px, 58vh, 690px)' }} data-testid='pulse-side'>
               {!selLink && <>
                 <Box sx={netHead}>{tr('관찰 횟수 상위 흐름', 'Most observed flows')}
                   <IconButton sx={{ ml: 'auto' }} size='small' aria-label={L.close} onClick={() => setShowTop(false)}><i className='ri-close-line'/></IconButton>
@@ -465,7 +472,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
                       <i className='ri-alarm-warning-line' />{L.scanNote(selLink.services.length)}
                     </Box>
                   )}
-                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + new Date(selLink.lastSeen).toLocaleString()
+                  <Box sx={{ mt: 1.25 }}><Typography variant='caption'>{selLink.lastSeen ? L.lastSeen + ' · ' + flowTime(selLink.lastSeen, locale)
                       : selLink.hits === null ? tr('허용 규칙만 있음', 'Rule only') : ''}</Typography>
                     {portGroups(selLink, Infinity)}</Box>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>{L.kindHint[selLink.kind]}</Typography>
@@ -496,7 +503,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
             </Box>)}
         </Box>
       </Box>
-      {!hideSide && !full && (<Box ref={list} sx={{ ...netCard, mt: 1.5 }}>
+      {!hideSide && (<Box ref={list} sx={{ ...netCard, mt: 1.5 }}>
         <Box sx={netHead}>
           <Tabs value={panel} onChange={(_e, v) => { setPanel(v); setLimit(pageSize) }} variant='scrollable' sx={{ maxWidth: '100%', minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
             <Tab value='flows' label={`${L.flowList} ${model.links.length}`} />
@@ -535,7 +542,7 @@ function ZonePulse({ input, volume, filters: stored, onFilters, period: savedPer
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
                   {[vmNames(l.fromVms).join(', '), vmNames(l.toVms).join(', ')].filter(Boolean).join(' → ')}
-                  {l.lastSeen && <div>{new Date(l.lastSeen).toLocaleString()}</div>}
+                  {l.lastSeen && <div>{flowTime(l.lastSeen, locale)}</div>}
                 </Box>
                 <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
                   <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>{L.kind[l.kind]}</Typography>

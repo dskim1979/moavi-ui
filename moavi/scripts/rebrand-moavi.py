@@ -813,6 +813,24 @@ network_view('microseg/ZoneMap.tsx', 'input={shownInput} volume={volume}', [
     ('<MoaviFlowPulse key={connectionId} input={shownInput}', '<MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}'),
 ])
 
+network_view('../networkLink.ts', "params?.get('view') === 'noc'", [
+    ('if (vm !== null) return { tab: MICROSEG_TAB_INDEX', "if (vm !== null || params?.get('view') === 'noc') return { tab: MICROSEG_TAB_INDEX"),
+])
+
+network_view('microseg/ZoneMap.tsx', 'const [monitorLink, setMonitorLink]', [
+    ('import MoaviFlowPulse from', "import { isNocLink } from '@/components/moavi/enterprise/network/useNocMode'\nimport MoaviFlowPulse from"),
+    ('const [view, setView] = useMapView()', "const [savedView, setView] = useMapView()\n  // 즐겨찾기로 연 지도에서는 저장된 보기 설정을 덮어쓰지 않는다.\n  const [monitorLink, setMonitorLink] = useState(isNocLink)\n  const view = monitorLink ? 'pulse' : savedView"),
+    ('    setView(next)', '    setMonitorLink(false)\n    setView(next)'),
+    ('input={shownInput} volume={volume}', "input={shownInput} volume={volume}\n              noc={{\n                connectionId, name: clusterName?.(connectionId), readIds, policy, filtered: filtering, partial: !!partial,\n                pending: suggestions.error ? null : suggestions.data?.length ?? null,\n                loading: suggestions.loading || guestsStatus === 'loading',\n                mapError: !!suggestions.error || guestsStatus === 'error' || Object.keys(guestErrors).length > 0,\n              }}"),
+])
+
+network_view('microseg/ZoneMap.tsx', "if (zones.length === 0 && shown !== 'pulse')", [
+    ('  if (zones.length === 0) {', "  const createZone = <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => goToSubTab('policy')}>{t('createZone')}</Button>\n  if (zones.length === 0 && shown !== 'pulse') {"),
+    ("        <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => goToSubTab('policy')}>{t('createZone')}</Button>", '        {createZone}'),
+    ('emptyMessage={filterEmpty ?', "emptyMessage={!zones.length ? t('empty') : filterEmpty ?"),
+    ('headerAction={pathOpen ? null : (', 'headerAction={!zones.length ? createZone : pathOpen ? null : ('),
+])
+
 network_view('microseg/ZoneMatrix.tsx', "import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'", [
     ("\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n", "\nimport { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n\nimport NetObserved from '@/components/moavi/enterprise/network/NetObserved'\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, Button, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n"),
     ('type Props = {\n  model: MatrixModel\n', 'type Props = {\n  onOpenPath?: () => void\n  model: MatrixModel\n'),
@@ -1060,6 +1078,93 @@ for _lang in ('ko', 'en', 'de', 'es', 'fr', 'zh-CN'):
 '''
     patch(FE / "src/messages" / (_lang + ".json"), [
         (re.escape('  "networkLayout": {'), _extra + '  "networkLayout": {', '"pulseScale":'),
+    ])
+
+    _extra = '''  "pulseNoc": {
+    "title": "네트워크 보안 관제",
+    "zones": "영역 흐름 지도",
+    "live": "자동 갱신",
+    "offline": "연결 끊김",
+    "partial": "일부 조회 실패",
+    "unknown": "방화벽 상태 미확인",
+    "enabled": "방화벽 켜짐",
+    "disabled": "방화벽 꺼짐",
+    "stopped": "긴급 중지",
+    "blocked": "막힌 통신",
+    "pending": "결정 대기",
+    "anomaly": "이상 트래픽",
+    "apply": "적용 대기",
+    "recent": "실시간 막힌 통신",
+    "ten": "최근 10건",
+    "alerts": "주의 경고",
+    "hour": "최근 1시간 · 5분 단위",
+    "trend": "막힌 통신 추이",
+    "sum": "총 {n}회",
+    "hits": "{n}회",
+    "loading": "데이터를 읽는 중입니다.",
+    "empty": "표시할 기록이 없습니다.",
+    "error": "기록을 불러오지 못했습니다.",
+    "limited": "대기 관찰 일부만 표시",
+    "scope": "필터 적용 중",
+    "unavailable": "사용할 수 없음",
+    "denied": "브라우저에서 전체 화면을 허용하지 않아 창에 표시합니다.",
+    "enter": "브라우저 전체 화면 (F)",
+    "exit": "관제 화면 닫기 (Esc)",
+    "clear": "상세 닫기",
+    "details": "상세 정보",
+    "sample": "입장 후 1분마다 표시된 값의 추이",
+    "readOnly": "읽기 전용",
+    "scan": "스캔 의심",
+    "exfil": "유출 의심",
+    "risky": "주의 포트",
+    "new": "새 연결",
+    "spike": "급증",
+    "drop": "급감"
+  },
+''' if _lang == 'ko' else '''  "pulseNoc": {
+    "title": "Network security monitor",
+    "zones": "Zone flow map",
+    "live": "Auto refresh",
+    "offline": "Offline",
+    "partial": "Some reads failed",
+    "unknown": "Firewall unknown",
+    "enabled": "Firewall on",
+    "disabled": "Firewall off",
+    "stopped": "Emergency stop",
+    "blocked": "Blocked flows",
+    "pending": "Awaiting decision",
+    "anomaly": "Anomalies",
+    "apply": "Pending changes",
+    "recent": "Live blocked traffic",
+    "ten": "Latest 10",
+    "alerts": "Alerts",
+    "hour": "Last hour · 5 min intervals",
+    "trend": "Blocked traffic",
+    "sum": "{n} hits",
+    "hits": "{n} hits",
+    "loading": "Loading data…",
+    "empty": "No records to display.",
+    "error": "Could not load records.",
+    "limited": "Partial pending list",
+    "scope": "Filters active",
+    "unavailable": "Unavailable",
+    "denied": "Browser full screen unavailable. Showing the monitor in this window.",
+    "enter": "Browser full screen (F)",
+    "exit": "Close monitor (Esc)",
+    "clear": "Close details",
+    "details": "Details",
+    "sample": "Values sampled every minute since opening",
+    "readOnly": "Read only",
+    "scan": "Possible scan",
+    "exfil": "Possible exfiltration",
+    "risky": "Risky port",
+    "new": "New links",
+    "spike": "Spike",
+    "drop": "Drop"
+  },
+'''
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (re.escape('  "networkLayout": {'), _extra + '  "networkLayout": {', '"pulseNoc":'),
     ])
 
     # 흐름 지도(영역)에는 오른쪽 고정 규칙 목록 대신 아래 탭과 선택 상세가 있다.
