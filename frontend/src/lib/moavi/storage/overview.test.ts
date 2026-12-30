@@ -53,6 +53,8 @@ describe('storage overview', () => {
       (m: StorageOverviewInfo) => { m.observations[0].total++ },
       (m: StorageOverviewInfo) => { m.observations[0].vgname = 'different' },
       (m: StorageOverviewInfo) => { m.vgname = null },
+      (m: StorageOverviewInfo) => { m.observations.forEach((o, i) => { o.wwid = 'device-' + i }) },
+      (m: StorageOverviewInfo) => { m.observations.forEach((o, i) => { o.vgUuid = 'vg-' + i }) },
       (m: StorageOverviewInfo) => { m.clusterNodes = [] },
       (m: StorageOverviewInfo) => { m.observations.forEach(o => { o.total = 0 }) },
     ]) {
@@ -80,6 +82,16 @@ describe('storage overview', () => {
     expect(summarize(rows).duplicates.get('z:shelf')?.id).toBe('fc:san01')
     expect(summarize(rows.reverse()).total).toBe(3344 * GiB)
     expect(summarize(visibleRows(rows, { ...filter, connId: 'z' }))).toMatchObject({ total: 200 * GiB, used: 110 * GiB })
+  })
+  it('does not join conflicting WWIDs through an ambiguous target and LUN', () => {
+    const pair = (id: string, device: string) => [
+      storage('san', 'iscsi', 0, 0, { target }, id),
+      storage('volume', 'lvm', 100, 50, { shared: 1, base: 'san:0.0.0.' + device }, id),
+    ]
+    const first = [...pair('a', 'scsi-360014055da67a6945b74cdb9c27d4503'), ...pair('b', 'disk')]
+    expect(summarize(overviewRows(first)).duplicates.size).toBe(1)
+    const conflict = [...first, ...pair('c', 'scsi-360014055da67a6945b74cdb9c27d4504')]
+    expect(summarize(overviewRows(conflict)).duplicates.size).toBe(0)
   })
   it('uses a confirmed IQN and LUN pair, never same name, portal or size alone', () => {
     const pair = (target: string, lun: number) => overviewRows([...fixture(),

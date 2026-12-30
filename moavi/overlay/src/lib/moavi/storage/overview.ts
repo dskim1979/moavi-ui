@@ -8,6 +8,12 @@ function inferShared(row: Source) {
   const info = row.overview
   if (row.shared || row.type !== 'lvm' || !info?.vgname) return false
   const nodes = new Set(info.clusterNodes)
+  // Optional per-node identifiers can disprove a match. A common VG name
+  // alone is not enough when different physical devices have been reported.
+  for (const key of ['vgUuid', 'wwid'] as const) {
+    const ids = info.observations.map(o => o[key]).filter(Boolean)
+    if (new Set(ids).size > 1) return false
+  }
   const size = info.observations[0]?.total
   return nodes.size >= 2 && size > 0 && info.observations.length === nodes.size &&
     info.observations.every(o => nodes.delete(o.node) && o.vgname === info.vgname && o.total === size)
@@ -27,8 +33,8 @@ function backingPath(row: Source, index: Map<string, Source>) {
   const wwid = /\.(?:scsi|dm-uuid-mpath)-((?:0x)?[a-f0-9]{16,})$/i.exec(volume)?.[1]?.toLowerCase().replace(/^0x/, '')
   const target = path.overview?.target
   const iqn = target && /^iqn\.\d{4}-\d{2}\.\S+$/i.test(target) ? target.toLowerCase() : null
-  const key = wwid ? 'wwid:' + wwid : iqn && lun ? iqn + '/' + lun : null
-  return { id: path.id, name, target, portal: path.overview?.portal, lun, wwid, key }
+  const pair = iqn && lun ? iqn + '/' + lun : null
+  return { id: path.id, name, target, portal: path.overview?.portal, lun, wwid, pair }
 }
 
 export function overviewRows(data: Source[]) {
@@ -80,6 +86,20 @@ export function capacity(rows: StorageRow[]) {
 // Called *after* filtering, also independently for each cluster card.
 export function summarize(rows: StorageRow[]) {
   const owners = new Map<string, StorageRow>()
+  // If only one side reports a WWID, the same IQN/LUN can join it unless
+  // another device also claims that pair. Never bridge two conflicting IDs.
+  const byPair = new Map<string, string | null>()
+  for (const r of rows) {
+    const { pair, wwid } = r.backing ?? {}
+    if (!r.shared || !pair || !wwid) continue
+    const prior = byPair.get(pair)
+    byPair.set(pair, prior === undefined || prior === wwid ? wwid : null)
+  }
+  function identity(r: StorageRow) {
+    if (!r.shared || !r.backing || !(r.total > 0)) return null
+    const { wwid, pair } = r.backing
+    return wwid || (pair && (byPair.has(pair) ? byPair.get(pair) : pair))
+  }
   const duplicates = new Map<string, StorageRow>()
   const paths = new Set<string>()
   let shared = 0, unlimited = 0
@@ -87,14 +107,15 @@ export function summarize(rows: StorageRow[]) {
     if (r.shared) shared++
     if (r.unlimited) unlimited++
     if (r.backing) paths.add(r.backing.id)
-    const key = r.backing?.key
-    if (!r.shared || !key || !(r.total > 0)) continue
+    const key = identity(r)
+    if (!key) continue
     const prior = owners.get(key)
     if (!prior || r.id < prior.id) owners.set(key, r)
   }
   const counted = rows.filter(r => {
     if (r.unlimited || !(r.total > 0)) return false
-    const owner = r.shared && r.backing?.key && owners.get(r.backing.key)
+    const key = identity(r)
+    const owner = key && owners.get(key)
     if (!owner || owner.id === r.id) return true
     duplicates.set(r.id, owner)
     return false

@@ -6,6 +6,8 @@ type Observation = {
   used: number
   total: number
   status: string | null
+  vgUuid?: string
+  wwid?: string
 }
 
 export type StorageOverviewInfo = {
@@ -25,7 +27,8 @@ export function collectStorageInfo(
   resources: Record<string, unknown>[],
   configs: Map<string, Record<string, unknown>>
 ) {
-  const clusterNodes = [...new Set(resources.flatMap(r => r?.type === 'node' && field(r.node) ? [field(r.node)!] : []))]
+  const nodes = resources.filter(r => r?.type === 'node').map(r => field(r.node))
+  const clusterNodes = nodes.every(Boolean) ? [...new Set(nodes)] : []
   for (const r of resources) {
     if (r?.type !== 'storage' || typeof r.storage !== 'string') continue
     const key = connId + ':' + r.storage
@@ -35,7 +38,10 @@ export function collectStorageInfo(
       base: field(cfg.base), vgname, portal: field(cfg.portal), target: field(cfg.target),
       clusterNodes, observations: [],
     }
+    const vgUuid = field(r.vg_uuid)
+    const wwid = field(r.wwid)
     info.observations.push({
+      ...(vgUuid && { vgUuid }), ...(wwid && { wwid }),
       node: field(r.node) ?? '', vgname: field(r.vgname) ?? vgname,
       used: Number(r.disk || 0), total: Number(r.maxdisk || 0), status: field(r.status),
     })
