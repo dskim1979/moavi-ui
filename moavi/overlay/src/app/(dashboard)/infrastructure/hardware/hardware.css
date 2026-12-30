@@ -44,8 +44,12 @@
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
+  /* MOAVI: 바깥이 세로 flex 라 margin:auto 만 두면 폭이 0 으로 접힌다 */
+  width: 100%;
+  box-sizing: border-box;
+  flex: none;
   max-width: 1740px;
-  margin: auto;
+  margin: 0 auto;
   padding-bottom: 24px;
 }
 .hw {

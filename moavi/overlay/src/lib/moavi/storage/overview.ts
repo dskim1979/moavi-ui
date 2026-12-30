@@ -37,9 +37,25 @@ function backingPath(row: Source, index: Map<string, Source>) {
   return { id: path.id, name, target, portal: path.overview?.portal, lun, wwid, pair }
 }
 
+// MOAVI: an iSCSI entry whose content is only 'none' (LUNs not used directly) is just the
+// connection to the target that an LVM/multipath volume sits on. Proxmox does not always record
+// that link as the LVM's `base` (e.g. LVM created on a multipath device), so hide such entries
+// as connection paths of their cluster even when no LVM names them.
+function isPathOnly(s: Source) {
+  if (!['iscsi', 'iscsidirect'].includes(s.type)) return false
+  const content = (s.content ?? []).filter(Boolean)
+  return content.length > 0 && content.every(c => c === 'none')
+}
+
 export function overviewRows(data: Source[]) {
   const index = new Map(data.map(s => [s.connId + ':' + s.storage, s]))
   const hidden = new Set<string>()
+  const clusterPaths = new Map<string, string[]>()
+  for (const s of data) {
+    if (!isPathOnly(s)) continue
+    hidden.add(s.id)
+    clusterPaths.set(s.connId, [...(clusterPaths.get(s.connId) ?? []), s.id])
+  }
   const rows = data.map(s => {
     const backing = backingPath(s, index)
     if (backing) hidden.add(backing.id)
@@ -55,6 +71,7 @@ export function overviewRows(data: Source[]) {
       shared: s.shared || inferred, originalShared: s.shared,
       used, total, free: Math.max(0, total - used),
       allNodes: s.allNodes ?? (s.node ? [s.node] : []),
+      clusterPaths: clusterPaths.get(s.connId) ?? [],
     }
   })
   return rows.filter(r => !hidden.has(r.id))
@@ -107,6 +124,7 @@ export function summarize(rows: StorageRow[]) {
     if (r.shared) shared++
     if (r.unlimited) unlimited++
     if (r.backing) paths.add(r.backing.id)
+    for (const id of r.clusterPaths) paths.add(id)
     const key = identity(r)
     if (!key) continue
     const prior = owners.get(key)

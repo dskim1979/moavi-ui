@@ -7698,6 +7698,13 @@ patch(FE / "src/components/login/LoginAuthTabs.tsx", [
      "'&&': { backgroundColor: 'transparent !important' }"),
 ])
 
+# 화면 시각은 모두 서버 시간대 기준 (2026-12-30 사용자 지시). frontend 컨테이너에는 TZ 가 없어 next-intl 이
+# UTC 로 표시하던 것 — 엔진과 같은 규칙(TZ, 없으면 Asia/Seoul)으로 맞춘다. MOAVI_TZ 로 따로 정할 수 있음.
+patch(FE / "src/i18n/request.ts", [
+    (r"  return \{\n    locale,\n", "  return {\n    locale,\n    // MOAVI: 화면 시각은 서버 시간대 기준 (엔진 TZ 와 같은 규칙)\n    timeZone: process.env.MOAVI_TZ || process.env.TZ || 'Asia/Seoul',\n", "timeZone: process.env.MOAVI_TZ"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
+

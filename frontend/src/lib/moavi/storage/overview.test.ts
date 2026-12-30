@@ -101,4 +101,16 @@ describe('storage overview', () => {
     expect(summarize(pair('', 2)).duplicates.size).toBe(0)
     expect(summarize(pair(target, 3)).duplicates.size).toBe(0)
   })
+  it('hides iSCSI connections that only carry LVM (content none) even without a base link', () => {
+    // 153 FC-DC: LVM made on a multipath device has no `base`, the three iSCSI entries are content=none
+    const rows = overviewRows([
+      storage('tta-lvm', 'lvm', 100, 68, { shared: 1 }),
+      ...['iscsi', 'iscsi-test', 'iscsitest02'].map(id => storage(id, 'iscsi', 0, 0, { target, content: 'none' })),
+      storage('lun', 'iscsi', 0, 0, { target, content: 'images' }, 'other'),
+    ].map(r => ({ ...r, content: r.type === 'iscsi' && r.connId === 'fc' ? ['none'] : r.type === 'iscsi' ? ['images'] : r.content })))
+    expect(rows.map(r => r.id)).toEqual(['fc:tta-lvm', 'other:lun'])
+    expect(summarize(rows).paths).toBe(3)
+    expect(summarize(rows.filter(r => r.connId === 'other')).paths).toBe(0)
+  })
 })
+

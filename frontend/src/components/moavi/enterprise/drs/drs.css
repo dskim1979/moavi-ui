@@ -11,7 +11,7 @@
   --track:#2c415e; --soft:#1b365d; --blue:#77b2ff; --teal:#45d3cb; --amber:#ffc06b;
   --violet:#bb9aff; --indigo:#a2b4ff; --red:#ff889a;
 }
-.drs-a.da-stack {max-width:1740px; padding:20px 24px 32px; margin:auto}
+.drs-a.da-stack {width:100%; box-sizing:border-box; max-width:1740px; padding:20px 24px 32px; margin:0 auto; flex:none}
 .drs-a [id^=drs-] {scroll-margin-top:80px}
 .drs-a .blue,.drs-a .medium {--color:var(--blue)}
 .drs-a .violet {--color:var(--violet)}
