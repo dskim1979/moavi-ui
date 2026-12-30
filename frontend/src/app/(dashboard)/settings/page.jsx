@@ -2603,11 +2603,10 @@ function GreenTab() {
 
 export default function SettingsPage() {
   const t = useTranslations()
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const { hasFeature, loading: licenseLoading } = useLicense()
-  const { isAdmin: isSuperAdmin, hasPermission } = useRBAC()
-  const { data: session } = useSession()
+  const { hasFeature, loading: licenseLoading, status } = useLicense()
+  const { isAdmin: isSuperAdmin, hasPermission, loading: roleLoading } = useRBAC()
+  const { data: session, status: sessionStatus } = useSession()
   const currentTenantId = session?.user?.tenantId || 'default'
   const isProviderTenant = currentTenantId === 'default'
 
@@ -2615,7 +2614,7 @@ export default function SettingsPage() {
 
   // Mode onboarding : l'utilisateur doit configurer une connexion
   const isOnboarding = searchParams.get('onboarding') === 'true'
-  const tabParam = searchParams.get('tab')
+  // SettingsNav resolves the active tab by name, including browser history.
 
   useEffect(() => {
     if (isOnboarding) {
@@ -2662,93 +2661,17 @@ export default function SettingsPage() {
     { name: 'platform', group: 'system', label: t('platformStatus.tabLabel'), icon: 'ri-pulse-line', component: PlatformStatusTab, requiredFeature: Features.PLATFORM_STATUS, providerOnly: true },
   ]
 
-  // Two different gates, deliberately:
-  //   providerOnly   — the tab configures the provider itself (connections,
-  //                    license, tenants, vDC…), so it needs a super admin
-  //                    standing in the provider tenant.
-  //   superAdminOnly — the tab configures the CURRENT tenant, whichever it
-  //                    is, and only a super admin may do it. White Label is
-  //                    the case: the branding row is keyed by tenant, so a
-  //                    super admin brands a tenant by switching onto it.
-  //                    Marking it providerOnly (a55c3856) left no UI path to
-  //                    brand a tenant at all.
-  // License-gated tabs are also filtered out entirely when the feature is
-  // missing — same UX as the inventory detail tabs: the user only sees what
-  // they can actually use, no greyed-out chips. While the license is still
-  // loading we keep gated tabs visible to avoid a visible→hidden flicker
-  // once the response lands.
-  const tabs = allTabs.filter(tab =>
-    !tab.moaviHidden /* MOAVI: 숨긴 탭 */ && isSettingsTabVisible(tab, { isSuperAdmin, isProviderTenant, licenseLoading, hasFeature, hasPermission })
-  )
-
-  const tabNames = tabs.map(tab => tab.name)
-
-  // Resolve tab index from URL param
-  const resolveTabIndex = () => {
-    if (!tabParam) return 0
-    const idx = tabNames.indexOf(tabParam)
-    return idx >= 0 ? idx : 0
-  }
-
-  const [mainTab, setMainTab] = useState(resolveTabIndex)
-
-  // Sync tab from URL changes or when visible tabs change (license loaded)
-  useEffect(() => {
-    if (tabParam) {
-      const idx = tabNames.indexOf(tabParam)
-      if (idx >= 0 && idx !== mainTab) setMainTab(idx)
-    }
-  }, [tabParam, tabNames.join(',')])
-
-  // Update URL when tab changes
-  const handleTabChange = (newIndex) => {
-    setMainTab(newIndex)
-    const name = tabNames[newIndex] || 'connections'
-    const params = new URLSearchParams(searchParams.toString())
-    params.set('tab', name)
-    router.replace(`/settings?${params.toString()}`, { scroll: false })
-  }
-
-  return (
-    <Box sx={{ p: 0 }}>
-      {/* Onboarding Banner */}
-      {isOnboarding && (
-        <Alert
-          severity="info"
-          sx={{
-            mb: 2,
-            borderRadius: 2,
-            '& .MuiAlert-icon': { fontSize: 28 }
-          }}
-          icon={<i className="ri-rocket-line" style={{ fontSize: 24 }} />}
-        >
-          <Typography variant="subtitle1" fontWeight={600}>
-            {t('settings.onboardingTitle')}
-          </Typography>
-          <Typography variant="body2">
-            {t('settings.onboardingMessage')}
-          </Typography>
-        </Alert>
-      )}
-
-      <Card variant='outlined' sx={{ height: isOnboarding ? 'calc(100vh - 220px)' : 'calc(100vh - 145px)' }}>
-        <CardContent sx={{ height: '100%', display: 'flex', flexDirection: 'column' /* MOAVI: 탭이 위 */, p: 0, '&:last-child': { pb: 0 } }}>
-          <SettingsNav tabs={tabs} value={mainTab} onChange={handleTabChange} />
-
-          {/* Tab Content */}
-          <Box className='moavi-settings-body' sx={{ flex: 1, minWidth: 0, overflow: 'auto', p: 3 }}>
-            {tabs.map((tab, idx) => {
-              if (mainTab !== idx) return null
-              const TabComponent = tab.component
-              return (
-                <Box key={tabNames[idx]}>
-                  <TabComponent />
-                </Box>
-              )
-            })}
-          </Box>
-        </CardContent>
-      </Card>
-    </Box>
-  )
+  // MOAVI: 판과 역할을 확인한 뒤 이름만 보이는 항목과 열 수 있는 항목을 구분한다.
+  if (licenseLoading || roleLoading || sessionStatus === 'loading' || !session?.user) return tabLoading()
+  const context = { isSuperAdmin, isProviderTenant, licenseLoading, hasFeature, hasPermission }
+  const tabs = allTabs.flatMap(tab => {
+    if (tab.moaviHidden || (tab.providerOnly && !isProviderTenant) || (tab.customerTenantPermission && isProviderTenant)) return []
+    const visible = isSettingsTabVisible(tab, context)
+    const restricted = !visible && !isSettingsTabVisible(tab, { ...context, licenseLoading: true })
+    return [{ ...tab, restricted, locked: !visible && !restricted }]
+  })
+  const scope = JSON.stringify([currentTenantId, session.user.id])
+  const gates = tabs.map(tab => tab.restricted ? 'r' : tab.locked ? 'l' : 'o').join('')
+  const key = [scope, status?.edition, gates, hasFeature(Features.VMWARE_MIGRATION), hasFeature(Features.MICROSEGMENTATION), hasFeature(Features.AI_ACTIONS)].join(':')
+  return <SettingsNav key={key} tabs={tabs} scope={scope} />
 }

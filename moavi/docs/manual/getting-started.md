@@ -16,8 +16,8 @@
 ## 2. 라이선스 활성화 (유료 판)
 
 <figure markdown="span">
-  ![설정 > 시스템 > 라이선스](../assets/manual/screens/settings-license.webp){ loading=lazy }
-  <figcaption>설정 > 시스템 > 라이선스</figcaption>
+  ![설정 > 제품과 지원 > 라이선스](../assets/manual/screens/settings-license.webp){ loading=lazy }
+  <figcaption>설정 > 제품과 지원 > 라이선스</figcaption>
 </figure>
 
 Community 로 쓰거나 평가판 기간이라면 이 단계를 건너뜁니다.
@@ -29,6 +29,10 @@ Community 로 쓰거나 평가판 기간이라면 이 단계를 건너뜁니다.
 자세한 내용은 [판과 라이선스](editions.md)를 보세요.
 
 ## 3. Proxmox VE 연결하기
+
+처음 구성에서 **1단계 연결 추가만 필수**입니다. 첫 연결을 저장하면 대시보드가 열립니다. 로그인 방식, 알림 설정, 인증서 확인은 권장 단계입니다. 현재 판과 권한에서 이용 가능한 단계만 표시합니다. 로컬 계정을 그대로 써도 됩니다.
+
+각 단계의 **건너뛰기**는 해당 안내만 넘깁니다. **나중에 하기**로 안내를 접어도 연결이 없으면 대시보드를 열 때 다시 설정으로 이동합니다. 연결 후에는 설정 첫 화면에 남은 권장 단계만 작게 표시됩니다. 확인 표시로 안내를 마치거나 닫기 단추로 닫을 수 있습니다. 진행 상태와 닫기 여부는 현재 브라우저에 계정·테넌트별로 기억합니다. 안내를 마쳐도 설정이 저장되거나 인증서가 승인되지는 않습니다. 연결할 때 필요한 인증서 확인은 그대로 진행하세요.
 
 MOAVI 는 Proxmox VE 의 API 토큰으로 접속합니다. Proxmox 쪽에 에이전트를 설치할 필요는 없습니다.
 
@@ -49,11 +53,11 @@ pveum aclmod / -user moavi@pve -role MOAVI
 ### MOAVI 에 등록하기
 
 <figure markdown="span">
-  ![설정 > 인프라 > 연결 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
-  <figcaption>설정 > 인프라 > 연결 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록</figcaption>
+  ![설정 > 인프라 연결 > 연결 관리 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록](../assets/manual/screens/settings-connections.webp){ loading=lazy }
+  <figcaption>설정 > 인프라 연결 > 연결 관리 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록</figcaption>
 </figure>
 
-1. **설정 > 연결**로 가서 **연결 추가**를 누릅니다.
+1. **설정 > 인프라 연결 > 연결 관리**로 가서 **연결 추가**를 누릅니다.
 2. **기본 URL**에 `https://<Proxmox 노드 IP>:8006` 을 넣습니다.
 3. **토큰 ID**에 `moavi@pve!moavi-token`, **토큰 시크릿**에 앞에서 적어 둔 값을 넣습니다.
 4. 온도 센서, vGPU 호스트 준비처럼 노드에 직접 들어가야 하는 기능을 쓰려면 **SSH** 탭에서 SSH 접속을 켭니다.
