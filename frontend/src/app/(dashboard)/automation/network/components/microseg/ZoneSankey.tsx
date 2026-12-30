@@ -1,6 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import type { BlastResult } from '@/components/moavi/enterprise/network/netBlast'
+import { levelColor, verdictColors } from '@/components/moavi/enterprise/network/PolicyDiagram'
+import { matchesService } from '@/components/moavi/enterprise/network/rules/addresses'
 import { Box, Tooltip, Typography, useTheme } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
@@ -116,6 +119,7 @@ type Props = {
   target?: SankeyTarget | null
   /** The volume measured by sFlow over the period of the map: the ribbons are then as wide as their bytes. */
   volume?: SankeyVolume | null
+  paths?: BlastResult | null
 }
 
 /**
@@ -124,8 +128,9 @@ type Props = {
  * counter, the note says so). Hovering a ribbon or a node lights it and dims the rest; a click (or enter) on a
  * ribbon opens the flow panel of its pair, on a zone its panel.
  */
-export default function ZoneSankey({ model, filters, selectedCell, selectedZone, onSelectCell, onSelectZone, names, target = null, volume = null }: Props) {
+export default function ZoneSankey({ model, filters, selectedCell, selectedZone, onSelectCell, onSelectZone, names, target = null, volume = null, paths }: Props) {
   const t = useTranslations('microsegPilot.overview')
+  const note = useTranslations('networkAdmin')
   const theme = useTheme()
   const [focus, setFocus] = useState<Focus>(null)
   // The box under the hint line: the diagram fills it (below FILL_MIN_WIDTH, or before it is measured, the compact
@@ -136,7 +141,7 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
   const [filling, setFilling] = useState(false)
   const fillNow = !!size && size.width >= (filling ? FILL_MIN_WIDTH : FILL_ENTER_WIDTH)
   if (fillNow !== filling) setFilling(fillNow)
-  const layout = useMemo(() => buildSankey(model, filters, fillNow ? size : null, volume), [model, filters, size, fillNow, volume])
+  const layout = useMemo(() => buildSankey(model, filters, fillNow ? size : null, volume, paths !== undefined), [model, filters, size, fillNow, volume, paths])
   const lit = litRibbons(layout, focus, selectedCell, selectedZone)
   const byWidth = useMemo(() => [...layout.ribbons].sort((a, b) => b.width - a.width), [layout.ribbons])
   const height = HEAD + layout.height + FOOT
@@ -173,7 +178,7 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
       side={side}
       at={labelAt(side, layout)}
       name={nameOf(n, side)}
-      color={n.zone?.color || theme.palette.text.disabled}
+      color={paths ? levelColor(paths.start.id===n.zone?.id ? 0 : paths.steps.find(s=>s.zone.id===n.zone?.id)?.level ?? -1) : n.zone?.color || theme.palette.text.disabled}
       openLabel={n.zone ? t('matrix.openZone', { name: nameOf(n, side) }) : null}
       hitsLabel={n.hits > 0 ? t('matrix.hits', { count: n.hits }) : null}
       onOpen={onSelectZone}
@@ -189,7 +194,7 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 1.5, boxSizing: 'border-box', ...FOCUS_SX(theme.palette.primary.main) }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, minWidth: 0, flexShrink: 0 }}>
         <Box component='i' className='ri-information-line' aria-hidden sx={{ color: 'text.secondary', flexShrink: 0 }} />
-        <TruncatedText text={t(layout.byBytes ? 'sankey.noteVolume' : 'sankey.note')} variant='caption' color='text.secondary' sx={{ minWidth: 0 }} />
+        <TruncatedText text={paths !== undefined && !layout.byBytes ? note('hits') : t(layout.byBytes ? 'sankey.noteVolume' : 'sankey.note')} variant='caption' color='text.secondary' sx={{ minWidth: 0 }} />
       </Box>
       <Box ref={measure} data-testid='sankey-box' sx={{ flex: '1 1 auto', minHeight: 0, minWidth: 0, overflow: 'auto' }}>
         {/* A named figure, not an image: its ribbons and zones are buttons that assistive technology must reach. */}
@@ -210,7 +215,14 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
                 const yb = HEAD + r.y1 + r.width / 2
                 const x0 = layout.leftX + BAR_W
                 const xm = (x0 + layout.rightX) / 2
-                const state = ribbonState(r, lit, target)
+                const step = paths?.steps.find(s => 'zone:'+s.zone.id === r.target && 'zone:'+s.via.from === r.source)
+                const match = step && ([...r.flows, ...r.observed].some(o => step.via.services.some(service => {
+                  const [proto, dport = ''] = service.split('/')
+                  return matchesService({proto,dport},o)
+                })))
+                const color = paths ? match ? levelColor(step!.level) : theme.palette.text.disabled
+                  : paths === undefined ? EDGE_COLORS[r.kind] : r.kind === 'blocked' ? verdictColors.blocked : r.kind === 'unprotected' ? verdictColors.would : verdictColors.allow
+                const state = paths ? match ? 'target' : 'dim' : ribbonState(r, lit, target)
                 const on = state !== 'dim'
                 const tip = ribbonTip(r)
                 const d = `M ${x0} ${ya} C ${xm} ${ya}, ${xm} ${yb}, ${layout.rightX} ${yb}`
@@ -231,7 +243,7 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
                         aria-pressed={selectedCell === r.cell}
                         d={d}
                         fill='none'
-                        stroke={EDGE_COLORS[r.kind]}
+                        stroke={color}
                         strokeWidth={r.width}
                         strokeOpacity={RIBBON_OPACITY[state]}
                         style={{ cursor: 'pointer', transition: 'stroke-opacity 150ms', outline: 'none' }}
@@ -243,8 +255,8 @@ export default function ZoneSankey({ model, filters, selectedCell, selectedZone,
                         onBlur={() => setFocus(null)}
                       />
                       {/* Unprotected traffic is dashed red, like in the legend of the toolbar. */}
-                      {r.kind === 'unprotected' && (
-                        <path data-dash={r.id} d={d} fill='none' stroke={EDGE_COLORS.unprotected} strokeWidth={2} strokeDasharray='6 4' strokeOpacity={on ? 1 : 0.2} pointerEvents='none' aria-hidden />
+                      {!paths && r.kind === 'unprotected' && (
+                        <path data-dash={r.id} d={d} fill='none' stroke={color} strokeWidth={2} strokeDasharray='6 4' strokeOpacity={on ? 1 : 0.2} pointerEvents='none' aria-hidden />
                       )}
                     </g>
                   </Tooltip>

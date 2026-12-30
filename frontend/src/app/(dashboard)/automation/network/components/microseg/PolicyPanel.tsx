@@ -172,7 +172,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       {(() => {
       // MOAVI: 영역 선택과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로
       const rail = !!moaviView && policy.zones.length > 0
-      const picked = !rail ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
+      const picked = !rail || (admin && admin.value !== ZONES_TAB) ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
       const shownZones = picked === ALL_ZONES ? (rail ? [] : policy.zones) : policy.zones.filter(z => z.id === picked)
       const shownFlows = picked === ALL_ZONES ? policy.flows : policy.flows.filter(f => flowTouches(f, picked))
       const right = <>

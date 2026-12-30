@@ -32,7 +32,9 @@ export function blastRadius(zones: BlastZone[], flows: BlastFlow[], startZoneId:
   for (const f of flows) {
     if (skipFlowIds.has(f.id) || !f.src_zone_id || !f.dst_zone_id || f.src_zone_id === f.dst_zone_id) continue
     if (!byId.has(f.src_zone_id) || !byId.has(f.dst_zone_id)) continue
-    out.set(f.src_zone_id, [...(out.get(f.src_zone_id) ?? []), f])
+    const edges = out.get(f.src_zone_id)
+    if (edges) edges.push(f)
+    else out.set(f.src_zone_id, [f])
   }
   const seen = new Set([start.id])
   const steps: BlastStep[] = []
@@ -71,7 +73,12 @@ export function blastBestCut(zones: BlastZone[], flows: BlastFlow[], startZoneId
   const base = blastRadius(zones, flows, startZoneId)
   if (!base || !base.steps.length) return null
   let best: { flow: BlastFlow; saves: number } | null = null
+  // A rule outside the representative tree cannot disconnect a destination.
+  const via = new Map(base.steps.map(step => [step.zone.id, step.via.from]))
+  const counts = new Map<string, number>()
+  for (const f of flows) if (via.get(f.dst_zone_id) === f.src_zone_id) counts.set(f.dst_zone_id, (counts.get(f.dst_zone_id) ?? 0) + 1)
   for (const f of flows) {
+    if (via.get(f.dst_zone_id) !== f.src_zone_id || counts.get(f.dst_zone_id) !== 1) continue
     const r = blastRadius(zones, flows, startZoneId, new Set([f.id]))
     if (!r) continue
     const saves = base.reachedVms - r.reachedVms

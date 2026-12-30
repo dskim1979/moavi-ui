@@ -1,6 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import AdminOverview from '@/components/moavi/enterprise/network/AdminOverview'
+import { AdminContext, ZONES_TAB } from '@/components/moavi/enterprise/network/NetworkShell'
+import { useContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Box, Button, Chip, Tooltip, Typography } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -109,7 +111,10 @@ const sameFlow = (a: MicrosegFlow, b: MicrosegFlow) => a.src_zone_id === b.src_z
  * tooltip and on its line of the zone panel, the node view grouped per cluster. A cluster whose guests cannot be read is
  * said in one line, the others are drawn; one outside the user's scope is never read and is counted in general words.
  */
-export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, targetVm, pveNodes: nodeNames, pveNodeStatus, clusterIds, clusterName }: MicrosegSubTabProps) {
+export default function ZoneMap(props: MicrosegSubTabProps) {
+  const { connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, targetVm, pveNodes: nodeNames, pveNodeStatus, clusterIds, clusterName } = props
+  const admin = useContext(AdminContext)
+  const nav = useTranslations('networkLayout')
   const t = useTranslations('microsegPilot.overview')
   const tObs = useTranslations('microsegPilot.observation')
   const other = useTranslations('microsegPilot.plan.cluster')('other')
@@ -168,7 +173,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   const [savedView, setView] = useMapView()
   // 즐겨찾기로 연 지도에서는 저장된 보기 설정을 덮어쓰지 않는다.
   const [monitorLink, setMonitorLink] = useState(isNocLink)
-  const view = monitorLink ? 'pulse' : savedView
+  const view = admin || monitorLink ? 'pulse' : savedView
   const [centre, setCentre] = useState<string | null>(null)
   // The zone that was entered (a double click on it): the canvas shows its inside until the way back, without
   // changing the rendering kept in the browser. A zone deleted meanwhile brings the map back.
@@ -511,9 +516,55 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
   // Inside a zone every flow drawn is one of its own: the zone selected isolates nothing, so the map does not offer it.
   const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)
   const targetPicker = <TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />
+  const zoneDetail = (selectedZone || (targetPanel && target)) ? <>
+          {selectedZone && (
+            <ZonePanel
+              key={selectedZone.id}
+              zone={selectedZone}
+              members={membersByZone.get(selectedZone.id) ?? []}
+              membersKnown={membersKnown}
+              flows={flows}
+              zonesById={zonesById}
+              edits={edits}
+              onClose={clear}
+              onAssign={() => setAssigning(true)}
+              onInside={admin || insideZone?.id === selectedZone.id ? undefined : () => enterZone(selectedZone.id)}
+              connectionId={connectionId}
+              clusterName={memberCluster}
+              membersNote={membersNote}
+              version={policy.version}
+              suggestions={input.suggestions}
+              reloadPolicy={reloadPolicy}
+              reloadSuggestions={suggestions.reload}
+              onResolved={setResolved}
+              onOpenDrifts={zoneId => goToSubTab('drifts', { zoneId })}
+              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
+              peers={mapTarget.peers}
+            />
+          )}
+          {targetPanel && target && (
+            <TargetPanel
+              key={target.id}
+              target={target}
+              zonesById={zonesById}
+              suggestions={input.suggestions}
+              flows={flows}
+              peers={mapTarget.peers}
+              connectionId={connectionId}
+              version={policy.version}
+              reloadPolicy={reloadPolicy}
+              reloadSuggestions={suggestions.reload}
+              onResolved={setResolved}
+              onOpenZone={openTargetZone}
+              onClose={hidePanel}
+              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
+            />
+          )}
+  </> : null
+  const overview = admin && !monitorLink
   return (
-    <Box sx={{ px: 3, pb: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1, flexWrap: 'wrap' }}>
+    <Box sx={{ px: overview ? 0 : 3, pb: overview ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      {!overview && (<Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1, flexWrap: 'wrap' }}>
         {shown !== 'pulse' && <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
           <MapToolbar
             view={insideZone ? null : view}
@@ -539,7 +590,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
             <Chip size='small' color='warning' variant='outlined' icon={<i className='ri-edit-circle-line' />} label={t('unapplied')} />
           </Tooltip>
         )}
-      </Box>
+      </Box>)}
       {shared && guestsStatus !== 'loading' && Object.keys(guestErrors).length > 0 && (
         <Box sx={{ mb: 1, minWidth: 0 }}><GroupGuestsUnread errors={guestErrors} clusterName={clusterName} /></Box>
       )}
@@ -564,7 +615,23 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
       <MapRangeContext.Provider value={rangeOfPeriod(seenPeriod)}>
       <TrafficClustersContext.Provider value={readIds}>
       <ExternalSourcesContext.Provider value={externals}>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', lg: 'nowrap' }, flex: 1, minHeight: 560 }}>
+        {overview ? (
+          <AdminOverview {...props} limit={PENDING_LIMIT} guests={guests} known={membersKnown && hiddenClusters === 0 && !Object.keys(guestErrors).length}
+            edits={edits} readIds={readIds} seen={shownInput.suggestions} snapshot={revision?.snapshot}
+            loading={suggestions.loading} failed={!!suggestions.error} reload={suggestions.reload}
+            period={seenPeriod} setPeriod={setSeenPeriod} filters={filters} setFilters={setFilters} volume={sankeyVolume}
+            monitor={() => setMonitorLink(true)} targetPicker={targetPicker} detail={zoneDetail}
+            target={selectedZone ? {zone:selectedZone.id} : targetPanel && target ? {zone:target.zoneId ?? '',vm:target.id} : null}
+            selectTarget={o => {
+              const guest = o?.vm ? candidates.find(c => c.id === o.vm) : null
+              changeTarget(guest ?? null)
+              if (o && !guest) {
+                if (o.zone) selectZone(o.zone)
+                else admin.navigate(ZONES_TAB)
+              }
+            }}
+          />
+        ) : <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', lg: 'nowrap' }, flex: 1, minHeight: 560 }}>
           <Box
             role='region'
             aria-label={t('mapLabel')}
@@ -663,7 +730,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
                 <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>
                   {targetPicker}
                 </Box>
-                <ViewSwitch view={view} onView={changeView} />
+                {admin ? <Button onClick={() => setMonitorLink(false)}>‹ {nav('map')}</Button> : <ViewSwitch view={view} onView={changeView} />}
               </>}
               headerAction={!zones.length ? createZone : pathOpen ? null : (
               <Button size='small' variant='contained' disableElevation onClick={() => setPathOpen(true)} startIcon={<i className='ri-route-line' />} data-testid='path-open' sx={{ textTransform: 'none', flexShrink: 0 }}>
@@ -711,49 +778,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
               />
             )}
           </Box>
-          {selectedZone && (
-            <ZonePanel
-              key={selectedZone.id}
-              zone={selectedZone}
-              members={membersByZone.get(selectedZone.id) ?? []}
-              membersKnown={membersKnown}
-              flows={flows}
-              zonesById={zonesById}
-              edits={edits}
-              onClose={clear}
-              onAssign={() => setAssigning(true)}
-              onInside={insideZone?.id === selectedZone.id ? undefined : () => enterZone(selectedZone.id)}
-              connectionId={connectionId}
-              clusterName={memberCluster}
-              membersNote={membersNote}
-              version={policy.version}
-              suggestions={input.suggestions}
-              reloadPolicy={reloadPolicy}
-              reloadSuggestions={suggestions.reload}
-              onResolved={setResolved}
-              onOpenDrifts={zoneId => goToSubTab('drifts', { zoneId })}
-              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
-              peers={mapTarget.peers}
-            />
-          )}
-          {targetPanel && target && (
-            <TargetPanel
-              key={target.id}
-              target={target}
-              zonesById={zonesById}
-              suggestions={input.suggestions}
-              flows={flows}
-              peers={mapTarget.peers}
-              connectionId={connectionId}
-              version={policy.version}
-              reloadPolicy={reloadPolicy}
-              reloadSuggestions={suggestions.reload}
-              onResolved={setResolved}
-              onOpenZone={openTargetZone}
-              onClose={hidePanel}
-              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
-            />
-          )}
+          {zoneDetail}
           {selectedGuest && <GuestPanel key={selectedGuest.key} guest={selectedGuest} connectionId={connectionId} onClose={clear} />}
           {selectedEdge && (
             <EdgePanel
@@ -783,7 +808,7 @@ export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab
               onEdit={() => goToSubTab('policy')}
             />
           )}
-        </Box>
+        </Box>}
       </ExternalSourcesContext.Provider>
       </TrafficClustersContext.Provider>
       </MapRangeContext.Provider>
