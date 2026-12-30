@@ -29,6 +29,7 @@ import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
 import MoaviDriftNotice, { DriftTabLabel } from '@/components/moavi/enterprise/network/MoaviDriftNotice'
 import { MonitoringShortcuts, TabActions } from '@/components/moavi/enterprise/network/overview/Overview'
+import { useCollectionSettings } from '@/components/moavi/enterprise/network/overview/useCollectionSettings'
 import { linkedView, type View } from '@/components/moavi/enterprise/network/overview/model'
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
@@ -67,7 +68,8 @@ export default function NetworkAutomationPage() {
   const [link] = useState(() => parseNetworkLink(params))
   const [initialView, setInitialView] = useState<View | undefined>(() => linkedView(params?.get('tab'), params?.get('sub'), link.vm))
   const [chosenTab, setActiveTab] = useState(initialView ? TAB.dashboard : link.tab ?? 0)
-  const [action, setAction] = useState<'guide' | 'rule'>()
+  const [action, setAction] = useState<'guide'>()
+  const collection = useCollectionSettings()
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
   const [tools, setTools] = useState<'zone' | 'vm' | 'plan' | 'preflight'>()
   const [target, setTarget] = useState(link.vm)
@@ -280,7 +282,17 @@ export default function NetworkAutomationPage() {
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>
-      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
+      <Box
+        // Tab으로 이미 선택한 요소를 누르면 브라우저가 :focus-visible을 유지할 수 있다.
+        onPointerDownCapture={event => {
+          const focused = document.activeElement
+          if (focused?.matches(':is(button, [role="button"], tr[tabindex], svg [tabindex], .recharts-surface):focus-visible')
+            && focused.contains(event.target as Node)) event.currentTarget.dataset.pointerFocus = 'true'
+        }}
+        onKeyDownCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
+        onBlurCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
+        sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
+        '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible, &[data-pointer-focus] :focus-visible::before': { outline: 'none !important' },
         pb: '88px',
         '& .MuiTab-root': { whiteSpace: 'nowrap' },
         '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {
@@ -288,7 +300,11 @@ export default function NetworkAutomationPage() {
         },
         '& .MuiButton-outlinedError:not(.Mui-disabled)': { color: theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334' },
         '& .MuiButton-containedPrimary:not(.Mui-disabled)': { bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } },
-        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },
+        '& :is(button, [role="button"], [tabindex], .recharts-surface):focus:not(:focus-visible)': { outline: 'none' },
+        '& :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible': {
+          outline: '2px solid', outlineColor: theme.palette.mode === 'dark' ? '#8cbaff' : '#154fc5', outlineOffset: -2,
+        },
+        '& svg [tabindex]:focus-visible': { outline: '2px solid ' + (theme.palette.mode === 'dark' ? '#8cbaff' : '#154fc5') + ' !important', outlineOffset: 2 },
         display: 'flex', flexDirection: 'column',
       }}>
 
@@ -314,7 +330,7 @@ export default function NetworkAutomationPage() {
                 {one(records ? 'backToRecords' : 'recordDetails')}
               </Button>}
             {flowsLicensed && selectedConnection &&
-              <MonitoringShortcuts key={selectedConnection} collection={() => onShellChange(FLOW_BASE)} />}
+              <MonitoringShortcuts key={selectedConnection} collection={collection} />}
           </>}
           groups={netGroups}
           value={shellValue}
@@ -324,7 +340,10 @@ export default function NetworkAutomationPage() {
                   {activeTab === TAB.dashboard ? <div ref={setHeader} /> :
                     <TabActions key={selectedConnection} connection={selectedConnection || ''} connections={connections}
                       licensed={flowsLicensed} firewall={!loadError && currentOptions?.enable === 1}
-                      onOpen={next => { changeTab(TAB.dashboard); setAction(next) }} />}
+                      onOpen={next => {
+                        if (next === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
+                        else { changeTab(TAB.dashboard); setAction(next) }
+                      }} />}
                   <FormControl size="small" sx={{ minWidth: 200 }}>
                     <InputLabel>{t('firewall.connection')}</InputLabel>
                     {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
@@ -399,12 +418,11 @@ export default function NetworkAutomationPage() {
             <DashboardTab
               key={selectedConnection}
               overview={{
-                records, header, action, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
+                records, header, action, collection, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
                 firewall: !loadError && currentOptions?.enable === 1,
                 open: where => {
                   if (where === 'drifts') openMicroseg('drifts')
                   else if (where === 'zones') changeTab(ZONES_TAB)
-                  else if (where === 'collection') onShellChange(FLOW_BASE)
                   else if (where === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
                   else setTools(where)
                 },

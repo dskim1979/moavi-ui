@@ -176,6 +176,8 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS, thresholds, rules])
   const error = tNow.error || tWeek.error || pNow.error || pWeek.error
   return {
+    // 주간 비교나 알림 조회가 실패해도 두 지도는 같은 현재 표본을 쓴다.
+    currentPairs: pNow.error ? undefined : asList<Pair>(pNow.data), pairsLoading: pNow.isLoading, pairsError: pNow.error,
     data, loading: !data && !error, error, reloadAcks: () => acks.mutate(),
     alerts: (settings.data?.data?.alerts ?? []) as {connectionId: string; anomalyId: string; lastSeen: string; status: string}[],
     settingsError: settings.error, ackError: acks.error,

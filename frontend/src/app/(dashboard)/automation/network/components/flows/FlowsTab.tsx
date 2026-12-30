@@ -37,13 +37,13 @@ import {
   useTheme,
 } from '@mui/material'
 
+import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'
 import { byteAxis } from '@/components/moavi/enterprise/network/networkDisplay'
 import { formatBytes } from '@/utils/format'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { SFLOW_MIN_SAMPLING } from '@/lib/ssh/sudo'
 import dynamic from 'next/dynamic'
 import {
-  formatElapsed,
   summarizeTelemetry,
   telemetryChip,
   telemetryOf,
@@ -546,10 +546,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const telemetryCounts = summarizeTelemetry(allAgents)
   const multipleConnections = new Set(nodeAgents.map(a => a.connectionId)).size > 1
   const silent = (telemetryCounts.awaiting ?? 0) + (telemetryCounts.missing ?? 0)
-  const detailOf = (detail?: string) => {
-    const match = detail?.match(/nothing received for (\d+)s/i)
-    return detail && match ? detail.replace(match[0], t('networkOne.silent', { n: match[1] })) : detail
-  }
+  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))
   const expectedAgents = scoped.length
   // MOAVI: 많이 주고받은 VM 막대의 기준
   const talkerMax = Math.max(1, ...topTalkers.map(t => t.bytes_in + t.bytes_out))
@@ -874,7 +871,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                   const sflowAgent = status?.agents?.find(a => a.agent_ip === agent.ip)
                                   const verdict = telemetryOf(health, agent)
                                   const lastSeen = verdict?.last_seen ?? sflowAgent?.last_seen
-                                  const elapsed = formatElapsed(verdict?.seconds_since_seen)
+                                  const elapsed = elapsedTime(verdict?.seconds_since_seen, locale)
                                   const neverLabel = agent.sflowConfigured && verdict ? t('networkFlows.neverReceived') : '—'
                                   const lastReceived = lastSeen ? clock(lastSeen, true) : neverLabel
                                   // Counter datagrams are reception too: a DR node

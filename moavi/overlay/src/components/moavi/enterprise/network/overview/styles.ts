@@ -19,7 +19,8 @@ export const overviewStyles = `
 .moavi-net svg{display:block}.moavi-net svg.ico{flex:none;display:inline-block;vertical-align:middle}
 .moavi-net button,.moavi-net select{cursor:pointer}.moavi-net button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:inherit;font-weight:600;background:none;border:0;padding:0}
 .moavi-net button:disabled{opacity:.57;cursor:default}.moavi-net button:not(:disabled):hover{filter:brightness(.96)}
-.moavi-net :focus-visible{outline:3px solid var(--block);outline-offset:2px}
+.moavi-net :focus:not(:focus-visible){outline:none}
+.moavi-net :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .moavi-net [hidden]{display:none!important}
 .moavi-net :is(.row,.between,.title,.btn,.cap,.tag,.controls,.legend,.inline,.entry,.stage){display:flex;align-items:center;gap:8px}
 .moavi-net .between,.moavi-net .cap{justify-content:space-between}
@@ -91,7 +92,7 @@ export const overviewStyles = `
 .moavi-net .area.outside{border-radius:12px;background:var(--soft);border-color:var(--line);box-shadow:none;flex-direction:row;gap:12px;align-items:center;cursor:default}
 .moavi-net .area.outside div{display:flex;flex-direction:column;align-items:start;gap:2px}
 .moavi-net .area.outside .ico{color:var(--faint)}
-.moavi-net .route{cursor:pointer;outline:none}
+.moavi-net .route,.moavi-net .routeLabel{cursor:pointer}
 .moavi-net .route:is(:hover,:focus-visible) .path{filter:drop-shadow(0 0 3px color-mix(in srgb,currentColor 50%,transparent))}
 .moavi-net .route:is(:hover,:focus-visible) text{font-weight:700}
 .moavi-net .route.fade>path,.moavi-net .route.fade>g{opacity:.33}
@@ -106,7 +107,7 @@ export const overviewStyles = `
 .moavi-net .still .run{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.moavi-net *{animation:none!important;transition:none!important}}
 .moavi-net .vtools{background:var(--soft);padding:7px 18px;border-bottom:1px solid var(--border);font-size:12px}
-.moavi-net .vtools label{color:var(--red);font-weight:600;display:flex;align-items:center;gap:4px}
+.moavi-net .vtools label{font-weight:600;display:flex;align-items:center;gap:4px}
 .moavi-net input[type=checkbox]{accent-color:var(--primary);width:16px;height:16px}
 .moavi-net .net-side{min-height:0}
 .moavi-net .inner{min-height:0;flex:1;display:flex;flex-direction:column;overflow:auto}
@@ -276,7 +277,6 @@ export const overviewStyles = `
 .moavi-net .dialog{background:var(--paper);display:flex;flex-direction:column;width:min(620px,92vw);max-height:90dvh;overflow:auto}
 .moavi-net .dialogBody{overflow:auto}
 .moavi-net footer{flex-wrap:wrap}
-.moavi-net .vmNode:focus-visible,.moavi-net .route:focus-visible{outline:2px solid var(--primary)}
 .moavi-net .reachBody{justify-content:flex-start}
 .moavi-net .nodelist span{flex-wrap:wrap;min-width:0}
 .moavi-net .stat{height:auto;min-height:112px}
@@ -396,7 +396,8 @@ export const overviewStyles = `
 .moavi-net .net-flow.wide{position:fixed;inset:4vh 4vw;z-index:1250;box-shadow:0 0 0 100vw #0815318f}
 .moavi-net .vtools{padding:4px 14px;gap:6px;flex:none}
 .moavi-net .vtools>.row{gap:8px}
-.moavi-net .vtools .tag{min-height:26px;padding:4px 10px}
+.moavi-net .vtools .tag{min-height:26px;padding:4px 10px;box-shadow:inset 0 0 0 1px var(--line)}
+.moavi-net .vtools .tag:is(.red,.solid){box-shadow:none}
 .moavi-net .vtools .tag.solid{background:#bd2841;color:white}
 .moavi-net .traffic-summary{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) auto;align-items:center;gap:22px;padding:9px 16px;font-size:13px;flex:none}
 .moavi-net .traffic-summary>button{display:grid;grid-template-columns:minmax(0,1fr);text-align:left;gap:1px}
@@ -410,10 +411,27 @@ export const overviewStyles = `
 .moavi-net .traffic-chart .bar-name{position:absolute;transform:translateY(-50%);flex-direction:column;align-items:flex-start;font-size:12.5px;gap:1px;line-height:1.2}
 .moavi-net .bar-name.matched strong{text-decoration:underline;text-underline-offset:2px}
 .moavi-net .traffic-chart .bar-name.src{transform:translate(-100%,-50%);align-items:flex-end}
-.moavi-net .traffic-chart .bar-name.service{transform:translate(-50%,-50%);padding:3px 6px;font-size:12px;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:6px;align-items:center}
+.moavi-net .traffic-chart .bar-name.service{padding:3px 6px;font-size:12px;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:6px;align-items:center}
 .moavi-net .traffic-chart .bar-name .clip{max-width:100%}
 .moavi-net .traffic-chart .bar-name small{font-weight:500;color:var(--muted);font-size:11.5px}
 .moavi-net .net-flow .legend .caption{margin-left:auto}
+.moavi-net .net-flow>.legend{border-top:0;border-bottom:1px solid var(--border)}
+.moavi-net .net-flow .flow-legend{gap:4px 6px;padding-inline:12px}
+.moavi-net .vm-pages button{font-size:12px;min-height:24px}
+.moavi-net .vm-pages button:disabled{color:var(--muted)}
+.moavi-net .flow-legend .legend-toggle{min-height:26px;padding:0 5px;gap:4px;border-radius:5px;color:var(--text);background:var(--soft);box-shadow:inset 0 0 0 1px var(--border)}
+.moavi-net .flow-legend .legend-toggle[aria-pressed=false]{color:var(--faint);background:none;text-decoration:line-through}
+.moavi-net .legend-toggle[aria-pressed=false] :is(i,svg){opacity:.4}
+.moavi-net .flow-legend .legend-toggle:is(:hover,:focus-visible){background:var(--pale);box-shadow:inset 0 0 0 1px var(--block)}
+.moavi-net .flow-legend small{margin-inline:4px;white-space:nowrap}
+.moavi-net .flow-legend .link{min-height:26px}
+.moavi-net .net-flow .hidden-flows{height:100%;flex-direction:row;gap:6px;flex-wrap:wrap;align-content:center}
+.moavi-net .hidden-flows .link{font-size:inherit;min-height:28px}
+@container (max-width:900px){
+ .moavi-net .net-flow .legend.flow-legend{gap:4px;padding-inline:8px}
+ .moavi-net .flow-legend .legend-toggle{padding-inline:4px}
+ .moavi-net .legend-toggle svg:not(.ico){width:20px}
+}
 .moavi-net.traffic-detail{font-size:14px}
 .moavi-net.traffic-detail table{border-collapse:collapse;text-align:left;width:100%;margin-top:18px}
 .moavi-net.traffic-detail h3{margin-top:10px;color:var(--blue)}

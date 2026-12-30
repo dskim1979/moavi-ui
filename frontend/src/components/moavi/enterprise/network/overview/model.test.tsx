@@ -188,6 +188,13 @@ it('표시 구간의 상위 출발지와 기타는 구간별 총합과 일치한
   const ranked = rankedTimeline({ series, buckets, stepMs: 1, total: 32, max: 17, windowMinutes: 1 }, 2)
   expect(ranked.series.map((s) => s.name)).toEqual(['c', 'b', ''])
   expect(ranked.total).toBe(28)
+  const aligned = rankedTimeline({ ...ranked, buckets, series }, 2, ['missing', 'a', 'c'])
+  expect(aligned.series.map((s) => s.name)).toEqual(['a', 'c', ''])
+  expect(aligned.total).toBe(28)
+  expect(aligned.buckets.map((b) => b.counts)).toEqual([
+    { a: 1, c: 10, other: 6 },
+    { a: 2, c: 1, other: 8 },
+  ])
   for (const bucket of ranked.buckets) expect(Object.values(bucket.counts).reduce((a, b) => a + b, 0)).toBe(bucket.total)
 })
 

@@ -10987,7 +10987,7 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      "    { key: 'overview', label: nt('overview'), icon: 'ri-dashboard-3-line', tabs: ["),
     ("    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', display: 'flex', flexDirection: 'column' }}>\n\n",
      "    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        '& .MuiTabs-root .MuiTab-root .ri-error-warning-fill': { color: theme.palette.mode === 'dark' ? '#ffc56d' : '#995616' },\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n          color: theme.palette.mode === 'dark' ? '#a6cdff' : '#144f9f',\n        },\n        '& .MuiButton-outlinedError:not(.Mui-disabled)': { color: theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334' },\n        '& .MuiButton-containedPrimary:not(.Mui-disabled)': { bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } },\n        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },\n        display: 'flex', flexDirection: 'column',\n      }}>\n\n",
-     "      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,"),
+     "minHeight: 'calc(100vh - 130px)', minWidth: 0,"),
     ('                      onChange={(e) => {\n                        setPickedConnection(e.target.value)\n',
      '                      onChange={(e) => {\n                        setAnomalyTarget(undefined)\n                        setPickedConnection(e.target.value)\n',
      '                        setAnomalyTarget(undefined)'),
@@ -11161,7 +11161,7 @@ n7("src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [
      '          observationLimit: pending.data?.length >= POSTURE_SUGGESTIONS_LIMIT ? POSTURE_SUGGESTIONS_LIMIT : undefined,'),
     ("          onOpenPolicy: () => openMicroseg('policy'),\n          onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },\n          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,\n        }\n        return policy && connection\n          ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>\n",
      "          onOpenPolicy: () => openMicroseg('policy'),\n          onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },\n          timeline: <TrafficTimeline fill compact sourceLimit={overview && groupBy === 'zone' ? 5 : undefined} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,\n        }\n        if (overview && (!policy || !connection)) {\n          return <OverviewLoading controls={overview} failed={!!microsegPolicy.error || !connection} retry={() => void microsegPolicy.reload()} />\n        }\n        if (overview && policy && connection) return (\n          <Overview controls={overview} board={{ ...props, pendingChanges: null }} connections={connections}\n            policy={policy} reload={microsegPolicy.reload} shown={shown} coverage={coverage.byCluster}\n            guests={overviewGuests} known={guestList.status === 'ready' && !missing.size && !Object.keys(groupErrors).length} />\n        )\n        return policy && connection\n          ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>\n",
-     "          timeline: <TrafficTimeline fill compact sourceLimit={overview && groupBy === 'zone' ? 5 : undefined} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,"),
+     'timeline: <TrafficTimeline fill compact sourceLimit='),
 ])
 
 n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
@@ -11185,10 +11185,10 @@ n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
      "    ...[...timeline.series].reverse().map(s => ({ s, id: below ? `in:${s.key}` : s.key, mark: below ? '↓ ' : '' })),"),
     (" * for the connection.\n */\nexport default function TrafficTimeline({ phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {\n  const t = useTranslations('networkPage.dashboard')\n  const [ref, size] = useBoxSize<HTMLDivElement>()\n",
      " * for the connection.\n */\nexport default function TrafficTimeline({ sourceLimit, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {\n  const t = useTranslations('networkPage.dashboard')\n  const [ref, size] = useBoxSize<HTMLDivElement>()\n",
-     'export default function TrafficTimeline({ sourceLimit, phase, timeline, verdict, onVerdict, volume = null, volumeSent = true, range, onRange, rangeLock = null, compact = false, fill = false, tall = false, showRange = true, direction, onDirection, emptyText, hideVerdict = false, emptyAction, mirror = null, volumeFirst = false }: Props) {'),
+     'export default function TrafficTimeline({ sourceLimit,'),
     ('  // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).\n  const now = Date.now()\n  const drawn = withoutOpenBucket(timeline, now)\n  const drawnVolume = volume && withoutOpenBucket(volume, now)\n  let drawnMirror = mirror && withoutOpenBucket(mirror, now)\n  if (drawnMirror && mirror && mirror.max === timeline.max) {\n',
      "  // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).\n  const now = Date.now()\n  const one = useTranslations('networkOne')\n  const visible = (data: PostureTimeline) => {\n    const closed = withoutOpenBucket(data, now)\n    return sourceLimit ? rankedTimeline(closed, sourceLimit) : closed\n  }\n  const drawn = visible(timeline)\n  const drawnVolume = volume && visible(volume)\n  let drawnMirror = mirror && withoutOpenBucket(mirror, now)\n  if (drawnMirror && mirror && mirror.max === timeline.max) {\n",
-     '  const visible = (data: PostureTimeline) => {'),
+     '  const visible = (data: PostureTimeline'),
     ("    </>\n  )\n  const legend = unit === 'bytes' && volume ? volume : timeline\n  const legendBelow = unit === 'bytes' ? null : mirror\n  const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact} title={caption} data-testid='timeline-caption'>{caption}</Typography>\n  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>\n\n",
      "    </>\n  )\n  const legend = unit === 'bytes' && drawnVolume ? drawnVolume : drawn\n  const totals = sourceLimit && unit === 'events' && phase === 'ready' && drawn.total\n    ? [one('periodHits', { n: drawn.total.toLocaleString() }),\n      drawn.series.length > sourceLimit ? one('sourceTop', { n: sourceLimit }) : ''].filter(Boolean).join(' · ')\n    : null\n  const legendBelow = unit === 'bytes' ? null : mirror\n  const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact && !sourceLimit} title={caption}>\n    <span data-testid='timeline-caption'>{caption}</span>{totals && <> · <span data-testid='timeline-total'>{totals}</span></>}\n  </Typography>\n  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>\n\n",
      "  const legend = unit === 'bytes' && drawnVolume ? drawnVolume : drawn"),
@@ -11581,7 +11581,7 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      "      { value: msValue('drifts'), label: enterpriseConnection ? <DriftTabLabel connectionId={enterpriseConnection} connections={connections} /> : nt('drifts') },"),
     ("    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        '& .MuiTabs-root .MuiTab-root .ri-error-warning-fill': { color: theme.palette.mode === 'dark' ? '#ffc56d' : '#995616' },\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n",
      "    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        pb: '88px',\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n",
-     "    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        pb: '88px',\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n"),
+     "        pb: '88px',\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },"),
     ("        display: 'flex', flexDirection: 'column',\n      }}>\n\n        {!selectedConnection && !waitingForVm && (\n",
      '        display: \'flex\', flexDirection: \'column\',\n      }}>\n\n        {/* 본문 길이가 달라도 머리줄 위치를 유지한다. 창이 열리면 스크롤 보정은 MUI가 맡는다. */}\n        <style>{\'html:not(:has(body[style*="overflow: hidden"])) { scrollbar-gutter: stable }\'}</style>\n\n        {!selectedConnection && !waitingForVm && (\n',
      '        {/* 본문 길이가 달라도 머리줄 위치를 유지한다. 창이 열리면 스크롤 보정은 MUI가 맡는다. */}'),
@@ -11802,6 +11802,175 @@ for _idx, _lang in enumerate(("ko", "en", "de", "es", "fr", "zh-CN")):
     n7(f"src/messages/{_lang}.json", [
         ('  "networkPage": {\n', _one_page_block + ',\n  "networkPage": {\n', '  "networkOne": {'),
     ])
+
+# n7 · 통신 흐름 카드의 범례. 기존 현황 메시지를 넣은 사본에도 적용한다.
+for _lang, _legend, _show, _hidden, _none in [
+    ("ko", "표시할 흐름", "모두 보기", "모든 종류를 숨겼습니다", "선택한 종류에 해당하는 흐름이 없습니다"),
+    ("en", "Visible flow types", "Show all", "All flow types are hidden", "No flows match the selected types"),
+    ("de", "Sichtbare Flusstypen", "Alle anzeigen", "Alle Flusstypen sind ausgeblendet", "Keine Flüsse der ausgewählten Typen"),
+    ("es", "Tipos de flujo visibles", "Mostrar todo", "Todos los tipos de flujo están ocultos", "No hay flujos de los tipos seleccionados"),
+    ("fr", "Types de flux visibles", "Tout afficher", "Tous les types de flux sont masqués", "Aucun flux des types sélectionnés"),
+    ("zh-CN", "显示的流量类型", "显示全部", "已隐藏所有类型", "没有符合所选类型的流量"),
+]:
+    _legend_text = {"legend": _legend, "showAll": _show, "allHidden": _hidden, "noVisible": _none}
+    _legend_block = _json.dumps({"networkOne": _legend_text}, ensure_ascii=False, indent=2).splitlines()[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ('  "networkOne": {\n', '\n'.join(_legend_block) + ',\n', '  "networkOne": {\n    "legend":'),
+    ])
+
+# n7 · 네트워크 보안에서 키보드로 이동할 때만 초점 윤곽을 표시한다.
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ("      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,",
+     '      <Box\n        // Tab으로 이미 선택한 요소를 누르면 브라우저가 :focus-visible을 유지할 수 있다.\n        onPointerDownCapture={event => {\n          const focused = document.activeElement\n          if (focused?.matches(\':is(button, [role="button"], tr[tabindex], svg [tabindex], .recharts-surface):focus-visible\')\n            && focused.contains(event.target as Node)) event.currentTarget.dataset.pointerFocus = \'true\'\n        }}\n        onKeyDownCapture={event => { delete event.currentTarget.dataset.pointerFocus }}\n        onBlurCapture={event => { delete event.currentTarget.dataset.pointerFocus }}\n        sx={{ minHeight: \'calc(100vh - 130px)\', minWidth: 0,\n        \'&[data-pointer-focus] :focus-visible, &[data-pointer-focus] :focus-visible::before\': { outline: \'none !important\' },',
+     'event.currentTarget.dataset.pointerFocus'),
+    ("        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },",
+     '        \'& :is(button, [role="button"], [tabindex], .recharts-surface):focus:not(:focus-visible)\': { outline: \'none\' },\n        \'& :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible\': {\n          outline: \'2px solid\', outlineColor: theme.palette.mode === \'dark\' ? \'#8cbaff\' : \'#154fc5\', outlineOffset: -2,\n        },\n        \'& svg [tabindex]:focus-visible\': { outline: \'2px solid \' + (theme.palette.mode === \'dark\' ? \'#8cbaff\' : \'#154fc5\') + \' !important\', outlineOffset: 2 },',
+     '& svg [tabindex]:focus-visible'),
+])
+
+# n7 · 수집 설정은 설정 페이지로 이동하고 규칙 창은 현재 탭에 연다.
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ('import { linkedView, type View }',
+     "import { useCollectionSettings } from '@/components/moavi/enterprise/network/overview/useCollectionSettings'\nimport { linkedView, type View }",
+     'import { useCollectionSettings }'),
+    ("  const [action, setAction] = useState<'guide' | 'rule'>()",
+     "  const [action, setAction] = useState<'guide'>()\n  const collection = useCollectionSettings()",
+     'const collection = useCollectionSettings()'),
+    ('collection={() => onShellChange(FLOW_BASE)}',
+     'collection={collection}',
+     'collection={collection}'),
+    ('onOpen={next => { changeTab(TAB.dashboard); setAction(next) }}',
+     "onOpen={next => {\n                        if (next === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }\n                        else { changeTab(TAB.dashboard); setAction(next) }\n                      }}",
+     "if (next === 'firewall')"),
+    ('records, header, action, initialView',
+     'records, header, action, collection, initialView',
+     'records, header, action, collection, initialView'),
+    ("else if (where === 'zones') changeTab(ZONES_TAB)\n                  else if (where === 'collection') onShellChange(FLOW_BASE)\n                  else if (where === 'firewall')",
+     "else if (where === 'zones') changeTab(ZONES_TAB)\n                  else if (where === 'firewall')",
+     "changeTab(ZONES_TAB)\n                  else if (where === 'firewall')"),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ('import { byteAxis }',
+     "import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'\nimport { byteAxis }",
+     "import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'"),
+    ('import {\n  formatElapsed,\n  summarizeTelemetry,',
+     'import {\n  summarizeTelemetry,',
+     'import {\n  summarizeTelemetry,'),
+    ("  const detailOf = (detail?: string) => {\n    const match = detail?.match(/nothing received for (\\d+)s/i)\n    return detail && match ? detail.replace(match[0], t('networkOne.silent', { n: match[1] })) : detail\n  }",
+     "  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))",
+     "  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))"),
+    ('formatElapsed(verdict?.seconds_since_seen)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)'),
+])
+
+n7("src/components/settings/SFlowSettingsTab.tsx", [
+    ("import { useTranslations } from 'next-intl'",
+     "import { useLocale, useTimeZone, useTranslations } from 'next-intl'\nimport { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'",
+     "import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'"),
+    ('import { formatElapsed, summarizeTelemetry,',
+     'import { summarizeTelemetry,',
+     'import { summarizeTelemetry,'),
+    ('  const t = useTranslations()',
+     "  const t = useTranslations()\n  const locale = useLocale()\n  const timeZone = useTimeZone()\n  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))",
+     "  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))"),
+    ('title={verdict?.detail ||',
+     'title={detailOf(verdict?.detail) ||',
+     'title={detailOf(verdict?.detail)'),
+    ('{a.detail}',
+     '{detailOf(a.detail)}',
+     '{detailOf(a.detail)}'),
+    ('formatElapsed(verdict?.seconds_since_seen)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)',
+     'elapsedTime(verdict?.seconds_since_seen, locale)'),
+    ('new Date(lastSeen).toLocaleTimeString()',
+     "new Date(lastSeen).toLocaleTimeString(locale, { timeZone, hourCycle: 'h23' })",
+     "new Date(lastSeen).toLocaleTimeString(locale, { timeZone, hourCycle: 'h23' })"),
+])
+
+def _net_lines(values):
+    return '\n'.join(_json.dumps(values, ensure_ascii=False, indent=4).splitlines()[1:-1]) + ','
+
+
+_net_setup = [
+    ('ko', '{duration} 동안 받지 못함', '수집 설정'),
+    ('en', 'Nothing received for {duration}', 'Collection settings'),
+    ('de', 'Seit {duration} nichts empfangen', 'Erfassungseinstellungen'),
+    ('es', 'Sin recibir datos durante {duration}', 'Configuración de recopilación'),
+    ('fr', 'Aucune donnée depuis {duration}', 'Paramètres de collecte'),
+    ('zh-CN', '已 {duration} 未收到数据', '采集设置'),
+]
+for _idx, (_lang, _silent, _collection) in enumerate(_net_setup):
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines({'silent': _one_page_text['silent'][_idx]}),
+         _net_lines({'silent': _silent}), _net_lines({'silent': _silent})),
+        (_net_lines({'action1': _one_page_text['action1'][_idx]}),
+         _net_lines({'action1': _collection}), _net_lines({'action1': _collection})),
+    ])
+
+# n7 · 출발 영역별 추이와 누적 순위
+# 누적 순위의 출발지를 먼저 배치하고 추이 수치는 선택 기간에 한정한다.
+n7("src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [
+    ("import TrafficTimeline from './TrafficTimeline'",
+     "import { EXTERNAL_KEY, zoneKey } from '@/lib/microseg/trafficGroups'\nimport { topBlockedPairs } from '@/components/moavi/enterprise/network/netWatch'\nimport TrafficTimeline from './TrafficTimeline'",
+     'import { topBlockedPairs }'),
+    ("  const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')",
+     "  const [storedGroupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')\n  const groupBy = overview ? 'zone' : storedGroupBy",
+     "const groupBy = overview ? 'zone'"),
+    ('  const answered = microsegPhase([microsegPolicy, answer])',
+     '  const sourcePriority = useMemo(() => overview && !pending.error\n    ? [...new Set(topBlockedPairs(observed ?? []).map(row => row.srcZone ? zoneKey(row.srcZone) : EXTERNAL_KEY))]\n    : [], [overview, pending.error, observed])\n  const answered = microsegPhase([microsegPolicy, answer])',
+     'const sourcePriority = useMemo'),
+    ("sourceLimit={overview && groupBy === 'zone' ? 5 : undefined}",
+     'sourceLimit={overview ? 5 : undefined} sourcePriority={sourcePriority}',
+     'sourcePriority={sourcePriority}'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/postureTimeline.ts", [
+    ('export function rankedTimeline(chart: PostureTimeline, limit: number): PostureTimeline {',
+     'export function rankedTimeline(chart: PostureTimeline, limit: number, priority: readonly string[] = []): PostureTimeline {\n  const rank = new Map(priority.map((key, i) => [key, i]))',
+     'priority: readonly string[] = []'),
+    ('    .sort((a, b) => sums.get(b.key)! - sums.get(a.key)!).slice(0, limit)',
+     '    .sort((a, b) => (rank.get(a.key) ?? priority.length) - (rank.get(b.key) ?? priority.length)\n      || sums.get(b.key)! - sums.get(a.key)!).slice(0, limit)',
+     'rank.get(a.key) ?? priority.length'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
+    ('  sourceLimit?: number',
+     '  sourceLimit?: number\n  sourcePriority?: readonly string[]',
+     'sourcePriority?: readonly string[]'),
+    ('function TrafficTimeline({ sourceLimit, phase',
+     'function TrafficTimeline({ sourceLimit, sourcePriority, phase',
+     'sourceLimit, sourcePriority, phase'),
+    ('  const visible = (data: PostureTimeline) => {\n    const closed = withoutOpenBucket(data, now)\n    return sourceLimit ? rankedTimeline(closed, sourceLimit) : closed\n  }\n  const drawn = visible(timeline)\n',
+     '  const visible = (data: PostureTimeline, priority?: readonly string[]) => {\n    const closed = withoutOpenBucket(data, now)\n    if (!sourceLimit) return closed\n    const ranked = rankedTimeline(closed, sourceLimit, priority)\n    // 아래부터 쌓는 그래프와 위부터 읽는 범례 모두 첫 출발지가 위에 오도록 한다.\n    return { ...ranked, series: [...ranked.series].reverse() }\n  }\n  const drawn = visible(timeline, sourcePriority)\n',
+     'const drawn = visible(timeline, sourcePriority)'),
+    ("drawn.series.length > sourceLimit ? one('sourceTop', { n: sourceLimit }) : ''",
+     "drawn.series.length > sourceLimit ? one(sourcePriority?.length ? 'sourceRank' : 'sourceTop', { n: sourceLimit }) : '',\n      sourcePriority?.length && !drawn.series.some(s => s.key === sourcePriority[0]) ? one('sourceAbsent') : ''",
+     "one('sourceAbsent')"),
+])
+
+_net_rank = {
+    'ko': ('누적 순위 출발 영역 우선 {n}개 + 기타', '1위 출발지의 표시 구간 자료 없음'),
+    'en': ('Top {n} sources, prioritizing cumulative ranks, plus others', 'No data for the top-ranked source in this period'),
+    'de': ('{n} Quellen nach Gesamtrang + sonstige', 'Keine Daten für die führende Quelle im Zeitraum'),
+    'es': ('{n} orígenes según la clasificación acumulada y otros', 'Sin datos del primer origen en este período'),
+    'fr': ('{n} sources prioritaires selon le classement cumulé + autres', 'Aucune donnée sur cette période pour la première source'),
+    'zh-CN': ('优先显示累计排名前 {n} 的源区域及其他', '此时段无排名第一的源区域数据'),
+}
+for _lang, _silent, _collection in _net_setup:
+    _rank, _absent = _net_rank[_lang]
+    n7(f"src/messages/{_lang}.json", [
+        (_net_lines({'silent': _silent}),
+         _net_lines({'silent': _silent, 'sourceRank': _rank, 'sourceAbsent': _absent}), '    "sourceRank":'),
+    ])
+
+# n7 · 같은 SVG에 키보드 초점이 남아 있어도 마우스로 누를 때는 윤곽을 그리지 않는다.
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ('&[data-pointer-focus] :focus-visible,',
+     '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible,',
+     '&[data-pointer-focus] :is(button,'),
+])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

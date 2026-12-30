@@ -11964,6 +11964,10 @@
     "dropB": "급감 · 평소 통신량 (MiB 이상)"
   },
   "networkOne": {
+    "legend": "표시할 흐름",
+    "showAll": "모두 보기",
+    "allHidden": "모든 종류를 숨겼습니다",
+    "noVisible": "선택한 종류에 해당하는 흐름이 없습니다",
     "flow": "통신 흐름",
     "view": "흐름 보기",
     "zoneMap": "영역 지도",
@@ -12137,7 +12141,9 @@
     "checkFailed": "확인 못 함",
     "partialAgents": "일부 수집 {n}/{total}",
     "noTelemetry": "텔레메트리 미수신",
-    "silent": "{n}초 동안 받지 못함",
+    "silent": "{duration} 동안 받지 못함",
+    "sourceRank": "누적 순위 출발 영역 우선 {n}개 + 기타",
+    "sourceAbsent": "1위 출발지의 표시 구간 자료 없음",
     "zoneLinks": "영역 연결선 {n}개",
     "vmLinks": "VM·주소 경로 {n}개",
     "flowLinks": "서비스 흐름 {n}개",

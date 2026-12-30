@@ -432,13 +432,15 @@ export function withoutOpenBucket<T extends Pick<PostureTimeline, 'buckets' | 'm
 }
 
 /** 열린 구간을 제외한 뒤 실제 그릴 구간에서 다시 순위를 매긴다. 나머지 영역과 미확인 영역은 한 번만 합산한다. */
-export function rankedTimeline(chart: PostureTimeline, limit: number): PostureTimeline {
+export function rankedTimeline(chart: PostureTimeline, limit: number, priority: readonly string[] = []): PostureTimeline {
+  const rank = new Map(priority.map((key, i) => [key, i]))
   const sums = new Map<string, number>()
   for (const bucket of chart.buckets) {
     for (const [key, n] of Object.entries(bucket.counts)) sums.set(key, (sums.get(key) ?? 0) + n)
   }
   const series = chart.series.filter(s => s.key !== OTHER_KEY && sums.get(s.key))
-    .sort((a, b) => sums.get(b.key)! - sums.get(a.key)!).slice(0, limit)
+    .sort((a, b) => (rank.get(a.key) ?? priority.length) - (rank.get(b.key) ?? priority.length)
+      || sums.get(b.key)! - sums.get(a.key)!).slice(0, limit)
   const selected = new Set(series.map(s => s.key))
   let other = false
   const buckets = chart.buckets.map(bucket => {

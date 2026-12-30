@@ -11830,6 +11830,10 @@
     "dropB": "骤降 · 平时最小流量 (MiB)"
   },
   "networkOne": {
+    "legend": "显示的流量类型",
+    "showAll": "显示全部",
+    "allHidden": "已隐藏所有类型",
+    "noVisible": "没有符合所选类型的流量",
     "flow": "通信流",
     "view": "流量视图",
     "zoneMap": "区域地图",
@@ -12003,7 +12007,9 @@
     "checkFailed": "无法确认",
     "partialAgents": "部分采集 {n}/{total}",
     "noTelemetry": "未收到遥测数据",
-    "silent": "已 {n} 秒未收到数据",
+    "silent": "已 {duration} 未收到数据",
+    "sourceRank": "优先显示累计排名前 {n} 的源区域及其他",
+    "sourceAbsent": "此时段无排名第一的源区域数据",
     "zoneLinks": "{n} 条区域连线",
     "vmLinks": "{n} 条虚拟机/IP 路径",
     "flowLinks": "{n} 条服务流",

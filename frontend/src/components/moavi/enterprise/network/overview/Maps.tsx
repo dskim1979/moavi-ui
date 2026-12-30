@@ -3,8 +3,9 @@ import { Button, Dialog, DialogTitle, DialogActions, DialogContent } from '@mui/
 import { useLocale, useTranslations } from 'next-intl'
 import { useBoxSize } from '@/app/(dashboard)/automation/network/components/microseg/useBoxSize'
 import type { Anomaly } from '../traffic/anomalyModel'
-import { Volume } from './Volume'
-import { FlowSearch, TrafficDetails, useFlowSearch, type TrafficDetail } from './FlowSearch'
+import { Volume, type BandKind } from './Volume'
+import { FlowLegend, HiddenFlows, useLegend } from './FlowLegend'
+import { FlowSearch, SearchStatus, TrafficDetails, useFlowSearch, type TrafficDetail } from './FlowSearch'
 import { zoneFit } from './zoneFit'
 import type { MicrosegZone } from '@/lib/microseg/types'
 import { Arrow, Icon, Switch, Cap } from './Elements'
@@ -31,6 +32,9 @@ const colors: Record<Status, string> = {
   unprotected: 'var(--warn)',
   sample: 'var(--aqua)',
 }
+const statuses = Object.keys(colors) as Status[]
+const zonePair = (r: Route) => [r.from.zone, r.to.zone].sort().join('|')
+type MapKind = Status | 'anomaly' | 'observe' | 'addresses'
 const stages = ['var(--red)', 'var(--orange)', 'var(--purple)', 'var(--blue)']
 const dash = (status: Status) => (status === 'unprotected' || status === 'would' ? '6 5' : undefined)
 export const briefBytes = (value: number) => {
@@ -42,6 +46,8 @@ type Props = {
   connections: { id: string; name: string }[]
   issues: Anomaly[]
   detectionError: boolean
+  trafficFailed?: boolean
+  trafficLoading?: boolean
   selectedIssue?: Anomaly
   view: View
   change: (v: View) => void
@@ -73,7 +79,7 @@ function stop(x: number, y: number, c: string) {
 }
 function label(x: number, y: number, text: string, color: string, w: number) {
   return (
-    <g transform={'translate(' + x + ' ' + y + ')'} pointerEvents='none'>
+    <g transform={'translate(' + x + ' ' + y + ')'} pointerEvents='all'>
       <rect x={-w / 2} y={-10} width={w} height={20} rx={10} fill='var(--paper)' stroke={color} strokeOpacity='.5' />
       <text textAnchor='middle' dominantBaseline='central'>
         {text}
@@ -157,7 +163,7 @@ export default function Maps(p: Props) {
   const t = useTranslations('networkOne'),
     b = useTranslations('networkBoard'),
     v = useTranslations('networkView'),
-    f = useTranslations('networkFlows'),
+    legendText = useTranslations('microsegPilot.overview.legend'),
     read = useTranslations('networkRead')
   const locale = useLocale(),
     num = (n: number) => n.toLocaleString(locale)
@@ -167,22 +173,13 @@ export default function Maps(p: Props) {
     [limit, setLimit] = useState('10')
   const [odd, setOdd] = useState(p.anomalyOnly)
   const [detail, setDetail] = useState<TrafficDetail>()
-  const [opening, setOpening] = useState(false)
+  const mapLegend = useLegend<MapKind>()
+  const bandLegend = useLegend<BandKind>()
   const [wide, setWide] = useState(false)
   const vmMode = p.view === 'vm',
     volume = p.view === 'volume'
   const search = useFlowSearch({ ...p, volume })
   const filtering = !!search.q && !p.reach
-  const matches = volume ? search.matched.length : search.routes.length
-  const showDetail = () => {
-    if (search.matched.length) setDetail({ title: search.input, pairs: search.matched, endpoint: search.matches })
-    else if (!volume && search.routes.length) p.onEdge(search.routes[0])
-  }
-  useEffect(() => {
-    if (!opening || search.loading) return
-    setOpening(false)
-    if (!search.failed && search.q) showDetail()
-  }, [opening, search.loading, search.failed, search.q])
   useEffect(() => {
     if (!wide) return
     function escape(e: KeyboardEvent) {
@@ -202,6 +199,11 @@ export default function Maps(p: Props) {
   const zones = new Map(p.zones.map((z) => [z.id, z]))
   const name = (id: string) => zones.get(id)?.name || (id === other ? b('other') : id === unassigned ? t('unassigned') : t('outside'))
   const observe = (id: string) => zones.get(id)?.state === 'observe'
+  const { hidden } = mapLegend
+  const showZone = (id: string) =>
+    !!p.reach || (!(hidden.has('addresses') && id === outside) && !(hidden.has('observe') && observe(id)))
+  const showEnd = (e: Route['from']) => showZone(e.zone) && !(vmMode && hidden.has('addresses') && e.ip && !e.vmid)
+  const visible = (r: Route) => !hidden.has(r.alerts.length ? 'anomaly' : r.status) && showEnd(r.from) && showEnd(r.to)
   const amount = (r: Route) =>
     [r.hits != null ? num(r.hits) + b('unitHits') : '', r.bytes != null ? briefBytes(r.bytes) : ''].filter(Boolean).join(' · ')
   const lit = (r: Route) =>
@@ -254,29 +256,54 @@ export default function Maps(p: Props) {
           (b.bytes || 0) - (a.bytes || 0),
       )
       .filter((r) => {
-        const key = [r.from.zone, r.to.zone].sort().join('|')
+        const key = zonePair(r)
         if (seen.has(key) || (!filtering && r.from.zone === r.to.zone)) return false
         seen.add(key)
         return true
       })
       .slice(0, 12)
   }
-  const rows = routes()
+  // 선정된 선만 숨겨 같은 영역 쌍이나 상위 목록에서 다른 선이 그 자리를 채우지 않게 한다.
+  const candidates = routes()
+  const filtered = p.reach ? candidates : candidates.filter(visible)
+  // 작은 창에서도 글자 높이를 유지한다. 상위 20개나 전체가 넘치면 카드 안에서 페이지를 넘긴다.
+  const pageSize = Math.max(10, Math.floor(((size?.height || 300) - 40) / 26))
+  const [page, setPage] = useState(0)
+  const pages = vmMode ? Math.ceil(filtered.length / pageSize) : 1
+  const current = Math.max(0, Math.min(page, pages - 1))
+  const rows = pages > 1 ? filtered.slice(current * pageSize, (current + 1) * pageSize) : filtered
+  useEffect(() => {
+    const index = filtered.findIndex(lit)
+    setPage(index < 0 ? 0 : Math.floor(index / pageSize))
+  }, [p.view, p.selected, p.focusVM, limit, odd, search.q, hidden, pageSize])
+  const allHidden = hidden.has('anomaly') && statuses.every((s) => hidden.has(s))
+  const empty = !p.reach && !rows.length && (allHidden || candidates.length > 0)
+  // 영역 지도는 대표 선에 연결된 주소 쌍을 상세에 사용한다.
+  const displayKey = vmMode ? routeId : zonePair
+  const displayed = new Set(rows.map(displayKey))
+  const inSearch = (r: Route) => visible(r) && displayed.has(displayKey(r))
+  // 검색 건수는 그림의 상위 제한과 무관한 sFlow 주소 쌍이다. 방화벽 전용 경로는 범례에서만 센다.
+  const matchingPairs = filtering
+    ? search.matched.filter((pair) => {
+        const sample = p.graph.sampleOf(pair)
+        return vmMode ? pair.bytes > 0 && visible(sample) && (!odd || !!sample.alerts.length) : inSearch(sample)
+      })
+    : []
+  const shownRoutes = p.reach ? p.reach.direct : search.routes.filter(filtering ? inSearch : visible)
   const external = new Map<string, Route[]>()
-  for (const r of p.reach ? p.reach.direct : search.routes) {
+  for (const r of shownRoutes) {
     for (const e of [r.from, r.to]) {
       if (e.zone !== outside || !e.ip || isMulticast(e.ip)) continue
       if (!external.has(e.ip)) external.set(e.ip, [])
       external.get(e.ip).push(r)
     }
   }
-  const endpoint = (e: Route['from']) =>
-    isMulticast(e.ip) ? t('multicast', { ip: e.ip }) : !e.vmid && e.ip ? t('externalHost', { ip: e.ip }) : e.name
+  const endpoint = (e: Route['from']) => search.endpoint(e.ip, e.vmid, e.name)
   const layoutEdges = useMemo(() => {
     const seen = new Set<string>()
     return p.graph.zones
       .filter((r) => {
-        const key = [r.from.zone, r.to.zone].sort().join('|')
+        const key = zonePair(r)
         if (r.from.zone === r.to.zone || seen.has(key)) return false
         seen.add(key)
         return true
@@ -300,10 +327,8 @@ export default function Maps(p: Props) {
     onBlur: () => setHover(undefined),
   })
   const ink = (r: Route) => (p.reach ? stages[level.get(r.to.zone) ?? 1] : r.alerts.length ? 'var(--risk)' : colors[r.status])
-  const route = (r: Route, d: string, width: number, x: number, y: number, arrow?: number) => {
-    const c = ink(r),
-      blocked = !p.reach && r.status === 'blocked'
-    const title = [
+  const routeTitle = (r: Route) =>
+    [
       vmMode ? endpoint(r.from) : name(r.from.zone),
       vmMode ? endpoint(r.to) : name(r.to.zone),
       service(r),
@@ -312,6 +337,10 @@ export default function Maps(p: Props) {
     ]
       .filter(Boolean)
       .join(' · ')
+  const route = (r: Route, d: string, width: number, x: number, y: number, arrow?: number) => {
+    const c = ink(r),
+      blocked = !p.reach && r.status === 'blocked'
+    const title = routeTitle(r)
     return (
       <g key={routeId(r)} className={'route ' + state(r)} {...events(routeId(r))} {...action(() => p.onEdge(r))} aria-label={title}>
         <title>{title}</title>
@@ -345,12 +374,17 @@ export default function Maps(p: Props) {
       </g>
     )
   }
+  const routeLabel = (r: Route, i: number, text: React.ReactNode) => (
+    <g key={i} className={'routeLabel ' + state(r)} {...events(routeId(r))} {...action(() => p.onEdge(r))} aria-label={routeTitle(r)}>
+      {text}
+    </g>
+  )
   const highlight = (g: Guest) =>
     g.connectionId === p.connection &&
     (p.focusVM === g.vmid || rows.some((r) => lit(r) && (r.from.guest?.key === g.key || r.to.guest?.key === g.key)))
   function zoneMap() {
     const ids = filtering
-      ? [...new Set(search.routes.flatMap((r) => [r.from.zone, r.to.zone]))]
+      ? [...new Set(shownRoutes.flatMap((r) => [r.from.zone, r.to.zone]))]
       : [
           ...new Set([
             ...p.zones.map((z) => z.id),
@@ -360,19 +394,21 @@ export default function Maps(p: Props) {
             ...rows.flatMap((r) => [r.from.zone, r.to.zone]),
             ...(p.reach ? [origin] : []),
           ]),
-        ]
+        ].filter(showZone)
     const { cols, w, h, boxW, boxH, dx, dy, point, connect } = zoneFit(ids.length, size?.width || 900, size?.height || 360)
-    const order = ids.length <= 18 ? gridOrder(ids, filtering ? rows : layoutEdges, cols) : ids
+    const layout = filtering ? rows : layoutEdges.filter((r) => showZone(r.from.zone) && showZone(r.to.zone))
+    const order = ids.length <= 18 ? gridOrder(ids, layout, cols) : ids
     const at = new Map(order.map((id, i) => [id, point(i)]))
     const dense = boxH < 54 || boxW < 159
     const narrow = boxW < 198
     const chipsShown = dense ? 0 : boxW < 226 ? 1 : 2
     const labels: React.ReactNode[] = []
     // 모든 화살표와 차단 기호의 위치를 먼저 구한 뒤 남는 공간에만 포트를 쓴다.
-    const tips = rows.flatMap((r, i) => {
+    const tips = rows.map((r) => {
       const a = at.get(r.from.zone),
         b = at.get(r.to.zone)
-      return a && b && a !== b ? [connect(a, b, i)] : []
+      // 종류를 꺼도 다른 선의 우회 위치와 끝 기호가 움직이지 않게 원래 순번을 쓴다.
+      return a && b && a !== b ? connect(a, b, candidates.indexOf(r)) : null
     })
     const lines = rows.map((r, i) => {
       const a = at.get(r.from.zone),
@@ -385,16 +421,12 @@ export default function Maps(p: Props) {
         const y = edge - Math.min(9, gap / 2)
         return route(r, 'M' + (a.x - boxW / 4) + ' ' + edge + 'V' + (edge - gap) + 'H' + x + 'V' + y, 3, x, y, 90)
       }
-      const { d, x, y, angle, horizontal, vertical } = connect(a, b, i)
+      const { d, x, y, angle, horizontal, vertical } = tips[i]
       const lx = (a.x + b.x) / 2 + (vertical ? 36 : -Math.sign(b.x - a.x) * 10)
       const ly = (a.y + b.y) / 2
-      const free = tips.every((tip) => Math.abs(tip.x - lx) >= 35 || Math.abs(tip.y - ly) >= 21)
+      const free = tips.every((tip) => !tip || Math.abs(tip.x - lx) >= 35 || Math.abs(tip.y - ly) >= 21)
       if (free && ((horizontal && dx - boxW >= 74) || (vertical && dy - boxH >= 27 && boxW >= 126))) {
-        labels.push(
-          <g key={i} className={'routeLabel ' + state(r)}>
-            {label(lx, ly, shortened(r.port || r.proto, 6), ink(r), 46)}
-          </g>,
-        )
+        labels.push(routeLabel(r, i, label(lx, ly, shortened(r.port || r.proto, 6), ink(r), 46)))
       }
       return route(r, d, Math.min(5, 2 + Math.log10(1 + (r.hits ?? (r.bytes || 0) / 1048576))), x, y, angle)
     })
@@ -408,7 +440,7 @@ export default function Maps(p: Props) {
           const { x, y } = at.get(id)
           const guests = p.vm.filter(
             (g) =>
-              (g.zone || unassigned) === id && (!filtering || search.routes.some((r) => r.from.key === g.key || r.to.key === g.key)),
+              (g.zone || unassigned) === id && (!filtering || shownRoutes.some((r) => r.from.key === g.key || r.to.key === g.key)),
           )
           const issues = p.issueVMs.filter(
             (vmid) => vmid != null && guests.some((g) => g.connectionId === p.connection && g.vmid === vmid),
@@ -555,15 +587,11 @@ export default function Maps(p: Props) {
       const mid = 35 + ((i + 0.5) * (h - 42)) / rows.length
       const d = 'M218 ' + y + ' C270 ' + y + ' 275 ' + mid + ' 355 ' + mid + ' H545 C630 ' + mid + ' 630 ' + z + ' 682 ' + z
       const text = [service(r), r.hits != null ? num(r.hits) + b('unitHits') : amount(r)].filter(Boolean).join(' · ')
-      labels.push(
-        <g key={i} className={'routeLabel ' + state(r)}>
-          {label(450, mid, shortened(text, 29), ink(r), 226)}
-        </g>,
-      )
+      labels.push(routeLabel(r, i, label(450, mid, shortened(text, 29), ink(r), 226)))
       return route(r, d, Math.min(7, 2 + Math.log10(1 + (r.hits ?? (r.bytes || 0) / 1048576))), 574, mid)
     })
     return (
-      <div className='net-canvas' style={{ minHeight: rows.length <= 10 ? 0 : h }}>
+      <div className='net-canvas' style={{ minHeight: 0 }}>
         <svg viewBox={'0 0 ' + w + ' ' + h} preserveAspectRatio='none'>
           <g textAnchor='middle' fontWeight='700'>
             <text x={110} y={20}>
@@ -583,24 +611,9 @@ export default function Maps(p: Props) {
       </div>
     )
   }
-  const statuses = (Object.keys(colors) as Status[]).filter((k) => k !== 'sample' || rows.some((r) => r.status === 'sample'))
   return (
     <section className={'card net-flow ' + (paused ? 'still ' : '') + (wide ? 'wide' : '')}>
-      <Cap
-        icon='flow'
-        title={t('flow')}
-        extra={
-          p.reach ? null : (
-            <FlowSearch
-              search={search}
-              open={(item) => {
-                search.choose(item)
-                setOpening(true)
-              }}
-            />
-          )
-        }
-      >
+      <Cap icon='flow' title={t('flow')} extra={p.reach ? null : <FlowSearch search={search} />}>
         <div className='controls'>
           <Switch<View>
             label={t('view')}
@@ -643,15 +656,17 @@ export default function Maps(p: Props) {
             }}
           />
           <span className='sep' />
-          <button
-            className='iconbtn'
-            title={v(paused ? 'resume' : 'pause')}
-            aria-label={v(paused ? 'resume' : 'pause')}
-            aria-pressed={paused}
-            onClick={() => setPaused(!paused)}
-          >
-            <Icon name={paused ? 'play' : 'pause'} size={18} />
-          </button>
+          {!volume && (
+            <button
+              className='iconbtn'
+              title={v(paused ? 'resume' : 'pause')}
+              aria-label={v(paused ? 'resume' : 'pause')}
+              aria-pressed={paused}
+              onClick={() => setPaused(!paused)}
+            >
+              <Icon name={paused ? 'play' : 'pause'} size={18} />
+            </button>
+          )}
           <button
             className='iconbtn'
             aria-label={wide ? t('back') : t('expand')}
@@ -691,28 +706,11 @@ export default function Maps(p: Props) {
           </DialogActions>
         </Dialog>
       )}
-      {filtering && (
-        <div className='search-status between wrap'>
-          <span role='status'>
-            {search.failed ? read('traffic') : search.loading ? '…' : t('found', { n: matches })}
-            {search.limited ? ' · ' + t('atLimit') : ''}
-          </span>
-          {volume && !search.picked && (
-            <button className='link' aria-pressed={search.highlight} onClick={() => search.setHighlight(!search.highlight)}>
-              {search.highlight ? f('searchFilter') : f('searchHighlight')}
-            </button>
-          )}
-          {!search.failed && matches > 0 && (
-            <button className='link end' onClick={showDetail}>
-              {t('detail')}
-            </button>
-          )}
-        </div>
-      )}
       {detail && <TrafficDetails detail={detail} search={search} close={() => setDetail(undefined)} unknown={p.detectionError} />}
       {volume ? (
         <Volume
           search={search}
+          legend={bandLegend}
           connection={p.connection}
           connections={p.connections}
           issue={p.selectedIssue}
@@ -723,8 +721,53 @@ export default function Maps(p: Props) {
         />
       ) : (
         <>
+          {p.reach ? (
+            <div className='legend'>
+              {stages.map((c, i) => (
+                <span key={i}>
+                  <i className='dot' style={{ color: c }} />
+                  {t('stage' + i)}
+                </span>
+              ))}
+              <span>┄ {t('possible')}</span>
+              <span>━ {t('actual')}</span>
+              <button className='link end' onClick={clear}>
+                {t('allPaths')}
+              </button>
+            </div>
+          ) : (
+            <FlowLegend<MapKind>
+              legend={mapLegend}
+              empty={empty}
+              count={t(vmMode ? 'vmLinks' : 'zoneLinks', { n: filtered.length })}
+              clear={clear}
+              items={[
+                ['anomaly', <i className='dot' style={{ color: 'var(--risk)' }} />, b('anomaly')],
+                ...statuses.map((s): [Status, React.ReactNode, string] => [
+                  s,
+                  <svg aria-hidden viewBox='0 0 24 16' width={24} height={16}>
+                    <path d='M0 8H24' stroke={colors[s]} strokeWidth={2.4} strokeDasharray={dash(s)} />
+                    {s === 'blocked' && stop(16, 8, colors[s])}
+                  </svg>,
+                  t(s),
+                ]),
+                ['observe', <i className='box' />, b('observe')],
+                ['addresses', <Icon name='cloud' />, legendText('addresses')],
+              ]}
+            />
+          )}
+          {filtering && (
+            <SearchStatus
+              search={search}
+              samples={vmMode}
+              matches={vmMode ? matchingPairs.length : rows.length}
+              pairs={matchingPairs}
+              onDetail={setDetail}
+              openRoute={() => p.onEdge(rows[0])}
+            />
+          )}
           {vmMode && !p.reach && (
-            <div className='vtools between'>
+            <div className='vtools between wrap'>
               <Switch
                 small
                 label={v('top')}
@@ -732,64 +775,42 @@ export default function Maps(p: Props) {
                 onChange={setLimit}
                 items={['10', '20', 'all'].map((k) => [k, k === 'all' ? v('all') : v('top') + ' ' + k])}
               />
-              <label>
+              <small>sFlow · {t('hour')}</small>
+              {pages > 1 && (
+                <div className='row vm-pages'>
+                  <button className='link' disabled={!current} onClick={() => setPage(current - 1)}>
+                    {t('prev')}
+                  </button>
+                  <span aria-live='polite'>
+                    {current + 1} / {pages}
+                  </span>
+                  <button className='link' disabled={current + 1 === pages} onClick={() => setPage(current + 1)}>
+                    {t('next')}
+                  </button>
+                </div>
+              )}
+              <label className={allVm.some((r) => r.alerts.length) ? 'red' : ''}>
                 <input type='checkbox' checked={odd} onChange={(e) => setOdd(e.target.checked)} />
                 {v('only')}
               </label>
             </div>
           )}
           <div ref={sceneRef} id={uid} className={'net-scene ' + (vmMode ? '' : 'zone')}>
-            {filtering && !matches ? (
+            {empty ? (
+              <HiddenFlows all={allHidden} reset={mapLegend.reset} />
+            ) : filtering && !search.routes.length ? (
               <div className='empty'>{search.loading ? '…' : search.failed ? read('traffic') : t('notFound')}</div>
             ) : vmMode ? (
               rows.length ? (
                 columns()
               ) : (
-                <div className='empty'>{odd ? v('noPaths') : v('noRecords')}</div>
+                <div className='empty'>
+                  {search.failed ? read('traffic') : search.loading ? '…' : odd ? v('noPaths') : v('noRecords')}
+                </div>
               )
             ) : (
               zoneMap()
             )}
-          </div>
-          <div className='legend'>
-            {p.reach ? (
-              <>
-                {stages.map((c, i) => (
-                  <span key={i}>
-                    <i className='dot' style={{ color: c }} />
-                    {t('stage' + i)}
-                  </span>
-                ))}
-                <span>┄ {t('possible')}</span>
-                <span>━ {t('actual')}</span>
-              </>
-            ) : (
-              <>
-                {rows.some((r) => r.alerts.length > 0) && (
-                  <span>
-                    <i className='dot' style={{ color: 'var(--risk)' }} />
-                    {b('anomaly')}
-                  </span>
-                )}
-                {statuses.map((s) => (
-                  <span key={s}>
-                    <svg width={25} height={16}>
-                      <path d='M0 8H24' stroke={colors[s]} strokeWidth={2.4} strokeDasharray={dash(s)} />
-                      {s === 'blocked' && stop(17, 8, colors[s])}
-                    </svg>
-                    {t(s)}
-                  </span>
-                ))}
-                <span>
-                  <i className='box' />
-                  {b('observe')}
-                </span>
-              </>
-            )}
-            {!p.reach && <small>{t(vmMode ? 'vmLinks' : 'zoneLinks', { n: rows.length })}</small>}
-            <button className='link end' onClick={clear}>
-              {t('allPaths')}
-            </button>
           </div>
         </>
       )}
