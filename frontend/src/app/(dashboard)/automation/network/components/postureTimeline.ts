@@ -415,18 +415,3 @@ export function alignTimelines(above: PostureTimeline, below: PostureTimeline): 
   const max = Math.max(above.max, below.max)
   return { above: { ...align(above), max }, below: { ...align(below), max } }
 }
-
-/**
- * MOAVI: the chart without its last bucket while that bucket is still filling (its end after `now`): a bucket opened a
- * few seconds ago holds almost nothing and dropped every line to the baseline at the right edge. The totals stay as
- * read; only the drawing and its scale leave the open bucket out. Two buckets or fewer are kept as they are.
- */
-export function withoutOpenBucket<T extends Pick<PostureTimeline, 'buckets' | 'max' | 'stepMs'>>(timeline: T, now: number): T {
-  const { buckets, stepMs } = timeline
-  const last = buckets[buckets.length - 1]
-  const previous = buckets[buckets.length - 2]
-  // Only an open bucket under the one before it is left out: one that already holds more is drawn as it is.
-  if (buckets.length <= 2 || !last || last.start + stepMs <= now || last.total >= previous.total) return timeline
-  const kept = buckets.slice(0, -1)
-  return { ...timeline, buckets: kept, max: Math.max(0, ...kept.map(b => b.total)) }
-}

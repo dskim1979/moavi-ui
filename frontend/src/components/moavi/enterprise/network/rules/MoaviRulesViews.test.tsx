@@ -15,7 +15,6 @@ vi.mock('@/app/(dashboard)/automation/network/components/microseg/observationPar
   useResolveSuggestions: () => ({ resolve, busy: false }),
 }))
 
-import MoaviFlowAssist from './MoaviFlowAssist'
 import MoaviObservationInbox from './MoaviObservationInbox'
 import MoaviPolicyCards, { serviceOf } from './MoaviPolicyCards'
 
@@ -25,23 +24,6 @@ const zone = (id: string, name: string, state = 'enforce') => ({ id, name, color
 const flow = (id: string, src: string, dst: string, dport: string) => ({ id, src_zone_id: src, src_cidr: '', dst_zone_id: dst, dst_cidr: '', proto: 'tcp', dport, comment: '' }) as any
 const sug = (id: string, kind: string, src: string, dst: string, hits: number, ip = '10.0.0.9') => ({ id, kind, src_zone_id: src, src_ip: ip, dst_zone_id: dst, dst_ip: '10.0.1.1', proto: 'tcp', dport: '3306', hits, last_seen: new Date().toISOString(), status: 'pending' }) as any
 const policy = (over: any = {}) => ({ version: 3, zones: [zone('db', 'sdn-db'), zone('web', 'sdn-web', 'observe')], flows: [flow('f1', 'web', 'db', '3306')], pending_changes: true, ...over }) as any
-
-describe('MoaviFlowAssist', () => {
-  it('shows the most recent observation per service and fills the selected port', () => {
-    const latest = '2026-12-27T15:30:00Z'
-    lists.data = [
-      { ...sug('s1', 'blocked', 'web', 'db', 2), last_seen: latest },
-      { ...sug('s2', 'blocked', 'web', 'db', 3), last_seen: '2026-12-26T12:00:00Z' },
-    ]
-    const onPick = vi.fn()
-    renderWithProviders(<MoaviFlowAssist connectionId="c" flows={[]} zones={policy().zones} values={flow('f1', 'web', 'db', '')} onPick={onPick} />)
-    const row = screen.getByTestId('moavi-observed-tcp-3306')
-    expect(row).toHaveTextContent('5 hits')
-    expect(row.querySelector('time')).toHaveAttribute('datetime', latest)
-    fireEvent.click(row)
-    expect(onPick).toHaveBeenCalledWith('tcp', '3306')
-  })
-})
 
 describe('MoaviPolicyCards', () => {
   it('shows the rules of a zone as cards, the suggested ones, and opens the existing editors', async () => {
@@ -72,17 +54,6 @@ describe('MoaviPolicyCards', () => {
 })
 
 describe('MoaviObservationInbox', () => {
-  it('distinguishes an empty filter from an empty inbox', () => {
-    lists.data = [sug('b1', 'blocked', 'web', 'db', 42)]
-    renderWithProviders(<MoaviObservationInbox connectionId='c' policy={policy()} reloadPolicy={vi.fn()} />)
-    const filter = screen.getByTestId('moavi-inbox-filter-urgent')
-    fireEvent.click(filter)
-    expect(filter).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('status')).toHaveTextContent('No traffic matches this filter')
-    fireEvent.click(filter)
-    expect(screen.getByTestId('moavi-inbox-b1')).toBeInTheDocument()
-  })
-
   it('lists the urgent first and resolves with the existing actions', async () => {
     lists.data = [sug('b1', 'blocked', 'web', 'db', 18500), sug('w1', 'would_block', 'web', 'db', 1200), sug('u1', 'blocked', '', 'web', 15, '203.0.113.8')]
     renderWithProviders(<MoaviObservationInbox connectionId='c' policy={policy()} reloadPolicy={vi.fn()} />)

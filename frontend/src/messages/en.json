@@ -9883,7 +9883,8 @@
     },
     "storageRequired": "Select a storage.",
     "maxDevicesReached": "At most {max} {kind} devices can be added.",
-    "maxSerialReached": "At most {max} serial ports can be added."
+    "maxSerialReached": "At most {max} serial ports can be added.",
+    "firewallManagedByProvider": "Managed by your provider"
   },
   "ldap": {
     "description": "Configure LDAP/Active Directory authentication to allow users to sign in with their corporate credentials.",
@@ -11697,7 +11698,7 @@
       "postureVolumeTab": "Volume (sFlow)",
       "postureVolumeCaptionSent": "bytes sent per group, last {range} (sFlow)",
       "postureVolumeCaptionReceived": "bytes received per group, last {range} (sFlow)",
-      "postureVolumeEmpty": "No VM traffic of these zones reached sFlow in the last {range}",
+      "postureVolumeEmpty": "No sFlow volume in the last {range}",
       "postureVolumeEmptyHint": "sFlow measures only the bridges it is turned on for. Turn sFlow on, on the nodes, for the bridges the zone VMs are attached to (SDN VNets included) to see the volume here.",
       "postureAxisCount": "{value}",
       "postureVolumeLabel": "sFlow bytes over time, stacked per group",
@@ -17186,7 +17187,7 @@
         "constellation": "Constellation",
         "constellationHint": "the zones in orbit around the cluster, their flows as arcs (a double click on a zone puts its guests in orbit)",
         "pulse": "Flows at a glance",
-        "pulseHint": "Select a card or VM dot for details, or a curve to inspect a flow. Rules per VM are below the map.",
+        "pulseHint": "VMs per zone and their real traffic as moving dots: allowed goes through, blocked stops at ✕; rules per VM on the right",
         "iso": "3D zone map",
         "isoHint": "zones as platforms, VMs as blocks, traffic as bridges (MOAVI)",
         "blast": "Blast radius",

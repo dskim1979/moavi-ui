@@ -136,13 +136,13 @@ describe('drift list', () => {
     setup()
     mock.routes['GET /drifts'] = () => reply(200, { drifts: [], computed: false })
     expect(await screen.findByText('Waiting for the first full check')).toBeTruthy()
-    expect(screen.queryByText(/^No drift: the cluster firewall is on[.]/)).toBeNull()
+    expect(screen.queryByText('No drift: Proxmox matches the policy.')).toBeNull()
     expect(driftRows()).toHaveLength(0)
   })
 
   it('says there is no drift', async () => {
     setup([])
-    expect(await screen.findByText(/^No drift: the cluster firewall is on[.]/)).toBeTruthy()
+    expect(await screen.findByText('No drift: Proxmox matches the policy.')).toBeTruthy()
   })
 
   it('pages each group 10 rows at a time', async () => {

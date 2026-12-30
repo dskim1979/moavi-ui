@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Box } from '@mui/material'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import * as firewallAPI from '@/lib/api/firewall'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
@@ -237,15 +237,11 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  * was read, without another read; a conversation with a member of another cluster names its zone and its cluster.
  */
 
-export default function DashboardTab({ overview, ...props }: DashboardTabProps & { overview?: React.ReactNode }) {
-  return overview ?? <DashboardAnalysis {...props} />
-}
-
-function DashboardAnalysis({
+export default function DashboardTab({
   selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
 }: DashboardTabProps) {
   const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
-  const nt = useTranslations('networkLayout')
+  const locale = useLocale()
   // Once a grouping by VLAN or node asked for the guests, they stay (a zone grouping then tells the unzoned apart).
   const [guestsWanted, setGuestsWanted] = useState(() => !isZoneGrouping(groupBy))
   const [verdict, setVerdict] = useState<TimelineVerdict>('all')
@@ -314,13 +310,33 @@ function DashboardAnalysis({
   const coverageShown = shown.map(id => coverage.byCluster[id]).filter((c): c is NonNullable<typeof c> => !!c)
   const postureCoverage = coverageShown.length ? { enabled: coverageShown.reduce((n, c) => n + c.enabled, 0), total: coverageShown.reduce((n, c) => n + c.total, 0) } : null
 
-  if (!selectedConnection) return <Box role='status' sx={{ p: 3, color: 'text.secondary' }}>
-    {nt('connect')}
-  </Box>
+  if (!selectedConnection) return <Box sx={{ p: 3 }} />
 
   return (
-    <Box data-testid='dashboard' sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
+
+      {/* MOAVI: 관제판 — 막힌 통신 순위 · 분포 · 현황 · 영역별 통신 · 실시간 막힌 통신 감시 · 이상 트래픽 감시 (이미 읽은 정책 · 관찰 흐름) */}
+      {(() => {
+        const props = {
+          connectionId: connection ?? undefined,
+          zones: policy?.zones ?? NO_ZONES,
+          flows: policy?.flows ?? NO_FLOWS,
+          suggestions: observed ?? NO_SUGGESTIONS,
+          loading: listsPhase === 'loading',
+          coverage: postureCoverage,
+          canWrite: msAccess.canWrite,
+          onResolve: policy ? async (ids: string[], action: 'accept' | 'dismiss') => !!(await resolveObserved(ids, action))?.resolved : undefined,
+          onOpenObservation: (focus?: { zoneId?: string; kind?: 'blocked' }) => openMicroseg('observation', focus),
+          onOpenAnomaly,
+          onOpenPolicy: () => openMicroseg('policy'),
+          onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
+          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
+        }
+        return policy && connection
+          ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>
+          : <MoaviNetBoard {...props} pendingChanges={null} />
+      })()}
 
       {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}
       {scope.shared && policy?.clusters && policyId && (
@@ -338,40 +354,6 @@ function DashboardAnalysis({
         </Box>
       )}
 
-      {/* MOAVI: 관제판 — 막힌 통신 순위 · 분포 · 현황 · 영역별 통신 · 실시간 막힌 통신 감시 · 이상 트래픽 감시 (이미 읽은 정책 · 관찰 흐름) */}
-      {(() => {
-        const props = {
-          connectionId: connection ?? undefined,
-          zones: policy?.zones ?? NO_ZONES,
-          flows: policy?.flows ?? NO_FLOWS,
-          suggestions: observed ?? NO_SUGGESTIONS,
-          range, onRange: setRange, rangeLock,
-          refreshing: pending.validating,
-          refreshError: !!pending.error || !!microsegPolicy.error,
-          onRefresh: () => Promise.all([pending.reload(), microsegPolicy.reload()]),
-          onOpenMap: () => openMicroseg('overview'),
-          loading: listsPhase === 'loading',
-          unavailable: listsPhase === 'unavailable',
-          policyUnavailable: !policy && !!microsegPolicy.error,
-          coverage: postureCoverage && coverageShown.length === shown.length ? {
-            ...postureCoverage,
-            disabled: coverageShown.reduce((n, c) => n + c.disabled, 0),
-            unknown: coverageShown.reduce((n, c) => n + c.unknown, 0),
-          } : null,
-          tagPrefix: policy?.policy.tag_prefix,
-          guestRows: shown.flatMap(id => (coverage.byCluster[id]?.guests ?? []).map(g => ({ ...g, cluster: id }))),
-          canWrite: msAccess.canWrite,
-          onResolve: policy ? async (ids: string[], action: 'accept' | 'dismiss') => !!(await resolveObserved(ids, action))?.resolved : undefined,
-          onOpenObservation: (focus?: { zoneId?: string; kind?: 'blocked' }) => openMicroseg('observation', focus),
-          onOpenAnomaly,
-          onOpenPolicy: () => openMicroseg('policy'),
-          onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
-          timeline: <TrafficTimeline fill compact showRange={!!rangeLock} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
-        }
-        return policy && connection
-          ? <MoaviPendingCount connectionId={connection} policy={policy}>{(count, _, diff) => <MoaviNetBoard key={JSON.stringify([connection, policyId, shownKey])} {...props} diff={diff} pendingChanges={count} />}</MoaviPendingCount>
-          : <MoaviNetBoard key={connection} {...props} pendingChanges={null} />
-      })()}
     </Box>
   )
 }

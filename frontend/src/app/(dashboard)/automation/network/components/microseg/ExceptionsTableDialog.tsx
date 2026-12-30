@@ -1,7 +1,5 @@
 'use client'
 
-import { NetMetrics, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useState } from 'react'
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Table, TableBody, TableCell, TableContainer, TableHead,
@@ -92,7 +90,6 @@ export default function ExceptionsTableDialog({ zoneName, zoneColor, values, gue
   const t = useTranslations('microsegPilot.policy.exceptions')
   const tc = useTranslations('common')
   const serviceName = useExceptionServiceName()
-  const tr = useNetText()
   const [filter, setFilter] = useState('')
   // The row being edited, or `null` for a new exception; undefined while the exception dialog is closed.
   const [editing, setEditing] = useState<number | null | undefined>(undefined)
@@ -120,7 +117,7 @@ export default function ExceptionsTableDialog({ zoneName, zoneColor, values, gue
   }
 
   return (
-    <Dialog sx={netDialog} open onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle sx={{ ...ONE_LINE_SX, display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-shield-fill' data-testid='exceptions-table-icon' style={{ fontSize: 18, flexShrink: 0, color: zoneColor || undefined }} />
         <Box component='span' sx={{ ...ONE_LINE_SX, flexShrink: 0 }}>{t('title')}</Box>
@@ -128,12 +125,6 @@ export default function ExceptionsTableDialog({ zoneName, zoneColor, values, gue
         {name ? <>{' '}<Box component='span' sx={{ ...ONE_LINE_SX, minWidth: 0, fontWeight: 700 }}>{`\u00B7 ${name}`}</Box></> : null}
       </DialogTitle>
       <DialogContent>
-        <NetMetrics items={[
-          { label: tr('전체 예외','Total exceptions'), value: values.length, icon: 'door-open-line' },
-          { label: tr('출발 VM 선택 수','Source selections'), value: values.reduce((n,e) => n + e.sources.length, 0), icon: 'arrow-right-up-line' },
-          { label: tr('도착 VM 선택 수','Destination selections'), value: values.reduce((n,e) => n + e.destinations.length, 0), icon: 'arrow-right-down-line' },
-          { label: tr('서비스 종류','Distinct services'), value: new Set(values.flatMap(e => e.services)).size, icon: 'plug-line' },
-        ]} />
         <Box data-testid='exceptions-table-toolbar' sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'nowrap', minWidth: 0, pt: 1, pb: 1.5 }}>
           <TextField
             value={filter}
@@ -150,7 +141,7 @@ export default function ExceptionsTableDialog({ zoneName, zoneColor, values, gue
             {t('add')}
           </Button>
         </Box>
-        <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: '3px', '& th': { bgcolor: 'action.hover', height: 42 } }}>
+        <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
           {/* Not a fixed layout: the status column fits its chip, the VM and service columns share the rest. */}
           <Table size='small' aria-label={t('title')} sx={{ minWidth: 720 }}>
             <TableHead>

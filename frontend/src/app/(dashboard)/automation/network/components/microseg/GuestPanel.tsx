@@ -1,7 +1,5 @@
 'use client'
 
-import { NetSelect, netCard, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, InputAdornment, TextField, ToggleButton, Tooltip, Typography } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -206,7 +204,6 @@ type OpenLine = (line: Line) => void
 function LogLine({ line, onOpen }: { line: Line; onOpen: OpenLine }) {
   const t = useTranslations('microsegPilot.overview.guestPanel')
   const format = useFormatter()
-  const tr = useNetText()
   const { parsed, raw } = line
   const actionText = (p: ParsedLogLine) => {
     if (!p.action) return t('noAction')
@@ -233,7 +230,6 @@ function LogLine({ line, onOpen }: { line: Line; onOpen: OpenLine }) {
             <DirectionGlyph direction={parsed.direction} />
             <Typography variant='caption' fontWeight={600} noWrap sx={{ flexShrink: 0, color: ACTION_COLOUR[parsed.action ?? ''] ?? 'text.secondary' }}>{actionText(parsed)}</Typography>
             <TruncatedText text={lineSummary(parsed)} variant='caption' sx={{ flex: '1 1 0', minWidth: 0 }} />
-            <IconButton size="small" aria-label={tr('기록 원문', 'Raw entry')} onClick={() => onOpen(line)}><i className="ri-file-text-line" style={{ fontSize: 15 }} /></IconButton>
           </>
         ) : (
           <TruncatedText text={raw} variant='caption' color='text.secondary' sx={{ flex: '1 1 0', minWidth: 0 }} />
@@ -265,9 +261,7 @@ export default function GuestPanel({ guest, connectionId, onClose }: Readonly<Pr
   const [page, setPage] = useState(0)
   const [round, setRound] = useState(0)
   const [query, setQuery] = useState('')
-  const tr = useNetText()
-  const [verdict, setVerdict] = useState('')
-  const searching = !!verdict || query.trim() !== ''
+  const searching = query.trim() !== ''
   const [hideNoise, setHideNoise] = useState(true)
   // The line whose details are open (a double click on it).
   const [opened, setOpened] = useState<Line | null>(null)
@@ -286,11 +280,7 @@ export default function GuestPanel({ guest, connectionId, onClose }: Readonly<Pr
 
   const keep = hideNoise ? keepSignal : keepAll
   const block = useMemo(() => newestFirst(searchRead?.data ?? null).filter(keep), [searchRead, keep])
-  const decision = (line: Line) => {
-    const action = line.parsed?.action
-    return action === 'ACCEPT' ? 'allow' : action === 'DROP' || action === 'REJECT' ? 'block' : 'other'
-  }
-  const found = useMemo(() => matchLines(block, query).filter(line => !verdict || decision(line) === verdict), [block, query, verdict])
+  const found = useMemo(() => matchLines(block, query), [block, query])
 
   const refresh = useCallback(() => { setPage(0); setTotal(undefined); setRound(r => r + 1) }, [])
   const shown = head
@@ -341,21 +331,10 @@ export default function GuestPanel({ guest, connectionId, onClose }: Readonly<Pr
       </span>
     </Tooltip>
   )
-  const counted = live && liveState ? liveState.lines : blockMode ? block : newestFirst(pageRead?.data ?? null)
   const scanned = searchRead?.data?.lines.length ?? 0
 
   return (
     <PanelFrame label={t('label', { name: guest.name })} width={400} header={header}>
-      <Box sx={{ ...netCard, mb: 1.5, p: 1.25, fontSize: 13 }}>
-        <Box sx={{ ...netRow, mb: 0.75 }}><b>{tr('VM 주소','VM addresses')}</b>{guest.ips?.join(' · ') || '—'}</Box>
-        <Box sx={{ color: 'text.secondary', fontSize: 12 }}>
-          {tr('현재 읽은 기록', 'Loaded log lines')} · {head?.data ? counted.length : '—'}
-          {' · '}{tr('차단', 'Blocked')} {head?.data ? counted.filter(l => decision(l) === 'block').length : '—'}
-          {' · '}{tr('허용', 'Allowed')} {head?.data ? counted.filter(l => decision(l) === 'allow').length : '—'}
-        </Box>
-      </Box>
-      <Box sx={{ display: 'grid', containerType: 'inline-size', gap: 1.25, '& > section': { ...netCard, '& > div:first-of-type': netHead, '& > div:nth-of-type(2)': { px: 1 } },
-        '@container (min-width: 760px)': { '& > section': { gridRow: 1 }, '& > [data-section="guest.log"]': { gridColumn: 1 } } }}>
       <GuestIPFilterSection connectionId={connectionId} guest={{ connectionId: conn, type: guest.type, vmid: guest.vmid, name: guest.name }} />
       <PanelSection id='guest.log' title={t('logTitle')} count={liveState?.total ?? total} action={<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>{liveButton}{refreshButton}</Box>}>
         <TextField
@@ -370,9 +349,6 @@ export default function GuestPanel({ guest, connectionId, onClose }: Readonly<Pr
           }}
           sx={{ mb: 0.5 }}
         />
-        <Box sx={netRow}>
-        <NetSelect label={tr('판정', 'Verdict')} value={verdict} onChange={v => { setVerdict(v); setPage(0) }}
-          options={[[ '', tr('모든 판정', 'All verdicts') ], ['block', tr('차단', 'Blocked')], ['allow', tr('허용', 'Allowed')], ['other', tr('기타', 'Other')]]} />
         <Tooltip title={t('hideNoiseTip', { count: format.number(SEARCH_LINES) })} placement='left' disableInteractive describeChild>
           <FormControlLabel
             control={<Checkbox size='small' checked={hideNoise} onChange={e => setHideNoise(e.target.checked)} sx={{ py: 0.25 }} />}
@@ -380,7 +356,6 @@ export default function GuestPanel({ guest, connectionId, onClose }: Readonly<Pr
             sx={{ display: 'flex', mb: 0.5, mr: 0 }}
           />
         </Tooltip>
-        </Box>
         <div ref={anchor} />
         {loading && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1 }}><CircularProgress size={16} /><Typography variant='body2' color='text.secondary'>{t(blockMode ? 'searchReading' : 'reading', { count: format.number(SEARCH_LINES) })}</Typography></Box>}
         {shown !== null && shown.error !== null && <Alert severity='warning' sx={{ py: 0 }}>{t('error', { error: shown.error })}</Alert>}
@@ -407,7 +382,6 @@ export default function GuestPanel({ guest, connectionId, onClose }: Readonly<Pr
           </>
         )}
       </PanelSection>
-      </Box>
       {opened?.parsed && <GuestLogLineDialog guest={guest} line={opened.parsed} lineKey={opened.key} onClose={() => setOpened(null)} />}
     </PanelFrame>
   )

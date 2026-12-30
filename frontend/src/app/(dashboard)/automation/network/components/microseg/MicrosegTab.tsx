@@ -1,9 +1,8 @@
 'use client'
 
-import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NetDialog, netCard, netRow } from '@/components/moavi/enterprise/network/NetPanels'
-import { Alert, Box, Button, CircularProgress, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material'
-import { useFormatter, useLocale, useTranslations } from 'next-intl'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Alert, Box, Button, CircularProgress, IconButton, Menu, MenuItem, Tab, Tabs, Tooltip, Typography } from '@mui/material'
+import { useLocale, useTranslations } from 'next-intl'
 import { useSWRConfig } from 'swr'
 
 import { microsegApi, microsegBaseUrl } from '@/lib/microseg/api'
@@ -35,8 +34,7 @@ import { useResumeRuns } from './useResumeRuns'
 import { CHECK_STATUS_POLL_MS } from './useMicrosegCheck'
 import { MicrosegAccessProvider, MicrosegActionsSlot, useMicrosegAccess } from './microsegAccess'
 import ZoneMap from './ZoneMap'
-import { AdminContext, TOOLS } from '@/components/moavi/enterprise/network/NetworkShell'
-import NetworkCommands from '@/components/moavi/enterprise/network/NetworkCommands'
+import MoaviAutoAssign from '@/components/moavi/enterprise/network/rules/MoaviAutoAssign' // MOAVI: 자동 할당
 import {
   MICROSEG_SUBTABS, MICROSEG_SUBTAB_KEY, isMicrosegSubTab, readStoredSubTab, type FirewallWizardData, type MicrosegSubTab, type MicrosegSubTabProps, type ObservationFocus,
 } from './microsegTabTypes'
@@ -53,9 +51,8 @@ function storeSubTab(tab: MicrosegSubTab) {
 
 /** Content of one sub-tab. */
 function SubTabContent({ tab, ...props }: { tab: MicrosegSubTab } & MicrosegSubTabProps) {
-  const t = useTranslations('microsegPilot')
   return (
-    <Box role='tabpanel' id={`microseg-panel-${tab}`} aria-label={props.moaviView ? t(`subTabs.${tab}`) : undefined} aria-labelledby={props.moaviView ? undefined : `microseg-tab-${tab}`} sx={{ pt: props.moaviView ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box role='tabpanel' id={`microseg-panel-${tab}`} aria-labelledby={`microseg-tab-${tab}`} sx={{ pt: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {tab === 'overview' && <ZoneMap {...props} />}
       {tab === 'policy' && <PolicyPanel {...props} />}
       {tab === 'observation' && <ObservationPanel {...props} />}
@@ -75,8 +72,7 @@ type Props = {
   initialSubTab?: MicrosegSubTab
   /** MOAVI: 하위 탭을 페이지 틀(묶음 탭)이 그릴 때 — 고른 하위 탭과 바꿀 때 알림. 주면 안쪽 탭 줄은 그리지 않음 */
   subTab?: MicrosegSubTab
-  onSubTabChange?: (tab: MicrosegSubTab, zoneId?: string) => void
-  initialDriftsZone?: string | null
+  onSubTabChange?: (tab: MicrosegSubTab) => void
   /** What the Observation sub-tab opens filtered on, from a figure of the Dashboard. */
   initialObservation?: ObservationFocus | null
   /** The VMID of a `?vm=` link: the Overview targets that guest (the page also opens the Overview for it). */
@@ -93,7 +89,7 @@ const NO_CONNECTIONS: NamedConnection[] = []
 const NOT_GROUPED: string[] = []
 
 /** The Micro-segmentation tab of /automation/network: banner, first run guide and the five sub-tabs. */
-export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialDriftsZone = null, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
+export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
   const t = useTranslations('microsegPilot')
   const { data: policy, loading, error, reload } = useMicrosegPolicy(connectionId || null)
   // The clusters sharing the policy of the selected connection (the connection alone until the backend answers).
@@ -126,18 +122,15 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   // The plan window is opened by the banner, the pending changes bar and the first run guide.
   const [planOpen, setPlanOpen] = useState(false)
   const onOpenPlan = useCallback(() => setPlanOpen(true), [])
-  const [toolsOpen, setToolsOpen] = useState(false)
-  const nt = useTranslations('networkLayout')
-  const admin = useContext(AdminContext)
-  const format = useFormatter()
-  const moaviKo = useLocale() === 'ko'
+  const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null)
+  const moaviKo = useLocale() !== 'en'
   const [settingsOpen, setSettingsOpen] = useState(false)
   const onOpenSettings = useCallback(() => setSettingsOpen(true), [])
   const [preflightOpen, setPreflightOpen] = useState(false)
   const onOpenPreflight = useCallback(() => setPreflightOpen(true), [])
   const [wizardOpen, setWizardOpen] = useState(false)
   // The zone a zone panel opened the Drifts sub-tab on (cleared by any other way to a sub-tab).
-  const [driftsZone, setDriftsZone] = useState<string | null>(initialDriftsZone)
+  const [driftsZone, setDriftsZone] = useState<string | null>(null)
   const [observationZone, setObservationZone] = useState<string | null>(null)
   // What the Dashboard opened the Observation sub-tab on (cleared by any other way to a sub-tab).
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(initialObservation)
@@ -190,8 +183,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const goToSubTab = (tab: MicrosegSubTab, options?: { zoneId?: string }) => {
     setSubTab(tab)
     storeSubTab(tab)
-    if (options?.zoneId) onSubTabChange?.(tab, options.zoneId)
-    else onSubTabChange?.(tab)
+    onSubTabChange?.(tab)
     setDriftsZone(tab === 'drifts' ? options?.zoneId ?? null : null)
     setObservationZone(tab === 'observation' ? options?.zoneId ?? null : null)
     setObservationFocus(null)
@@ -223,7 +215,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   }
 
   const actionButtons = (<>
-          {!onSubTabChange && <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />}
+          <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />
+          <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />
           <CheckNowButton
             connectionId={connectionId}
             deployed={!!policy.last_revision}
@@ -245,15 +238,11 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
                 {moaviKo ? `적용${pending ? ` (대기 ${count ?? '…'})` : ''}` : `Apply${pending ? ` (${count ?? '…'})` : ''}`}
               </Button>
             )}</MoaviPendingCount>
-            <IconButton aria-label={nt('tools')} aria-haspopup='dialog' onClick={() => setToolsOpen(true)}>
-              <i className='ri-more-2-fill' />
-            </IconButton>
-            <NetDialog title={nt('tools')} open={toolsOpen} close={() => setToolsOpen(false)}>
-              <Box sx={netRow}>
-                <Button variant='outlined' onClick={() => { setToolsOpen(false); onOpenPreflight() }} startIcon={<i className='ri-heart-pulse-line' />}>{t('policy.preflightButton')}</Button>
-                <Button variant='outlined' onClick={() => { setToolsOpen(false); onOpenSettings() }} startIcon={<i className='ri-settings-3-line' />}>{nt('settings')}</Button>
-              </Box>
-            </NetDialog>
+            <IconButton aria-label={moaviKo ? '더 보기' : 'More'} onClick={e => setMoreMenu(e.currentTarget)} sx={{ flexShrink: 0 }}><i className='ri-more-2-fill' /></IconButton>
+            <Menu anchorEl={moreMenu} open={!!moreMenu} onClose={() => setMoreMenu(null)}>
+              <MenuItem onClick={() => { setMoreMenu(null); onOpenPreflight() }}><i className='ri-heart-pulse-line' style={{ marginRight: 8 }} />{moaviKo ? '사전 점검' : 'Preflight check'}</MenuItem>
+              <MenuItem onClick={() => { setMoreMenu(null); onOpenSettings() }}><i className='ri-settings-3-line' style={{ marginRight: 8 }} />{t('settings.open')}</MenuItem>
+            </Menu>
           </> : (
           <Tooltip title={t('settings.open')}>
             <IconButton aria-label={t('settings.open')} onClick={onOpenSettings} sx={{ flexShrink: 0 }}>
@@ -268,21 +257,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
     <NamedNetworksProvider networks={policy?.policy.settings?.networks}>
     <MicrosegActionsSlot.Provider value={actionsSlot}>
     <RunsInProgressProvider value={inProgress}>
-    <Box sx={{ p: onSubTabChange ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {admin && <NetworkCommands {...contentProps} />}
-      {onSubTabChange && (!admin || admin.value === TOOLS) && (
-        <Box data-testid='microseg-actions' sx={{ ...netCard, ...netRow, px: 2, py: 1, minHeight: 58, mb: 1.5,
-          backgroundImage: 'linear-gradient(105deg, rgba(var(--mui-palette-primary-mainChannel) / .08), transparent)' }}>
-          <i className='ri-shield-check-line' />
-          <strong>{nt('version', { version: policy.version })}</strong>
-          {policy.last_revision?.created_at && <Typography variant='caption' color='text.secondary'>
-            {format.dateTime(new Date(policy.last_revision.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
-          </Typography>}
-          <Button size='small' onClick={() => goToSubTab('history')}>{nt('history')} ›</Button>
-          <Button size='small' onClick={() => goToSubTab('drifts')}>{nt('drifts')} ›</Button>
-          <Box sx={{ ...netRow, ml: 'auto', justifyContent: 'flex-end' }}>{actionButtons}</Box>
-        </Box>
-      )}
+    <Box sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <MicrosegBanner
         connectionId={connectionId}
         policy={policy}
@@ -290,9 +265,10 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
         onOpenPlan={onOpenPlan}
         onOpenDrifts={() => goToSubTab('drifts')}
         clusterIds={group.loading ? undefined : group.ids}
+        actions={onSubTabChange ? actionButtons : undefined}
       />
       <RunStrip connectionId={connectionId} runs={runs} onFinished={runFinished} onRemove={removeRun} clusterName={clusterName} inactiveClusters={inactiveClusters} />
-      {firstRun && !admin && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
+      {firstRun && <FirstRunGuide goToSubTab={goToSubTab} onOpenPlan={onOpenPlan} onOpenPreflight={onOpenPreflight} />}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         {!onSubTabChange && <Tabs
           value={subTab}
@@ -318,12 +294,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
             MOAVI: 하위 탭을 페이지가 그리면(onSubTabChange) 단추는 위 띠(수집 로그 줄 오른쪽)로 — 빈 줄 하나를 없앰 */}
         {!onSubTabChange && <Box data-testid='microseg-actions' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', ml: 'auto', minWidth: 0, flex: '1 1 auto' }}>{actionButtons}</Box>}
       </Box>
-      {admin?.value === TOOLS ? (
-        <Box sx={{ ...netCard, ...netRow, p: 3 }}>
-          <Button variant='outlined' onClick={onOpenPreflight}>{t('policy.preflightButton')}</Button>
-          <Button variant='outlined' onClick={onOpenSettings}>{nt('settings')}</Button>
-        </Box>
-      ) : <SubTabContent tab={subTab} {...contentProps} />}
+      <SubTabContent tab={subTab} {...contentProps} />
       <PlanDialog
         open={planOpen}
         connectionId={connectionId}
@@ -372,7 +343,6 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
       )}
       {firewall && (
         <DeploymentWizard
-          connectionName={connectionName}
           open={wizardOpen}
           onClose={() => setWizardOpen(false)}
           selectedConnection={connectionId}

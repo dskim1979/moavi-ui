@@ -1,7 +1,5 @@
 'use client'
 
-import { netCard, netHead } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useState, type ReactNode } from 'react'
 import { Box, ButtonBase, Checkbox, Collapse, Divider, FormControl, InputAdornment, MenuItem, Select, Switch, TextField, Tooltip, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
@@ -44,8 +42,8 @@ const SECTION_TITLE_SX = { display: 'block', fontWeight: 600, fontSize: '0.8rem'
 
 export function SectionTitle({ children, first = false }: { children: ReactNode; first?: boolean }) {
   return (
-    <Box data-testid='settings-section' sx={{ ...netHead, position: 'relative', mx: -1.5, mt: -1.5, mb: 1.5 }}>
-      {!first && <Divider data-testid='settings-section-divider' sx={{ position: 'absolute', inset: '0 0 auto' }} />}
+    <Box data-testid='settings-section' sx={{ mt: first ? 0 : 2.5, mb: 1 }}>
+      {!first && <Divider data-testid='settings-section-divider' sx={{ mb: 2 }} />}
       <Typography variant='caption' color='text.primary' sx={SECTION_TITLE_SX}>
         {children}
       </Typography>
@@ -62,7 +60,7 @@ function CollapsibleSection({ title, children }: { title: string; children: Reac
       <ButtonBase
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
-        sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1, borderRadius: '3px', color: 'text.primary' }}
+        sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1, borderRadius: 1, color: 'text.primary' }}
       >
         <Box component='i' className={open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} sx={{ fontSize: 18, lineHeight: 1 }} />
         <Typography component='span' variant='caption' sx={SECTION_TITLE_SX}>{title}</Typography>
@@ -148,11 +146,8 @@ export default function SettingsFields({ form, problems, busy, prefixWarning, ef
     ? `${fallback.ips} (${t(`selfIpsSource.${fallback.source}`)})`
     : t('detectedAutomatically')
 
-  const card = { ...netCard, p: 1.5, overflowX: 'auto' }
   return (
-    <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2,minmax(0,1fr))' }, alignItems: 'start' }}>
-      <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
-      <Box sx={card}>
+    <Box>
       <SectionTitle first>{t('sections.general')}</SectionTitle>
       <TextRow
         label={t('fields.tagPrefix')}
@@ -164,10 +159,9 @@ export default function SettingsFields({ form, problems, busy, prefixWarning, ef
       />
       {prefixWarning && <Notice severity='warning' text={t('prefixChange.warning')} />}
       {generalRows}
-      </Box>
 
       {NUMBER_SECTIONS.map(section => (
-        <Box key={section.title} sx={card}>
+        <Box key={section.title}>
           <SectionTitle>{t(`sections.${section.title}`)}</SectionTitle>
           {section.keys.map(key => (
             <TextRow
@@ -198,9 +192,6 @@ export default function SettingsFields({ form, problems, busy, prefixWarning, ef
         </Box>
       ))}
 
-      </Box>
-      <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
-      <Box sx={card}>
       <SectionTitle>{t('sections.observation')}</SectionTitle>
       <FieldRow label={t('fields.rate')} hint={t('hints.rate')} tip={t('tips.rate')}>
         <TextField
@@ -237,8 +228,6 @@ export default function SettingsFields({ form, problems, busy, prefixWarning, ef
         onChange={v => onChange('burst', v)}
       />
 
-      </Box>
-      <Box sx={card}>
       <SectionTitle>{t('sections.notifications')}</SectionTitle>
       {NOTIFY_KEYS.map(key => (
         <FieldRow key={key} label={t(`fields.${key}`)}>
@@ -253,8 +242,6 @@ export default function SettingsFields({ form, problems, busy, prefixWarning, ef
         </FieldRow>
       ))}
 
-      </Box>
-      <Box sx={card}>
       <SectionTitle>{t('sections.networks')}</SectionTitle>
       <OneLine text={t('networks.hint')} />
       <NamedNetworksField networks={form.networks} disabled={busy} onChange={next => onChange('networks', next)} />
@@ -272,8 +259,6 @@ export default function SettingsFields({ form, problems, busy, prefixWarning, ef
           onChange={v => onChange('selfIps', v)}
         />
       </CollapsibleSection>
-      </Box>
-      </Box>
     </Box>
   )
 }

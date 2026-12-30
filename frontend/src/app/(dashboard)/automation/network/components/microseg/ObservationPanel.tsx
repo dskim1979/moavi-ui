@@ -1,12 +1,9 @@
 'use client'
 
-import { NetDialog, NetMetrics, NetSearch, NetPanel, netSplit, netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useMemo, useState } from 'react'
-import { Alert, Button, Box, CircularProgress, Typography } from '@mui/material'
+import { Alert, Box, CircularProgress, Typography } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
-import { serviceLabelIn } from '@/lib/network/serviceNames'
 import { rowCluster } from '@/lib/microseg/pendingChanges'
 import { isAggregateDst, type MicrosegSuggestion, type MicrosegZone, type SuggestionAction } from '@/lib/microseg/types'
 import { clustersToRead } from '@/lib/microseg/useMerged'
@@ -95,9 +92,7 @@ function FocusBanner({ testId, text, clearText, onClear }: { testId: string; tex
 }
 
 export default function ObservationPanel({ connectionId, policy, reloadPolicy, startRun, onOpenSettings, observationZone = null, observationFocus = null, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
-  const nt = useTranslations('networkLayout')
-  const [filtersOpen, setFiltersOpen] = useState(false)
-  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 표. 현황에서 특정 영역·종류로 열면 그 표
+  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표
   const [moaviShown, setMoaviShown] = useMoaviView('microseg.observation.view2', 'table')
   const inbox = !!moaviView && moaviShown === 'cards' && !observationZone && !observationFocus
   const { canWrite: inboxWrite } = useMicrosegWrite()
@@ -123,8 +118,6 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   const [service, setService] = useState<ObservedService | null>(() => observationFocus?.service ?? null)
   // The flows whose source is in no zone, opened from the "Unknown source" figures of the Dashboard.
   const [unknownSource, setUnknownSource] = useState(() => observationFocus?.source === 'unknown')
-  const tr = useNetText()
-  const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [resolved, setResolved] = useState<Resolved | null>(null)
@@ -149,10 +142,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   const { busy, failure, clearFailure, resolve: resolveIds } = useResolveSuggestions(connectionId, policy.version, reloadPolicy, reload)
   const { guestName, gatewayName } = useAddressNames(ids.length > 0 ? ids : [connectionId], policy.zones)
   const zonesById = useMemo(() => new Map(policy.zones.map(z => [z.id, z])), [policy.zones])
-  const pageRows = useMemo(() => (data ?? []).slice(0, OBSERVATION_PAGE_SIZE), [data])
-  const rows = pageRows.filter(r => !query.trim() || [r.src_ip, r.dst_ip, r.proto, r.dport, serviceLabelIn(r.proto, r.dport, new Set()),
-    zonesById.get(r.src_zone_id)?.name, zonesById.get(r.dst_zone_id)?.name, guestName(r.src_ip), guestName(r.dst_ip)]
-    .join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const rows = useMemo(() => (data ?? []).slice(0, OBSERVATION_PAGE_SIZE), [data])
   const hasNext = (data?.length ?? 0) > OBSERVATION_PAGE_SIZE
   const now = useNow(undefined, data)
 
@@ -251,11 +241,9 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   const endName = (zoneId: string, ip: string) => endpoint(zoneId, ip, zonesById, t, gatewayName)
   const bulk = (action: SuggestionAction) => resolve(chosen.map(r => r.id), action)
 
-  const review = chosen.at(-1) ?? pending[0]
-  const hits = rows.reduce((sum, r) => sum + r.hits, 0)
   if (inbox) {
     return (
-      <Box sx={{ px: moaviView ? 0 : 3, pb: moaviView ? 0 : 3 }}>
+      <Box sx={{ px: 3, pb: 3 }}>
         <MoaviViewSwitch value={moaviShown} onChange={setMoaviShown} />
         <MoaviObservationInbox connectionId={connectionId} policy={policy} reloadPolicy={reloadPolicy} canWrite={inboxWrite} />
       </Box>
@@ -263,28 +251,8 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
   }
 
   return (
-    <Box sx={{ px: moaviView ? 0 : 3, pb: moaviView ? 0 : 3 }}>
-      {data && <NetMetrics items={[
-        { label: tr('결정할 통신','Pending decisions'), value: rows.filter(r => r.status === 'pending').length, hint: tr('현재 페이지','Current page'), icon: 'inbox-line' },
-        { label: tr('차단 종류','Blocked flows'), value: rows.filter(r => r.kind === 'blocked').length, color: 'error.main', total: rows.length, icon: 'forbid-line' },
-        { label: tr('적용 시 차단','Would block'), value: rows.filter(r => r.kind === 'would_block').length, total: rows.length, color: 'warning.main' },
-        { label: tr('미확인 출발지','Unknown sources'), value: new Set(rows.filter(r => r.direction !== 'out' && !r.src_zone_id && r.src_ip).map(r => r.src_ip)).size, icon: 'question-line' },
-        { label: tr('통신 횟수','Observed hits'), value: hits, icon: 'pulse-line' },
-        { label: tr('처리됨','Resolved flows'), value: rows.filter(r => r.status !== 'pending').length, total: rows.length, color: 'success.main', icon: 'check-line' },
-      ]} />}
-      <Box sx={{ ...netCard, ...netHead, mb: 1.5 }}>
-        {moaviView && <><i className='ri-shield-cross-line' /><strong style={{ marginRight: 'auto' }}>{nt('blocked')}</strong></>}
-        <NetSearch label={tr('현재 쪽 영역, 주소, 서비스 검색','Search this page by zone, address or service')} value={query} onChange={v => { setQuery(v); setSelected(new Set()) }} />
-        {moaviView ? <>
-          <Button size='small' variant='outlined' startIcon={<i className='ri-filter-line' />} aria-haspopup='dialog' onClick={() => setFiltersOpen(true)}>
-            {nt('filters')} · {Object.values(filters).filter(Boolean).length}
-          </Button>
-          <NetDialog open={filtersOpen} title={nt('filters')} close={() => setFiltersOpen(false)}>
-            <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
-          </NetDialog>
-          <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />
-        </> : <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />}
-      </Box>
+    <Box sx={{ px: 3, pb: 3 }}>
+      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />
       {filters.zone && <ZoneFilterBanner connectionId={connectionId} clusterIds={ids} policy={policy} zoneId={filters.zone} />}
       {service && <FocusBanner testId='observation-service-filter' text={t('serviceBanner', { service: service.label, ports: service.tokens.join(', ') })} clearText={t('serviceBannerClear')} onClear={clearService} />}
       {unknownSource && <FocusBanner testId='observation-source-filter' text={t('sourceBanner')} clearText={t('sourceBannerClear')} onClear={clearUnknownSource} />}
@@ -298,11 +266,13 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
       )}
       {exceptionSaved && <Alert severity='success' onClose={() => setExceptionSaved(false)} sx={{ mb: 1.5 }}>{t('exceptionSaved')}</Alert>}
 
-      {/* Allow the legend, bulk actions and pager to wrap on narrow screens. */}
-      <Box sx={netHead}>
+      {/* One row: the legend, the bulk actions of a selection, the pager. */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 40 }}>
         <ObservationLegend onOpenSettings={onOpenSettings} />
         {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}
         <Box sx={{ flex: 1 }} />
+        {/* MOAVI: 그림으로 · 표로 는 따로 줄을 두지 않고 쪽 넘김 옆에 */}
+        {moaviView && <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />}
         {data && <PrevNextPager page={page} hasNext={hasNext} onPage={goToPage} />}
       </Box>
 
@@ -315,11 +285,11 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
 
       {data && (
         <>
-          {rows.length === 0 ? error ? null : (
-            <Typography color='text.secondary' sx={{ py: 2 }}>{query ? tr('이 페이지에 검색 결과가 없습니다.', 'No matches on this page.') : t('empty')}</Typography>
+          {rows.length === 0 ? (
+            <Typography color='text.secondary' sx={{ py: 2 }}>{t('empty')}</Typography>
           ) : (
-            <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', xl: review ? 'minmax(0,1fr) 300px' : 'minmax(0,1fr)' } }}>
-            <Box sx={{ ...netCard, overflow: 'auto' }}>
+            // MOAVI: 표는 흰 카드 안에 (페이지 바탕과 구분)
+            <Box sx={moaviView ? { bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden' } : undefined}>
             <ObservationTable
               rows={rows}
               zones={zonesById}
@@ -341,17 +311,6 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
               onToggleGroup={toggleGroup}
               clusterOf={clusterOf}
             />
-            </Box>
-            {review && <NetPanel title={tr('통신 검토','Traffic review')} icon="route-line">
-              <Box sx={{ p: 1.5, fontSize: 13 }}>
-                <b>{endName(review.src_zone_id, review.src_ip)} → {destinationName(review, zonesById, guestName, t as (key: string) => string)}</b>
-                <Box sx={{ my: 1 }}>{serviceLabelIn(review.proto, review.dport, new Set())} · {review.hits.toLocaleString()} {tr('회','hits')}</Box>
-                <Box sx={{ color: 'text.secondary', mb: 1 }}>{review.kind === 'blocked'
-                  ? tr('방화벽이 막은 통신입니다. 용도를 확인한 뒤 허용 여부를 결정하세요.', 'The firewall blocked this traffic. Check its purpose before allowing it.')
-                  : tr('현재는 지나가지만 정책을 적용하면 차단됩니다.', 'This traffic passes now but will be blocked on enforcement.')}</Box>
-                <Button size="small" variant="outlined" onClick={() => setDetail(review)}>{tr('주소와 처리 방법 보기', 'Review addresses and actions')}</Button>
-              </Box>
-            </NetPanel>}
             </Box>
           )}
         </>

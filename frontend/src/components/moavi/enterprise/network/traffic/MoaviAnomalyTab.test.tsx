@@ -32,20 +32,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('MoaviAnomalyTab', () => {
-  it('shows a failed baseline request instead of a healthy zero or an endless loading state', async () => {
-    const base = vi.mocked(fetch).getMockImplementation()!
-    vi.mocked(fetch).mockImplementation((url, init) =>
-      String(url).includes('window=604800') ? Promise.reject(new Error('offline')) : base(url, init))
-    renderWithProviders(
-      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true, shouldRetryOnError: false }}>
-        <MoaviAnomalyTab connectionId='c' />
-      </SWRConfig>,
-    )
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load traffic records')
-    expect(screen.queryByTestId('anomaly-advice')).toBeNull()
-    expect(screen.getByTestId('anomaly-count-exfil')).toHaveTextContent('–')
-  })
-
   it('flags the large send to a new outside address and shows the VM against its usual', async () => {
     const onOpenMap = vi.fn()
     renderWithProviders(

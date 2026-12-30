@@ -1,7 +1,5 @@
 'use client'
 
-import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 // Logging tab of the Network Security page (ui#1114): the firewall log of one
 // element of the infrastructure at a time, picked in a single list (the
 // cluster's host rules, a node, a guest, a security group). Reading every log
@@ -12,7 +10,7 @@ import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/netw
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Autocomplete, Box, Button, InputAdornment, TextField, Tooltip, Typography, useTheme } from '@mui/material'
+import { Autocomplete, Box, InputAdornment, TextField, Tooltip, Typography, useTheme } from '@mui/material'
 
 import { GuestGlyph, NodeGlyph } from '@/components/ui/glyphs'
 import FirewallLogView from '@/components/firewall/FirewallLogView'
@@ -25,7 +23,6 @@ import type { LogGuestInfo } from '@/components/firewall/FirewallLogView'
 import type { FirewallLogScope, FirewallMode, SecurityGroup } from '@/lib/api/firewall'
 
 interface Props {
-  openEvents?: boolean
   selectedConnection: string
   nodesList: string[]
   securityGroups: SecurityGroup[]
@@ -87,11 +84,9 @@ function useInventory(connectionId: string) {
   return { guests, nodeStatus, loading }
 }
 
-export default function LoggingTab({ openEvents, selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {
+export default function LoggingTab({ selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {
   const theme = useTheme()
   const t = useTranslations()
-  const tr = useNetText()
-  const [kind, setKind] = useState<Target['kind'] | ''>('')
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
 
@@ -107,13 +102,6 @@ export default function LoggingTab({ openEvents, selectedConnection, nodesList, 
   // The source is offered once a revision of the policy has been applied: before that the engine has nothing to watch.
   const { data: policy, error: policyError } = useMicrosegPolicy(selectedConnection)
   const microsegAvailable = !!policy?.last_revision
-  const [awaitingEvents, setAwaitingEvents] = useState(!!openEvents)
-  useEffect(() => {
-    if (!awaitingEvents || !microsegAvailable) return
-    setKind('microseg')
-    setTarget({ kind: 'microseg', key: 'microseg', label: t('firewallLog.microseg.option') })
-    setAwaitingEvents(false)
-  }, [awaitingEvents, microsegAvailable, t])
   // Without the licence the relay refuses with FEATURE_REQUIRED: say that, not "apply a revision first".
   const unavailableReason = policyError?.code === 'FEATURE_REQUIRED' ? t('microsegPilot.errors.FEATURE_REQUIRED') : t('firewallLog.microseg.unavailable')
   const zones = useMemo(() => policy?.zones ?? [], [policy])
@@ -160,9 +148,9 @@ export default function LoggingTab({ openEvents, selectedConnection, nodesList, 
   // The log picker: first on the row of the filters once a log is picked, alone above the hint before.
   const picker = (
     <Autocomplete
-      options={options.filter(o => !kind || kind === o.kind)}
+      options={options}
       value={target}
-      onChange={(_, v) => { setAwaitingEvents(false); if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}
+      onChange={(_, v) => { if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}
       getOptionDisabled={o => o.kind === 'microseg' && !microsegAvailable}
       loading={loading}
       groupBy={o => groupLabel(o.kind)}
@@ -184,9 +172,9 @@ export default function LoggingTab({ openEvents, selectedConnection, nodesList, 
             <Tooltip title={unavailable ? unavailableReason : ''} placement="right">
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, pointerEvents: 'auto' }}>
                 <Box sx={{ width: 18, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>{glyph(o)}</Box>
-                <Typography variant="body2" noWrap title={o.label}>{o.label}</Typography>
+                <Typography variant="body2" noWrap>{o.label}</Typography>
                 {caption(o) && (
-                  <Typography variant="caption" noWrap title={caption(o)} sx={{ color: 'text.secondary', ml: 'auto', pl: 2 }}>{caption(o)}</Typography>
+                  <Typography variant="caption" noWrap sx={{ color: 'text.disabled', ml: 'auto', pl: 2 }}>{caption(o)}</Typography>
                 )}
               </Box>
             </Tooltip>
@@ -207,33 +195,12 @@ export default function LoggingTab({ openEvents, selectedConnection, nodesList, 
           }}
         />
       )}
-      sx={{ width: target ? 340 : '100%', maxWidth: 'min(520px, 100%)', flexShrink: 0 }}
+      sx={{ width: target ? 340 : '100%', maxWidth: 520, flexShrink: 0 }}
     />
   )
 
   return (
-    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0,
-      '& .MuiOutlinedInput-root, & .MuiButton-root': { borderRadius: '3px' },
-      '& .MuiTableCell-head': { fontWeight: 700, fontSize: 12 },
-      '& .MuiTableCell-body': { fontSize: 13 } }}>
-      <Box sx={netHead}>
-        <i className='ri-file-list-3-line' aria-hidden />
-        {target?.kind === 'microseg' ? tr('영역 이벤트', 'Zone events') : tr('방화벽 기록', 'Firewall records')}
-        {(['', 'cluster', 'node', 'vm', 'group', 'microseg'] as const).map(key => {
-          const available = options.filter(option => !key || option.kind === key)
-          if (key === 'cluster' && !available.length) return null
-          return <Button key={key} size='small' aria-pressed={kind === key} variant={kind === key ? 'contained' : 'text'}
-            disabled={key === 'microseg' ? !microsegAvailable : !available.length}
-            onClick={() => {
-              setAwaitingEvents(false)
-              setKind(key)
-              setTarget(key === 'cluster' || key === 'microseg' ? available[0] : null)
-            }}>
-            {key ? groupLabel(key) : tr('전체 대상', 'All targets')}
-          </Button>
-        })}
-      </Box>
-      {awaitingEvents && (policy || policyError) && <Typography role="status" sx={{ px: 2, pt: 2 }}>{unavailableReason}</Typography>}
+    <Box sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}
 
       {target?.kind === 'microseg' ? (
@@ -259,7 +226,7 @@ export default function LoggingTab({ openEvents, selectedConnection, nodesList, 
         <Box sx={{ py: 8, textAlign: 'center' }}>
           <i className="ri-terminal-box-line" style={{ fontSize: 36, opacity: 0.3 }} />
           <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>{t('firewallLog.pickTarget')}</Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5, maxWidth: 520, mx: 'auto' }}>
+          <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', mt: 0.5, maxWidth: 520, mx: 'auto' }}>
             {t('firewallLog.pickTargetHint')}
           </Typography>
         </Box>

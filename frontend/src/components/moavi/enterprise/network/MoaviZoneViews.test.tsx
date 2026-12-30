@@ -59,17 +59,6 @@ describe('MoaviZoneBlast', () => {
     expect(screen.getByTestId('blast-reached')).toHaveTextContent('3')
   })
 
-  it('keeps distant zones selectable below the map and fits long names inside the start marker', () => {
-    const extra = Array.from({ length: 9 }, (_, i) => ({ ...zones[0], id: String(i), name: '영역'.repeat(25) + i }))
-    renderWithProviders(<MoaviZoneBlast zones={[...zones, ...extra]} flows={flows} />)
-    fireEvent.keyDown(screen.getByRole('button', { name: 'app' }), { key: 'Enter' })
-    expect(screen.getByTestId('blast-reached')).toHaveTextContent('3')
-    fireEvent.click(screen.getByRole('button', { name: extra[8].name }))
-    const start = screen.getByTestId('blast-start')
-    expect(start.querySelector('title')).toHaveTextContent(extra[8].name)
-    expect(start.querySelector('text')).toHaveTextContent('…')
-  })
-
   it('lights the path to the hovered zone and dims the rest', () => {
     const more = [...zones, { id: 'dmz', name: 'dmz', color: '#888', members: 1 }]
     renderWithProviders(<MoaviZoneBlast zones={more} flows={[...flows, { id: '3', src_zone_id: 'web', dst_zone_id: 'dmz', proto: 'tcp', dport: '22' }]} />)

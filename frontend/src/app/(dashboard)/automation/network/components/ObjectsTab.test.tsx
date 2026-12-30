@@ -147,19 +147,6 @@ describe('ObjectsTab', () => {
     expect(screen.queryByText('Aliases')).not.toBeInTheDocument()
   })
 
-  it('closes the inline alias editor and clears the filter on a connection change', () => {
-    const p = props({ view: 'aliases' })
-    const { rerender } = renderWithProviders(<ObjectsTab {...p} />)
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'management' } })
-    expect(screen.queryByText('net-dmz')).not.toBeInTheDocument()
-    fireEvent.click(within(rowOf('net-mgmt')).getByRole('button', { name: 'Edit' }))
-    expect(dialog().getByRole('button', { name: 'Save' })).toBeEnabled()
-    rerender(<ObjectsTab {...p} selectedConnection="conn-2" />)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('net-dmz')).toBeInTheDocument()
-    expect(api.updateAlias).not.toHaveBeenCalled()
-  })
-
   it('creates an alias from the New dialog', async () => {
     const p = renderTab({ view: 'aliases' })
 
@@ -255,9 +242,9 @@ describe('ObjectsTab', () => {
   it('edits an IP set description, keeping its name read-only', async () => {
     renderTab({ view: 'ipsets' })
 
-    const card = screen.getByTestId('ipset-header-trusted')
+    const card = screen.getByText('trusted').closest('div')!
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Edit' }))
+    fireEvent.click(within(card.parentElement!.parentElement!).getByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(screen.getByText('Edit IP Set')).toBeInTheDocument())
 
     expect(dialog().getByLabelText('Name')).toHaveValue('trusted')
@@ -279,9 +266,9 @@ describe('ObjectsTab', () => {
   it('keeps the IP set dialog open and says why when PVE refuses the comment', async () => {
     renderTab({ view: 'ipsets' })
 
-    const card = screen.getByTestId('ipset-header-trusted')
+    const card = screen.getByText('trusted').closest('div')!
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Edit' }))
+    fireEvent.click(within(card.parentElement!.parentElement!).getByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(screen.getByText('Edit IP Set')).toBeInTheDocument())
 
     api.updateIPSetComment.mockRejectedValue(new Error("no such IPSet 'trusted'"))
@@ -369,9 +356,9 @@ describe('ObjectsTab', () => {
 
     renderTab({ view: 'ipsets' })
 
-    const card = screen.getByTestId('ipset-header-blocklist')
+    const card = screen.getByText('blocklist').closest('div')!
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(card.parentElement!.parentElement!).getByRole('button', { name: 'Delete' }))
 
     const ask = await screen.findByRole('dialog')
     expect(within(ask).getByText('Delete IP Set "blocklist"?')).toBeInTheDocument()

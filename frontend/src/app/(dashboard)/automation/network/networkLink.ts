@@ -27,7 +27,7 @@ export function parseNetworkLink(params: Pick<URLSearchParams, 'get'> | null): N
   const rawVm = text(params, 'vm')
   const vm = rawVm && /^\d+$/.test(rawVm) ? Number(rawVm) : null
   const connection = text(params, 'connection')
-  if (vm !== null || params?.get('view') === 'noc') return { tab: MICROSEG_TAB_INDEX, sub: 'overview', connection, vm }
+  if (vm !== null) return { tab: MICROSEG_TAB_INDEX, sub: 'overview', connection, vm }
 
   const index = NETWORK_TABS.indexOf(text(params, 'tab') as (typeof NETWORK_TABS)[number])
   const tab = index >= 0 ? index : null

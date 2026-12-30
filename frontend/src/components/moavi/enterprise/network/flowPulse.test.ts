@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 import type { MapInput, MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
-import { bundledObservations, pulseLevel, pulseMetric, pulseReading } from './pulseVolume'
-import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, filterPulseInput, groupPorts, portCat, pulseService, topCats } from './flowPulse'
+import { PULSE_LIMITS, PULSE_UNZONED, buildFlowPulse, groupPorts, portCat, pulseService, topCats } from './flowPulse'
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8' } as unknown as MicrosegZone)
 const vm = (vmid: number, name: string, ip: string, status = 'running'): MapMember => ({ key: `qemu/${vmid}`, name, vmid, node: 'n1', type: 'qemu', status, ips: [ip], pending: false })
@@ -152,71 +151,5 @@ describe('buildFlowPulse', () => {
   it('says a zone whose VMs are not known yet', () => {
     const m = buildFlowPulse({ ...input(), members: null })
     expect(m.zones.every(z => z.unknown && z.vms.length === 0)).toBe(true)
-  })
-})
-
-it('filters individual observations before joining ports, counts, VM addresses and timestamps', () => {
-  const data = input()
-  const now = Date.parse('2026-12-30T10:00:00Z')
-  const latest = { ...data.suggestions[0], last_seen: '2026-12-30T09:30:00Z' }
-  data.suggestions = [
-    latest, { ...latest, hits: 7, dport: '443' },
-    { ...latest, hits: 23, dport: '3389', last_seen: '2026-12-30T08:00:00Z' },
-    { ...latest, hits: 2, last_seen: '' },
-  ]
-  const result = buildFlowPulse(filterPulseInput(data, 'remote', '1h', now))
-  expect(result.links).toMatchObject([{ services: [{ port: 22 }], hits: 42, lastSeen: latest.last_seen }])
-  expect(result.totals).toEqual({ allowed: 0, blocked: 2, unprotected: 0 })
-  expect(data.suggestions).toHaveLength(4)
-  expect(filterPulseInput(data, '', '1h', now).flows).toHaveLength(3)
-})
-
-describe('fixed flow widths', () => {
-  it('uses the selected hours or the full observed span across ports and directions', () => {
-    const data = input()
-    const last_seen = '2026-12-30T00:00Z'
-    const row = { ...data.suggestions[0], first_seen: '2026-12-29T23:30Z', last_seen, hits: 1200 }
-    data.suggestions = [row, { ...row, dport: '443', first_seen: '2026-09-21T00:00Z' }]
-    const build = (period: 'all' | '1h' | '24h' | '7d') =>
-      buildFlowPulse(filterPulseInput(data, '', period, Date.parse(last_seen))).links[0]
-    expect(pulseReading(build('all'), 'hits')).toMatchObject({ value: 1, width: 1.5 })
-    expect(pulseReading(build('1h'), 'hits')).toMatchObject({ value: 2400, width: 8 })
-    expect(pulseReading(build('24h'), 'hits')).toMatchObject({ value: 100, width: 5 })
-    expect(pulseReading(build('7d'), 'hits')).toMatchObject({ width: 3 })
-    const link = build('all')
-    const pair = bundledObservations([link, { ...link, from: link.to, to: link.from }])
-    expect(pulseReading(pair, 'hits').value).toBe(2)
-    data.suggestions = [row]
-    expect(pulseReading(build('all'), 'hits').value).toBe(2400)
-    for (const first_seen of ['', 'bad', last_seen, '2027-01-01T00:00Z']) {
-      data.suggestions = [{ ...row, first_seen }]
-      expect(pulseReading(build('all'), 'hits')).toMatchObject({ value: null, width: 1.5 })
-    }
-  })
-
-  it.each([['hits', 10], ['bytes', 1], ['packets', 100]] as const)('caps %s at the fourth step', (metric, low) => {
-    expect([null, low - .01, low, low * 10, low * 100, 1e15].map(n => pulseLevel(metric, n))).toEqual([0, 0, 1, 2, 3, 3])
-  })
-
-  it('assigns each measured service once, normalizes time and keeps reverse traffic separate', () => {
-    const data = input()
-    data.suggestions[0].first_seen = '2026-01-01T00:00Z'
-    data.suggestions[0].last_seen = '2026-01-01T01:00Z'
-    data.flows.push(flow('a', 'app', 'web', '22'), flow('b', 'web', 'app', '22'))
-    const row = { src_zone: 'web', dst_zone: 'app', port: 22, proto: 'tcp', at: '', bytes: 60e6, packets: 600_000 }
-    const volume = { from: '2026-01-01T00:00Z', to: '2026-01-01T01:00Z', step: 60, covered: true,
-      buckets: [row, { ...row, src_zone: 'app', dst_zone: 'web', packets: 6000 }, { ...row, port: 9999 }] }
-    const build = () => buildFlowPulse(data, PULSE_LIMITS, undefined, undefined, volume).links
-    const links = build()
-    const web = links.find(l => l.kind === 'allowed' && l.from.zone === 'web')!
-    const reverse = links.find(l => l.to.zone === 'web' && l.from.zone === 'app')!
-    const blocked = links.find(l => l.kind === 'blocked')!
-    expect(pulseReading(web, pulseMetric(volume))).toMatchObject({ value: 10000, width: 8, dots: 4 })
-    expect(pulseReading(reverse, pulseMetric(volume))).toMatchObject({ value: 100, width: 3, dots: 2 })
-    expect(pulseReading(blocked, pulseMetric(volume)).value).toBeNull()
-    volume.buckets = [{ ...row, packets: 0 }]
-    expect(pulseReading(build().find(l => l.id === web.id)!, pulseMetric(volume))).toMatchObject({ value: 1, width: 3 })
-    expect(pulseReading(blocked, pulseMetric({ ...volume, covered: false }))).toMatchObject({ value: 40, width: 3 })
-    expect(pulseReading(web, pulseMetric(null))).toMatchObject({ value: null, width: 1.5 })
   })
 })

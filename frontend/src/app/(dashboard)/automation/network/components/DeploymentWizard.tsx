@@ -1,12 +1,10 @@
 'use client'
 
-import { NetMetrics, NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useEffect, useState, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
-  TextField, Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Step, StepLabel, Stepper,
+  Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Step, StepLabel, Stepper,
   Typography, useTheme, alpha,
 } from '@mui/material'
 
@@ -21,7 +19,6 @@ const STEPS = ['stepAnalysis', 'stepActivate', 'stepDone'] as const
 interface DeploymentWizardProps {
   open: boolean
   onClose: () => void
-  connectionName?: string
   selectedConnection: string
   clusterOptions: firewallAPI.ClusterOptions | null
   clusterRules: firewallAPI.FirewallRule[]
@@ -44,13 +41,12 @@ export function nodeFirewallOf(options: Pick<firewallAPI.NodeOptions, 'enable'> 
 }
 
 /** Reads the firewall options of each node once the wizard opens; a node that cannot be read is `unknown`. */
-function useNodeFirewalls(open: boolean, round: number, connection: string, nodes: string[]) {
+function useNodeFirewalls(open: boolean, connection: string, nodes: string[]) {
   const [states, setStates] = useState<Record<string, NodeFirewall> | null>(null)
   const key = nodes.join(',')
   useEffect(() => {
     if (!open || !connection) return
     let cancelled = false
-    setStates(null)
     void Promise.all(nodes.map(async node => {
       try {
         return [node, nodeFirewallOf(await firewallAPI.getNodeOptions(connection, node))] as const
@@ -61,7 +57,7 @@ function useNodeFirewalls(open: boolean, round: number, connection: string, node
     return () => { cancelled = true }
     // `key` stands for the node list: a new array of the same nodes must not read them again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, round, connection, key])
+  }, [open, connection, key])
   return open ? states : null
 }
 
@@ -72,12 +68,11 @@ type TrafficLine = { key: string; values?: Record<string, string | number> }
  * the micro-segmentation preflight): null while it is read, the sentences of a failed check otherwise. A check that
  * cannot be read, passes or only doubts says nothing here: the wizard then behaves as before.
  */
-function useTrafficCut(open: boolean, round: number, connection: string) {
+function useTrafficCut(open: boolean, connection: string) {
   const [cut, setCut] = useState<{ connection: string; lines: TrafficLine[] } | null>(null)
   useEffect(() => {
     if (!open || !connection) return
     let cancelled = false
-    setCut(null)
     microsegApi(connection).getPreflight().then(
       checks => {
         const check = checks.find(c => c.id === 'node_traffic')
@@ -89,7 +84,7 @@ function useTrafficCut(open: boolean, round: number, connection: string) {
       () => { if (!cancelled) setCut({ connection, lines: [] }) },
     )
     return () => { cancelled = true }
-  }, [open, round, connection])
+  }, [open, connection])
   return open && cut?.connection === connection ? cut.lines : null
 }
 
@@ -100,11 +95,8 @@ function useTrafficCut(open: boolean, round: number, connection: string) {
  * `enable: 0`), since PVE then filters them with what their admin set up; and it refuses to go on when those firewalls
  * would cut what the nodes exchange between themselves (Ceph, migration on its own network).
  */
-export default function DeploymentWizard({ open, onClose, selectedConnection, connectionName, clusterOptions, nodesList, onComplete }: DeploymentWizardProps) {
+export default function DeploymentWizard({ open, onClose, selectedConnection, nodesList, onComplete }: DeploymentWizardProps) {
   const theme = useTheme()
-  const tr = useNetText()
-  const [typed, setTyped] = useState('')
-  const [round, setRound] = useState(0)
   const t = useTranslations('deployWizard')
   const tPreflight = useTranslations('microsegPilot.preflight')
 
@@ -112,15 +104,14 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, co
   const [activating, setActivating] = useState(false)
   const [activateError, setActivateError] = useState(false)
   const [activated, setActivated] = useState(false)
-  const nodeFirewalls = useNodeFirewalls(open, round, selectedConnection, nodesList)
-  const trafficCut = useTrafficCut(open, round, selectedConnection)
+  const nodeFirewalls = useNodeFirewalls(open, selectedConnection, nodesList)
+  const trafficCut = useTrafficCut(open, selectedConnection)
   const cutText = (trafficCut ?? []).map(line => tPreflight(line.key, line.values)).join(' ')
   const following = nodeFirewalls ? Object.entries(nodeFirewalls).filter(([, s]) => s === 'follows').map(([n]) => n).sort((a, b) => a.localeCompare(b)) : []
   const unknown = nodeFirewalls ? Object.entries(nodeFirewalls).filter(([, s]) => s === 'unknown').map(([n]) => n).sort((a, b) => a.localeCompare(b)) : []
 
   const handleClose = useCallback(() => {
     onClose()
-    setTyped('')
     setTimeout(() => {
       setActiveStep(0)
       setActivating(false)
@@ -160,28 +151,7 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, co
 
   const renderAnalysis = () => (
     <Box sx={{ py: 2 }}>
-      <NetMetrics items={[
-        { label: tr('클러스터 방화벽', 'Cluster firewall'), value: clusterOptions == null ? '—' : Number(clusterOptions.enable) ? tr('켜짐', 'On') : tr('꺼짐', 'Off'), icon: 'shield-line' },
-        { label: tr('전체 노드', 'Nodes'), value: nodesList.length, icon: 'server-line' },
-        { label: tr('클러스터 설정 따름', 'Follows cluster'), value: nodeFirewalls ? following.length : '—', total: nodesList.length },
-        { label: tr('꺼진 노드', 'Disabled'), value: nodeFirewalls ? Object.values(nodeFirewalls).filter(s => s === 'off').length : '—', color: 'warning.main', total: nodesList.length },
-        { label: tr('확인 불가', 'Unknown'), value: nodeFirewalls ? unknown.length : '—', color: 'warning.main', icon: 'question-line' },
-      ]} />
-      <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', md: '1fr 1fr' }, mb: 2 }}>
-      <NetPanel title={tr('노드별 적용 영향', 'Impact by node')} icon="server-line" action={<Button size="small" disabled={!nodeFirewalls || !trafficCut} onClick={() => setRound(v => v + 1)}>{tr('다시 확인', 'Recheck')}</Button>}>
-        <Box component="table" sx={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', '& td': { borderTop: '1px solid var(--mui-palette-divider)' } }}>
-          <thead><tr><th>{tr('노드', 'Node')}</th><th>{tr('현재 설정', 'Current')}</th><th>{tr('활성화 후', 'After activation')}</th></tr></thead>
-          <tbody>{nodesList.map(node => {
-            const state = nodeFirewalls?.[node]
-            const follows = state === 'follows'
-            const known = state && state !== 'unknown'
-            return <tr key={node}><td>{node}</td><td>{known ? follows ? tr('클러스터 설정 따름', 'Follows cluster') : tr('꺼짐', 'Off') : '—'}</td>
-              <td>{known ? follows ? tr('켜짐', 'On') : tr('꺼짐 유지', 'Stays off') : '—'}</td></tr>
-          })}</tbody>
-        </Box>
-      </NetPanel>
-      <NetPanel title={t('analysisTitle')} icon="shield-check-line">
-      <Box sx={{ p: 1.5 }}>
+      <Typography variant='h6' sx={{ fontWeight: 700, mb: 3 }}>{t('analysisTitle')}</Typography>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 3 }}>
         {line('ri-server-line', '#3b82f6', t('analysisNodes', { count: nodesList.length }))}
         {line('ri-shield-cross-line', '#ef4444', t('analysisFirewallOff'))}
@@ -195,7 +165,6 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, co
       {unknown.length > 0 && <Alert severity='warning' sx={{ mb: 2 }}>{t('analysisNodesUnknown', { nodes: unknown.join(', ') })}</Alert>}
       {trafficCut === null && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pl: 0.5, mb: 2 }}><CircularProgress size={18} /><Typography variant='body2' color='text.secondary'>{t('trafficReading')}</Typography></Box>}
       {cutText !== '' && <Alert severity='error' data-testid='wizard-traffic-cut' sx={{ mb: 2 }}>{t('trafficCut')} {cutText}</Alert>}
-      </Box></NetPanel></Box>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
         <Button variant='text' onClick={handleClose}>{t('cancel')}</Button>
         <Button variant='contained' onClick={() => setActiveStep(1)} disabled={nodeFirewalls === null || trafficCut === null || cutText !== ''}>{t('next')}</Button>
@@ -207,8 +176,6 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, co
     <Box sx={{ py: 2 }}>
       <Typography variant='h6' sx={{ fontWeight: 700, mb: 2 }}>{t('activateTitle')}</Typography>
       <Typography variant='body2' sx={{ mb: 2 }}>{t('activateDescription')}</Typography>
-      {connectionName && <TextField fullWidth size="small" sx={{ mb: 2 }} label={tr('확인할 사이트 이름', 'Confirm site name')} helperText={tr('다음 이름을 입력하세요. ', 'Enter the following name. ') + connectionName} value={typed} onChange={e => setTyped(e.target.value)} />}
-      <Button disabled={activating} onClick={() => setActiveStep(0)}>{tr('이전', 'Back')}</Button>
       {activateError && <Alert severity='error' sx={{ mb: 2 }}>{t('activateFailed')}</Alert>}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Button variant='text' onClick={handleSkipActivation} sx={{ fontSize: 12, color: 'text.secondary' }}>{t('activateSkip')}</Button>
@@ -216,7 +183,7 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, co
           variant='contained'
           color='warning'
           onClick={handleActivate}
-          disabled={activating || (!!connectionName && typed !== connectionName)}
+          disabled={activating}
           startIcon={activating ? <CircularProgress size={16} color='inherit' /> : <i className='ri-shield-flash-line' />}
         >
           {activating ? t('activating') : t('activateButton')}
@@ -244,11 +211,11 @@ export default function DeploymentWizard({ open, onClose, selectedConnection, co
   )
 
   return (
-    <Dialog sx={netDialog} open={open} onClose={activating ? undefined : handleClose} maxWidth='md' fullWidth>
+    <Dialog open={open} onClose={activating ? undefined : handleClose} maxWidth='md' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <i className='ri-shield-flash-line' style={{ fontSize: 22, color: theme.palette.warning.main }} />
-          <Typography variant='h6' sx={{ fontWeight: 700 }}>{t('dialogTitle')}{connectionName && ' · ' + connectionName}</Typography>
+          <Typography variant='h6' sx={{ fontWeight: 700 }}>{t('dialogTitle')}</Typography>
         </Box>
         {!activating && <IconButton onClick={handleClose} size='small' aria-label={t('cancel')}><i className='ri-close-line' /></IconButton>}
       </DialogTitle>

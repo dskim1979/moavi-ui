@@ -1,7 +1,5 @@
 'use client'
 
-import { NetMetrics, NetSearch, NetSelect, NetPanel, netCard, netHead, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useMemo, useState } from 'react'
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -50,16 +48,15 @@ type GroupProps = {
   group: DriftGroup<ClusterDrift>
   render: (drift: ClusterDrift) => React.ReactNode
   rowKey: (drift: ClusterDrift) => string
-  open: boolean
-  toggleOpen: () => void
   selectedKeys: ReadonlySet<string>
   onSelectAll: (keys: string[], selected: boolean) => void
 }
 
 /** One kind of drift: a header row (chevron, kind chip, "Running guests in no zone (10)", group checkbox), its rows ten per page. */
-function DriftGroupBody({ group, render, rowKey, open, toggleOpen, selectedKeys, onSelectAll }: GroupProps) {
+function DriftGroupBody({ group, render, rowKey, selectedKeys, onSelectAll }: GroupProps) {
   const t = useTranslations('microsegPilot.drifts')
   const tk = useTranslations('microsegPilot.drifts.kind')
+  const [open, setOpen] = useState(true)
   const paged = usePaged(group.drifts)
   const keys = group.drifts.map(rowKey)
   const chosen = keys.filter(k => selectedKeys.has(k)).length
@@ -79,7 +76,7 @@ function DriftGroupBody({ group, render, rowKey, open, toggleOpen, selectedKeys,
         </TableCell>
         <TableCell component='th' scope='rowgroup' colSpan={COLUMNS - 1} sx={{ py: 0.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-            <IconButton size='small' aria-expanded={open} aria-label={open ? t('foldGroup') : t('unfoldGroup')} onClick={toggleOpen}>
+            <IconButton size='small' aria-expanded={open} aria-label={open ? t('foldGroup') : t('unfoldGroup')} onClick={() => setOpen(v => !v)}>
               <i className={open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />
             </IconButton>
             <KindChip kind={group.kind} />
@@ -130,10 +127,6 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
   const { isIgnored, ignore, restore } = useIgnoredClusterDrifts(ids)
   // The bulk assignment writes the members of each guest's cluster: the right on one cluster of the policy opens it.
   const { canWriteSome: canWrite } = useMicrosegClusterWrite()
-  const tr = useNetText()
-  const [folded, setFolded] = useState<Set<string>>(new Set())
-  const [query, setQuery] = useState('')
-  const [zone, setZone] = useState('')
   const [showIgnored, setShowIgnored] = useState(false)
   const [kindFilter, setKindFilter] = useState<string | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
@@ -156,18 +149,11 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
     const tag = `${policy.policy.tag_prefix}${filterZone.name}`.toLowerCase()
     return new Set(guests.filter(g => g.tags.some(x => x.toLowerCase() === tag)).map(g => guestId(g)))
   }, [filterZone, guests, policy.policy.tag_prefix])
-  const scoped = useMemo(
+  const visible = useMemo(
     () => (drifts ?? []).filter(d => (showIgnored || !ignoredOf(d))
       && (!filterZone || zoneOfDrift(d, policy.zones)?.id === filterZone.id || (!!d.guest && !!memberIds?.has(driftGuestId(d)!)))),
     [drifts, ignoredOf, showIgnored, filterZone, memberIds, policy.zones],
   )
-  const visible = useMemo(() => scoped.filter(d => {
-    const guest = d.guest ? guestsById.get(driftGuestId(d)!) : null
-    const assigned = zoneOfDrift(d, policy.zones)
-    const selectedZone = policy.zones.find(z => z.id === zone)
-    if (selectedZone && assigned?.id !== zone && !guest?.tags.some(tag => tag.toLowerCase() === (policy.policy.tag_prefix + selectedZone.name).toLowerCase())) return false
-    return [guest?.name, d.guest?.vmid, d.guest?.node, d.detail?.name, d.object, assigned?.name].join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  }), [scoped, query, zone, policy, guestsById])
   const counts = useMemo(() => kindCounts(visible), [visible])
   // A kind filter left on a kind that is gone shows everything again.
   const shownKind = kindFilter && counts.some(c => c.kind === kindFilter) ? kindFilter : null
@@ -238,8 +224,6 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
     )
   }
 
-  const focus = chosen.at(-1)
-  const countKind = (kind: string) => scoped.filter(d => d.kind === kind).length
   const renderRow = (drift: ClusterDrift) => {
     const label = labelOf(drift)
     const key = rowKey(drift)
@@ -272,23 +256,11 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
   }
 
   return (
-    <Box sx={{ px: 1.5, pb: 2, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-      {!waiting && <NetMetrics items={[
-        { label: tr('설정 불일치', 'Configuration drifts'), value: scoped.length, icon: 'alert-line', color: 'warning.main' },
-        { label: tr('영역 미배정', 'Unassigned guests'), value: countKind('unzoned_running'), total: scoped.length },
-        { label: tr('VM 방화벽 꺼짐', 'Guest firewall disabled'), value: countKind('nic_firewall_off'), color: 'error.main', total: scoped.length },
-        { label: tr('IP 필터 꺼짐', 'IP filtering disabled'), value: countKind('ipfilter_off'), total: scoped.length },
-        { label: tr('주소 확인', 'Check addresses'), value: countKind('ipfilter_address_held') + countKind('ipfilter_list_changed'), total: scoped.length },
-        { label: tr('무시한 항목', 'Ignored items'), value: ignoredCount, icon: 'eye-off-line' },
-      ]} />}
+    <Box sx={{ px: 3, pb: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {!shared && !!error && <MicrosegErrorAlert error={error} onRetry={reload} />}
       <ClusterUnreadLines errors={failed} tabConnection={connectionId} clusterName={clusterName} />
-      <Box sx={{ ...netHead, mb: 1 }}>
-        <NetSearch label={tr('VM 또는 노드 검색', 'Search VM or node')} value={query} onChange={v => { setQuery(v); setSelected(new Set()) }} />
-        {!filterZone && <NetSelect label={tr('영역', 'Zone')} value={zone} onChange={v => { setZone(v); setSelected(new Set()) }} options={[[ '',tr('전체 영역','All zones') ], ...policy.zones.map((z): [string,string] => [z.id,z.name])]} />}
-        <Button size="small" onClick={() => setFolded(new Set())}>{tr('모두 펼치기','Expand all')}</Button>
-        <Button size="small" onClick={() => setFolded(new Set(counts.map(c => c.kind)))}>{tr('모두 접기','Collapse all')}</Button>
-        <Typography variant='body2' color='text.secondary' sx={{ flex: '1 1 200px', minWidth: 0 }}>{asOf}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 36, mb: 1 }}>
+        <Typography noWrap variant='body2' color='text.secondary' sx={{ flex: 1, minWidth: 0 }}>{asOf}</Typography>
         {filterZone && (
           <Chip
             size='small'
@@ -308,8 +280,7 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
       </Box>
 
       {waiting && <Alert severity='info' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{tm('waitingFirstCheck')}</Alert>}
-      {!waiting && !error && !visible.length && (query || zone) && <Alert severity="info">{tr('검색 결과가 없습니다.', 'No matches.')}</Alert>}
-      {!waiting && !error && !query && !zone && visible.length === 0 && <Alert severity='success' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{t('empty')}</Alert>}
+      {!waiting && visible.length === 0 && <Alert severity='success' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{t('empty')}</Alert>}
       {!waiting && visible.length > 0 && (
         <>
           <Box data-testid='drift-kinds' role='toolbar' aria-label={t('kindsLabel')} sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
@@ -320,8 +291,7 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
           </Box>
 
           {/* The groups scroll inside the sub-tab; the bulk bar stays pinned under them. */}
-          <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: focus ? 'minmax(0,1fr) 300px' : 'minmax(0,1fr)' }, flex: '1 0 260px', alignItems: 'stretch', minHeight: 260 }}>
-          <Box data-testid='drift-scroll' sx={{ ...netCard, minHeight: 240, overflow: 'auto' }}>
+          <Box data-testid='drift-scroll' sx={{ flex: '1 1 0', minHeight: 240, overflow: 'auto' }}>
             <Table size='small' stickyHeader aria-label={t('tableLabel')} sx={{ '& td, & th': { px: 1 } }}>
               <TableHead>
                 <TableRow>
@@ -336,26 +306,13 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
                 </TableRow>
               </TableHead>
               {groups.map(group => (
-                <DriftGroupBody key={group.kind} group={group} open={!folded.has(group.kind)} toggleOpen={() => setFolded(prev => {
-                  const next = new Set(prev)
-                  if (!next.delete(group.kind)) next.add(group.kind)
-                  return next
-                })} render={renderRow} rowKey={rowKey} selectedKeys={selected} onSelectAll={select} />
+                <DriftGroupBody key={group.kind} group={group} render={renderRow} rowKey={rowKey} selectedKeys={selected} onSelectAll={select} />
               ))}
             </Table>
           </Box>
-          {focus && <NetPanel title={tr('대상 상세','Target details')} icon="computer-line" sx={{ overflowY: 'auto' }}>
-            <Box sx={{ p: 1.5, fontSize: 13 }}>
-              <b>{subjectOf(focus)}</b>
-              <Box sx={{ my: 1, color: 'text.secondary' }}>{[shared && nameOf(focus.connection_id), focus.guest?.node, sinceOf(focus.connection_id)].filter(Boolean).join(' · ')}</Box>
-              <b>{labelOf(focus).title}</b>
-              {[labelOf(focus).detail, labelOf(focus).hint, labelOf(focus).note].map((text,i) => text && <Box sx={{ mt: 1 }} key={i}>{text}</Box>)}
-            </Box>
-          </NetPanel>}
-          </Box>
           {chosen.length > 0 && (
-            <Box data-testid='drift-bulk' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, minHeight: 40, px: 1.5, mt: 1, flexShrink: 0, borderRadius: '3px', bgcolor: 'action.selected' }}>
-              <Typography variant='body2' fontWeight={600} sx={{ flex: '1 1 auto' }}>{t('bulkSelected', { count: chosen.length })}</Typography>
+            <Box data-testid='drift-bulk' sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 40, px: 1.5, mt: 1, flexShrink: 0, borderRadius: 1, bgcolor: 'action.selected' }}>
+              <Typography variant='body2' fontWeight={600} sx={{ flex: 1, minWidth: 0 }} noWrap>{t('bulkSelected', { count: chosen.length })}</Typography>
               {chosenGuests.length > 0 && (
                 <WriteTip allowed={canWrite} title={policy.zones.length ? '' : t('noZone')}>
                   <Button

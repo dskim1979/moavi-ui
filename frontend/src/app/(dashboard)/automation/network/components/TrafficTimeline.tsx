@@ -1,9 +1,7 @@
 'use client'
 
 import { paletteAlpha } from './paletteAlpha'
-import { useContext, useId, useState } from 'react'
-import { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'
-import { countAxis } from '@/components/moavi/enterprise/network/OverviewTrend'
+import { useState } from 'react'
 import { alpha, Box, Chip, FormControl, Link, MenuItem, Select, Skeleton, Tab, Tabs, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -11,7 +9,7 @@ import { SMALL_SELECT_SX } from '@/components/settings/destinations/DestinationD
 import { formatBytes } from '@/utils/format'
 
 import type { BlockPhase } from './dashboardModel'
-import { RANGE_LABEL, TIMELINE_RANGES, areaPaths, bucketXs, nearestBucket, withoutOpenBucket, type PostureTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
+import { RANGE_LABEL, TIMELINE_RANGES, areaPaths, bucketXs, nearestBucket, type PostureTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { objectDotSx } from './microseg/objectColour'
 import { useBoxSize } from './microseg/useBoxSize'
 import { useSliceName } from './TrafficByZone'
@@ -88,16 +86,10 @@ const RANGE_LOCK_MESSAGE = { grouping: 'postureRangeGrouping', unavailable: 'pos
 const DAY_MS = DAY_MINUTES * 60_000
 
 /** About five time labels under the bars, never two on the same bucket. */
-function tickIndexes(count: number, slots = 4): number[] {
+function tickIndexes(count: number): number[] {
   if (count <= 1) return [0]
-  // 반올림해도 끝의 두 눈금이 최소 간격보다 가까워지지 않게 합니다.
-  const stride = Math.ceil((count - 1) / Math.max(1, slots))
-  const n = Math.floor((count - 1) / stride)
-  return [...new Set(Array.from({ length: n + 1 }, (_, k) => Math.round((k * (count - 1)) / n)))]
+  return [...new Set([0, 1, 2, 3, 4].map(k => Math.round((k * (count - 1)) / 4)))]
 }
-
-/** MOAVI: 가로 눈금선 수 (리소스 추이 그래프처럼 0 · 25 · 50 · 75 · 100 %) */
-const GRID_STEPS = 4
 
 /** The last time label ends on the last bucket instead of being centred on it, where the edge of the chart cut it. */
 export function tickAnchor(index: number, count: number): 'middle' | 'end' {
@@ -137,31 +129,18 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const format = useFormatter()
   const t = useTranslations('networkPage.dashboard')
   const [hover, setHover] = useState<number | null>(null)
-  const gradient = useId().replace(/:/g, '')
-  const { buckets } = timeline
-  const overview = useContext(OverviewTitle)
-  const { max, steps } = overview && unit === 'events' && !below
-    ? countAxis(timeline.max, GRID_STEPS) : { max: timeline.max, steps: GRID_STEPS }
-  const boardClock = (at: number, showDate: boolean) => format.dateTime(at, {
-    ...(showDate ? { month: '2-digit', day: '2-digit' } as const : {}),
-    hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
-  })
-  const first = buckets[0]?.start
-  const last = buckets[buckets.length - 1]?.start
-  const dates = overview && buckets.length > 1 && format.dateTime(first, { dateStyle: 'short' }) !== format.dateTime(last, { dateStyle: 'short' })
-  const left = overview ? (unit === 'bytes' ? 81 : 60) : unit === 'bytes' ? LEFT_BYTES : LEFT + 8
-  const box = { left, width: Math.max(40, width - left - (overview ? 20 : RIGHT)), top: TOP, height: height - TOP - (overview ? 30 : BOTTOM) }
+  const { buckets, max } = timeline
+  const left = unit === 'bytes' ? LEFT_BYTES : LEFT
+  const box = { left, width: Math.max(40, width - left - RIGHT), top: TOP, height: height - TOP - BOTTOM }
   const half = below ? box.height / 2 : box.height
   const baseline = TOP + half
   const xs = bucketXs(buckets.length, box)
   const layers = [
-    ...areaPaths({ ...timeline, max }, { ...box, height: half }).map(p => ({ ...p, id: below ? `in:${p.key}` : p.key, colour: timeline.series.find(s => s.key === p.key)?.color })),
+    ...areaPaths(timeline, { ...box, height: half }).map(p => ({ ...p, id: below ? `in:${p.key}` : p.key, colour: timeline.series.find(s => s.key === p.key)?.color })),
     ...(below ? areaPaths(below, { ...box, top: baseline, height: half }, true).map(p => ({ ...p, id: `out:${p.key}`, colour: below.series.find(s => s.key === p.key)?.color })) : []),
   ]
   const value = (n: number) => (unit === 'bytes' ? formatBytes(n, 1) : format.number(n))
-  // MOAVI: the counts carry their unit on the axis ("674회"), as the byte scale does.
-  const countText = (n: number) => t('postureAxisCount', { value: format.number(n, { notation: 'compact' }) })
-  const scaleText = unit === 'bytes' ? formatBytes(max, 0) : countText(max)
+  const scaleText = unit === 'bytes' ? formatBytes(max, 0) : format.number(max, { notation: 'compact' })
   // Up to a day the labels are times; over a longer range they carry the weekday (the tooltip the date).
   const longRange = buckets.length > 1 && buckets[buckets.length - 1].start - buckets[0].start > DAY_MS
   const clock = (at: number) => format.dateTime(new Date(at), longRange ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' })
@@ -191,44 +170,19 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         aria-label={unit === 'bytes' ? t('postureVolumeLabel') : t('postureTimelineLabel')}
         style={{ display: 'block' }}
       >
-        {/* MOAVI: 가로 눈금선과 값 (리소스 추이 그래프처럼) — 맨 위 · 0 은 아래 글자가 그림 */}
-        {Array.from({ length: steps - 1 }, (_, k) => k + 1).map(k => {
-          const y = TOP + (half * (steps - k)) / steps
-          const v = (max * k) / steps
-          return (
-            <g key={`grid-${k}`}>
-              <line x1={box.left} x2={box.left + box.width} y1={y} y2={y} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />
-              {!below && <text x={left - 6} y={y + 3} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>{unit === 'bytes' ? formatBytes(v, 0) : countText(Math.round(v))}</text>}
-            </g>
-          )
-        })}
-        <line x1={box.left} x2={box.left + box.width} y1={TOP} y2={TOP} stroke={paletteAlpha(theme, 'text.primary', 0.08)} />
         <line data-testid='timeline-baseline' x1={box.left} x2={box.left + box.width} y1={baseline} y2={baseline} stroke={paletteAlpha(theme, 'text.primary', 0.3)} />
         <text x={left - 6} y={TOP + 4} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary} data-testid='timeline-max'>{scaleText}</text>
         <text x={left - 6} y={baseline + (below ? 3 : 0)} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary}>0</text>
         {below && <text x={left - 6} y={TOP + box.height} textAnchor='end' fontSize={10} fill={theme.palette.text.secondary} data-testid='timeline-max-below'>{scaleText}</text>}
-        {/* MOAVI: each band fades from its line down (as the replication bandwidth chart), a 2 px line on top. */}
-        <defs>
-          {layers.map((p, i) => {
-            const inverted = p.id.startsWith('out:')
-            return (
-              <linearGradient key={p.id} id={`${gradient}-${i}`} x1='0' y1={inverted ? '1' : '0'} x2='0' y2={inverted ? '0' : '1'}>
-                <stop offset='0%' stopColor={p.colour} stopOpacity={theme.palette.mode === 'dark' ? 0.42 : 0.34} />
-                <stop offset='100%' stopColor={p.colour} stopOpacity={0.04} />
-              </linearGradient>
-            )
-          })}
-        </defs>
-        {layers.map((p, i) => (
+        {layers.map(p => (
           <g key={p.id} data-testid={`area-${p.id}`}>
-            <path d={p.area} fill={`url(#${gradient}-${i})`} stroke='none' />
+            {/* As the inventory charts: a light fill under a 2 px line. */}
+            <path d={p.area} fill={p.colour} fillOpacity={0.18} stroke='none' />
             <path d={p.line} fill='none' stroke={p.colour} strokeWidth={2} strokeLinejoin='round' strokeLinecap='round' />
           </g>
         ))}
-        {tickIndexes(buckets.length, Math.max(1, Math.min(10, Math.floor(box.width / (dates || longRange ? 135 : 95))))).map(i => (
-          <text key={i} x={xs[i]} y={height - (overview ? 8 : 4)} textAnchor={(overview || longRange) && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={overview ? 13 : 10} fill={theme.palette.text.secondary}>
-            {overview && !longRange ? boardClock(buckets[i].start, !!dates && (i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}
-          </text>
+        {tickIndexes(buckets.length).map(i => (
+          <text key={i} x={xs[i]} y={height - 4} textAnchor={tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}</text>
         ))}
         {hovered && (
           <line data-testid='timeline-guide' x1={guideX} x2={guideX} y1={TOP} y2={TOP + box.height} stroke={theme.palette.text.secondary} strokeWidth={1} strokeDasharray='3 3' pointerEvents='none' />
@@ -253,14 +207,14 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
         <Box
           data-testid='timeline-tip'
           sx={{
-            position: 'absolute', top: 0, left: tipLeft, width: TIP_WIDTH, maxWidth: '100%', pointerEvents: 'none', zIndex: 1, overflow: 'hidden',
+            position: 'absolute', top: 0, left: tipLeft, width: TIP_WIDTH, pointerEvents: 'none', zIndex: 1, overflow: 'hidden',
             bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
           }}
         >
-          <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(theme.palette.primary.main, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+          <Box sx={{ px: 1.5, py: 0.75, bgcolor: alpha(theme.palette.primary.main, 0.1), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
             <i className={unit === 'bytes' ? 'ri-exchange-line' : 'ri-pulse-line'} style={{ fontSize: 13, color: theme.palette.primary.main, flexShrink: 0 }} />
             <Typography variant='caption' noWrap sx={{ fontWeight: 700, color: 'primary.main', minWidth: 0 }}>{events(below ? hovered.total + (hoveredBelow?.total ?? 0) : hovered.total)}</Typography>
-            <Typography variant='caption' sx={{ ml: 'auto', color: 'text.secondary' }}>{span}</Typography>
+            <Typography variant='caption' noWrap sx={{ ml: 'auto', color: 'text.secondary', flexShrink: 0 }}>{span}</Typography>
           </Box>
           <Box sx={{ px: 1.5, py: 0.75 }}>
             {below ? (
@@ -280,7 +234,7 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   )
 }
 
-/** The groups of a compact chart as wrapping chips (dot and name); ↓ in, ↑ out when mirrored. */
+/** The groups of a compact chart as one row of chips (dot and name), cut at the end of the row; ↓ in, ↑ out when mirrored. */
 function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; below?: PostureTimeline | null }) {
   const nameOf = useSliceName()
   const chips = [
@@ -288,7 +242,7 @@ function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; be
     ...(below?.series ?? []).map(s => ({ s, id: `out:${s.key}`, mark: '↑ ' })),
   ]
   return (
-    <Box data-testid='timeline-legend' sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', flexShrink: 0, minWidth: 0 }}>
+    <Box data-testid='timeline-legend' sx={{ display: 'flex', gap: 0.5, overflow: 'hidden', flexWrap: 'nowrap', minWidth: 0 }}>
       {chips.map(({ s, id, mark }) => (
         <Chip
           key={id}
@@ -296,7 +250,7 @@ function LegendChips({ timeline, below = null }: { timeline: PostureTimeline; be
           variant='outlined'
           icon={<Box component='span' sx={{ ...objectDotSx(s.color), ml: 1 }} />}
           label={`${mark}${nameOf(s)}`}
-          sx={{ minHeight: 22, height: 'auto', fontSize: 11, '& .MuiChip-label': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
+          sx={{ flexShrink: 0, height: 22, fontSize: 11 }}
         />
       ))}
     </Box>
@@ -319,32 +273,10 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   const measured = size?.width ?? null
   let base = TIMELINE_HEIGHT
   if (compact) base = tall ? COMPACT_TALL_HEIGHT : Math.min(COMPACT_TIMELINE_MAX_HEIGHT, Math.max(COMPACT_TIMELINE_HEIGHT, Math.round((size?.width ?? 0) * COMPACT_RATIO)))
-  const minimum = fill && compact && !tall ? TIMELINE_HEIGHT : base
-  const overview = useContext(OverviewTitle)
-  const height = overview ? Math.max(140, Math.round((measured ?? FALLBACK_WIDTH) / 3.35))
-    : fill ? Math.max(minimum, size?.height ?? 0) : base
-
-  // MOAVI: the bucket still filling is not drawn (every line fell to the baseline at the right edge).
-  const now = Date.now()
-  const drawn = withoutOpenBucket(timeline, now)
-  const drawnVolume = volume && withoutOpenBucket(volume, now)
-  let drawnMirror = mirror && withoutOpenBucket(mirror, now)
-  if (drawnMirror && mirror && mirror.max === timeline.max) {
-    // A mirrored chart keeps one scale for both sides.
-    const shared = Math.max(drawn.max, drawnMirror.max)
-    drawnMirror = { ...drawnMirror, max: shared }
-  }
-  const drawnMain = drawnMirror && mirror && mirror.max === timeline.max ? { ...drawn, max: drawnMirror.max } : drawn
+  const height = fill ? Math.max(base, size?.height ?? 0) : base
 
   let body: React.ReactNode
-  if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={drawnVolume ?? volume} measured={measured} unit='bytes' height={height} /> : (
-    // MOAVI: why it is empty, in the chart's room: sFlow measures only the bridges it is turned on for.
-    <Box data-testid='volume-empty' sx={{ minHeight: height, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.75, px: 2, textAlign: 'center' }}>
-      <i className='ri-radar-line' aria-hidden style={{ fontSize: 26, opacity: 0.55 }} />
-      <Typography variant='body2' sx={{ fontWeight: 600 }}>{t('postureVolumeEmpty', { range: t(RANGE_LABEL[range]) })}</Typography>
-      <Typography variant='caption' color='text.secondary' sx={{ maxWidth: 520 }}>{t('postureVolumeEmptyHint')}</Typography>
-    </Box>
-  )
+  if (unit === 'bytes' && volume) body = volume.total > 0 ? <Areas timeline={volume} measured={measured} unit='bytes' height={height} /> : <Typography variant='body2' color='text.secondary' data-testid='volume-empty'>{t('postureVolumeEmpty')}</Typography>
   else if (phase === 'loading') body = <Skeleton data-testid='timeline-loading' variant='rounded' height={height} />
   else if (phase === 'unavailable') body = <Typography variant='body2' color='text.secondary' data-testid='timeline-unavailable'>{t('postureTimelineUnavailable')}</Typography>
   else if (timeline.total === 0 && !mirror?.total) {
@@ -362,7 +294,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
       </Typography>
     )
   }
-  else body = <Areas timeline={drawnMain} below={drawnMirror} measured={measured} unit='events' height={height} />
+  else body = <Areas timeline={timeline} below={mirror} measured={measured} unit='events' height={height} />
 
   let caption: string | null = null
   if (unit === 'bytes') caption = t(volumeSent ? 'postureVolumeCaptionSent' : 'postureVolumeCaptionReceived', { range: t(RANGE_LABEL[range]) })
@@ -379,16 +311,14 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
   // in both themes (the default selected tint is too faint on a dark paper).
   const toggleSx = {
     '& .MuiToggleButton-root': {
-      ...(compact ? { py: 0, px: 1.25, height: 26, fontSize: 12, flex: '1 1 auto' } : { py: 0.25, px: 1, fontSize: 12 }),
+      ...(compact ? { py: 0, px: 1, height: 30, fontSize: '0.8125rem', flex: '1 1 auto' } : { py: 0.25, px: 1, fontSize: 12 }),
       textTransform: 'none',
       color: 'text.secondary',
     },
-    // MOAVI: 꽉 찬 파랑 대신 옅은 파랑 바탕 + 파란 글자 (리소스 화면의 전환 단추와 같게, 다크에서는 밝은 파랑 글자)
     '& .MuiToggleButton-root.Mui-selected': {
-      bgcolor: (th: { palette: { primary: { main: string } } }) => alpha(th.palette.primary.main, 0.14),
-      color: (th: { palette: { mode: string; primary: { main: string; light: string } } }) => (th.palette.mode === 'dark' ? th.palette.primary.light : th.palette.primary.main),
-      fontWeight: 700,
-      '&:hover': { bgcolor: (th: { palette: { primary: { main: string } } }) => alpha(th.palette.primary.main, 0.2) },
+      bgcolor: 'primary.main',
+      color: 'primary.contrastText',
+      '&:hover': { bgcolor: 'primary.dark' },
     },
   }
   const chips = (
@@ -459,11 +389,9 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
     </>
   )
   const captionLine = caption && <Typography variant='caption' color='text.secondary' noWrap={compact} data-testid='timeline-caption'>{caption}</Typography>
-  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && !overview && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum }) }}>{body}</Box>
+  const chart = <Box ref={ref} data-testid='timeline-chart' sx={{ position: 'relative', width: '100%', minWidth: 0, ...(fill && { flex: '1 1 0', minHeight: base, overflow: 'hidden' }) }}>{body}</Box>
 
   if (compact) {
-    const legend = unit === 'bytes' ? volume : phase === 'ready' ? timeline : null
-    const below = unit === 'events' ? mirror : null
     // The groups of controls share the full width, their buttons at the small size: two rows in a map panel, one row
     // in the expanded dialog, never scrolled sideways. What the chart counts, its range, its direction and, for the
     // connections only, the verdict.
@@ -473,14 +401,8 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
         <ToggleButton value='bytes' data-testid='volume-tab'>{t('postureColVolume')}</ToggleButton>
       </ToggleButtonGroup>
     )
-    if (overview) return (
-      <OverviewTrend title={overview} caption={captionLine} controls={<>{unitToggle}{toggles}</>}>
-        {chart}
-        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}
-      </OverviewTrend>
-    )
     return (
-      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0, ...(fill && { flex: '1 0 auto' }) }}>
+      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}>
         {captionLine}
         <Box data-testid='timeline-toggles' sx={{ display: 'flex', alignItems: 'center', columnGap: 1, rowGap: 0.75, flexWrap: 'wrap', minWidth: 0, '& > *': { flex: '1 1 auto' } }}>
           {unitToggle}
@@ -489,7 +411,7 @@ export default function TrafficTimeline({ phase, timeline, verdict, onVerdict, v
           {verdictControl}
         </Box>
         {chart}
-        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}
+        {phase === 'ready' && (timeline.total > 0 || !!mirror?.total) && <LegendChips timeline={timeline} below={mirror} />}
       </Box>
     )
   }

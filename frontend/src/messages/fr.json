@@ -9768,7 +9768,8 @@
     },
     "storageRequired": "Sélectionnez un stockage.",
     "maxDevicesReached": "Au plus {max} périphériques {kind} peuvent être ajoutés.",
-    "maxSerialReached": "Au plus {max} ports série peuvent être ajoutés."
+    "maxSerialReached": "Au plus {max} ports série peuvent être ajoutés.",
+    "firewallManagedByProvider": "Géré par votre fournisseur"
   },
   "ldap": {
     "description": "Configurez l'authentification LDAP/Active Directory pour permettre aux utilisateurs de se connecter avec leurs identifiants d'entreprise.",
@@ -17061,8 +17062,8 @@
         "nodesHint": "les invités sur leur nœud Proxmox, les flux observés et les exceptions de nœud à nœud (les flux autorisés entre zones restent dans Groupes)",
         "constellation": "Constellation",
         "constellationHint": "les zones en orbite autour du cluster, leurs flux en arcs (un double clic sur une zone met ses invités en orbite)",
-        "pulse": "Flows at a glance",
-        "pulseHint": "Select a card or VM dot for details, or a curve to inspect a flow. Rules per VM are below the map.",
+        "pulse": "Flux en un coup d’œil",
+        "pulseHint": "VM par zone et leur trafic réel en points animés : l’autorisé passe, le bloqué s’arrête au ✕ ; règles par VM à droite",
         "iso": "3D zone map",
         "isoHint": "zones as platforms, VMs as blocks, traffic as bridges (MOAVI)",
         "blast": "Blast radius",

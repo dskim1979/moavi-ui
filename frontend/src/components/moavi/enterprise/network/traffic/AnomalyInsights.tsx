@@ -1,9 +1,5 @@
 'use client'
 
-import { useFlowTime } from '../flowTime'
-
-import { NetMetrics, NetPanel, netDialog, netCard } from '@/components/moavi/enterprise/network/NetPanels'
-
 // MOAVI 이상 트래픽 — 탐지마다 '막을지' 권고(anomalyAdvice) 목록 · 탐지 기준과 알림 설정 창
 //  이상 탐지 탭(MoaviAnomalyTab)이 씀. 기준·알림은 /api/v1/moavi/net-anomaly (서버가 5분마다 같은 기준으로 판정해 알림·메일)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/traffic/ 로 복사합니다. 수정은 moavi/overlay 에서.
@@ -28,7 +24,7 @@ const VERDICT_ICON: Record<Verdict, string> = { block: 'ri-forbid-2-line', restr
 
 const T = {
   ko: {
-    title: '탐지 결과와 권고', sub: '탐지마다 막아야 하는지, 확인 후 판단할지를 알려 줍니다', none: '선택한 기간에 탐지된 이상 트래픽이 없습니다.',
+    title: '탐지 결과와 권고', sub: '탐지마다 막아야 하는지, 확인 후 판단할지를 알려 줍니다', none: '지금 기간에 찾은 이상이 없습니다',
     block: '막기', isolate: '격리 (마이크로세그멘테이션)', restrict: '허용할 주소만 남기기 (방화벽)', ack: '정상으로 표시', show: 'VM 보기',
     criteria: '탐지 정책 · 알림', alertsOnShort: '알림 켜짐', alertsOffShort: '알림 꺼짐', critTitle: '이상 탐지 정책과 알림', critLead: '평소 = 지난 7일 동안 같은 길이 기간의 평균. 양이 작으면 배수가 커도 알리지 않습니다. 이 기준은 화면과 알림(서버가 5분마다 판정)에 같이 쓰입니다.',
     exfil: '유출 의심 — 바깥 주소로 (MB 이상)', exfilRatio: '… 그리고 새 주소이거나 평소의 (배 이상)',
@@ -86,8 +82,8 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
   const ko = useLocale() !== 'en'
   const L = T[ko ? 'ko' : 'en']
   return (
-    <Box data-testid='anomaly-advice' sx={{ border: 1, borderColor: 'divider', borderRadius: '3px', bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 42, gap: 1, flexWrap: 'wrap', px: 1.5, py: '4px', borderBottom: 1, borderColor: 'divider' }}>
+    <Box data-testid='anomaly-advice' sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
         <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.title}</Typography>
         <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
       </Box>
@@ -97,7 +93,7 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
         const adv = adviceOf(a, ko)
         const c = VERDICT_COLOR[adv.verdict]
         return (
-          <Box key={a.id} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
+          <Box key={a.id} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
             <Box>
               <Chip size='small' icon={<i className={VERDICT_ICON[adv.verdict]} style={{ color: '#fff' }} />} label={adv.title} sx={{ bgcolor: c, color: '#fff', fontWeight: 700 }} />
               <Typography sx={{ mt: 0.75, fontSize: '0.78rem', fontWeight: 700, color: a.level === 'danger' ? 'var(--mui-palette-error-main)' : 'text.primary' }}>{kindLabel(a)}</Typography>
@@ -130,7 +126,6 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
 export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSaved }: {
   open: boolean; onClose: () => void; settings: NetSettings | null; canEdit: boolean; onSaved: (s: NetSettings) => void
 }) {
-  const { dateTime } = useFlowTime()
   const ko = useLocale() !== 'en'
   const L = T[ko ? 'ko' : 'en']
   const [th, setTh] = useState<Thresholds>(DEFAULT_THRESHOLDS)
@@ -194,20 +189,12 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
     }
   }
   return (
-    <Dialog sx={netDialog} open onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog open onClose={onClose} maxWidth='md' fullWidth>
       <DialogTitle>{L.critTitle}</DialogTitle>
-      <DialogContent sx={{ pt: '8px !important', '& .MuiTextField-root': { maxWidth: '100%' } }}>
-        <NetMetrics items={[
-          { label: ko ? '탐지 유형' : 'Enabled types', value: ANOMALY_KINDS.filter(k => rules.kinds[k]).length, total: ANOMALY_KINDS.length, icon: 'radar-line' },
-          { label: ko ? '주의 포트' : 'Risky ports', value: rules.riskyPorts.length, color: 'warning.main' },
-          { label: ko ? '탐지 예외' : 'Exclusions', value: rules.exclude.length, icon: 'filter-line' },
-          { label: L.exfil, value: th.exfilMB, hint: L.exfilRatio + ' · ' + th.exfilRatio },
-          { label: L.scanT, value: th.scanTargets, hint: L.scanP + ' · ' + th.scanPorts },
-          { label: L.window, value: al.enabled ? al.windowS / 3600 + (ko ? '시간' : 'h') : L.alertsOffShort, icon: 'notification-3-line' },
-        ]} />
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, pt: '8px !important' }}>
         <Typography variant='body2' color='text.secondary'>{L.critLead}</Typography>
         {!canEdit && <Alert severity='info' sx={{ py: 0 }}>{L.readOnly}</Alert>}
-        <Box sx={{ ...netCard, p: 1.5, my: 1.5 }}>
+        <Box>
           <Typography sx={{ fontWeight: 700, fontSize: '0.85rem' }}>{L.kindsTitle}</Typography>
           <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', mb: 0.5 }}>{L.kindsLead}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
@@ -217,17 +204,12 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
             ))}
           </Box>
         </Box>
-        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: '1.25fr 1fr 1fr' }, '& .MuiChip-root': { borderRadius: '3px' } }}>
-        <NetPanel title={L.thTitle} icon="equalizer-line">
-        <Box sx={{ p: 2, display: 'grid', gap: 2, '& .MuiTextField-root': { flexBasis: '145px' } }}>
+        <Typography sx={{ fontWeight: 700, fontSize: '0.85rem', borderTop: 1, borderColor: 'divider', pt: 1.5 }}>{L.thTitle}</Typography>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('exfilMB', L.exfil, 1, 'exfil')}{num('exfilRatio', L.exfilRatio, 0.5, 'exfil')}</Box>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeDangerMB', L.spikeD, 1, 'spike')}{num('spikeDangerRatio', L.spikeDR, 0.5, 'spike')}</Box>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeWarnMB', L.spikeW, 1, 'spike')}{num('spikeWarnRatio', L.spikeWR, 0.5, 'spike')}</Box>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('dropBaseMB', L.dropB, 1, 'drop')}{num('dropRatio', L.dropR, 0.05, 'drop')}</Box>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('scanTargets', L.scanT, 1, 'scan')}{num('scanPorts', L.scanP, 1, 'scan')}</Box>
-        </Box></NetPanel>
-        <NetPanel title={ko ? '주의 포트와 예외' : 'Risky ports and exclusions'} icon="filter-line">
-        <Box sx={{ p: 1.5 }}>
         <Box sx={{ opacity: rules.kinds.risky ? 1 : 0.55 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
             <Typography sx={{ fontSize: '0.78rem', fontWeight: 600 }}>{L.risky}</Typography>
@@ -268,9 +250,8 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
             </Box>
           )}
         </Box>
-        </Box></NetPanel>
-        <NetPanel title={L.alerts} icon="notification-3-line">
-        <Box sx={{ p: 1.5, display: 'grid', gap: 1.5 }}>
+        <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: '0.85rem' }}>{L.alerts}</Typography>
           <FormControlLabel control={<Switch checked={al.enabled} disabled={!canEdit} onChange={e => setAl(v => ({ ...v, enabled: e.target.checked }))} inputProps={{ 'data-testid': 'al-enabled' } as any} />} label={L.alertsOn} />
           <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
             <TextField select size='small' label={L.window} value={al.windowS} disabled={!canEdit || !al.enabled} onChange={e => setAl(v => ({ ...v, windowS: Number(e.target.value) }))} sx={{ minWidth: 160 }}>
@@ -281,9 +262,8 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
             </TextField>
           </Box>
           <FormControlLabel control={<Switch checked={al.mail} disabled={!canEdit || !al.enabled} onChange={e => setAl(v => ({ ...v, mail: e.target.checked }))} />} label={L.mail} />
-          {settings?.updatedAt && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', dateTime(settings.updatedAt))}</Typography>}
+          {settings?.updatedAt && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', new Date(settings.updatedAt).toLocaleString(ko ? 'ko-KR' : 'en-GB'))}</Typography>}
         </Box>
-        </NetPanel></Box>
         {msg && <Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)} sx={{ py: 0 }}>{msg.text}</Alert>}
       </DialogContent>
       <DialogActions>

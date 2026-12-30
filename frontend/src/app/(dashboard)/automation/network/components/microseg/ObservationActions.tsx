@@ -228,7 +228,7 @@ export function BulkBar({ count, busy, noZone, noIp, outbound = false, aggregate
     <Box
       role='toolbar'
       aria-label={t('bulkLabel')}
-      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', minWidth: 0, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.selected' }}
+      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.selected' }}
     >
       <Typography noWrap variant='body2' fontWeight={600} sx={{ flexShrink: 0, mr: 0.5 }}>{t('selected', { count })}</Typography>
       <WriteTip title={bulkAcceptTipOf(t, { noZone, aggregate, outboundZone })}>

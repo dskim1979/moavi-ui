@@ -1,14 +1,13 @@
 'use client'
 
 import { paletteAlpha } from '../paletteAlpha'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Box, Button, MenuItem, Select, TextField, useTheme } from '@mui/material'
+import { Box, Button, Menu, MenuItem, Select, TextField, useTheme } from '@mui/material'
 
 import { SMALL_SELECT_SX } from '@/components/settings/destinations/DestinationDialogParts'
 
-import { NetDialog } from '@/components/moavi/enterprise/network/NetPanels'
 import { WriteTip } from '../microseg/microsegAccess'
 import { SCOPE_FILTERS, type ScopeFilter } from './dfwModel'
 
@@ -26,8 +25,6 @@ type ViewToolbarProps = {
   onScope: (scope: ScopeFilter) => void
   filter: string
   onFilter: (value: string) => void
-  /** MOAVI: 동작·상태 같은 필터를 같은 줄에 (따로 한 줄을 차지하지 않게) */
-  extraFilters?: ReactNode
 }
 
 /** The scope shown and the filter of the rules, on the title line. */
@@ -44,7 +41,7 @@ function ViewFilters({ scope, onScope, filter, onFilter }: Pick<ViewToolbarProps
       <TextField size='small' value={filter} onChange={e => onFilter(e.target.value)} placeholder={t('filter')}
         inputProps={{ 'aria-label': t('filter') }}
         InputProps={{ startAdornment: <i className='ri-search-line' style={{ marginRight: 6, fontSize: 16, color: theme.palette.text.disabled }} />, sx: { fontSize: 13 } }}
-        sx={{ flex: '1 1 160px', minWidth: 125, maxWidth: 280, '& fieldset': { borderColor: paletteAlpha(theme, 'divider', 0.6) } }} />
+        sx={{ width: 240, '& fieldset': { borderColor: paletteAlpha(theme, 'divider', 0.6) } }} />
     </>
   )
 }
@@ -53,15 +50,14 @@ function ViewFilters({ scope, onScope, filter, onFilter }: Pick<ViewToolbarProps
  * The line above the table: the scope and the filter of the rules on the left; Publish (N), Discard changes, Refresh,
  * More on the right.
  */
-export function ViewToolbar({ count, busy, canWrite, refreshing, onPublish, onDiscard, onRefresh, menu, scope, onScope, filter, onFilter, extraFilters }: ViewToolbarProps) {
+export function ViewToolbar({ count, busy, canWrite, refreshing, onPublish, onDiscard, onRefresh, menu, scope, onScope, filter, onFilter }: ViewToolbarProps) {
   const t = useTranslations('microsegPilot.dfw')
   const tg = useTranslations()
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, flex: '1 1 auto', minWidth: 0 }}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 24px' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
         <ViewFilters scope={scope} onScope={onScope} filter={filter} onFilter={onFilter} />
-        {extraFilters}
       </Box>
       <Box sx={{ ml: 'auto', display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
         <WriteTip>
@@ -74,19 +70,16 @@ export function ViewToolbar({ count, busy, canWrite, refreshing, onPublish, onDi
         <Button variant='outlined' size='small' onClick={onRefresh} disabled={busy || refreshing} startIcon={<i className={`ri-refresh-line ${refreshing ? 'animate-spin' : ''}`} />}>
           {tg('networkPage.refresh')}
         </Button>
-        <Button variant='outlined' size='small' onClick={() => setMoreOpen(true)} endIcon={<i className='ri-more-line' />} aria-haspopup='dialog'>
+        <Button variant='outlined' size='small' onClick={e => setAnchor(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} aria-haspopup='menu'>
           {tg('common.more')}
         </Button>
-        <NetDialog open={moreOpen} close={() => setMoreOpen(false)} title={tg('common.more')}>
-          <Box sx={{ display: 'grid', gap: 1 }}>
-            {menu.map(item => (
-              <Button key={item.label} variant='outlined' disabled={item.disabled || (item.write && !canWrite)}
-                onClick={() => { setMoreOpen(false); item.onClick() }} sx={{ justifyContent: 'flex-start' }}>
-                {item.label}
-              </Button>
-            ))}
-          </Box>
-        </NetDialog>
+        <Menu open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)}>
+          {menu.map(item => (
+            <MenuItem key={item.label} disabled={item.disabled || (item.write && !canWrite)} onClick={() => { setAnchor(null); item.onClick() }} sx={{ fontSize: 13 }}>
+              {item.label}
+            </MenuItem>
+          ))}
+        </Menu>
       </Box>
     </Box>
   )
