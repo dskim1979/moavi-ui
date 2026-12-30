@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { Box } from '@mui/material'
+import { Box, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { useTranslations } from 'next-intl'
 import { ReactFlowProvider } from '@xyflow/react'
 
@@ -20,7 +20,7 @@ import TopologyToolbar from './components/TopologyToolbar'
 import TopologyDetailsSidebar from './components/TopologyDetailsSidebar'
 import NetworkCards from '@/components/moavi/ipmac/NetworkCards'
 import { Panel } from '@/components/moavi/glance/Glance'
-import { Suspense } from 'react' // MOAVI
+import { Suspense, type ReactNode } from 'react' // MOAVI
 import type { IpMacHvConn } from '@/lib/moavi/ipmac/merge'
 import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리
 import { useMemo } from 'react' // MOAVI
@@ -72,26 +72,30 @@ function NetworkOverview() {
   const t = useTranslations('topologyGlance')
   const [filters, setFilters] = useState<TopologyFilters>({ vmThreshold: 8, vmStatus: 'all' })
   const pbs = useMoaviPbsLinks()
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
 
   return (
     <MoaviIpMacTab>
       {(connectionId, hv, open, toggle) => (
         <>
-          <Diagram filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
-          <Panel id='network' title={t('network')} icon='ri-node-tree' open={open} toggle={toggle}
-            hint='VLAN · VNet · SDN' actions={open && <Box ref={setActions} />}>
-            <Diagram network actions={actions} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
-          </Panel>
+          {/* MOAVI: 구성도와 네트워크별 VM 을 한 카드에서 스위치로 전환 (2026-12-30 사용자 지시) */}
+          <Diagram key={open ? 'network' : 'map'} network={open} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters}
+            switcher={
+              <ToggleButtonGroup size='small' exclusive value={open ? 'network' : 'map'} aria-label={t('map')}
+                onChange={(_, v) => v && (v === 'network') !== open && toggle()}
+                sx={{ '& .MuiToggleButton-root': { px: 1.5, py: 0.25, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } }}>
+                <ToggleButton value='map'><i className='ri-organization-chart' style={{ marginRight: 6 }} />{t('whole')}</ToggleButton>
+                <ToggleButton value='network'><i className='ri-node-tree' style={{ marginRight: 6 }} />{t('network')}</ToggleButton>
+              </ToggleButtonGroup>
+            } />
         </>
       )}
     </MoaviIpMacTab>
   )
 }
 
-function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {
+function Diagram({ network, switcher, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {
   network?: boolean
-  actions?: HTMLElement | null
+  switcher?: ReactNode
   filters: TopologyFilters
   connectionId: string
   hv: IpMacHvConn[] | null
@@ -99,6 +103,7 @@ function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv,
   onChange: (filters: TopologyFilters) => void
 }) {
   const t = useTranslations('topologyGlance')
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   const filters = useMemo<TopologyFilters>(() => ({
     ...shared, connectionId: connectionId || undefined,
     ...(network && { viewMode: 'network', groupByVlan: false, groupByTag: false })
@@ -159,14 +164,17 @@ function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv,
   return (
     <ReactFlowProvider>
       {network ? (
-        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}
-          busy={isLoading || networkLoading || !moaviHv}
-          toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>
-          {drawing}
-        </NetworkCards>
+        <Panel id='network' icon='ri-organization-chart' title={t('map')} hint='VLAN · VNet · SDN'
+          actions={<>{switcher}<Box ref={setActions} sx={{ display: 'contents' }} /></>}>
+          <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}
+            busy={isLoading || networkLoading || !moaviHv}
+            toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>
+            {drawing}
+          </NetworkCards>
+        </Panel>
       ) : (
         <Panel id='infra' icon='ri-organization-chart' title={t('map')}
-          actions={<TopologyToolbar filters={filters} onChange={onChange} />}>
+          actions={<>{switcher}<TopologyToolbar filters={filters} onChange={onChange} /></>}>
           {drawing}
         </Panel>
       )}

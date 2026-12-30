@@ -1,5 +1,6 @@
 {
   "networkCards": {
+    "more": "{count}대 더 보기",
     "unknown": "네트워크 미확인",
     "untagged": "VLAN 없음",
     "count": "VM {count}대",
@@ -81,6 +82,7 @@
   },
   "topologyGlance": {
     "map": "구성도",
+    "whole": "전체 구성",
     "network": "네트워크별 VM",
     "ipam": "IP·MAC 관리",
     "overlap": "주소 겹침",

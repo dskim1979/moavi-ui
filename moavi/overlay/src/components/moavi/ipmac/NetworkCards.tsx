@@ -117,6 +117,9 @@ export function groupNetworks({ connections, filters, hv, networkMap }: Source, 
 }
 
 const colors = ['#2874e9', '#8059d5', '#009889', '#585bd9']
+/** MOAVI: 카드마다 먼저 보이는 VM 수 — 나머지는 '더 보기'(네트워크 창) */
+const FOLD = 6
+
 export default function NetworkCards({
   connections,
   filters,
@@ -205,7 +208,11 @@ export default function NetworkCards({
               gridTemplateColumns: 'repeat(auto-fit,minmax(min(245px,100%),1fr))',
               gap: 3,
               p: 4,
-              bgcolor: 'background.paper'
+              bgcolor: 'background.paper',
+              // MOAVI: 구성도와 같은 높이 — 길어지면 안에서 스크롤, 카드는 위로 맞춤
+              alignItems: 'start',
+              maxHeight: 'clamp(440px, 65vh, 840px)',
+              overflowY: 'auto'
             }}
           >
             {[...groups].map(([id, group], index) => {
@@ -237,7 +244,7 @@ export default function NetworkCards({
                   <Typography variant='caption' component='div' color='text.secondary' sx={{ mb: 2 }}>
                     {group.detail} · {tr('count', { count: group.guests.size })}
                   </Typography>
-                  {[...group.guests.values()].map(g => (
+                  {[...group.guests.values()].slice(0, FOLD).map(g => (
                     <ButtonBase
                       key={g.href}
                       onClick={() => setSelected({ id, href: g.href })}
@@ -284,6 +291,12 @@ export default function NetworkCards({
                       />
                     </ButtonBase>
                   ))}
+                  {group.guests.size > FOLD && (
+                    <ButtonBase onClick={() => setSelected({ id })}
+                      sx={{ mt: 1, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 650, color: 'primary.main' }}>
+                      {tr('more', { count: group.guests.size - FOLD })}
+                    </ButtonBase>
+                  )}
                 </Box>
               )
             })}

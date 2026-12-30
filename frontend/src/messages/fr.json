@@ -1,5 +1,6 @@
 {
   "networkCards": {
+    "more": "{count} more",
     "unknown": "Unknown network",
     "untagged": "No VLAN",
     "count": "VMs {count}",
@@ -81,6 +82,7 @@
   },
   "topologyGlance": {
     "map": "Infrastructure",
+    "whole": "Whole infrastructure",
     "network": "VMs by network",
     "ipam": "IP & MAC",
     "overlap": "Address overlaps",

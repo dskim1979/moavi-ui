@@ -9434,6 +9434,69 @@ n7(_TOPO + "components/TopologyCanvas.tsx", [
      "zoomOnScroll={false} // MOAVI"),
 ])
 
+# DRS 설정 창: 탭(일반·트리거·어피니티·고급)마다 창 높이가 바뀌어 줄고 움직이던 것 — 높이 고정, 내용은 안에서 스크롤 (2026-12-30 사용자 지적)
+n7("src/components/automation/drs/DRSSettingsPanel.tsx", [
+    ("<Box sx={{ flex: 1, minHeight: 300, minWidth: 0 }}>", "<Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: 'min(520px, calc(100vh - 260px))', minHeight: 300 }}>{/* MOAVI: 탭마다 창 높이가 바뀌어 줄고 움직이던 것 — 높이 고정, 내용은 안에서 스크롤 */}", "탭마다 창 높이가 바뀌어"),
+])
+_dp = fe_path(FE / "src/components/automation/drs/DRSSettingsPanel.tsx")
+if _dp.exists():
+    _ds = _dp.read_text(encoding="utf-8")
+    _k = _ds.find("탭마다 창 높이가 바뀌어")
+    if _k >= 0 and "<Box sx={{ p: 3, flex: 1, overflowY: 'auto' }}>" not in _ds:
+        _j = _ds.find("<Box sx={{ p: 3 }}>", _k)
+        if _j >= 0:
+            _dp.write_text(_ds[:_j] + "<Box sx={{ p: 3, flex: 1, overflowY: 'auto' }}>" + _ds[_j + len("<Box sx={{ p: 3 }}>"):], encoding="utf-8")
+
+# 네트워크 구성: 구성도와 네트워크별 VM 을 한 카드에서 스위치로 전환 (2026-12-30 사용자 지시)
+n7("src/app/(dashboard)/infrastructure/topology/page.tsx", [
+    ("import { Box } from '@mui/material'\n",
+     "import { Box, ToggleButton, ToggleButtonGroup } from '@mui/material'\n",
+     "import { Box, ToggleButton, ToggleButtonGroup } from '@mui/material'"),
+    ('  const pbs = useMoaviPbsLinks()\n  const [actions, setActions] = useState<HTMLDivElement | null>(null)\n\n',
+     '  const pbs = useMoaviPbsLinks()\n\n',
+     '구성도와 네트워크별 VM 을 한 카드에서 스위치로'),
+    ("          <Diagram filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />\n          <Panel id='network' title={t('network')} icon='ri-node-tree' open={open} toggle={toggle}\n            hint='VLAN · VNet · SDN' actions={open && <Box ref={setActions} />}>\n            <Diagram network actions={actions} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />\n          </Panel>\n",
+     "          {/* MOAVI: 구성도와 네트워크별 VM 을 한 카드에서 스위치로 전환 (2026-12-30 사용자 지시) */}\n          <Diagram key={open ? 'network' : 'map'} network={open} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters}\n            switcher={\n              <ToggleButtonGroup size='small' exclusive value={open ? 'network' : 'map'} aria-label={t('map')}\n                onChange={(_, v) => v && (v === 'network') !== open && toggle()}\n                sx={{ '& .MuiToggleButton-root': { px: 1.5, py: 0.25, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } }}>\n                <ToggleButton value='map'><i className='ri-organization-chart' style={{ marginRight: 6 }} />{t('whole')}</ToggleButton>\n                <ToggleButton value='network'><i className='ri-node-tree' style={{ marginRight: 6 }} />{t('network')}</ToggleButton>\n              </ToggleButtonGroup>\n            } />\n",
+     '구성도와 네트워크별 VM 을 한 카드에서 스위치로'),
+    ('function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {\n  network?: boolean\n  actions?: HTMLElement | null\n',
+     'function Diagram({ network, switcher, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {\n  network?: boolean\n  switcher?: ReactNode\n',
+     'function Diagram({ network, switcher,'),
+    ("  const t = useTranslations('topologyGlance')\n  const filters = useMemo<TopologyFilters>(",
+     "  const t = useTranslations('topologyGlance')\n  const [actions, setActions] = useState<HTMLDivElement | null>(null)\n  const filters = useMemo<TopologyFilters>(",
+     '  const [actions, setActions] = useState<HTMLDivElement | null>(null)\n  const filters'),
+    ("      {network ? (\n        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}\n          busy={isLoading || networkLoading || !moaviHv}\n          toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>\n          {drawing}\n        </NetworkCards>\n      ) : (\n        <Panel id='infra' icon='ri-organization-chart' title={t('map')}\n          actions={<TopologyToolbar filters={filters} onChange={onChange} />}>\n          {drawing}\n        </Panel>\n      )}\n",
+     "      {network ? (\n        <Panel id='network' icon='ri-organization-chart' title={t('map')} hint='VLAN · VNet · SDN'\n          actions={<>{switcher}<Box ref={setActions} sx={{ display: 'contents' }} /></>}>\n          <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}\n            busy={isLoading || networkLoading || !moaviHv}\n            toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>\n            {drawing}\n          </NetworkCards>\n        </Panel>\n      ) : (\n        <Panel id='infra' icon='ri-organization-chart' title={t('map')}\n          actions={<>{switcher}<TopologyToolbar filters={filters} onChange={onChange} /></>}>\n          {drawing}\n        </Panel>\n      )}\n",
+     'actions={<>{switcher}<TopologyToolbar'),
+    ("import { Suspense } from 'react' // MOAVI\n",
+     "import { Suspense, type ReactNode } from 'react' // MOAVI\n",
+     'import { Suspense, type ReactNode }'),
+])
+# 스위치 글자(전체 구성)와 네트워크 카드의 '더 보기' 글자
+n7("src/messages/ko.json", [
+    ('"topologyGlance": {\n    "map": "구성도",\n', '"topologyGlance": {\n    "map": "구성도",\n    "whole": "전체 구성",\n', '"whole": "전체 구성"'),
+    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count}대 더 보기",\n', '"more": "{count}대 더 보기"'),
+])
+n7("src/messages/en.json", [
+    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
+    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
+])
+n7("src/messages/de.json", [
+    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
+    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
+])
+n7("src/messages/es.json", [
+    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
+    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
+])
+n7("src/messages/fr.json", [
+    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
+    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
+])
+n7("src/messages/zh-CN.json", [
+    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
+    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

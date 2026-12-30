@@ -966,13 +966,13 @@ export default function DRSSettingsPanel({
           </Box>
 
           {/* Right content */}
-          <Box sx={{ flex: 1, minHeight: 300, minWidth: 0 }}>
+          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: 'min(520px, calc(100vh - 260px))', minHeight: 300 }}>{/* MOAVI: 탭마다 창 높이가 바뀌어 줄고 움직이던 것 — 높이 고정, 내용은 안에서 스크롤 */}
             {/* MOAVI: 구역 제목 · 설명 */}
             <Box sx={{ px: 3, py: 1.75, borderBottom: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03) }}>
               <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>{sectionLabel(activeSection)}</Typography>
               <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>{SECTION_HINT[lang][activeSection]}</Typography>
             </Box>
-            <Box sx={{ p: 3 }}>
+            <Box sx={{ p: 3, flex: 1, overflowY: 'auto' }}>
               {renderSection()}
             </Box>
           </Box>
