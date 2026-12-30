@@ -414,6 +414,20 @@ export const overviewStyles = `
 .moavi-net .traffic-chart .bar-name .clip{max-width:100%}
 .moavi-net .traffic-chart .bar-name small{font-weight:500;color:var(--muted);font-size:11.5px}
 .moavi-net .net-flow .legend .caption{margin-left:auto}
+.moavi-net .net-flow .flow-legend{gap:4px 6px;padding-inline:12px}
+.moavi-net .flow-legend .legend-toggle{min-height:26px;padding:0 5px;gap:4px;border-radius:5px;color:var(--text);background:var(--soft);box-shadow:inset 0 0 0 1px var(--border)}
+.moavi-net .flow-legend .legend-toggle[aria-pressed=false]{color:var(--faint);background:none;text-decoration:line-through}
+.moavi-net .legend-toggle[aria-pressed=false] :is(i,svg){opacity:.4}
+.moavi-net .flow-legend .legend-toggle:is(:hover,:focus-visible){background:var(--pale);box-shadow:inset 0 0 0 1px var(--block)}
+.moavi-net .flow-legend small{margin-inline:4px;white-space:nowrap}
+.moavi-net .flow-legend .link{min-height:26px}
+.moavi-net .net-flow .hidden-flows{height:100%;flex-direction:row;gap:6px;flex-wrap:wrap;align-content:center}
+.moavi-net .hidden-flows .link{font-size:inherit;min-height:28px}
+@container (max-width:900px){
+ .moavi-net .net-flow .legend.flow-legend{gap:4px;padding-inline:8px}
+ .moavi-net .flow-legend .legend-toggle{padding-inline:4px}
+ .moavi-net .legend-toggle svg:not(.ico){width:20px}
+}
 .moavi-net.traffic-detail{font-size:14px}
 .moavi-net.traffic-detail table{border-collapse:collapse;text-align:left;width:100%;margin-top:18px}
 .moavi-net.traffic-detail h3{margin-top:10px;color:var(--blue)}

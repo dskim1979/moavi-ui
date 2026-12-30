@@ -11803,6 +11803,21 @@ for _idx, _lang in enumerate(("ko", "en", "de", "es", "fr", "zh-CN")):
         ('  "networkPage": {\n', _one_page_block + ',\n  "networkPage": {\n', '  "networkOne": {'),
     ])
 
+# n7 · 통신 흐름 카드의 범례. 기존 현황 메시지를 넣은 사본에도 적용한다.
+for _lang, _legend, _show, _hidden, _none in [
+    ("ko", "표시할 흐름", "모두 보기", "모든 종류를 숨겼습니다", "선택한 종류에 해당하는 흐름이 없습니다"),
+    ("en", "Visible flow types", "Show all", "All flow types are hidden", "No flows match the selected types"),
+    ("de", "Sichtbare Flusstypen", "Alle anzeigen", "Alle Flusstypen sind ausgeblendet", "Keine Flüsse der ausgewählten Typen"),
+    ("es", "Tipos de flujo visibles", "Mostrar todo", "Todos los tipos de flujo están ocultos", "No hay flujos de los tipos seleccionados"),
+    ("fr", "Types de flux visibles", "Tout afficher", "Tous les types de flux sont masqués", "Aucun flux des types sélectionnés"),
+    ("zh-CN", "显示的流量类型", "显示全部", "已隐藏所有类型", "没有符合所选类型的流量"),
+]:
+    _legend_text = {"legend": _legend, "showAll": _show, "allHidden": _hidden, "noVisible": _none}
+    _legend_block = _json.dumps({"networkOne": _legend_text}, ensure_ascii=False, indent=2).splitlines()[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ('  "networkOne": {\n', '\n'.join(_legend_block) + ',\n', '  "networkOne": {\n    "legend":'),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

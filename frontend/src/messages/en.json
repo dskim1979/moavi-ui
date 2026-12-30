@@ -11945,6 +11945,10 @@
     "dropB": "Drop · usual traffic (min. MiB)"
   },
   "networkOne": {
+    "legend": "Visible flow types",
+    "showAll": "Show all",
+    "allHidden": "All flow types are hidden",
+    "noVisible": "No flows match the selected types",
     "flow": "Traffic flows",
     "view": "Flow view",
     "zoneMap": "Zones",

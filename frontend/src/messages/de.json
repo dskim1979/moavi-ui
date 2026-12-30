@@ -11790,6 +11790,10 @@
     "dropB": "Abfall · bisheriger Verkehr (mind. MiB)"
   },
   "networkOne": {
+    "legend": "Sichtbare Flusstypen",
+    "showAll": "Alle anzeigen",
+    "allHidden": "Alle Flusstypen sind ausgeblendet",
+    "noVisible": "Keine Flüsse der ausgewählten Typen",
     "flow": "Datenflüsse",
     "view": "Ansicht",
     "zoneMap": "Zonen",

@@ -11830,6 +11830,10 @@
     "dropB": "Caída · tráfico habitual (mín. MiB)"
   },
   "networkOne": {
+    "legend": "Tipos de flujo visibles",
+    "showAll": "Mostrar todo",
+    "allHidden": "Todos los tipos de flujo están ocultos",
+    "noVisible": "No hay flujos de los tipos seleccionados",
     "flow": "Flujos de tráfico",
     "view": "Vista",
     "zoneMap": "Zonas",

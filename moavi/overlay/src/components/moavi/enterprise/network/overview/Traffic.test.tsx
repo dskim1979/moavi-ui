@@ -42,7 +42,10 @@ const guests = [1, 2, 11, 12, 15].map((i) => ({
   ips: ['10.0.0.' + i],
   zone: 'zone' + i,
 })) as Guest[]
-const policy = { zones: guests.map((g) => ({ name: g.zone, id: g.zone })), flows: [] } as unknown as MicrosegPolicy
+const policy = {
+  zones: guests.map((g) => ({ name: g.zone, id: g.zone, state: g.vmid === 11 ? 'observe' : 'enforce' })),
+  flows: [],
+} as unknown as MicrosegPolicy
 const graph = paths(policy, { vm: guests, members: new Map() }, [], 'test', pairs, [], issues)
 const onEdge = vi.fn()
 function TestMap({ data = graph }: { data?: typeof graph }) {
@@ -79,6 +82,173 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+})
+
+describe('통신 흐름 범례', () => {
+  const external = { ...sample(99, 1, 2000), src_vmid: undefined, src_name: undefined }
+  const traffic = [...pairs, external]
+  const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', traffic, [], issues)
+  const mount = async () => {
+    vi.stubGlobal('fetch', async () => Response.json(traffic))
+    renderWithProviders(
+      <SWRConfig value={{ revalidateOnMount: true }}>
+        <TestMap data={data} />
+      </SWRConfig>,
+    )
+    await screen.findByTestId('sankey-summary')
+  }
+  const legend = () => screen.getByRole('group', { name: 'Visible flow types' })
+  const item = (name: string) => within(legend()).getByRole('button', { name })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const toggle = (name: string) => {
+    const button = item(name)
+    const wasOn = button.getAttribute('aria-pressed') === 'true'
+    fireEvent.click(button)
+    expect(item(name)).toHaveAttribute('aria-pressed', String(!wasOn))
+  }
+
+  it('막힘을 끄면 선, 차단 기호, 포트 꼬리표를 함께 숨기고 다시 켜면 복원한다', () => {
+    const blocked = { ...data.vm.find((r) => r.from.vmid === 11), status: 'blocked' as const }
+    const mixed = { ...data, vm: [blocked, data.vm[0]], zones: [blocked, data.zones[0]] }
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <TestMap data={mixed} />
+      </SWRConfig>,
+    )
+    for (const [view, unit] of [
+      ['Zones', 'zone links'],
+      ['VMs', 'VM/IP paths'],
+    ]) {
+      click(view)
+      const count = (n: number) => {
+        expect(legend()).toHaveTextContent(n + ' ' + unit)
+        expect(document.querySelectorAll('.route')).toHaveLength(n)
+        expect(document.querySelectorAll('.route circle')).toHaveLength(n - 1)
+        if (view === 'VMs') expect(document.querySelectorAll('.routeLabel')).toHaveLength(n)
+      }
+      count(2)
+      toggle('Blocked')
+      count(1)
+      expect(document.querySelector('.net-scene .route[aria-label*="Blocked"]')).toBeNull()
+      toggle('Blocked')
+      count(2)
+    }
+  })
+
+  it('관찰과 외부 주소를 두 지도에 함께 적용하고 검색을 지워도 선택을 유지한다', async () => {
+    await mount()
+    click('Zones')
+    expect(document.querySelector('.area.outside')).toBeTruthy()
+    expect(document.querySelector('.area.observe')).toBeTruthy()
+    toggle('External addresses')
+    toggle('Observe')
+    expect(document.querySelector('.area.outside, .area.observe')).toBeNull()
+    expect(legend()).toHaveTextContent('1 zone links')
+    click('VMs')
+    expect(item('External addresses')).toHaveAttribute('aria-pressed', 'false')
+    expect(item('Observe')).toHaveAttribute('aria-pressed', 'false')
+    expect(legend()).toHaveTextContent('3 VM/IP paths')
+    expect(document.querySelector('.net-scene')).not.toHaveTextContent('server-11')
+    expect(document.querySelector('.net-scene')).not.toHaveTextContent(external.src_ip)
+    const input = screen.getByRole('combobox')
+    fireEvent.change(input, { target: { value: 'server-11' } })
+    expect(document.querySelectorAll('.route')).toHaveLength(0)
+    expect(document.querySelector('.hidden-flows')).toHaveTextContent('No flows match the selected types')
+    fireEvent.click(document.querySelector('.flow-search button'))
+    expect(item('Observe')).toHaveAttribute('aria-pressed', 'false')
+    click('Show all')
+    expect(legend()).toHaveTextContent('5 VM/IP paths')
+    expect(document.querySelector('.net-scene')).toHaveTextContent(external.src_ip)
+  })
+
+  it('이상 경로와 일반 경로를 색대로 구분하고, 검색과 보기 전환을 거쳐도 지도와 띠의 선택을 각각 유지한다', async () => {
+    await mount()
+    toggle('External or unknown')
+    expect(legend()).toHaveTextContent('4 service flows')
+    expect(document.querySelectorAll('.band')).toHaveLength(8)
+    click('VMs')
+    toggle('Anomalies')
+    expect(document.querySelector('.route .path[stroke="var(--risk)"]')).toBeNull()
+    expect(legend()).toHaveTextContent('3 VM/IP paths')
+    const input = screen.getByRole('combobox')
+    fireEvent.change(input, { target: { value: 'server-1' } })
+    await screen.findByText('3 matching flows')
+    click('Zones')
+    // 같은 두 영역 사이의 양방향 통신은 한 개의 대표 선으로 묶인다.
+    expect(screen.getByText('2 matching flows')).toBeTruthy()
+    expect(item('Anomalies')).toHaveAttribute('aria-pressed', 'false')
+    click('Volume')
+    expect(item('External or unknown')).toHaveAttribute('aria-pressed', 'false')
+    expect(input).toHaveValue('server-1')
+    toggle('Anomalies')
+    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(0)
+    expect(legend()).toHaveTextContent('3 service flows')
+    click('Show all')
+    expect(input).toHaveValue('server-1')
+    expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(2)
+    click('VMs')
+    expect(item('Anomalies')).toHaveAttribute('aria-pressed', 'false')
+    toggle('Anomalies')
+    expect(document.querySelectorAll('.route .path[stroke="var(--risk)"]')).toHaveLength(2)
+  })
+
+  it('검색 줄도 VM 상위 개수와 영역 대표선, 범례에 따라 보이는 경로를 센다', async () => {
+    const traffic = Array.from({ length: 13 }, (_, i) => sample(1, 2, 2500 - i, 3000 + i))
+    vi.stubGlobal('fetch', async () => Response.json(traffic))
+    const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', traffic, [], [])
+    renderWithProviders(
+      <SWRConfig value={{ revalidateOnMount: true }}>
+        <TestMap data={data} />
+      </SWRConfig>,
+    )
+    click('VMs')
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'server-2' } })
+    await screen.findByText('10 matching flows')
+    expect(legend()).toHaveTextContent('10 VM/IP paths')
+    click('Zones')
+    expect(screen.getByText('1 matching flows')).toBeTruthy()
+    expect(legend()).toHaveTextContent('1 zone links')
+    toggle('Unclassified')
+    expect(screen.getByText('0 matching flows')).toBeTruthy()
+    expect(legend()).toHaveTextContent('0 zone links')
+    click('Show all')
+    expect(screen.getByText('1 matching flows')).toBeTruthy()
+  })
+
+  it('흐름량의 두 구간과 요약, 서비스 비율, 상세에서 숨긴 띠를 제외한다', async () => {
+    await mount()
+    toggle('Between VMs')
+    expect(legend()).toHaveTextContent('2 service flows')
+    expect(document.querySelectorAll('.band')).toHaveLength(4)
+    const summary = screen.getByTestId('sankey-summary')
+    expect(summary).toHaveTextContent('SSH 60% · HTTPS 40%')
+    expect(summary).not.toHaveTextContent('DNS')
+    expect(document.querySelectorAll('.traffic-mix i')).toHaveLength(2)
+    toggle('Between VMs')
+    expect(legend()).toHaveTextContent('5 service flows')
+    expect(document.querySelectorAll('.band')).toHaveLength(10)
+    toggle('Anomalies')
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'server-2' } })
+    fireEvent.click(await screen.findByRole('option'))
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3000 })
+    expect(dialog).toHaveTextContent('TCP/443')
+    expect(dialog).not.toHaveTextContent('TCP/22')
+  })
+
+  it.each(['Zones', 'VMs', 'Volume'])('%s에서 모두 끄면 안내와 복원 단추를 표시한다', async (view) => {
+    await mount()
+    click(view)
+    const items = within(legend()).getAllByRole('button', { pressed: true })
+    expect(items).toHaveLength(view === 'Volume' ? 3 : 8)
+    for (const button of items) fireEvent.click(button)
+    expect(document.querySelector('.route, .routeLabel, .band, .bar, .bar-name, .traffic-summary')).toBeNull()
+    expect(document.querySelector('.hidden-flows')).toHaveTextContent('All flow types are hidden')
+    expect(legend().querySelector('small')).toHaveTextContent(/^0 /)
+    click('Show all')
+    expect(document.querySelector('.hidden-flows')).toBeNull()
+    expect(within(legend()).getAllByRole('button', { pressed: true })).toHaveLength(items.length)
+    expect(document.querySelector(view === 'Volume' ? '.band' : '.route')).toBeTruthy()
+  })
 })
 
 describe('sFlow 흐름량', () => {

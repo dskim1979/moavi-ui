@@ -39,6 +39,7 @@ export function useFlowSearch({
   volume: boolean
 }) {
   const [input, setInput] = useState('')
+  const [opening, setOpening] = useState(false)
   const [picked, setPicked] = useState<Choice>()
   const [highlight, setHighlight] = useState(false)
   const [query, setQuery] = useState('')
@@ -109,6 +110,7 @@ export function useFlowSearch({
       ? graph.vm
       : combine([...matched.map(graph.sampleOf), ...graph.logs.filter((r) => mapMatches(r.from) || mapMatches(r.to))])
   const choose = (value?: Choice) => {
+    setOpening(!!value)
     setPicked(value)
     setInput(value ? label(value) : '')
     setHighlight(false)
@@ -121,10 +123,13 @@ export function useFlowSearch({
     input,
     options,
     choose,
+    opening,
+    setOpening,
     picked,
     highlight,
     setHighlight,
     type: (value: string) => {
+      setOpening(false)
       setPicked(undefined)
       setInput(value)
       setHighlight(false)
@@ -141,7 +146,7 @@ export function useFlowSearch({
 }
 export type Search = ReturnType<typeof useFlowSearch>
 
-export function FlowSearch({ search, open }: { search: Search; open: (choice: Choice) => void }) {
+export function FlowSearch({ search }: { search: Search }) {
   const t = useTranslations('networkOne'),
     f = useTranslations('networkFlows'),
     v = useTranslations('networkView')
@@ -152,7 +157,7 @@ export function FlowSearch({ search, open }: { search: Search; open: (choice: Ch
   const select = (item: Choice) => {
     setShow(false)
     setActive(-1)
-    open(item)
+    search.choose(item)
   }
   return (
     <div
@@ -236,6 +241,53 @@ export function FlowSearch({ search, open }: { search: Search; open: (choice: Ch
 }
 
 export type TrafficDetail = { title: string; pairs: IPPair[]; total?: number; endpoint?: (ip: string) => boolean }
+// 개수와 Enter 상세에 같은 범례를 적용한다. 자동 완성 후보는 숨긴 종류와 무관하게 유지한다.
+export function SearchStatus({
+  search,
+  pairs,
+  onDetail,
+  matches,
+  openRoute,
+}: {
+  search: Search
+  pairs: IPPair[]
+  onDetail: (detail: TrafficDetail) => void
+  matches: number
+  openRoute?: () => void
+}) {
+  const t = useTranslations('networkOne'),
+    f = useTranslations('networkFlows'),
+    read = useTranslations('networkRead')
+  const showDetail = () => {
+    if (pairs.length) onDetail({ title: search.input, pairs, endpoint: search.matches })
+    else openRoute?.()
+  }
+  useEffect(() => {
+    if (!search.opening || search.loading) return
+    search.setOpening(false)
+    if (!search.failed && search.q && matches) showDetail()
+  }, [search.opening, search.loading, search.failed, search.q])
+  if (!search.q) return null
+  return (
+    <div className='search-status between wrap'>
+      <span role='status'>
+        {search.failed ? read('traffic') : search.loading ? '…' : t('found', { n: matches })}
+        {search.limited ? ' · ' + t('atLimit') : ''}
+      </span>
+      {!openRoute && !search.picked && (
+        <button className='link' aria-pressed={search.highlight} onClick={() => search.setHighlight(!search.highlight)}>
+          {search.highlight ? f('searchFilter') : f('searchHighlight')}
+        </button>
+      )}
+      {!search.failed && matches > 0 && (
+        <button className='link end' onClick={showDetail}>
+          {t('detail')}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function TrafficDetails({
   detail,
   search,

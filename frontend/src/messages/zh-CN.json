@@ -11830,6 +11830,10 @@
     "dropB": "骤降 · 平时最小流量 (MiB)"
   },
   "networkOne": {
+    "legend": "显示的流量类型",
+    "showAll": "显示全部",
+    "allHidden": "已隐藏所有类型",
+    "noVisible": "没有符合所选类型的流量",
     "flow": "通信流",
     "view": "流量视图",
     "zoneMap": "区域地图",
