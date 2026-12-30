@@ -14,7 +14,7 @@ export type TlsPrompt = {
 }
 
 export default function TlsTrustPrompt({ tls, busy, onTrust, onCancel }: { tls: TlsPrompt; busy?: boolean; onTrust: () => void; onCancel: () => void }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const changed = !!tls.pinned
   const expired = new Date(tls.notAfter).getTime() < Date.now()
   const d = (s: string) => new Date(s).toLocaleDateString(en ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul' })

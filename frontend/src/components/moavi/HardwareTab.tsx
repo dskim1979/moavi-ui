@@ -7,7 +7,7 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 브라우저 확인 창 대신 화면 확인 창 (TTA-26-03298)
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useLocale } from 'next-intl'
 import {
@@ -96,10 +96,11 @@ const TEXT = {
   },
 }
 
-export default function HardwareTab() {
+export default function HardwareTab({ bmcOnly = false, editId }: { bmcOnly?: boolean; editId?: string }) {
+  const pendingEdit = useRef(editId)
   const { confirm, confirmDialog } = useConfirm()
   const national = useNationalMode()
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() === 'ko' ? 'ko' : 'en']
   const { data: connData } = usePVEConnections()
   const connections: any[] = (connData as any)?.data || []
 
@@ -158,7 +159,7 @@ export default function HardwareTab() {
     for (const c of new Set(ids)) if (c) loadNodes(c)
   }, [servers, form, connections, loadNodes])
 
-  const open = (s?: Server) => {
+  const open = useCallback((s?: Server) => {
     setForm(s ? { ...EMPTY, ...s, password: '', connId: s.connId || '', node: s.node || '' } : { ...EMPTY })
     setTestResult(null)
     setDiag(null)
@@ -166,7 +167,15 @@ export default function HardwareTab() {
     setNeedForce(false)
     setAutoMsg(null)
     setAutoLink(null)
-  }
+  }, [])
+
+  // 상태 화면에서는 관리 목록을 읽은 뒤 해당 서버의 수정 창을 한 번만 연다.
+  useEffect(() => {
+    if (!pendingEdit.current || loading) return
+    const server = servers.find(s => s.id === pendingEdit.current)
+    pendingEdit.current = undefined
+    if (server) open(server)
+  }, [loading, servers, open])
   const set = (k: keyof typeof EMPTY, v: any) => { setForm(f => (f ? { ...f, [k]: v } : f)); setNeedForce(false) }
 
   // 국가용 ③ — '인증서 검증 안 함'을 켜면 예전처럼 바로 쓰고 안에서 자동 고정(확인 필요 알림), 끈 채로 자체 서명이면 시험할 때 지문을 확인해 고정
@@ -289,9 +298,9 @@ export default function HardwareTab() {
   const connName = (id?: string | null) => connections.find(c => c.id === id)?.name || ''
 
   return (
-    <Box sx={{ p: 3, overflow: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ p: 3, ...(!bmcOnly && { overflow: 'auto', height: '100%' }), display: 'flex', flexDirection: 'column', gap: 2 }}>
       {confirmDialog}
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box sx={{ flex: 1 }}>
           <Typography variant='h6'>{L.title}</Typography>
           <Typography variant='body2' color='text.secondary'>{L.intro}</Typography>
@@ -359,13 +368,13 @@ export default function HardwareTab() {
         </Table>
       )}
 
-      <BmcMonitorCard refreshKey={rev} />
+      {!bmcOnly && <>
+        <BmcMonitorCard refreshKey={rev} />
+        <MoaviUpsCard />
+        <MoaviDiskCard />
+      </>}
 
-      <MoaviUpsCard />
-
-      <MoaviDiskCard />
-
-      <Dialog open={!!form} onClose={() => setForm(null)} maxWidth='sm' fullWidth>
+      <Dialog scroll='body' open={!!form} onClose={() => setForm(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{form?.id ? L.edit : L.add}</DialogTitle>
         {form && (
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
@@ -437,7 +446,7 @@ export default function HardwareTab() {
             ) : <Alert severity='error'>{diag.error || L.testFail}</Alert>)}
           </DialogContent>
         )}
-        <DialogActions>
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Button onClick={() => { test() }} disabled={testing || saving} startIcon={testing ? <CircularProgress size={16} /> : <i className='ri-plug-line' />}>{L.test}</Button>
           <Button onClick={diagnose} disabled={diagBusy || testing || saving} startIcon={diagBusy ? <CircularProgress size={16} /> : <i className='ri-stethoscope-line' />}>{L.diagnose}</Button>
           <Box sx={{ flex: 1 }} />

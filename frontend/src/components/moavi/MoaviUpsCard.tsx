@@ -44,7 +44,7 @@ const TEXT = {
 
 export default function MoaviUpsCard() {
   const { confirm, confirmDialog } = useConfirm()
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() === 'ko' ? 'ko' : 'en']
   const [devices, setDevices] = useState<Device[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -150,7 +150,7 @@ export default function MoaviUpsCard() {
         )}
       </CardContent>
 
-      <Dialog open={!!form} onClose={() => setForm(null)} maxWidth='sm' fullWidth>
+      <Dialog scroll='body' open={!!form} onClose={() => setForm(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{form?.id ? L.edit : L.add}</DialogTitle>
         {form && (
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>

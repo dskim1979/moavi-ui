@@ -42,7 +42,7 @@ const TEXT = {
 const toForm = (rules: any[]): Rule[] => (rules || []).map(r => ({ pattern: r.pattern, attr: r.attr, scale: r.scale, grow: (r.grow || []).join(', '), note: r.note || '' }))
 
 export default function MoaviDiskCard() {
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() === 'ko' ? 'ko' : 'en']
   const [form, setForm] = useState<{ enabled: boolean; warnPct: number | string; critPct: number | string; rules: Rule[] } | null>(null)
   const [defaults, setDefaults] = useState<any[]>([])
   const [busy, setBusy] = useState<'' | 'save' | 'refresh'>('')
