@@ -21,14 +21,16 @@ function Search({ results, open }) {
   const [index, setIndex] = useState(0)
   const needle = normalize(query)
   const matches = !needle ? [] : results.filter(result =>
-    normalize([result.label, result.aliases, result.path].join(' ')).includes(needle))
+    [result.label, result.aliases, result.path].some(value => value && normalize(value).includes(needle)))
+  // Prefer an exact field name over an incidental match in a path or card hint.
+  matches.sort((a, b) => Number(normalize(b.label) === needle) - Number(normalize(a.label) === needle))
   const current = matches[index] || matches[0]
   const reset = () => { setQuery(''); setIndex(0) }
   const choose = result => { reset(); open(result.tab, result.target, result.id) }
 
   useEffect(() => {
     const shortcut = event => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('[role="dialog"]')) return
+      if (event.defaultPrevented || event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('[role="dialog"]')) return
       if (event.target.closest?.('input, textarea, select, [contenteditable=true], [role=textbox]')) return
       event.preventDefault()
       input.current?.focus()
@@ -96,6 +98,11 @@ export default function MoaviSettingsTabs({ tabs, scope }) {
   const edition = status?.edition?.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) || h('unknown')
   const [notice, setNotice] = useState(null)
   const [jump, setJump] = useState(null)
+  useEffect(() => {
+    const clear = () => { setJump(null); setNotice(null) }
+    window.addEventListener('popstate', clear)
+    return () => window.removeEventListener('popstate', clear)
+  }, [])
   const groups = catalog(tabs, h)
   const items = groups.flatMap(group => group.items)
   const name = params.get('tab') || (params.get('connection') ? 'connections' : '')
@@ -104,7 +111,7 @@ export default function MoaviSettingsTabs({ tabs, scope }) {
   const canList = tabs.some(x => x.name === 'connections' && !x.restricted && !x.locked)
   const connections = useConnectionNames(canList, hasFeature(Features.VMWARE_MIGRATION), !item)
   const results = searchItems(items, connections || [], h, t, {
-    logs: hasFeature(Features.MICROSEGMENTATION), actions: hasFeature(Features.AI_ACTIONS)
+    migration: hasFeature(Features.VMWARE_MIGRATION), logs: hasFeature(Features.MICROSEGMENTATION), actions: hasFeature(Features.AI_ACTIONS)
   })
   const onboarding = params.get('onboarding') === 'true'
   const open = (next, target, id) => {
@@ -114,7 +121,10 @@ export default function MoaviSettingsTabs({ tabs, scope }) {
     if (next) search.set('tab', next.name)
     if (target && ['access-control', 'ai'].includes(next?.name)) search.set('sub', target)
     setJump(next && { name: next.name, target, id })
-    router.push('/settings' + (search.size ? '?' + search : ''), { scroll: false })
+    if (search.toString() !== params.toString()) {
+      router.push('/settings' + (search.size ? '?' + search : ''), { scroll: false })
+    }
+    if (body.current) body.current.scrollTop = 0
   }
   const reason = entry => entry.restricted ? h('denied') : h('locked', { edition: entry.lock })
   const Component = tab?.component

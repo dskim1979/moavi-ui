@@ -51,11 +51,13 @@ function Summary({ group, connections, license }) {
     product: ['license', license.isLicensed ? h('valid') : license.error ? h('unknown') : license.edition]
   }
   const [source, label, warning] = badges[group.key]
-  const types = group.key === 'infra' ? [...new Set(connections?.map(c => c.type))] : []
+  const types = group.key === 'infra' ? [...new Set(connections?.map(c => c.type === 'pbs' ? 'pve' : c.type))] : []
+  const confirmed = group.key === 'system' && status === 'up' || group.key === 'product' && license.isLicensed ||
+    group.key === 'alerts' && mail === 'mailOn' || group.key === 'security' && review === 0
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5, color: warning ? 'warning.main' : 'text.secondary' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5, color: warning ? (theme => theme.palette.mode === 'dark' ? 'warning.light' : 'warning.dark') : confirmed ? 'success.main' : 'text.secondary' }}>
       <Typography variant='caption' noWrap>
-        {available(source) ? <>{warning && <i className='ri-error-warning-line' />} {label}</> :
+        {available(source) ? <>{warning ? <i className='ri-error-warning-line' /> : confirmed && <i className='ri-checkbox-circle-fill' />} {label}</> :
           group.items.every(item => item.first.restricted) ? h('readonly') : group.items.find(item => !item.first.lock)?.detail || group.items[0].first.lock}
       </Typography>
       {types.map(type => <ProductLogo key={type} type={type} size={16} />)}
@@ -152,11 +154,14 @@ export function SetupGuide({ storageKey, items, onboarding, connections, open })
   return (
     <Box component='section' sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: '16px', px: 3,
       py: connected ? 1 : 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '12px' }}>
+      {!connected && <Box aria-hidden sx={{ borderRadius: '50%', p: 2, display: 'grid', placeItems: 'center', bgcolor: 'action.selected', color: 'primary.main' }}>
+        <i className='ri-rocket-line' style={{ fontSize: 24 }} />
+      </Box>}
       <Typography component='h2' sx={{ fontWeight: 700, fontSize: connected ? 14 : 17 }}>{h('start')}</Typography>
       {steps.map(({ id, label, target, tab, index }) => (
-        <Box key={id} sx={{ flex: '1 1 auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Box key={id} sx={{ flex: '1 1 auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, borderInlineStart: 1, borderColor: 'divider', pl: 2 }}>
           <Button size='small' onClick={() => open(tab, target)} sx={{ gap: 1 }}>
-            {index + 1}. {h(label)} <Typography variant='caption' color={index ? 'text.secondary' : 'primary.main'}>{h(index ? 'recommended' : 'required')}</Typography>
+            {index === 0 && <ProductLogo type='pve' />} {index + 1}. {h(label)} <Typography variant='caption' color={index ? 'text.secondary' : 'primary.main'}>{h(index ? 'recommended' : 'required')}</Typography>
           </Button>
           {index > 0 && <IconButton size='small' title={h('guideNote')} aria-label={h(label) + ' · ' + h('done')}
             onClick={() => save({ ...guide, [id]: true })}><i className='ri-checkbox-circle-line' /></IconButton>}

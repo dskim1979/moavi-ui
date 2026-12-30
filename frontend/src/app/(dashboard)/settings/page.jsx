@@ -56,7 +56,7 @@ import { findCountry } from '@/lib/utils/countries'
 
 import LicenseTab from '@/components/settings/license/LicenseTab'
 import LlmModelLabel from '@/components/settings/LlmModelLabel'
-import SettingsNav from '@/components/moavi/MoaviSettingsTabs' // MOAVI: 위쪽 탭 (왼쪽 묶음 메뉴 대신)
+import SettingsNav from '@/components/moavi/MoaviSettingsTabs' // MOAVI: 업무 카드와 상세 화면
 import SshSudoCell, { sudoMode } from '@/components/settings/SshSudoCell'
 import { useConnectionsManagement } from '@/hooks/useConnectionsManagement'
 import { useAISettings } from '@/hooks/useAISettings'
@@ -1512,6 +1512,7 @@ function ConnectionsTab({ jump }) {
         }}
         migration={migrationAvailable} sources={migrationSourcesConfigured} logs={logCollection}
         add={openAddDialog} edit={openEditDialog} jump={jump} linkedId={linkedConnection}
+        diagnose={openDiagnostic} check={setCheckConn}
       />
 
       {/* Dialog Ajouter/Modifier Connexion */}
@@ -2333,12 +2334,13 @@ export default function SettingsPage() {
   if (licenseLoading || roleLoading || sessionStatus === 'loading' || !session?.user) return tabLoading()
   const context = { isSuperAdmin, isProviderTenant, licenseLoading, hasFeature, hasPermission }
   const tabs = allTabs.flatMap(tab => {
-    if (tab.moaviHidden || (tab.providerOnly && !isProviderTenant) || (tab.customerTenantPermission && isProviderTenant)) return []
+    const listed = !tab.moaviHidden && !(tab.providerOnly && !isProviderTenant) && !(tab.customerTenantPermission && isProviderTenant)
+    if (!listed) return []
     const visible = isSettingsTabVisible(tab, context)
     const restricted = !visible && !isSettingsTabVisible(tab, { ...context, licenseLoading: true })
     return [{ ...tab, restricted, locked: !visible && !restricted }]
   })
-  const scope = JSON.stringify([currentTenantId, session.user.id])
+  const scope = JSON.stringify([currentTenantId, session.user.id ?? session.user.email])
   const gates = tabs.map(tab => tab.restricted ? 'r' : tab.locked ? 'l' : 'o').join('')
   const key = [scope, status?.edition, gates, hasFeature(Features.VMWARE_MIGRATION), hasFeature(Features.MICROSEGMENTATION), hasFeature(Features.AI_ACTIONS)].join(':')
   return <SettingsNav key={key} tabs={tabs} scope={scope} />

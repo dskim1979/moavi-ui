@@ -170,15 +170,18 @@ return
   // Search switches panels in place so drafts and save boundaries survive.
   useEffect(() => {
     if (!jump) return
-    setTab(jump.target === 'types' ? 1 : ['channels', 'retention', 'url'].includes(jump.target) ? 3 : 0)
-  }, [jump])
+    if (jump.target === 'bmc') setTab(noBmc ? 0 : 2)
+    else setTab(jump.target === 'types' ? 1 : ['channels', 'retention', 'url'].includes(jump.target) ? 3 : 0)
+  }, [jump, noBmc])
 
   useEffect(() => {
     if (loading || !jump?.target || !root.current) return
     const fields = {
       recipients: en ? 'notifications.emailAddresses' : 'notifications.defaultRecipients',
       smtpPort: 'notifications.smtp.port', smtp: 'notifications.smtp.server',
-      sender: 'notifications.smtp.senderEmail', url: 'notifications.publicUrl', retention: 'notifications.retention.label'
+      user: 'notifications.smtp.username', password: 'notifications.smtp.password', senderName: 'notifications.smtp.senderName',
+      test: 'notifications.smtp.testEmail', upgrade: 'settingsMail.upgrade', skip: 'notifications.smtp.skipCertErrors',
+      rate: 'notifications.rateLimit', sender: 'notifications.smtp.senderEmail', url: 'notifications.publicUrl', retention: 'notifications.retention.label'
     }
     const label = fields[jump.target]
     const panel = root.current.querySelectorAll('[role=tabpanel]')[tab]

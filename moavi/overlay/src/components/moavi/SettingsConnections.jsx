@@ -65,7 +65,7 @@ function Details({ row, columns, sections, edit }) {
   )
 }
 
-export default function SettingsConnections({ data, migration, sources, logs, edit, add, jump, linkedId }) {
+export default function SettingsConnections({ data, migration, sources, logs, edit, add, check, diagnose, jump, linkedId }) {
   const t = useTranslations()
   const [type, setType] = useState('all')
   const [selected, setSelected] = useState(linkedId)
@@ -89,6 +89,9 @@ export default function SettingsConnections({ data, migration, sources, logs, ed
     if (jump.target === 'select') {
       setType('all')
       setSelected(jump.id)
+    } else if (jump.target === 'filter') {
+      setType(allowed(jump.id) ? jump.id : 'all')
+      setSelected(null)
     } else setPicker(jump.target)
     handled.current = jump
   }, [jump])
@@ -122,7 +125,19 @@ export default function SettingsConnections({ data, migration, sources, logs, ed
         </Box>
       ) }
   ] : data[type].columns.map(column => column.field === 'name' ? nameColumn : column)
-  const options = allRows.filter(row => sections(row).some(([key]) => key === picker))
+  const options = allRows.filter(row => {
+    if (picker === 'general' || picker === 'diagnostic') return true
+    if (picker === 'check') return row.type === 'pve'
+    if (picker === 'token') return row.type === 'pve' || row.type === 'pbs'
+    return sections(row).some(([key]) => key === picker)
+  })
+  const openRow = row => {
+    choose(row)
+    setPicker(null)
+    if (picker === 'check') check({ id: row.id, name: row.name })
+    else if (picker === 'diagnostic') diagnose(row.id, row.name, row.type)
+    else edit(row, picker === 'token' ? 'auth' : picker)
+  }
   const adding = picker === 'add'
 
   return (
@@ -163,7 +178,7 @@ export default function SettingsConnections({ data, migration, sources, logs, ed
             pageSizeOptions={[10, 25, 50]} hideFooter={rows.length <= 10} disableRowSelectionOnClick
             onRowClick={({ row }) => setSelected(row.id)} getRowClassName={({ id }) => current?.id === id ? 'selected-connection' : ''}
             sx={{ border: 0, '& .MuiDataGrid-cell': { py: type === 'all' ? 0 : 1 }, '& .selected-connection': {
-              bgcolor: 'action.selected', boxShadow: 'inset 3px 0 var(--mui-palette-primary-main)' } }} />
+              bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(92,154,255,.16)' : 'rgba(43,118,242,.10)', boxShadow: 'inset 3px 0 var(--mui-palette-primary-main)' } }} />
         )}
       </Box>
       {current && <Details key={current.id} row={current} columns={data[current.type].columns} sections={sections(current)} edit={edit} />}
@@ -175,7 +190,7 @@ export default function SettingsConnections({ data, migration, sources, logs, ed
               <ProductLogo type={key} />{key === 'pbs' ? 'Proxmox Backup Server' : products[key]}
             </ButtonBase>
           )) : options.map(row => (
-            <ButtonBase key={row.id} sx={link} onClick={() => { choose(row); setPicker(null); edit(row, picker) }}>
+            <ButtonBase key={row.id} sx={link} onClick={() => openRow(row)}>
               <ProductLogo type={row.type} />{row.name}
             </ButtonBase>
           ))}

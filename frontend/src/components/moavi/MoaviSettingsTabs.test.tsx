@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
 import { renderWithProviders, screen, fireEvent } from '@/__tests__/setup/renderWithProviders'
+import { isSettingsTabVisible } from '@/lib/settings/tabGating'
+import { Features, EDITION_FEATURES } from '@/lib/license/features'
 import { catalog, searchItems } from './settingsCatalog'
 import MoaviSettingsTabs from './MoaviSettingsTabs'
 
@@ -22,9 +24,10 @@ it('preserves all provider paths, the tenant identity tab and the five pairs', (
   expect(items.flatMap((i: any) => i.members.map((m: any) => m.name)).sort()).toEqual([...expected].sort())
   expect(catalog([{ name: 'identity' }], keys)[0].items[0].first.name).toBe('identity')
   const index = searchItems(items, [], keys, keys, { logs: true, actions: true })
-  for (const [label, target] of [['port', 'ssh'], ['smtpPort', 'smtpPort'], ['fingerprint', 'certs'], ['collect', 'logs']]) {
+  for (const [label, target] of [['port', 'ssh'], ['smtpPort', 'smtpPort'], ['fingerprint', 'certs'], ['collect', 'logs'], ['settingsIndex.webhook', 'channels'], ['settingsIndex.networks', 'networks']]) {
     expect(index.find((result: any) => result.label === label)?.target).toBe(target)
   }
+  expect(index.length).toBeGreaterThan(120)
   expect(index.filter((result: any) => result.label === 'retention')).toHaveLength(2)
 })
 
@@ -57,7 +60,7 @@ it('keeps setup optional, skips one step and remembers dismissal per account', a
 
 it('searches names without indexing addresses, tokens or unavailable products', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [
-    { type: 'pve', id: '1', name: 'Alpha', baseUrl: 'private-value', apiToken: 'secret' },
+    { type: 'pve', id: '1', name: 'Alpha', baseUrl: 'private-value', apiToken: 'private-token-9734' },
     { type: 'vmware', name: 'Beta' }
   ] }))))
   renderWithProviders(<MoaviSettingsTabs scope="admin" tabs={tabs} />)
@@ -65,12 +68,33 @@ it('searches names without indexing addresses, tokens or unavailable products', 
   fireEvent.keyDown(document.body, { key: '/' })
   const input = screen.getByRole('combobox')
   expect(input).toHaveFocus()
-  for (const value of ['private-value', 'secret', 'Beta']) {
+  for (const value of ['private-value', 'private-token-9734', 'Beta']) {
     fireEvent.change(input, { target: { value } })
     expect(screen.getByText('No matching settings.')).toBeInTheDocument()
   }
+  // The public field label itself should remain searchable.
+  fireEvent.change(input, { target: { value: 'secret' } })
+  expect(screen.getByRole('listbox')).toHaveTextContent(/token secret/i)
+  expect(screen.getByRole('listbox')).not.toHaveTextContent('Alpha')
   fireEvent.change(input, { target: { value: 'port' } })
   expect(screen.getAllByRole('option').some(x => x.textContent.includes('SMTP port'))).toBe(true)
   fireEvent.keyDown(input, { key: 'Escape' })
   expect(input).toHaveValue('')
+})
+
+it('matches the existing feature gates and never counts a partially open pair as locked', () => {
+  const features = {
+    vdc: Features.MULTI_TENANCY, tenants: Features.MULTI_TENANCY, ldap: Features.LDAP, oidc: Features.OIDC,
+    notifications: Features.NOTIFICATIONS, green: Features.GREEN_METRICS, platform: Features.PLATFORM_STATUS,
+    syslog: Features.SYSLOG_FORWARDING, sflow: Features.SFLOW_MONITORING, ai: Features.AI_INSIGHTS,
+    mcp: Features.AI_INSIGHTS, 'white-label': Features.WHITE_LABEL
+  }
+  for (const [edition, count] of Object.entries({ community: 7, standard: 3, enterprise: 0 })) {
+    const ctx = { isSuperAdmin: true, isProviderTenant: true, licenseLoading: false,
+      hasPermission: () => true, hasFeature: (feature: string) => (EDITION_FEATURES[edition] || []).some(id => id === feature) }
+    const entries = tabs.map(({ name }) => ({ name, locked: !isSettingsTabVisible({ requiredFeature: features[name] }, ctx) }))
+    const items = catalog(entries, keys).flatMap((g: any) => g.items)
+    expect(items.filter((item: any) => item.first.lock)).toHaveLength(count)
+    expect(items.find((item: any) => item.id === 'display').first.name).toBe('appearance')
+  }
 })

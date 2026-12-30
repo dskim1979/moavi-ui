@@ -26,7 +26,7 @@ it('filters the picker and changes details with the selected product', () => {
   }]))
   const edit = vi.fn()
   renderWithProviders(<SettingsConnections data={data} migration={false} sources={false} logs={true}
-    edit={edit} add={vi.fn()} jump={{ target: 'logs' }} linkedId={null} />)
+    check={vi.fn()} diagnose={vi.fn()} edit={edit} add={vi.fn()} jump={{ target: 'logs' }} linkedId={null} />)
   const dialog = screen.getByRole('dialog')
   expect(dialog).not.toHaveTextContent('row-pbs')
   fireEvent.click(screen.getByRole('button', { name: 'row-pve' }))

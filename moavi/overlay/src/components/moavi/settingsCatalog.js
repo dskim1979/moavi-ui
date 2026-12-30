@@ -1,3 +1,6 @@
+import { MOAVI_GS_SCOPE } from '@/lib/moavi/version'
+import { products } from './ConnectionProduct'
+
 // Each destination retains its original URL name and its own permission check.
 export const groups = [
   ['infra', 'ri-server-line', '#2169ed', [
@@ -44,34 +47,75 @@ export function catalog(tabs, h) {
 
 // Only public labels, product names and explicitly allowed connection names are searchable.
 export function searchItems(items, connections, h, t, capabilities) {
+  const labels = keys => keys.split(' ').map(key => ['settingsIndex.' + key])
   const fields = {
     connections: [
-      ['add'], ['port', 'ssh'], ['settings.connectionTabAuth', 'auth'], ['settings.siteRecovery', 'siteRecovery'],
-      ['settings.location', 'location'], ...(capabilities.logs ? [['collect', 'logs']] : [])
+      ['add'], ['port', 'ssh'], ['settingsIndex.sshUser', 'ssh'], ['settings.connectionTabAuth', 'auth'],
+      ['settings.apiTokenId', 'token'], ['settings.apiTokenSecret', 'token'], ['settingsIndex.host', 'general'],
+      ['settings.connectionCheck.button', 'check'], ['settings.diagnostics.runDiagnostics', 'diagnostic'],
+      ['settings.siteRecovery', 'siteRecovery'], ['settings.connectionTabMigrations', 'migrations', 'Standard'],
+      ['settings.location', 'location'], ['collect', 'logs', 'Enterprise']
     ],
-    'access-control': [['ips'], ['certs'], ['locks'], ['fingerprint', 'certs'], ['CA', 'certs']],
-    'security-policy': [['password']],
+    hardware: labels('addBmc map period timeout ups disk'),
+    tenants: labels('members range'),
+    vdc: [['settingsIndex.quotas'], ['settingsIndex.binding'], ...(MOAVI_GS_SCOPE ? [] : [
+      ['vdc.storagePoliciesTitle', 'policies'], ['settingsIndex.networks', 'networks'], ['settingsIndex.usage', 'usage-history']
+    ])],
+    ldap: [['ldap.testConnection'], ['settingsIndex.group'], ['ldap.defaultRole']],
+    oidc: [['oidc.issuerUrl'], ['oidc.clientId'], ['oidc.groupMapping'], ['oidc.defaultRole']],
+    'security-policy': [['compliance.passwordPolicy'], ['compliance.sessionTimeout'], ['settingsIndex.lockout'],
+      ['compliance.trustedProxies'], ['compliance.twoFactorPolicy'], ['settingsIndex.audit'], ['settingsIndex.national']],
+    'access-control': [['ips'], ['settingsDetail.note', 'ips'], ['certs'], ['locks'], ['fingerprint', 'certs'],
+      ['settingsIndex.expiry', 'certs'], ['settingsDetail.addCa', 'certs'], ['compliance.loginLockouts.unlock', 'locks']],
     notifications: [
-      ['smtpPort'], ['notifications.smtp.server', 'smtp'], ['notifications.smtp.senderEmail', 'sender'],
-      ['recipients'], ['types'], ['channels'], ['retention'], ['notifications.publicUrl', 'url']
+      ['settingsMail.mail', 'mail'], ['smtpPort'], ['notifications.smtp.server', 'smtp'], ['notifications.smtp.senderEmail', 'sender'],
+      ['notifications.smtp.username', 'user'], ['notifications.smtp.password', 'password'], ['notifications.smtp.senderName', 'senderName'],
+      ['settingsMail.security', 'upgrade'], ['notifications.smtp.skipCertErrors', 'skip'], ['notifications.rateLimit', 'rate'],
+      ['notifications.smtp.testConnection', 'mail'], ['notifications.smtp.testEmail', 'test'], ['notifications.smtp.sendTest', 'test'],
+      ['recipients'], ['types'], ['settingsMail.severity', 'types'], ['settingsIndex.backupMail', 'types'],
+      ['settingsMail.title', 'bmc'], ['settingsMail.remind', 'bmc'], ['settingsMail.recovery', 'bmc'],
+      ['channels'], ['notifications.channels.title', 'channels'], ['settingsIndex.webhook', 'channels'],
+      ['retention'], ['notifications.publicUrl', 'url']
     ],
-    platform: [['retention'], ['ha']],
-    ai: [['model'], ...(capabilities.actions ? [['actions']] : [])],
-    appearance: [['personal']], 'white-label': [['logo']]
+    'alert-thresholds': labels('cpu memory storage latency ceph'),
+    broadcast: [...labels('start end message'), ['settings.broadcast.targetTenants']],
+    platform: [['retention'], ['ha'], ['platformStatus.views.database', 'database'], ['settingsIndex.services', 'overview']],
+    backup: [['settings.configBackup.exportTitle'], ['settings.configBackup.passphrase'], ['settings.configBackup.importTitle'], ['settingsIndex.before']],
+    'guest-file-restore': [['guestFileRestore.methodAgent'], ['guestFileRestore.methodSsh'], ...labels('size concurrency temp')],
+    green: [['energy'], ...labels('cost carbon options')],
+    syslog: labels('forward'),
+    sflow: [...labels('collector'), ['settings.sflow.sampling']],
+    ai: [['model'], ...(capabilities.actions ? [['actions'], ['settingsIndex.limit', 'actions']] : [])],
+    mcp: labels('external array aiCheck mcpServer'),
+    license: [...labels('install offline addons'), ['settings.licenseTab.actions.excludeCluster']],
+    support: labels('duration serverLogs download'),
+    appearance: [['personal'], ['settings.backgroundTint'], ...labels('mode dark refresh tags baseMap')],
+    'white-label': [['logo'], ...labels('app favicon signIn')]
+  }
+  const requires = (tab, target, edition) => {
+    if (tab.lock || !edition || (target === 'logs' ? capabilities.logs : capabilities.migration)) return tab
+    return { ...tab, lock: edition }
   }
 
   return items.flatMap(item => {
     const results = [{ tab: item.first, label: item.title, path: item.group, aliases: item.detail }]
     for (const tab of item.members) {
       const parent = [item.group, item.title].join(' › ')
-      if (item.members.length > 1 || tab.name !== item.id) results.push({ tab, label: tab.title, path: parent })
-      for (const [key, target = key] of fields[tab.name] || []) {
-        const label = key === 'CA' ? key : key.includes('.') ? t(key) : h(key)
-        results.push({ tab, label, path: parent, target })
+      const nested = item.members.length > 1 || tab.name !== item.id
+      if (nested) results.push({ tab, label: tab.title, path: parent })
+      const path = nested ? parent + ' › ' + tab.title : parent
+      for (const [key, target = key, edition] of fields[tab.name] || []) {
+        const label = key.includes('.') ? t(key) : h(key)
+        results.push({ tab: requires(tab, target, edition), label, path, target })
       }
-      if (tab.name === 'connections' && !tab.lock) {
-        for (const { name, type, id, product } of connections) {
-          results.push({ tab, label: name, type, target: 'select', id, path: parent + ' › ' + product, aliases: h('registered') })
+      if (tab.name === 'connections') {
+        for (const [type, label] of Object.entries(products)) {
+          const edition = ['pve', 'pbs'].includes(type) ? null : 'Standard'
+          results.push({ tab: requires(tab, type, edition), type, label, target: 'filter', id: type, path,
+            aliases: type === 'pbs' ? 'Proxmox Backup Server' : type === 'pve' ? 'PVE' : '' })
+        }
+        if (!tab.lock) for (const { name, type, id, product } of connections) {
+          results.push({ tab, label: name, type, target: 'select', id, path: path + ' › ' + product, aliases: h('registered') })
         }
       }
     }

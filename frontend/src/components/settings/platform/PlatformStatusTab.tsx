@@ -494,7 +494,7 @@ export default function PlatformStatusTab({ jump }: { jump?: { target?: string }
   })
 
   useEffect(() => {
-    if (jump) setView(jump.target === 'ha' ? 'moaviHa' : 'overview')
+    if (jump) setView(jump.target === 'ha' ? 'moaviHa' : jump.target === 'database' ? 'database' : 'overview')
   }, [jump])
   useEffect(() => {
     if (jump?.target === 'retention' && view === 'overview' && data?.orchestrator) {
