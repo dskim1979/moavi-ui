@@ -6,15 +6,16 @@ import { useSession } from 'next-auth/react'
 
 import { useLocale, useTranslations } from 'next-intl'
 import {
-  Alert, alpha, Autocomplete, Box, Button, Card, CardContent, Checkbox, Chip,
+  Alert, alpha, Autocomplete, Box, Button, Checkbox, Chip,
   Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
   FormControl, IconButton, InputLabel, List, ListItem, ListItemIcon,
-  ListItemSecondaryAction, ListItemText, MenuItem, Paper, Select, Tab, Table,
-  TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, Tabs,
+  ListItemSecondaryAction, ListItemText, MenuItem, Paper, Select, Table,
+  TableBody, TableCell, TableHead, TablePagination, TableRow,
   TextField, Tooltip, Typography
 } from '@mui/material'
 
 import { getDateLocale } from '@/lib/i18n/date'
+import { Action, Bars, Header, Panel, Person, Pick, Popup, Review, Search, Summary, Tag, Tool, stamp, useCards } from '@/components/moavi/security/Glance'
 import { pageOf } from '@/lib/paging'
 import { PAGE_SIZES, STICKY_PAGER_SX } from '@/components/ui/PagedRows'
 import { usePageTitle } from "@/contexts/PageTitleContext"
@@ -108,17 +109,6 @@ const getScopeLabels = (t: any) => ({
   inherit: t('rbac.scopes.inherit')
 })
 
-const timeAgo = (d, t?: any, locale?: string) => {
-  if (!d) return t ? t('common.notAvailable') : 'N/A'
-  const diff = Math.floor((Date.now() - new Date(d).getTime()) / 1000)
-
-  if (diff < 60) return t ? t('time.justNow') : 'just now'
-  if (diff < 3600) return t ? t('time.minutesAgo', { count: Math.floor(diff / 60) }) : `${Math.floor(diff / 60)} min ago`
-  if (diff < 86400) return t ? t('time.hoursAgo', { count: Math.floor(diff / 3600) }) : `${Math.floor(diff / 3600)} h ago`
-
-return new Date(d).toLocaleDateString(locale)
-}
-
 /** Leading icon of a permission row: reserved to the provider (ui#1336), dangerous, or plain. */
 function permissionIcon(perm: { is_dangerous?: boolean }, reserved: boolean, t: (key: string) => string) {
   if (reserved) {
@@ -206,7 +196,7 @@ function RoleDialog({ open, onClose, role, categories, onSave, t, roles = [] as 
 
   const togglePerm = (id) => setSelectedPerms(p => { const n = new Set(p);
 
- n.has(id) ? n.delete(id) : n.add(id); 
+ n.has(id) ? n.delete(id) : n.add(id);
 
 return n })
 
@@ -219,7 +209,7 @@ return n })
 
     setSelectedPerms(p => { const n = new Set(p);
 
- ids.forEach(id => all ? n.delete(id) : n.add(id)); 
+ ids.forEach(id => all ? n.delete(id) : n.add(id));
 
 return n })
   }
@@ -316,12 +306,12 @@ return }
             const sel = ids.filter(id => selectedPerms.has(id)).length
             const isExp = expanded.has(cat.id)
 
-            
+
 return (
               <Box key={cat.id}>
                 <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1, bgcolor: 'action.hover', cursor: 'pointer' }} onClick={() => setExpanded(p => { const n = new Set(p);
 
- n.has(cat.id) ? n.delete(cat.id) : n.add(cat.id); 
+ n.has(cat.id) ? n.delete(cat.id) : n.add(cat.id);
 
 return n })}>
                   <IconButton size='small'><i className={isExp ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} /></IconButton>
@@ -483,7 +473,7 @@ function AssignmentDialog({ open, onClose, roles, users, assignments = [], tenan
   const [sdTenantIds, setSdTenantIds] = useState<string[]>([])
   const selectedRole = roles.find((r: any) => r.id === roleId) || null
   const serviceDeskMode = enableTenantMgmt && isServiceDeskRole(selectedRole)
-  
+
   // Inventory data
   const [inventory, setInventory] = useState<any>(null)
   const [loadingInventory, setLoadingInventory] = useState(false)
@@ -653,7 +643,7 @@ return scopeOptions.filter((o: any) =>
   const handleSave = async () => {
     if (!user || !roleId) {
       setError(t('rbacPage.assignPickUserRole'))
-      
+
 return
     }
     if (serviceDeskMode) {
@@ -1091,7 +1081,18 @@ function DeleteDialog({ open, onClose, title, message, onConfirm, loading, t, er
 }
 
 // Roles Tab
-function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOption[], enableTenantMgmt = false, currentTenantId = 'default' }: any) {
+function RolesTab({
+  fold,
+  kind,
+  setKind,
+  roles,
+  categories,
+  onRefresh,
+  t,
+  tenants = [] as TenantOption[],
+  enableTenantMgmt = false,
+  currentTenantId = 'default'
+}: any) {
   // Only super admins may author or mutate roles — the backend enforces the
   // same rule (POST/PATCH/DELETE /api/v1/rbac/roles). Tenant admins get a
   // read-only surface.
@@ -1120,7 +1121,9 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
       })
       .catch(() => {})
 
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [])
 
   // Map permission id -> its category, so a role's permissions can be
@@ -1132,18 +1135,25 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
     return m
   }, [categories])
 
-  const catCounts = useCallback(role => {
-    const counts = new Map()
-    for (const p of role.permissions) {
-      const cat = permCat[p.id]
-      const id = cat?.id ?? p.name.split('.')[0]
-      const entry = counts.get(id) || { id, label: cat ? t(`rbac.categories.${cat.id}`, { defaultValue: cat.label }) : id, count: 0 }
-      entry.count++
-      counts.set(id, entry)
-    }
+  const catCounts = useCallback(
+    role => {
+      const counts = new Map()
+      for (const p of role.permissions) {
+        const cat = permCat[p.id]
+        const id = cat?.id ?? p.name.split('.')[0]
+        const entry = counts.get(id) || {
+          id,
+          label: cat ? t(`rbac.categories.${cat.id}`, { defaultValue: cat.label }) : id,
+          count: 0
+        }
+        entry.count++
+        counts.set(id, entry)
+      }
 
-    return Array.from(counts.values()).sort((a, b) => b.count - a.count)
-  }, [permCat, t])
+      return Array.from(counts.values()).sort((a, b) => b.count - a.count)
+    },
+    [permCat, t]
+  )
 
   const handleDelete = async () => {
     if (!toDelete) return
@@ -1155,135 +1165,306 @@ function RolesTab({ roles, categories, onRefresh, t, tenants = [] as TenantOptio
       const failure = await readFailure(res, roleDeleteErrorText, t)
 
       // 거절되면 창을 열어 둔 채 창 안에 사유를 보여 줌
-      if (failure) { setDeleteError(failure); return }
+      if (failure) {
+        setDeleteError(failure)
+        return
+      }
 
-      setDeleteOpen(false); onRefresh()
-    } catch { setDeleteError(t('errors.connectionError')) } finally { setDeleting(false) }
+      setDeleteOpen(false)
+      onRefresh()
+    } catch {
+      setDeleteError(t('errors.connectionError'))
+    } finally {
+      setDeleting(false)
+    }
   }
 
+  const g = useTranslations('securityGlance')
+  const [query, setQuery] = useState('')
+  const [inspect, setInspect] = useState<any>(null)
+  const name = r => (r.is_system ? t('rbac.roles.' + r.id, { defaultValue: r.name }) : r.name)
+  const description = r =>
+    r.is_system ? t('rbac.roleDesc.' + r.id, { defaultValue: r.description || '' }) : r.description
+  const audience = r =>
+    r.audience
+      ? currentTenantId === 'default'
+        ? t(AUDIENCE_LABEL_KEYS[r.audience as RoleAudience])
+        : t('rbacPage.catalogue.catalogueChip')
+      : r.is_system
+        ? t('rbacPage.systemRole')
+        : g('custom')
+  const visible = roles.filter(
+    r =>
+      (!kind || (kind === 'unused' ? r.user_count === 0 : kind === 'system' ? r.is_system : !r.is_system)) &&
+      [name(r), description(r), audience(r)].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  )
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {error && <Alert severity='error' onClose={() => setError('')}>{error}</Alert>}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('rbacPage.rolesCount', { count: roles.length })}</Typography>
-        {isSuperAdmin && (
-          <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => { setSelected(null); setDialogOpen(true) }}>{t('rbacPage.newRole')}</Button>
-        )}
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 2 }}>
-        {roles.map(role => (
-          <Paper key={role.id} variant='outlined' sx={{ p: 2, overflow: 'hidden', borderLeft: 4, borderLeftColor: role.color, '&:hover': { bgcolor: 'action.hover' } }}>
-            {/* Tinted header band carries the role colour from the left accent
-                across the whole header (issue #383 polish). */}
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1, mt: -2, mx: -2, mb: 0, px: 2, py: 1.5, bgcolor: alpha(role.color, 0.08), borderBottom: '1px solid', borderColor: 'divider' }}>
-              <Box sx={{ minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                  <Typography variant='subtitle1' noWrap sx={{ fontWeight: 600 }}>{role.is_system ? t(`rbac.roles.${role.id}`, { defaultValue: role.name }) : role.name}</Typography>
-                  {role.is_system && <Chip label={t('rbacPage.systemRole')} size='small' variant='outlined' sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0 }} />}
-                  {role.audience && (
-                    <Chip
-                      size='small'
-                      variant='outlined'
-                      color={role.audience === 'provider' ? 'default' : 'primary'}
-                      icon={<i className={AUDIENCE_ICONS[role.audience as RoleAudience]} style={{ fontSize: 13 }} />}
-                      label={currentTenantId === 'default' ? t(AUDIENCE_LABEL_KEYS[role.audience as RoleAudience]) : t('rbacPage.catalogue.catalogueChip')}
-                      sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0 }}
+    <Panel
+      {...fold}
+      icon='shield-user'
+      title={g('roleList')}
+      count={visible.length}
+      tools={
+        <>
+          <Search label={g('findRole')} value={query} set={setQuery} />
+          <Pick
+            label={g('category')}
+            value={kind}
+            set={setKind}
+            options={{ '': g('allRoles'), system: t('rbacPage.systemRole'), custom: g('custom'), unused: g('unused') }}
+          />
+          <Tool
+            label={g('reset')}
+            icon='arrow-go-back'
+            onClick={() => {
+              setQuery('')
+              setKind('')
+            }}
+          />
+          {isSuperAdmin && (
+            <Action
+              label={g('newRole')}
+              icon='add'
+              onClick={() => {
+                setSelected(null)
+                setDialogOpen(true)
+              }}
+            />
+          )}
+        </>
+      }
+    >
+      {error && (
+        <Alert severity='error' onClose={() => setError('')}>
+          {error}
+        </Alert>
+      )}
+      <table className='sg-table'>
+        <thead>
+          <tr>
+            <th style={{ width: '19%' }}>{g('role')}</th>
+            <th style={{ width: '25%' }}>{g('description')}</th>
+            <th>{g('category')}</th>
+            <th>{g('user')}</th>
+            <th>{g('permissions')}</th>
+            <th>{t('rbacPage.defaultScope.title')}</th>
+            <th>{g('manage')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map(role => (
+            <tr key={role.id}>
+              <td data-label={g('role')}>
+                <Chip
+                  size='small'
+                  label={name(role)}
+                  sx={{ color: moaviText(role.color), bgcolor: alpha(role.color, 0.13) }}
+                />
+              </td>
+              <td data-label={g('description')}>{description(role)}</td>
+              <td data-label={g('category')}>
+                {audience(role)}
+                {enableTenantMgmt && (role.audience === 'service_desk' || role.audience === 'tenant') && (
+                  <Tooltip
+                    title={
+                      role.publish_all
+                        ? ''
+                        : (role.published_tenants || [])
+                            .map((id: string) => tenants.find((tn: TenantOption) => tn.id === id)?.name || id)
+                            .join(', ')
+                    }
+                  >
+                    <span>
+                      &nbsp;·&nbsp;
+                      {role.publish_all
+                        ? t('rbacPage.catalogue.publishedToAll')
+                        : t('rbacPage.catalogue.publishedTo', { count: (role.published_tenants || []).length })}
+                    </span>
+                  </Tooltip>
+                )}
+                {enableTenantMgmt && !role.audience && (role.published_tenants || []).length > 0 && (
+                  <Tooltip title={t('rbacPage.catalogue.legacyPublishedHint')}>
+                    <span>
+                      &nbsp;·&nbsp;{t('rbacPage.catalogue.legacyPublished', { count: role.published_tenants.length })}
+                    </span>
+                  </Tooltip>
+                )}
+              </td>
+              <td data-label={g('user')}>{role.user_count ?? g('missing')}</td>
+              <td data-label={g('permissions')}>
+                <button className='sg-link' onClick={() => setInspect(role)}>
+                  {role.permissions.length} ›
+                </button>
+              </td>
+              <td data-label={t('rbacPage.defaultScope.title')}>
+                {role.default_scopes?.map(s => formatScopeTarget(connNames, s.scopeType, s.scopeTarget)).join(', ') ||
+                  t('rbac.scopes.global')}
+              </td>
+              <td data-label={g('manage')}>
+                {isSuperAdmin && (role.is_system || role.tenant_id === currentTenantId) && (
+                  <>
+                    <Tool
+                      icon={role.is_system ? 'eye' : 'edit'}
+                      label={role.is_system ? t('common.view') : t('common.edit')}
+                      onClick={() => {
+                        setSelected(role)
+                        setDialogOpen(true)
+                      }}
                     />
-                  )}
-                </Box>
-                {/* Always reserve a 2-line (clamped) description block so every
-                    card header has the same height, with or without a description. */}
-                <Typography
-                  variant='body2'
-                  sx={{ color: 'var(--mui-palette-text-secondary)', mt: 0.25, minHeight: 40, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-                >
-                  {role.is_system ? t(`rbac.roleDesc.${role.id}`, { defaultValue: role.description || '' }) : (role.description || '')}
-                </Typography>
-              </Box>
-              {isSuperAdmin && (role.is_system || role.tenant_id === currentTenantId) && (
-                <Box>
-                  <Tooltip title={role.is_system ? t('common.view') : t('common.edit')}><IconButton size='small' onClick={() => { setSelected(role); setDialogOpen(true) }}><i className={role.is_system ? 'ri-eye-line' : 'ri-edit-line'} /></IconButton></Tooltip>
-                  {!role.is_system && <Tooltip title={t('common.delete')}><IconButton size='small' color='error' onClick={() => { setToDelete(role); setDeleteError(''); setDeleteOpen(true) }}><i className='ri-delete-bin-line' /></IconButton></Tooltip>}
-                </Box>
-              )}
-            </Box>
-            {/* Meta line: counts only, no individual permission names. */}
-            <Typography variant='caption' noWrap sx={{ display: 'block', color: 'text.secondary', mt: 1.5 }}>
-              {role.permissions.length} {t('rbacPage.permissions')} &nbsp;·&nbsp; {t('rbacPage.userCount', { count: role.user_count })}
-              {enableTenantMgmt && (role.audience === 'service_desk' || role.audience === 'tenant') && (
-                <Tooltip title={role.publish_all ? '' : (role.published_tenants || []).map((id: string) => tenants.find((tn: TenantOption) => tn.id === id)?.name || id).join(', ')}>
-                  <span>
-                    &nbsp;·&nbsp;
-                    {role.publish_all
-                      ? t('rbacPage.catalogue.publishedToAll')
-                      : t('rbacPage.catalogue.publishedTo', { count: (role.published_tenants || []).length })}
-                  </span>
-                </Tooltip>
-              )}
-              {enableTenantMgmt && !role.audience && (role.published_tenants || []).length > 0 && (
-                <Tooltip title={t('rbacPage.catalogue.legacyPublishedHint')}>
-                  <span>&nbsp;·&nbsp;{t('rbacPage.catalogue.legacyPublished', { count: role.published_tenants.length })}</span>
-                </Tooltip>
-              )}
-            </Typography>
-
-            {/* Permissions summarised by area (issue #383): "VM 13", "Connection 1". */}
-            {role.permissions.length > 0 && (
-              <Box sx={{ mt: 1.5 }}>
-                <Typography variant='overline' sx={{ display: 'block', color: 'text.secondary', fontSize: '0.65rem', letterSpacing: '0.08em', lineHeight: 1.6 }}>
-                  {t('rbacPage.permissions')}
-                </Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.25 }}>
-                  {catCounts(role).map(c => (
-                    <Chip
-                      key={c.id}
-                      size='small'
-                      variant='outlined'
-                      icon={<i className={catIcons[c.id] || 'ri-folder-line'} style={{ fontSize: 14 }} />}
-                      label={<span>{c.label}&nbsp;<Box component='span' sx={{ fontWeight: 700 }}>{c.count}</Box></span>}
-                      sx={{ height: 22, fontSize: '0.72rem' }}
-                    />
-                  ))}
-                </Box>
-              </Box>
-            )}
-
-            {/* Default scope summary (issue #383): inheriting assignments follow this. */}
-            {Array.isArray(role.default_scopes) && role.default_scopes.length > 0 && (
-              <Box sx={{ mt: 1.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <i className='ri-links-line' style={{ fontSize: 14, color: 'var(--mui-palette-success-main)' }} />
-                  <Typography variant='overline' sx={{ color: 'text.secondary', fontSize: '0.65rem', letterSpacing: '0.08em', lineHeight: 1.6 }}>
-                    {t('rbacPage.defaultScope.title')}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.25 }}>
-                  {role.default_scopes.slice(0, 4).map(s => (
-                    <Chip
-                      key={`${s.scopeType}:${s.scopeTarget}`}
-                      size='small'
-                      color='primary'
-                      variant='outlined'
-                      icon={<i className={scopeIcons[s.scopeType] || 'ri-price-tag-3-line'} style={{ fontSize: 14 }} />}
-                      label={formatScopeTarget(connNames, s.scopeType, s.scopeTarget)}
-                      sx={{ height: 22, fontSize: '0.72rem' }}
-                    />
-                  ))}
-                  {role.default_scopes.length > 4 && <Chip label={`+${role.default_scopes.length - 4}`} size='small' sx={{ height: 22, fontSize: '0.72rem' }} />}
-                </Box>
-              </Box>
-            )}
-          </Paper>
-        ))}
-      </Box>
-      <RoleDialog open={dialogOpen} onClose={() => setDialogOpen(false)} role={selected} categories={categories} onSave={onRefresh} t={t} roles={roles} tenants={tenants} enableTenantMgmt={enableTenantMgmt} />
-      <DeleteDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('rbacPage.deleteRole')} message={t('rbacPage.deleteRoleConfirm', { name: toDelete?.name })} onConfirm={handleDelete} loading={deleting} t={t} errors={deleteError ? [deleteError] : []} />
-    </Box>
+                    {!role.is_system && (
+                      <Tool
+                        icon='delete-bin'
+                        label={t('common.delete')}
+                        onClick={() => {
+                          setToDelete(role)
+                          setDeleteError('')
+                          setDeleteOpen(true)
+                        }}
+                      />
+                    )}
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!visible.length && <div className='sg-empty'>{g('empty')}</div>}
+      {inspect && (
+        <Popup title={name(inspect)} onClose={() => setInspect(null)}>
+          {catCounts(inspect).map(c => (
+            <div key={c.id}>
+              <b>
+                {c.label} · {c.count}
+              </b>
+              <p>
+                {inspect.permissions
+                  .filter(p => (permCat[p.id]?.id ?? p.name.split('.')[0]) === c.id)
+                  .map(p => p.name)
+                  .join(', ')}
+              </p>
+            </div>
+          ))}
+        </Popup>
+      )}
+      <RoleDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        role={selected}
+        categories={categories}
+        onSave={onRefresh}
+        t={t}
+        roles={roles}
+        tenants={tenants}
+        enableTenantMgmt={enableTenantMgmt}
+      />
+      <DeleteDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={t('rbacPage.deleteRole')}
+        message={t('rbacPage.deleteRoleConfirm', { name: toDelete?.name })}
+        onConfirm={handleDelete}
+        loading={deleting}
+        t={t}
+        errors={deleteError ? [deleteError] : []}
+      />
+    </Panel>
   )
 }
 
 // Assignments Tab avec regroupement par utilisateur/rôle/tenant/scope_type
-function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOption[], enableTenantMgmt = false, currentTenantId = 'default', vdcs = [] as any[], serviceDeskAssignments = [] as ServiceDeskAssignmentWire[], onRefresh, t }: any) {
+function Permissions({ fold, categories, t }: any) {
+  const g = useTranslations('securityGlance')
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('')
+  const [risk, setRisk] = useState('')
+  const label = c => t('rbac.categories.' + c.id, { defaultValue: c.label })
+  const visible = categories
+    .filter(c => !category || category === c.id)
+    .map(c => ({
+      ...c,
+      permissions: c.permissions.filter(
+        p =>
+          (!risk || p.is_dangerous) &&
+          [p.id, p.name, permDescText(t, p)].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+      )
+    }))
+    .filter(c => c.permissions.length)
+  return (
+    <Panel
+      {...fold}
+      title={g('permList')}
+      icon='key'
+      count={visible.reduce((n, c) => n + c.permissions.length, 0)}
+      tools={
+        <>
+          <Search label={g('findPerm')} value={query} set={setQuery} />
+          <Pick
+            label={g('category')}
+            value={category}
+            set={setCategory}
+            options={{ '': g('allCategories'), ...Object.fromEntries(categories.map(c => [c.id, label(c)])) }}
+          />
+          <Pick
+            label={g('permissions')}
+            value={risk}
+            set={setRisk}
+            options={{ '': g('permissions'), danger: g('risky') }}
+          />
+          <Tool
+            icon='arrow-go-back'
+            label={g('reset')}
+            onClick={() => {
+              setQuery('')
+              setCategory('')
+              setRisk('')
+            }}
+          />
+        </>
+      }
+    >
+      {visible.map(c => (
+        <div key={c.id}>
+          <Box sx={{ px: 4, py: 2, bgcolor: 'action.hover' }}>
+            <strong>
+              {label(c)} · {c.permissions.length}
+            </strong>
+          </Box>
+          <table className='sg-table sg-compact'>
+            <tbody>
+              {c.permissions.map(p => (
+                <tr key={p.id}>
+                  <td style={{ width: '35%' }}>
+                    {p.name}
+                    {p.name !== p.id && <small> · {p.id}</small>}
+                  </td>
+                  <td>{permDescText(t, p)}</td>
+                  <td style={{ width: '17%' }}>{p.is_dangerous && <Tag tone='amber'>{g('risky')}</Tag>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {!visible.length && <div className='sg-empty'>{g('empty')}</div>}
+    </Panel>
+  )
+}
+function AssignmentsTab({
+  updated,
+  categories,
+  permissions,
+  assignments,
+  roles,
+  users,
+  tenants = [] as TenantOption[],
+  enableTenantMgmt = false,
+  currentTenantId = 'default',
+  vdcs = [] as any[],
+  serviceDeskAssignments = [] as ServiceDeskAssignmentWire[],
+  onRefresh,
+  t
+}: any) {
   const reauth = useAdminReauth() // MOAVI: 역할 할당을 바꿀 때마다 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
   const dateLocale = getDateLocale(useLocale())
   const { data: session } = useSession()
@@ -1304,12 +1485,13 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [sdEdit, setSdEdit] = useState<ServiceDeskAssignmentWire | null>(null)
 
-  const toggleUser = (userId: string) => setExpanded(prev => {
-    const next = new Set(prev)
-    if (next.has(userId)) next.delete(userId)
-    else next.add(userId)
-    return next
-  })
+  const toggleUser = (userId: string) =>
+    setExpanded(prev => {
+      const next = new Set(prev)
+      if (next.has(userId)) next.delete(userId)
+      else next.add(userId)
+      return next
+    })
 
   // Regrouper les assignations par user_id + role_id + tenant_id + scope_type.
   // Including tenant_id in the key keeps per-tenant rows separate in provider
@@ -1337,7 +1519,7 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
           assignments: [],
           granted_at: a.granted_at,
           granted_by_email: a.granted_by_email,
-          managed_by: a.managed_by || null,
+          managed_by: a.managed_by || null
         })
       }
 
@@ -1369,7 +1551,7 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
           assignments: [],
           granted_at: sd.granted_at,
           granted_by_email: sd.granted_by_email,
-          sd,
+          sd
         }))
       : []
 
@@ -1388,17 +1570,63 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
     return Array.from(byUser.values())
   }, [groupedAssignments])
 
-  const filtered = useMemo(() => {
-    if (!filter) return userRows
-    const f = filter.toLowerCase()
-
-    return userRows.filter(row =>
-      row.user.email.toLowerCase().includes(f) ||
-      row.user.name?.toLowerCase().includes(f) ||
-      (enableTenantMgmt && row.groups.some(g => g.tenant_name?.toLowerCase().includes(f)))
-    )
-  }, [userRows, filter, enableTenantMgmt])
-
+  const g = useTranslations('securityGlance')
+  const { isAdmin } = useRBAC()
+  const { status } = useLicense()
+  const cards = useCards('assignments,roles,permissions')
+  const [createRole, setCreateRole] = useState(false)
+  const [kind, setKind] = useState('')
+  const [by, setBy] = useState('user')
+  const [role, setRole] = useState('')
+  const [scope, setScope] = useState('')
+  const name = r => (r.is_system ? t('rbac.roles.' + r.id, { defaultValue: r.name }) : r.name)
+  const multi = userRows.filter(r => new Set(r.groups.map(x => x.role.id)).size > 1)
+  const unused = roles.filter(r => r.user_count === 0).length
+  const raw = groupedAssignments.reduce((n, r) => n + (r.sd ? 1 : r.assignments.length), 0)
+  const groups = groupedAssignments.length
+  const scopeCount = (...types: string[]) => groupedAssignments.filter(r => types.includes(r.scope_type)).length
+  const globalCount = scopeCount('global')
+  const filteredGroups = groupedAssignments.filter(
+    r =>
+      (!role || role === r.role.id) &&
+      (!scope || scope === r.scope_type) &&
+      (by !== 'multiple' || multi.some(m => m.id === r.user.id)) &&
+      [
+        r.user.email,
+        r.user.name,
+        enableTenantMgmt ? r.tenant_name : '',
+        name(r.role),
+        ...r.scope_targets,
+        ...r.scope_targets.map(k => vdcNameByPool.get(k))
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase())
+  )
+  const buckets = new Map<string, any>()
+  for (const r of filteredGroups) {
+    const id = by === 'role' ? r.role.id : by === 'tenant' ? r.tenant_id : r.user.id
+    if (!buckets.has(id)) buckets.set(id, { id, user: r.user, groups: [] })
+    buckets.get(id).groups.push(r)
+  }
+  const filtered = Array.from(buckets.values())
+  const isUser = by === 'user' || by === 'multiple'
+  function reset(next = 'user', scopeType = '') {
+    setFilter('')
+    setScope(scopeType)
+    setRole('')
+    setPage(0)
+    setBy(next)
+    setExpanded(new Set())
+  }
+  function jump(next = 'user', scopeType = '') {
+    reset(next, scopeType)
+    cards.go('assignments')
+  }
+  const openRoles = (unusedOnly = false) => {
+    setKind(unusedOnly ? 'unused' : '')
+    cards.go('roles')
+  }
   // All users are available for assignment (a user can have multiple roles)
   const availableUsers = users
 
@@ -1450,8 +1678,9 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
 
   // Formater l'affichage des ressources
   const formatScopeTargets = (row: any) => {
+    if (row.scope_type === 'inherit') return g('defaultScope')
     if (row.scope_type === 'global') {
-      return <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('common.all')}</Typography>
+      return g('allResources')
     }
 
     const count = row.scope_targets.length
@@ -1469,17 +1698,33 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
 
         return (
           <Chip
-            icon={<i className={vdcName ? 'ri-cloud-line' : icon} style={{ fontSize: 14, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }} />}
+            icon={
+              <i
+                className={vdcName ? 'ri-cloud-line' : icon}
+                style={{ fontSize: 14, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }}
+              />
+            }
             label={vdcName ? `vDC: ${vdcName}` : target}
             size='small'
             variant='outlined'
-            sx={{ height: 22, fontSize: '0.75rem', borderColor: vdcName ? '#0ea5e9' : color, color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color) }}
+            sx={{
+              height: 22,
+              fontSize: '0.75rem',
+              borderColor: vdcName ? '#0ea5e9' : color,
+              color: moaviText(vdcName ? 'var(--mui-palette-info-main)' : color)
+            }}
           />
         )
       }
 
       return (
-        <Tooltip title={row.scope_targets.map((tgt: string) => row.scope_type === 'pool' && vdcNameByPool.get(tgt) ? `vDC: ${vdcNameByPool.get(tgt)}` : tgt).join(', ')}>
+        <Tooltip
+          title={row.scope_targets
+            .map((tgt: string) =>
+              row.scope_type === 'pool' && vdcNameByPool.get(tgt) ? `vDC: ${vdcNameByPool.get(tgt)}` : tgt
+            )
+            .join(', ')}
+        >
           <Chip
             icon={<i className={icon} style={{ fontSize: 14, color: moaviText(color) }} />}
             label={`${count} ${row.scope_type === 'tag' ? t('rbacPage.tags') : t('rbacPage.pools')}`}
@@ -1504,8 +1749,7 @@ function AssignmentsTab({ assignments, roles, users, tenants = [] as TenantOptio
         displayName = parts[1]
       }
 
-
-return (
+      return (
         <Tooltip title={target}>
           <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
             {displayName.length > 20 ? displayName.slice(0, 20) + '...' : displayName}
@@ -1518,7 +1762,7 @@ return (
     const countLabelKey: Record<string, string> = {
       vm: 'rbacPage.vmsCts',
       node: 'rbac.scopes.node',
-      storage: 'rbacPage.storages',
+      storage: 'rbacPage.storages'
     }
 
     return (
@@ -1534,7 +1778,11 @@ return (
   }
 
   const roleChip = (role: any) => (
-    <Chip label={role.is_system ? t(`rbac.roles.${role.id}`, { defaultValue: role.name }) : role.name} size='small' sx={{ bgcolor: alpha(role.color, 0.15), color: role.color, fontWeight: 500, height: 24, maxWidth: '100%' }} />
+    <Chip
+      label={role.is_system ? t(`rbac.roles.${role.id}`, { defaultValue: role.name }) : role.name}
+      size='small'
+      sx={{ bgcolor: alpha(role.color, 0.15), color: role.color, fontWeight: 500, height: 24, maxWidth: '100%' }}
+    />
   )
 
   const tenantChip = (group: any) => {
@@ -1546,9 +1794,11 @@ return (
             color='primary'
             variant='outlined'
             icon={<i className='ri-customer-service-2-line' style={{ fontSize: 13 }} />}
-            label={group.sd.all_tenants
-              ? t('rbacPage.catalogue.serviceDeskAllTenantsShort', { count: group.sd.tenants.length })
-              : t('rbacPage.catalogue.serviceDeskTenants', { count: group.sd.tenants.length })}
+            label={
+              group.sd.all_tenants
+                ? t('rbacPage.catalogue.serviceDeskAllTenantsShort', { count: group.sd.tenants.length })
+                : t('rbacPage.catalogue.serviceDeskTenants', { count: group.sd.tenants.length })
+            }
             sx={{ height: 22, fontSize: '0.75rem', maxWidth: '100%' }}
           />
         </Tooltip>
@@ -1569,13 +1819,15 @@ return (
   const scopeCell = (scopeType: string) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
       <i className={scopeIcons[scopeType]} style={{ opacity: 0.6, fontSize: 14 }} />
-      <Typography variant='body2' noWrap>{scopeLabels[scopeType]}</Typography>
+      <Typography variant='body2' noWrap>
+        {scopeLabels[scopeType]}
+      </Typography>
     </Box>
   )
 
   const dateCell = (group: any) => (
     <Typography variant='body2' noWrap sx={{ color: 'text.secondary' }}>
-      {timeAgo(group.granted_at, t, dateLocale)}
+      <span title={stamp(group.granted_at, dateLocale)}>{stamp(group.granted_at, dateLocale, 'short')}</span>
       {group.granted_by_email && ` - ${group.granted_by_email.split('@')[0]}`}
     </Typography>
   )
@@ -1583,13 +1835,24 @@ return (
   // Hide edit/delete for your own assignment — the backend refuses
   // self-modification (see /rbac/assignments routes).
   const actionsCell = (group: any) => {
-    if (group.user.id === currentUserId) return null
+    if (group.user.id === currentUserId) return g('me')
     // Tenant view: a provider service-desk grant is shown, never changed here.
     if (group.managed_by === 'service_desk') {
       return (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Tooltip title={t('rbacPage.catalogue.serviceDeskManaged')}>
-            <Box component='span' aria-label={t('rbacPage.catalogue.serviceDeskChip')} sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, color: 'primary.main' }}>
+            <Box
+              component='span'
+              aria-label={t('rbacPage.catalogue.serviceDeskChip')}
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 30,
+                height: 30,
+                color: 'primary.main'
+              }}
+            >
               <i className='ri-customer-service-2-line' style={{ fontSize: 17 }} />
             </Box>
           </Tooltip>
@@ -1597,18 +1860,35 @@ return (
       )
     }
     return (
-    <Box sx={{ display: 'flex', gap: 0, justifyContent: 'flex-end' }}>
-      <Tooltip title={t('common.edit')}>
-        <IconButton size='small' onClick={() => { if (group.sd) setSdEdit(group.sd); else { setToEdit(group); setEditDialogOpen(true) } }}>
-          <i className='ri-edit-line' style={{ fontSize: 16 }} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip title={t('common.delete')}>
-        <IconButton size='small' color='error' onClick={() => { setToDelete(group); setRevokeErrors([]); setDeleteOpen(true) }}>
-          <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
-        </IconButton>
-      </Tooltip>
-    </Box>
+      <Box sx={{ display: 'flex', gap: 0, justifyContent: 'flex-end' }}>
+        <Tooltip title={t('common.edit')}>
+          <IconButton
+            size='small'
+            onClick={() => {
+              if (group.sd) setSdEdit(group.sd)
+              else {
+                setToEdit(group)
+                setEditDialogOpen(true)
+              }
+            }}
+          >
+            <i className='ri-edit-line' style={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={t('common.delete')}>
+          <IconButton
+            size='small'
+            color='error'
+            onClick={() => {
+              setToDelete(group)
+              setRevokeErrors([])
+              setDeleteOpen(true)
+            }}
+          >
+            <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      </Box>
     )
   }
 
@@ -1635,98 +1915,260 @@ return (
     return (
       <>
         <TableCell>
-          <Chip label={t('rbacPage.rolesCount', { count: roleCount })} size='small' variant='outlined' sx={{ height: 24, fontWeight: 500 }} />
+          <Chip
+            label={t('rbacPage.rolesCount', { count: roleCount })}
+            size='small'
+            variant='outlined'
+            sx={{ height: 24, fontWeight: 500 }}
+          />
         </TableCell>
         {enableTenantMgmt && (
           <TableCell>
-            {tenantIds.size === 1
-              ? tenantChip(row.groups[0])
-              : <Chip size='small' variant='outlined' label={t('rbacPage.tenantsCount', { count: tenantIds.size })} sx={{ height: 22, fontSize: '0.75rem' }} />}
+            {tenantIds.size === 1 ? (
+              tenantChip(row.groups[0])
+            ) : (
+              <Chip
+                size='small'
+                variant='outlined'
+                label={t('rbacPage.tenantsCount', { count: tenantIds.size })}
+                sx={{ height: 22, fontSize: '0.75rem' }}
+              />
+            )}
           </TableCell>
         )}
-        <TableCell>{scopeTypes.size === 1 ? scopeCell(row.groups[0].scope_type) : null}</TableCell>
-        <TableCell />
+        <TableCell>
+          {scopeTypes.size === 1 ? scopeCell(row.groups[0].scope_type) : g('scopeCount', { n: scopeTypes.size })}
+        </TableCell>
+        <TableCell>
+          <button className='sg-link' aria-expanded={expanded.has(row.id)}>
+            {g('inspect')}
+          </button>
+        </TableCell>
         <TableCell>{dateCell(latest)}</TableCell>
         <TableCell />
       </>
     )
   }
 
-  const userCell = (user: any) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-      <Box sx={{ width: 24, height: 24, borderRadius: '50%', bgcolor: 'action.hover', color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <i className='ri-user-line' style={{ fontSize: 14 }} />
-      </Box>
-      <Typography variant='body2' noWrap sx={{ fontWeight: 500, minWidth: 0 }}>
-        {user.email}
-        {user.name && <Typography component='span' variant='caption' sx={{ color: 'text.secondary', ml: 1 }}>({user.name})</Typography>}
-      </Typography>
-    </Box>
-  )
-
   const { rows: pageRows, page: currentPage } = pageOf(filtered, page, perPage)
   const colCount = enableTenantMgmt ? 8 : 7
-
+  const userCell = user => <Person user={user} self={user.id === currentUserId} />
+  const scopes = [
+    [scopeLabels.inherit, scopeCount('inherit'), 'blue'],
+    [scopeLabels.global, globalCount, 'amber'],
+    [g('infra'), scopeCount('node', 'connection', 'vm', 'storage'), 'teal'],
+    [g('tags'), scopeCount('tag', 'pool', 'vdc'), 'purple']
+  ]
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
-        <TextField size='small' placeholder={t('common.search')} value={filter} onChange={e => setFilter(e.target.value)} InputProps={{ startAdornment: <i className='ri-search-line' style={{ marginRight: 8, opacity: 0.5 }} /> }} sx={{ width: 250 }} />
-        <Button variant='contained' size='small' startIcon={<i className='ri-user-add-line' />} onClick={() => setDialogOpen(true)} disabled={users.length === 0}>
-          {t('common.add')}
-        </Button>
-      </Box>
-      <Box sx={{ flex: 1, minHeight: 300, display: 'flex', flexDirection: 'column' }}>
-        <TableContainer sx={{ flex: 1 }}>
-          <Table size='small' sx={{ tableLayout: 'fixed', '& td, & th': { height: 44, py: 0.5 } }}>
-            <TableHead>
-              <TableRow sx={{ '& th': { bgcolor: 'action.hover', fontWeight: 500, height: 40 } }}>
-                <TableCell padding='none' sx={{ width: 36 }} />
-                <TableCell>{t('navigation.users')}</TableCell>
-                <TableCell sx={{ width: 160 }}>{t('rbac.title')}</TableCell>
-                {enableTenantMgmt && <TableCell sx={{ width: 160 }}>{t('vdc.tenant')}</TableCell>}
-                <TableCell sx={{ width: 160 }}>{t('rbacPage.scope')}</TableCell>
-                <TableCell sx={{ width: '22%' }}>{t('navigation.resources')}</TableCell>
-                <TableCell sx={{ width: 170 }}>{t('common.date')}</TableCell>
-                <TableCell sx={{ width: 90 }} />
+    <Box className='sg'>
+      <Header title={g('rbac')} badge={status?.edition} updated={updated} onRefresh={onRefresh}>
+        <Action icon='key' label={g('permList')} onClick={() => cards.go('permissions')} />
+        <Action icon='shield-user' label={g('roleList')} onClick={() => openRoles()} />
+        {isAdmin && <Action icon='add' label={g('newRole')} onClick={() => setCreateRole(true)} />}
+        <Action
+          icon='user-add'
+          label={g('assign')}
+          primary
+          onClick={() => setDialogOpen(true)}
+          disabled={!users.length}
+        />
+      </Header>
+      <Summary
+        items={[
+          {
+            title: g('assign'),
+            icon: 'user-settings',
+            value: raw,
+            unit: 'events',
+            hint: g('groups', { n: groups }),
+            onClick: () => jump()
+          },
+          {
+            title: g('assignedUsers'),
+            icon: 'group',
+            value: userRows.length,
+            unit: 'people',
+            tone: 'teal',
+            hint: g('multiple', { n: multi.length }),
+            onClick: () => jump()
+          },
+          {
+            title: g('global'),
+            icon: 'global',
+            tone: 'amber',
+            value: globalCount,
+            unit: 'events',
+            hint: g('accessAll'),
+            onClick: () => jump('user', 'global')
+          },
+          {
+            title: g('role'),
+            icon: 'shield-user',
+            tone: 'purple',
+            value: roles.length,
+            hint: g('roleCounts', {
+              n: roles.filter(r => r.is_system).length,
+              m: roles.filter(r => !r.is_system).length
+            }),
+            onClick: () => openRoles()
+          },
+          {
+            title: g('permissions'),
+            icon: 'key',
+            value: permissions.length,
+            hint: g('riskCount', { n: permissions.filter(p => p.is_dangerous).length }),
+            onClick: () => cards.go('permissions')
+          }
+        ]}
+      />
+      <Review
+        tasks={[
+          {
+            icon: 'global',
+            tone: 'amber',
+            value: globalCount,
+            title: g('globalCount', { n: globalCount }),
+            hint: g('globalHint'),
+            action: g('checkScope'),
+            onClick: () => jump('user', 'global')
+          },
+          {
+            icon: 'group',
+            tone: 'purple',
+            value: multi.length,
+            title: g('multiple', { n: multi.length }),
+            hint: g('multiHint'),
+            action: g('compare'),
+            onClick: () => jump('multiple')
+          },
+          {
+            icon: 'shield',
+            tone: 'blue',
+            value: unused,
+            title: g('unusedCount', { n: unused }),
+            hint: g('unusedHint'),
+            action: g('checkRole'),
+            onClick: () => openRoles(true)
+          }
+        ]}
+      >
+        <Panel title={g('scopes')} icon='bar-chart-horizontal' tools={<small>{g('groupCount', { n: groups })}</small>}>
+          <Bars rows={scopes} />
+        </Panel>
+      </Review>
+      <Panel
+        title={g('byUser')}
+        icon='group'
+        id='assignments'
+        count={new Set(filteredGroups.map(r => r.user.id)).size}
+        tools={
+          <>
+            <Search
+              label={g('findGrant')}
+              value={filter}
+              set={q => {
+                setFilter(q)
+                setPage(0)
+              }}
+            />
+            <Pick
+              label={g('group')}
+              value={by}
+              set={v => {
+                setBy(v)
+                setPage(0)
+                setExpanded(new Set())
+              }}
+              options={{
+                user: g('user'),
+                role: g('role'),
+                ...(enableTenantMgmt ? { tenant: g('tenant') } : {}),
+                multiple: g('multiRoles')
+              }}
+            />
+            <Pick
+              label={g('role')}
+              value={role}
+              set={v => {
+                setRole(v)
+                setPage(0)
+              }}
+              options={{
+                '': g('allRoles'),
+                ...Object.fromEntries(groupedAssignments.map(r => [r.role.id, name(r.role)]))
+              }}
+            />
+            <Pick
+              label={g('scopes')}
+              value={scope}
+              set={v => {
+                setScope(v)
+                setPage(0)
+              }}
+              options={{ '': g('allScopes'), ...scopeLabels }}
+            />
+            <Tool icon='arrow-go-back' label={g('reset')} onClick={() => reset()} />
+          </>
+        }
+      >
+        <Table size='small' className='sg-table sg-assignments'>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ width: 32 }} />
+              <TableCell sx={{ width: '23%' }}>{g('user')}</TableCell>
+              <TableCell>{g('role')}</TableCell>
+              {enableTenantMgmt && <TableCell>{g('tenant')}</TableCell>}
+              <TableCell>{t('rbacPage.scope')}</TableCell>
+              <TableCell sx={{ width: '18%' }}>{t('navigation.resources')}</TableCell>
+              <TableCell sx={{ width: '16%' }}>{g('latestGrant')}</TableCell>
+              <TableCell sx={{ width: 94 }}>{g('manage')}</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {!pageRows.length && (
+              <TableRow>
+                <TableCell colSpan={colCount}>{g('empty')}</TableCell>
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {pageRows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={colCount} align='center' sx={{ opacity: 0.6 }}>
-                    {filter ? t('common.noResults') : t('common.noData')}
-                  </TableCell>
-                </TableRow>
-              )}
-              {pageRows.map((row: any) => {
-                const multi = row.groups.length > 1
-                const isExpanded = multi && expanded.has(row.id)
-                return (
-                  <Fragment key={row.id}>
+            )}
+            {pageRows.map(row => {
+              const many = row.groups.length > 1
+              const open = expanded.has(row.id)
+              return (
+                <Fragment key={row.id}>
+                  {isUser ? (
                     <TableRow
-                      hover
-                      onClick={multi ? () => toggleUser(row.id) : undefined}
-                      sx={{ cursor: multi ? 'pointer' : undefined }}
+                      onClick={many ? () => toggleUser(row.id) : undefined}
+                      sx={{ cursor: many ? 'pointer' : undefined }}
                     >
-                      <TableCell padding='none' align='center'>
-                        {multi && <i className={isExpanded ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} style={{ fontSize: 18, opacity: 0.7 }} />}
+                      <TableCell>
+                        {many && <i className={open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />}
                       </TableCell>
                       <TableCell>{userCell(row.user)}</TableCell>
-                      {multi ? summaryCells(row) : groupCells(row.groups[0])}
+                      {many ? summaryCells(row) : groupCells(row.groups[0])}
                     </TableRow>
-                    {isExpanded && row.groups.map((group: any) => (
-                      <TableRow key={group.id} sx={{ bgcolor: 'action.hover' }}>
-                        <TableCell padding='none' />
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={colCount}>
+                        <b>
+                          {by === 'role' ? name(row.groups[0].role) : row.groups[0].tenant_name || row.id} ·{' '}
+                          {row.groups.length}
+                        </b>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {(!isUser || (many && open)) &&
+                    row.groups.map(group => (
+                      <TableRow key={group.id}>
                         <TableCell />
+                        <TableCell>{userCell(group.user)}</TableCell>
                         {groupCells(group)}
                       </TableRow>
                     ))}
-                  </Fragment>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                </Fragment>
+              )
+            })}
+          </TableBody>
+        </Table>
         {filtered.length > PAGE_SIZES[0] && (
           <TablePagination
             component='div'
@@ -1734,28 +2176,86 @@ return (
             page={currentPage}
             onPageChange={(_e, p) => setPage(p)}
             rowsPerPage={perPage}
-            onRowsPerPageChange={e => { setPerPage(Number(e.target.value)); setPage(0) }}
+            onRowsPerPageChange={e => {
+              setPerPage(Number(e.target.value))
+              setPage(0)
+            }}
             rowsPerPageOptions={PAGE_SIZES}
             labelRowsPerPage={t('common.rowsPerPage')}
             sx={STICKY_PAGER_SX}
           />
         )}
-      </Box>
-      <AssignmentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} roles={roles} users={availableUsers} assignments={assignments} tenants={tenants} enableTenantMgmt={enableTenantMgmt} currentTenantId={currentTenantId} vdcs={vdcs} onSave={onRefresh} t={t} />
+      </Panel>
+      <RolesTab
+        fold={cards.fold('roles')}
+        roles={roles}
+        categories={categories}
+        onRefresh={onRefresh}
+        t={t}
+        tenants={tenants}
+        enableTenantMgmt={enableTenantMgmt}
+        currentTenantId={currentTenantId}
+        kind={kind}
+        setKind={setKind}
+      />
+      <Permissions fold={cards.fold('permissions')} categories={categories} t={t} />
+      {isAdmin && createRole && (
+        <RoleDialog
+          open
+          onClose={() => setCreateRole(false)}
+          role={null}
+          categories={categories}
+          onSave={onRefresh}
+          t={t}
+          roles={roles}
+          tenants={tenants}
+          enableTenantMgmt={enableTenantMgmt}
+        />
+      )}
+      <AssignmentDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        roles={roles}
+        users={availableUsers}
+        assignments={assignments}
+        tenants={tenants}
+        enableTenantMgmt={enableTenantMgmt}
+        currentTenantId={currentTenantId}
+        vdcs={vdcs}
+        onSave={onRefresh}
+        t={t}
+      />
       <ServiceDeskEditDialog
         open={sdEdit !== null}
         assignment={sdEdit}
-        publishedTenants={publishedTenantOptions(roles.find((r: any) => r.id === sdEdit?.role.id), tenants)}
+        publishedTenants={publishedTenantOptions(
+          roles.find((r: any) => r.id === sdEdit?.role.id),
+          tenants
+        )}
         onClose={() => setSdEdit(null)}
         onSaved={onRefresh}
         t={t}
       />
-      <EditAssignmentDialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} assignmentGroup={toEdit} roles={roles} enableTenantMgmt={enableTenantMgmt} vdcs={vdcs} onSave={onRefresh} t={t} />
+      <EditAssignmentDialog
+        open={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        assignmentGroup={toEdit}
+        roles={roles}
+        enableTenantMgmt={enableTenantMgmt}
+        vdcs={vdcs}
+        onSave={onRefresh}
+        t={t}
+      />
       <DeleteDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title={t('rbacPage.revokeAssignments')}
-        message={t('rbacPage.revokeRoleFrom', { role: toDelete?.role?.name, user: toDelete?.user?.email }) + (toDelete?.scope_targets?.length > 1 ? ` (${t('rbacPage.resourcesCount', { count: toDelete.scope_targets.length })})` : '')}
+        message={
+          t('rbacPage.revokeRoleFrom', { role: toDelete?.role?.name, user: toDelete?.user?.email }) +
+          (toDelete?.scope_targets?.length > 1
+            ? ` (${t('rbacPage.resourcesCount', { count: toDelete.scope_targets.length })})`
+            : '')
+        }
         onConfirm={handleDeleteGroup}
         loading={deleting}
         t={t}
@@ -1767,7 +2267,16 @@ return (
 }
 
 // Edit Assignment Dialog avec multi-sélection (travaille sur un groupe d'assignations)
-function EditAssignmentDialog({ open, onClose, assignmentGroup, roles, enableTenantMgmt = false, vdcs = [], onSave, t }) {
+function EditAssignmentDialog({
+  open,
+  onClose,
+  assignmentGroup,
+  roles,
+  enableTenantMgmt = false,
+  vdcs = [],
+  onSave,
+  t
+}) {
   const reauth = useAdminReauth() // MOAVI: 역할 할당을 바꿀 때마다 본인 비밀번호 재확인 (TTA-26-03298 3차 결함 6)
   const [roleId, setRoleId] = useState('')
   const [scopeType, setScopeType] = useState('global')
@@ -1785,7 +2294,7 @@ function EditAssignmentDialog({ open, onClose, assignmentGroup, roles, enableTen
   // re-fire the init effect and wipe their in-progress role/target changes.
   const vdcNameByPoolRef = useRef(vdcNameByPool)
   vdcNameByPoolRef.current = vdcNameByPool
-  
+
   // Inventory data
   const [inventory, setInventory] = useState<any>(null)
   const [loadingInventory, setLoadingInventory] = useState(false)
@@ -1841,9 +2350,7 @@ function EditAssignmentDialog({ open, onClose, assignmentGroup, roles, enableTen
 
   // Toggle sélection d'un élément
   const toggleTarget = (id: string) => {
-    setSelectedTargets(prev =>
-      prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]
-    )
+    setSelectedTargets(prev => (prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]))
   }
 
   // Sélectionner/Désélectionner tout
@@ -1860,20 +2367,27 @@ function EditAssignmentDialog({ open, onClose, assignmentGroup, roles, enableTen
     if (!searchFilter.trim()) return scopeOptions
     const search = searchFilter.toLowerCase()
 
-    
-return scopeOptions.filter((o: any) => 
-      o.label.toLowerCase().includes(search) || 
-      o.sublabel?.toLowerCase().includes(search) ||
-      o.id.toLowerCase().includes(search)
+    return scopeOptions.filter(
+      (o: any) =>
+        o.label.toLowerCase().includes(search) ||
+        o.sublabel?.toLowerCase().includes(search) ||
+        o.id.toLowerCase().includes(search)
     )
   }, [scopeOptions, searchFilter])
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'online': case 'running': return 'success'
-      case 'offline': case 'stopped': return 'error'
-      case 'degraded': case 'paused': return 'warning'
-      default: return 'default'
+      case 'online':
+      case 'running':
+        return 'success'
+      case 'offline':
+      case 'stopped':
+        return 'error'
+      case 'degraded':
+      case 'paused':
+        return 'warning'
+      default:
+        return 'default'
     }
   }
 
@@ -1881,7 +2395,7 @@ return scopeOptions.filter((o: any) =>
     if (!roleId) {
       setError(t('common.error'))
 
-return
+      return
     }
 
     // global and inherit carry no target (issue #383); only truly scoped types
@@ -1892,7 +2406,7 @@ return
     if (!noTarget && selectedTargets.length === 0) {
       setError(t('common.error'))
 
-return
+      return
     }
 
     // MOAVI: 저장할 때마다 본인 확인 — 이 저장의 요청들은 확인표 하나로 보냄
@@ -1906,12 +2420,12 @@ return
     try {
       const originalTargets = new Set<string>(assignmentGroup.scope_targets || [])
       const newTargets = noTarget ? new Set<string>() : new Set(selectedTargets)
-      
+
       // Calculer les différences
       const toAdd = [...newTargets].filter(t => !originalTargets.has(t))
       const toRemove = [...originalTargets].filter(t => !newTargets.has(t))
       const toKeep = [...originalTargets].filter(t => newTargets.has(t))
-      
+
       let errors: string[] = []
 
       // Supprimer les assignations qui ne sont plus sélectionnées
@@ -1968,9 +2482,8 @@ return
       // group being edited — without it the POST defaults to the session
       // tenant and the operator would silently move a tenant-1 assignment to
       // `default` while editing it.
-      const tenantPayload = enableTenantMgmt && assignmentGroup?.tenant_id
-        ? { tenant_id: assignmentGroup.tenant_id }
-        : {}
+      const tenantPayload =
+        enableTenantMgmt && assignmentGroup?.tenant_id ? { tenant_id: assignmentGroup.tenant_id } : {}
 
       for (const target of toAdd) {
         const res = await rfetch('/api/v1/rbac/assignments', {
@@ -1983,7 +2496,7 @@ return
             // the vDC's pvePoolName target.
             scope_type: scopeType === 'vdc' ? 'pool' : scopeType,
             scope_target: target,
-            ...tenantPayload,
+            ...tenantPayload
           })
         })
 
@@ -2012,7 +2525,7 @@ return
             role_id: roleId,
             scope_type: scopeType,
             scope_target: null,
-            ...tenantPayload,
+            ...tenantPayload
           })
         })
 
@@ -2059,9 +2572,19 @@ return
         {t('common.edit')}
       </DialogTitle>
       <DialogContent>
-        {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
+        {error && (
+          <Alert severity='error' sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
 
-        <TextField fullWidth label={t('navigation.users')} value={assignmentGroup?.user?.email || ''} disabled sx={{ mt: 2 }} />
+        <TextField
+          fullWidth
+          label={t('navigation.users')}
+          value={assignmentGroup?.user?.email || ''}
+          disabled
+          sx={{ mt: 2 }}
+        />
 
         {/* Tenant context (read-only). Showing it explicitly avoids the silent
             mistake of editing the "wrong" row when a user holds the same role
@@ -2087,7 +2610,9 @@ return
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: r.color }} />
                     {r.name}
-                    {r.is_system && <Chip label={t('rbacPage.systemRole')} size='small' sx={{ height: 18, fontSize: '0.7rem' }} />}
+                    {r.is_system && (
+                      <Chip label={t('rbacPage.systemRole')} size='small' sx={{ height: 18, fontSize: '0.7rem' }} />
+                    )}
                   </Box>
                 </MenuItem>
               ))}
@@ -2109,25 +2634,37 @@ return
                 <i className='ri-links-line' style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbac.scopes.inherit')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.defaultScope.desc')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.defaultScope.desc')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
             <MenuItem value='global'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-global-line' style={{ color: 'color-mix(in srgb, #6366f1 85%, var(--mui-palette-text-primary))' }} />
+                <i
+                  className='ri-global-line'
+                  style={{ color: 'color-mix(in srgb, #6366f1 85%, var(--mui-palette-text-primary))' }}
+                />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.globalScope')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.accessAllResources')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.accessAllResources')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
             <MenuItem value='connection'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-server-line' style={{ color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }} />
+                <i
+                  className='ri-server-line'
+                  style={{ color: 'color-mix(in srgb, #8b5cf6 80%, var(--mui-palette-text-primary))' }}
+                />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.clusterConnection')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToClusters')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.limitedToClusters')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
@@ -2136,7 +2673,9 @@ return
                 <i className='ri-computer-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.nodeScope')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToNodes')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.limitedToNodes')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
@@ -2145,16 +2684,23 @@ return
                 <i className='ri-instance-line' style={{ color: 'var(--mui-palette-success-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.vmContainer')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToVmsCts')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.limitedToVmsCts')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
             <MenuItem value='tag'>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <i className='ri-price-tag-3-line' style={{ color: 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))' }} />
+                <i
+                  className='ri-price-tag-3-line'
+                  style={{ color: 'color-mix(in srgb, #ec4899 75%, var(--mui-palette-text-primary))' }}
+                />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.tagScope')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToTag')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.limitedToTag')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
@@ -2163,7 +2709,9 @@ return
                 <i className='ri-folder-shared-line' style={{ color: 'var(--mui-palette-info-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.poolScope')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToPool')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.limitedToPool')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
@@ -2172,7 +2720,9 @@ return
                 <i className='ri-hard-drive-3-line' style={{ color: 'var(--mui-palette-warning-main)' }} />
                 <Box>
                   <Typography variant='body2'>{t('rbacPage.storageScope')}</Typography>
-                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToStorage')}</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('rbacPage.limitedToStorage')}
+                  </Typography>
                 </Box>
               </Box>
             </MenuItem>
@@ -2182,7 +2732,9 @@ return
                   <i className='ri-cloud-line' style={{ color: 'var(--mui-palette-info-main)' }} />
                   <Box>
                     <Typography variant='body2'>{t('rbacPage.vdcScope')}</Typography>
-                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('rbacPage.limitedToVdc')}</Typography>
+                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                      {t('rbacPage.limitedToVdc')}
+                    </Typography>
                   </Box>
                 </Box>
               </MenuItem>
@@ -2198,7 +2750,7 @@ return
                 {t('rbacPage.selectResources')} ({selectedTargets.length}/{scopeOptions.length})
               </Typography>
               <Button size='small' onClick={toggleAll}>
-                {selectedTargets.length === scopeOptions.length ? (t('rbacPage.deselectAll')) : (t('rbacPage.selectAll'))}
+                {selectedTargets.length === scopeOptions.length ? t('rbacPage.deselectAll') : t('rbacPage.selectAll')}
               </Button>
             </Box>
 
@@ -2214,10 +2766,12 @@ return
                 startAdornment: <i className='ri-search-line' style={{ marginRight: 8, opacity: 0.5 }} />
               }}
             />
-            
+
             {loadingInventory ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('rbacPage.loadingInventory')}</Typography>
+                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                  {t('rbacPage.loadingInventory')}
+                </Typography>
               </Box>
             ) : scopeOptions.length === 0 ? (
               <Alert severity='warning'>{t('rbacPage.noResourceAvailable')}</Alert>
@@ -2227,10 +2781,10 @@ return
               <Paper variant='outlined' sx={{ maxHeight: 250, overflow: 'auto' }}>
                 <List dense disablePadding>
                   {filteredOptions.map((option: any) => (
-                    <ListItem 
-                      key={option.id} 
-                      sx={{ 
-                        borderBottom: '1px solid', 
+                    <ListItem
+                      key={option.id}
+                      sx={{
+                        borderBottom: '1px solid',
                         borderColor: 'divider',
                         cursor: 'pointer',
                         '&:hover': { bgcolor: 'action.hover' }
@@ -2238,8 +2792,8 @@ return
                       onClick={() => toggleTarget(option.id)}
                     >
                       <ListItemIcon sx={{ minWidth: 36 }}>
-                        <Checkbox 
-                          checked={selectedTargets.includes(option.id)} 
+                        <Checkbox
+                          checked={selectedTargets.includes(option.id)}
                           size='small'
                           onClick={e => e.stopPropagation()}
                           onChange={() => toggleTarget(option.id)}
@@ -2251,7 +2805,9 @@ return
                       <ListItemText
                         primary={
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography variant='body2' sx={{ fontWeight: 500 }}>{option.label}</Typography>
+                            <Typography variant='body2' sx={{ fontWeight: 500 }}>
+                              {option.label}
+                            </Typography>
                             {option.status && (
                               <Chip
                                 label={option.status}
@@ -2278,7 +2834,7 @@ return
               (assignmentGroup?.tenant_id || 'default') === 'default'
                 ? 'rbacPage.userHasRoleOnAll'
                 : 'rbacPage.userHasRoleOnAllVdc',
-              { strong: (chunks: any) => <strong>{chunks}</strong> },
+              { strong: (chunks: any) => <strong>{chunks}</strong> }
             )}
           </Alert>
         )}
@@ -2288,9 +2844,11 @@ return
         <Button
           variant='contained'
           onClick={handleSave}
-          disabled={saving || !roleId || (scopeType !== 'global' && scopeType !== 'inherit' && selectedTargets.length === 0)}
+          disabled={
+            saving || !roleId || (scopeType !== 'global' && scopeType !== 'inherit' && selectedTargets.length === 0)
+          }
         >
-          {saving ? (t('common.saving')) : (t('common.save'))}
+          {saving ? t('common.saving') : t('common.save')}
         </Button>
       </DialogActions>
       {reauth.dialog}
@@ -2313,7 +2871,7 @@ export default function RBACPage() {
   const enableTenantMgmt = showTenants && isInDefaultTenant
   const currentTenantId = session?.user?.tenantId || 'default'
 
-  const [tab, setTab] = useState(0)
+  const [updated, mark] = useState<number | null>(null)
   const [roles, setRoles] = useState([])
   const [permissions, setPermissions] = useState([])
   const [categories, setCategories] = useState([])
@@ -2343,11 +2901,12 @@ export default function RBACPage() {
   useEffect(() => {
     setPageInfo(t('rbac.title'), t('navigation.rbacRoles'), 'ri-lock-2-line')
 
-return () => setPageInfo('', '', '')
+    return () => setPageInfo('', '', '')
   }, [setPageInfo, t])
 
   const loadData = useCallback(async () => {
-    setLoading(true); setError('')
+    setLoading(true)
+    setError('')
 
     try {
       // Tenants are only loaded from the provider view — /api/v1/tenants
@@ -2357,7 +2916,7 @@ return () => setPageInfo('', '', '')
         fetch('/api/v1/rbac/roles'),
         fetch('/api/v1/rbac/permissions'),
         fetch('/api/v1/rbac/assignments'),
-        fetch('/api/v1/users'),
+        fetch('/api/v1/users')
       ]
       if (enableTenantMgmt) {
         requests.push(fetch('/api/v1/tenants'), fetch('/api/v1/rbac/service-desk-assignments'))
@@ -2368,59 +2927,62 @@ return () => setPageInfo('', '', '')
       const payloads = await Promise.all(responses.map(r => r.json().catch(() => ({}))))
       const [rolesData, permsData, assignData, usersData, tenantsData, sdData] = payloads
 
+      if (!rolesRes.ok || !permsRes.ok || !assignRes.ok ) {
+        setError(t('errors.loadingError'))
+        return
+      }
+      mark(Date.now())
       if (rolesRes.ok) setRoles(rolesData.data || [])
-      if (permsRes.ok) { setPermissions(permsData.data || []); setCategories(permsData.categories || []) }
+      if (permsRes.ok) {
+        setPermissions(permsData.data || [])
+        setCategories(permsData.categories || [])
+      }
       if (assignRes.ok) setAssignments(assignData.data || [])
-      if (usersRes.ok) setUsers(usersData.data || [])
+      setUsers(usersRes.ok ? usersData.data || [] : [])
+      if (!usersRes.ok || (enableTenantMgmt && (!sdRes?.ok || !tenantsRes?.ok))) setError(t("errors.loadingError"))
       if (enableTenantMgmt && tenantsRes?.ok) setTenants(tenantsData?.data || [])
       setServiceDeskAssignments(enableTenantMgmt && sdRes?.ok ? sdData?.data || [] : [])
-    } catch (e) { setError(t('errors.loadingError')) } finally { setLoading(false) }
+    } catch (e) {
+      setError(t('errors.loadingError'))
+    } finally {
+      setLoading(false)
+    }
   }, [t, enableTenantMgmt])
 
-  useEffect(() => { void loadData() }, [loadData])
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
 
   return (
-    <EnterpriseGuard requiredFeature={Features.RBAC} featureName="RBAC">
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-        {error && <Alert severity='error'>{error}</Alert>}
-        <Card variant='outlined' sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-            <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-user-settings-line' />{t('rbacPage.assignments')}<Chip label={assignments.length} size='small' sx={{ height: 18 }} /></Box>} />
-            <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-keyhole-line' />{t('rbacPage.roles')}<Chip label={roles.length} size='small' sx={{ height: 18 }} /></Box>} />
-            <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-key-line' />{t('rbacPage.permissionsTab')}<Chip label={permissions.length} size='small' sx={{ height: 18 }} /></Box>} />
-          </Tabs>
-        <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          {loading ? <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, p: 2 }}><CardsSkeleton count={3} columns={3} /><TableSkeleton rows={4} columns={5} /></Box> : (
-            <>
-              {tab === 0 && <AssignmentsTab assignments={assignments} roles={roles} users={users} tenants={tenants} enableTenantMgmt={enableTenantMgmt} currentTenantId={currentTenantId} vdcs={vdcs} serviceDeskAssignments={serviceDeskAssignments} onRefresh={loadData} t={t} />}
-              {tab === 1 && <RolesTab roles={roles} categories={categories} onRefresh={loadData} t={t} tenants={tenants} enableTenantMgmt={enableTenantMgmt} currentTenantId={currentTenantId} />}
-              {tab === 2 && (
-                <Box>
-                  <Typography variant='body2' sx={{ mb: 2, color: 'text.secondary' }}>{t('rbacPage.permissionsAvailable', { count: permissions.length, categories: categories.length })}</Typography>
-                  {categories.map(cat => (
-                    <Paper key={cat.id} variant='outlined' sx={{ mb: 2 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.5, bgcolor: 'action.hover' }}>
-                        <i className={catIcons[cat.id] || 'ri-folder-line'} />
-                        <Typography variant='subtitle2'>{t(`rbac.categories.${cat.id}`, { defaultValue: cat.label })}</Typography>
-                        <Chip label={cat.permissions.length} size='small' sx={{ height: 18 }} />
-                      </Box>
-                      <Divider />
-                      <Box sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                        {cat.permissions.map(p => (
-                          <Tooltip key={p.id} title={permDescText(t, p)}>
-                            <Chip label={p.name} size='small' variant='outlined' color={p.is_dangerous ? 'warning' : 'default'} icon={p.is_dangerous ? <i className='ri-alert-line' style={{ fontSize: 14 }} /> : undefined} />
-                          </Tooltip>
-                        ))}
-                      </Box>
-                    </Paper>
-                  ))}
-                </Box>
-              )}
-            </>
-          )}
-        </CardContent>
-        </Card>
-      </Box>
+    <EnterpriseGuard requiredFeature={Features.RBAC} featureName='RBAC'>
+      {error && (
+        <Alert severity='error' action={<Button onClick={loadData}>{t('securityGlance.refresh')}</Button>}>
+          {error}
+        </Alert>
+      )}
+      {loading && (
+        <Box>
+          <CardsSkeleton count={3} columns={3} />
+          <TableSkeleton rows={4} columns={5} />
+        </Box>
+      )}
+      {updated && (
+        <AssignmentsTab
+          updated={updated}
+          categories={categories}
+          permissions={permissions}
+          assignments={assignments}
+          roles={roles}
+          users={users}
+          tenants={tenants}
+          enableTenantMgmt={enableTenantMgmt}
+          currentTenantId={currentTenantId}
+          vdcs={vdcs}
+          serviceDeskAssignments={serviceDeskAssignments}
+          onRefresh={loadData}
+          t={t}
+        />
+      )}
     </EnterpriseGuard>
   )
 }
