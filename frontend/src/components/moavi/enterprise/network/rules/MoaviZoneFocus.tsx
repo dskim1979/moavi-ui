@@ -128,15 +128,22 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
     )
   }
   const sep = <Box sx={{ width: '1px', height: 16, bgcolor: 'divider' }} />
-  const section = { borderTop: 1, borderColor: 'divider', px: 2.5, py: 2 } as const
+  // 업무 화면 패널 셋(영역 · VM · 허용 흐름)을 따로: 진한 회색 테두리, 연회색 머리 줄
+  const line = dark ? 'divider' : '#D0D5DD'
+  const headBg = dark ? alpha('#fff', 0.04) : '#F7F8FA'
+  // 고른 영역의 색으로 패널 셋을 묶음: 왼쪽 굵은 색 띠 + 머리 줄 옅은 영역 색 바탕
+  const zoneTint = alpha(color, dark ? 0.2 : 0.1)
+  const panel = { border: 1, borderColor: line, borderLeft: `4px solid ${color}`, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' } as const
+  const head = { display: 'flex', alignItems: 'center', gap: 1, px: 1.5, height: 40, bgcolor: zoneTint, borderBottom: 1, borderColor: line } as const
+  const headTitle = (t: string, n: number | string) => <Typography sx={{ fontWeight: 600, fontSize: 14, flex: 1 }}>{t} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, ml: 0.5 }}>{n}</Box></Typography>
 
   return (
-    <Box data-testid='moavi-zone-focus' sx={{ border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      {/* 머리: 이름 · 적용 여부 · 고치기 · 더보기, 그 아래 상태 칩 줄 */}
-      <Box sx={{ px: 2.5, pt: 2, pb: 1.75 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
-          <Box sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: color }} />
-          <Typography sx={{ fontSize: 17, fontWeight: 600, minWidth: 0 }} noWrap>{z.name}</Typography>
+    <Box data-testid='moavi-zone-focus' sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      {/* 영역 패널: 이름 · 적용 여부 · 고치기 · 더보기, 그 아래 상태 줄 */}
+      <Box data-testid='moavi-zone-panel' sx={panel}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', px: 1.5, py: 1.1, borderBottom: 1, borderColor: line, bgcolor: alpha(color, dark ? 0.26 : 0.16) }}>
+          <Box sx={{ width: 11, height: 11, borderRadius: '50%', bgcolor: color, boxShadow: `0 0 0 2px ${dark ? 'rgba(0,0,0,0.3)' : '#fff'}` }} />
+          <Typography sx={{ fontSize: 15, fontWeight: 700, minWidth: 0 }} noWrap>{z.name}</Typography>
           <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
           <Box sx={{ flex: 1 }} />
           <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
@@ -146,7 +153,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
             <MenuItem disabled={!p.canWrite} onClick={() => { setMenu(null); p.onDelete(z) }} sx={{ color: 'error.main' }}>{L.del}</MenuItem>
           </Menu>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.25, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1, flexWrap: 'wrap' }}>
           {stateChip(L.in, z.state, L.state[z.state] ?? z.state, el => setStateMenu(el), 'moavi-zone-in')}
           {sep}
           {stateChip(L.out, out, L.state[out], out === 'observe' || out === 'enforce' ? el => setOutMenu(el) : undefined, 'moavi-zone-out')}
@@ -174,18 +181,19 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
         </Menu>
       </Box>
 
-      {/* VM 목록 */}
-      <Box sx={section}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.25 }}>
-          <Typography sx={{ fontWeight: 600, fontSize: 16, flex: 1 }}>{L.vmList} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>({p.members ? p.members.length : '…'})</Box></Typography>
+      {/* VM 패널 */}
+      <Box data-testid='moavi-zone-vm-panel' sx={panel}>
+        <Box sx={head}>
+          {headTitle(L.vmList, p.members ? p.members.length : '…')}
           <Button size='small' disabled={!p.canWrite} onClick={() => p.onAssign(z)} startIcon={<i className='ri-add-line' />} sx={{ textTransform: 'none' }}>{L.addVm}</Button>
         </Box>
+        <Box sx={{ p: 1.5 }}>
         {!p.members ? <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{L.loadingVm}</Typography>
           : p.members.length === 0 ? <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{L.noVm}</Typography>
             : (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                 {p.members.map(m => (
-                  <Box key={m.key} data-testid='moavi-zone-vm' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, pl: 1.5, pr: m.onRemove ? 0.5 : 1.5, py: 0.75, borderRadius: 2, border: 1, borderStyle: m.pending || m.leaving ? 'dashed' : 'solid', borderColor: m.leaving ? 'error.main' : m.pending ? MOAVI_BLUE : 'divider', fontSize: 14, fontWeight: 500 }}>
+                  <Box key={m.key} data-testid='moavi-zone-vm' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, pl: 1.25, pr: m.onRemove ? 0.5 : 1.25, py: 0.5, borderRadius: 1, border: 1, borderStyle: m.pending || m.leaving ? 'dashed' : 'solid', borderColor: m.leaving ? 'error.main' : m.pending ? MOAVI_BLUE : line, fontSize: 13.5, fontWeight: 500 }}>
                     <i className='ri-computer-line' style={{ color: MOAVI_BLUE, fontSize: 17 }} />
                     <span>{m.name}</span>
                     {(m.pending || m.leaving) && <Box component='span' sx={{ fontSize: 11.5, color: m.leaving ? 'error.main' : MOAVI_BLUE }}>{m.leaving ? L.leaving : L.pending}</Box>}
@@ -194,23 +202,25 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
                 ))}
               </Box>
             )}
+        </Box>
       </Box>
 
-      {/* 허용 흐름 */}
-      <Box sx={{ ...section, pb: 2.5 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
-          <Typography sx={{ fontWeight: 600, fontSize: 16, flex: 1 }}>{L.flowsTitle} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500 }}>({mine.length})</Box></Typography>
-          <Button size='small' variant='contained' disableElevation disabled={!p.canWrite} onClick={e => setAddMenu(e.currentTarget)} startIcon={<i className='ri-add-line' />} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.addFlow}</Button>
-          {p.onShowAll && <Button size='small' variant='outlined' onClick={p.onShowAll} endIcon={<i className='ri-arrow-right-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.showAll}</Button>}
+      {/* 허용 흐름 패널 */}
+      <Box data-testid='moavi-zone-flow-panel' sx={panel}>
+        <Box sx={head}>
+          {headTitle(L.flowsTitle, mine.length)}
+          <Button size='small' variant='contained' disableElevation disabled={!p.canWrite} onClick={e => setAddMenu(e.currentTarget)} startIcon={<i className='ri-add-line' />} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 1, height: 28 }}>{L.addFlow}</Button>
+          {p.onShowAll && <Button size='small' variant='outlined' onClick={p.onShowAll} endIcon={<i className='ri-arrow-right-line' />} sx={{ textTransform: 'none', borderRadius: 1, height: 28 }}>{L.showAll}</Button>}
           <Menu anchorEl={addMenu} open={!!addMenu} onClose={() => setAddMenu(null)}>
             <MenuItem onClick={() => { setAddMenu(null); p.onAddFlow({ dst_zone_id: z.id }) }} sx={{ gap: 1 }}><i className='ri-arrow-right-down-line' />{L.addIn}</MenuItem>
             <MenuItem onClick={() => { setAddMenu(null); p.onAddFlow({ src_zone_id: z.id }) }} sx={{ gap: 1 }}><i className='ri-arrow-right-up-line' />{L.addOut}</MenuItem>
           </Menu>
         </Box>
-        <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 1.25 }}>{L.flowsHint}</Typography>
+        <Box sx={{ p: 1.5 }}>
+        <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 1 }}>{L.flowsHint}</Typography>
         {mine.length === 0 ? <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{L.noFlow}</Typography> : (
-          <Box sx={{ overflowX: 'auto', border: 1, borderColor: 'divider', borderRadius: 2 }}>
-            <Box component='table' data-testid='moavi-zone-flows' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, '& th': { textAlign: 'left', fontWeight: 600, fontSize: 13, color: 'text.secondary', bgcolor: 'action.hover', px: 2, py: 1.1, whiteSpace: 'nowrap' }, '& td': { px: 2, py: 1.25, borderTop: 1, borderColor: 'divider' } }}>
+          <Box sx={{ overflowX: 'auto', border: 1, borderColor: line, borderRadius: 0.5 }}>
+            <Box component='table' data-testid='moavi-zone-flows' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, '& th': { textAlign: 'left', fontWeight: 600, fontSize: 12.5, color: 'text.secondary', bgcolor: headBg, px: 1.5, py: 0.9, whiteSpace: 'nowrap', borderBottom: 1, borderColor: line }, '& th + th, & td + td': { borderLeft: 1, borderLeftColor: 'divider' }, '& td': { px: 1.5, py: 1, borderTop: 1, borderColor: 'divider' }, '& tbody tr:first-of-type td': { borderTop: 0 } }}>
               <thead><tr><th>{L.colDir}</th><th>{L.colPeer}</th><th>{L.colSvc}</th><th>{L.colState}</th><th>{L.colNote}</th><th aria-label='actions' /></tr></thead>
               <tbody>
                 {mine.map(({ f, dir, peer, peerColor }) => {
@@ -244,6 +254,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
             </Box>
           </Box>
         )}
+        </Box>
       </Box>
     </Box>
   )

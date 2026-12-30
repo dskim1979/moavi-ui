@@ -206,7 +206,7 @@ export default function MoaviZoneBlast({ zones, flows, onOpenZone }: {
       </Box>
 
       {/* 오른쪽 요약 */}
-      <Box sx={{ borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', bgcolor: 'background.paper', p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Box sx={{ borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderTop: { xs: '1px solid var(--mui-palette-divider)', md: 0 }, borderColor: 'divider', bgcolor: 'background.paper', p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box>
           <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>{L.ifBreached}</Typography>
           <Typography data-testid='blast-reached' sx={{ fontSize: '1.5rem', fontWeight: 700, color: result.reachedVms ? RED : 'var(--mui-palette-success-main)', lineHeight: 1.2 }}>{L.vms(result.reachedVms)}</Typography>

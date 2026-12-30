@@ -229,7 +229,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         />
       )
       return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '340px minmax(0, 1fr)' }, gap: 2, alignItems: 'stretch' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '340px minmax(0, 1fr)' }, gap: 1.5, alignItems: 'stretch' }}>
           <MoaviZoneRail
             zones={policy.zones}
             flows={policy.flows}

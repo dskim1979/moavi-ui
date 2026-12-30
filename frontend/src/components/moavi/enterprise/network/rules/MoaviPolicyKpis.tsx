@@ -57,21 +57,20 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
   const blocked = useMemo(() => (pending.data ? new Set(pending.data.map(s => `${s.src_zone_id || s.src_ip}>${s.dst_zone_id || s.dst_ip}>${s.proto}/${s.dport}`)).size : null), [pending.data])
   const minutes = lastApplied ? Math.max(0, Math.floor((now - Date.parse(lastApplied)) / 60_000)) : null
 
-  const card = (key: string, icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
-    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 1.75, textAlign: 'left', px: 2.25, py: 1.75, borderRadius: 3, border: 1, borderColor: tinted ? alpha(c, 0.35) : 'divider', bgcolor: tinted ? alpha(c, dark ? 0.14 : 0.06) : 'background.paper', '&:hover': { borderColor: c } }}>
-      <Box sx={{ width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(c, 0.14), color: c, flexShrink: 0 }}><i className={icon} style={{ fontSize: 22 }} /></Box>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 600 }}>{label}</Typography>
-        <Typography component='div' sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.25 }}>{value}</Typography>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>{sub}</Typography>
-      </Box>
+  // 한 줄 요약 표: 칸막이로 나눈 네 칸 (업무 화면처럼 카드 · 둥근 아이콘 없이), 막힌 통신만 빨간 숫자
+  const line = dark ? 'divider' : '#D0D5DD'
+  const card = (key: string, _icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
+    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'block', textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Typography>
+      <Typography component='div' sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.35, color: tinted ? (dark ? 'error.light' : 'error.dark') : 'text.primary' }}>{value}</Typography>
+      <Typography sx={{ fontSize: 11.5, color: 'text.disabled' }} noWrap>{sub}</Typography>
     </ButtonBase>
   )
   const n = (v: number | null) => (v == null ? '…' : v.toLocaleString())
 
   return (
-    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5, mb: 2 }}>
-      {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 500, fontSize: 15 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
+    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, fontSize: 12 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
       {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, L.blocked, blocked == null ? '…' : L.kinds(blocked), L.blockedSub, onOpenBlocked, (blocked ?? 0) > 0)}
       {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, L.pending, n(pendingCount), L.pendingSub(pendingCount ?? 0), onOpenPending)}
       {card('last', 'ri-calendar-check-fill', '#7C5CFC', L.last, minutes == null ? L.never : L.ago(minutes), L.lastSub, onOpenHistory)}

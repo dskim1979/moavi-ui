@@ -308,15 +308,28 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
               data-testid={`anomaly-card-${c.kind}`}
               disabled={!hot}
               onClick={() => top?.vmid && setPicked(top.vmid)}
-              sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.5, borderRadius: 3.5, justifyContent: 'flex-start', textAlign: 'left', bgcolor: hot ? alpha(c.color, 0.09) : 'action.hover', border: '1px solid', borderColor: hot ? alpha(c.color, 0.25) : 'transparent' }}
+              // 탐지 종류마다 제 색의 굵은 위 띠 · 큰 아이콘 · 큰 숫자 — 걸리면 칸 전체가 그 색으로
+              sx={{
+                display: 'flex', alignItems: 'center', gap: 1.75, px: 2, py: 1.75, minHeight: 92, borderRadius: 1.5,
+                justifyContent: 'flex-start', textAlign: 'left',
+                bgcolor: hot ? alpha(c.color, dark ? 0.22 : 0.1) : 'background.paper',
+                border: '1px solid', borderColor: hot ? c.color : (dark ? 'divider' : '#D0D5DD'),
+                borderTop: `5px solid ${c.color}`,
+                boxShadow: hot ? `0 0 0 1px ${c.color}` : 'none',
+                opacity: 1, '&.Mui-disabled': { opacity: 1 },
+              }}
             >
-              <Box sx={{ width: 38, height: 38, borderRadius: 2.5, display: 'grid', placeItems: 'center', bgcolor: hot ? c.color : alpha(GREEN, 0.15), color: hot ? '#fff' : GREEN, flexShrink: 0 }}>
-                <i className={hot ? c.icon : 'ri-checkbox-circle-line'} style={{ fontSize: 19 }} aria-hidden='true' />
+              <Box sx={{ width: 48, height: 48, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: hot ? c.color : alpha(c.color, dark ? 0.22 : 0.12), color: hot ? '#fff' : c.color, flexShrink: 0 }}>
+                <i className={c.icon} style={{ fontSize: 24 }} aria-hidden='true' />
               </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{L.kinds[c.kind]} {loading ? '' : hot ? list.length : ''}</Typography>
-                <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }} noWrap>{loading ? '…' : top ? c.text(top) : rules.kinds[c.kind] === false ? L.kindOff : L.none}</Typography>
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{L.kinds[c.kind]}</Typography>
+                <Typography sx={{ fontSize: 12.5, color: hot ? 'text.primary' : 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }} noWrap>
+                  {!loading && !hot && rules.kinds[c.kind] !== false && <i className='ri-checkbox-circle-fill' style={{ color: GREEN, fontSize: 14 }} aria-hidden='true' />}
+                  {loading ? '…' : top ? c.text(top) : rules.kinds[c.kind] === false ? L.kindOff : L.none}
+                </Typography>
               </Box>
+              <Typography data-testid={`anomaly-count-${c.kind}`} sx={{ fontSize: 32, fontWeight: 800, lineHeight: 1, flexShrink: 0, fontVariantNumeric: 'tabular-nums', color: hot ? c.color : 'text.disabled' }}>{loading ? '–' : list.length}</Typography>
             </ButtonBase>
           )
         })}
@@ -426,7 +439,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
                 )
               })()}
             </Box>
-            <Box sx={{ p: 2, borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider' }}>
+            <Box sx={{ p: 2, borderLeft: { md: '1px solid var(--mui-palette-divider)' }, borderTop: { xs: '1px solid var(--mui-palette-divider)', md: 0 }, borderColor: 'divider' }}>
               <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.5 }}>{L.sent}</Typography>
               {dests.map(d => (
                 <Box key={d.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.6, '& + &': { borderTop: 1, borderColor: 'divider' } }}>

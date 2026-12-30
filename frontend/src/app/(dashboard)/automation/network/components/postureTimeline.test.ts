@@ -5,6 +5,7 @@ import type { MicrosegEvent, MicrosegTraffic, MicrosegZone } from '@/lib/microse
 import type { PostureGuest } from './dashboardPosture'
 import {
   BUCKET_MS, MAX_BUCKETS, RANGE_SPEC, alignTimelines, TIMELINE_RANGES, areaPaths, asRange, bucketXs, historyWindow, mergeEvents, nearestBucket, postureHistory, postureTimeline, stepMsOf, topSources, volumeTimeline, type TimelineRange, type TimelineSeries,
+  withoutOpenBucket,
 } from './postureTimeline'
 
 const NOW = Date.parse('2026-11-03T10:02:00Z')
@@ -405,5 +406,24 @@ describe('postureTimeline: outbound events (logged by the emitting zone)', () =>
     expect(bySrc.buckets.at(-1)!.counts).toEqual({ 'zone:zweb': 2 })
     const byDst = run({ events, groupBy: 'dstzone', slices: dstSlices })
     expect(byDst.buckets.at(-1)!.counts).toEqual({ 'zone:zdb': 1, outside: 1 })
+  })
+})
+
+describe('withoutOpenBucket (MOAVI)', () => {
+  const step = 300_000
+  const at = (i: number) => 1_000_000_000 + i * step
+  const tl = (n: number) => ({ stepMs: step, max: 9, buckets: Array.from({ length: n }, (_, i) => ({ start: at(i), total: i === n - 1 ? 1 : i + 2, counts: {} })) })
+
+  it('leaves out the last bucket while it is still filling, and rescales', () => {
+    const out = withoutOpenBucket(tl(4), at(3) + 20_000)
+    expect(out.buckets).toHaveLength(3)
+    expect(out.max).toBe(4)
+  })
+
+  it('keeps a closed last bucket, an open one already over the one before, and charts of two buckets or fewer', () => {
+    expect(withoutOpenBucket(tl(4), at(4)).buckets).toHaveLength(4)
+    const rising = { ...tl(4), buckets: tl(4).buckets.map((b, i) => (i === 3 ? { ...b, total: 8 } : b)) }
+    expect(withoutOpenBucket(rising, at(3) + 20_000).buckets).toHaveLength(4)
+    expect(withoutOpenBucket(tl(2), at(1) + 1).buckets).toHaveLength(2)
   })
 })

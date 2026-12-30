@@ -11717,7 +11717,7 @@
       "postureVolumeTab": "볼륨 (sFlow)",
       "postureVolumeCaptionSent": "그룹별 송신 바이트, 최근 {range} (sFlow)",
       "postureVolumeCaptionReceived": "그룹별 수신 바이트, 최근 {range} (sFlow)",
-      "postureVolumeEmpty": "최근 {range} 동안 sFlow 볼륨 없음",
+      "postureVolumeEmpty": "최근 {range} 동안 이 영역들의 VM 통신이 sFlow 에 잡히지 않았습니다",
       "postureVolumeEmptyHint": "sFlow 는 켜 둔 브리지의 통신만 잽니다. 영역 VM 이 붙은 브리지(SDN VNet 포함)에도 노드의 sFlow 를 켜야 여기에 양이 보입니다.",
       "postureAxisCount": "{value}회",
       "postureVolumeLabel": "시간에 따른 sFlow 바이트, 그룹별 누적",
