@@ -3,6 +3,7 @@
 import { Box, Tooltip, Typography } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
+import { clockOptions } from '@/components/moavi/operations/Overview'
 import TaskLogButton from '@/components/tasks/TaskLogButton'
 import { ATTRIBUTION_META, actorSource, attributionOf, authorsOf, authorsOfAll, evidenceOrder } from '@/lib/changes/attribution'
 import type { Attribution, ChangeActor } from '@/lib/changes/attribution'
@@ -48,7 +49,7 @@ function AttributionIcon({ level, size = 14 }: Readonly<{ level: Attribution; si
  * the badge of the least certain attribution among them. Hovering lists the
  * evidence. A row from before attribution shows its user alone.
  */
-export function AuthorCell({ changes }: Readonly<{ changes: readonly JournalChange[] }>) {
+export function AuthorCell({ changes, stacked }: Readonly<{ changes: readonly JournalChange[]; stacked?: boolean }>) {
   const t = useTranslations()
   const actorText = useActorText()
   const level = attributionOf(changes)
@@ -83,14 +84,17 @@ export function AuthorCell({ changes }: Readonly<{ changes: readonly JournalChan
 
   return (
     <Tooltip title={title} placement='top-start'>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
-        <AttributionIcon level={level} />
+      <Box sx={{ display: 'flex', flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'start' : 'center', gap: 0.5, minWidth: 0 }}>
+        {!stacked && <AttributionIcon level={level} />}
         <Typography
           variant='caption'
-          sx={{ color: 'var(--mui-palette-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: unnamed && authors.length === 1 ? 'italic' : 'normal' }}
+          sx={{ color: 'var(--mui-palette-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', fontWeight: stacked ? 600 : 400, fontStyle: unnamed && authors.length === 1 ? 'italic' : 'normal' }}
         >
           {text}
         </Typography>
+        {stacked && <Box component='small' sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <AttributionIcon level={level} />{t(meta.label)}
+        </Box>}
       </Box>
     </Tooltip>
   )
@@ -129,7 +133,7 @@ export function AuthorEvidence({ change }: Readonly<{ change: JournalChange }>) 
                 {actorText(a)}
               </Typography>
               <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-                {a.at ? new Date(a.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}
+                {a.at ? new Date(a.at).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}
               </Typography>
               <Box sx={{ width: 28, display: 'flex', justifyContent: 'center' }}>
                 {a.source === 'task' && a.ref && change.connectionId && (

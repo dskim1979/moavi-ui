@@ -6,7 +6,7 @@ import JobDetailDialog, { isAtTail, logsAsText } from "./JobDetailDialog"
 
 // The cutover control is the inventory's own component and reads its labels
 // through next-intl; echo the keys like the `t` prop below.
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }))
+vi.mock("next-intl", () => ({ useLocale: () => "en", useTranslations: () => (key: string) => key }))
 
 afterEach(() => {
   cleanup()
@@ -43,6 +43,10 @@ describe("logsAsText", () => {
     expect(text).toBe(
       `[${stamp}] Adopted vm-70011-disk-0.qcow2 (rename, no disk copy)\n[${stamp}] Disk 1 attached as scsi0`,
     )
+  })
+
+  it("uses a 24-hour clock for Korean log copies", () => {
+    expect(logsAsText([{ ts: new Date(2026, 7, 24, 16, 58, 41).toISOString(), msg: "OK" }], "ko")).toBe("[16:58:41] OK")
   })
 
   it("carries the node of an entry that has one", () => {

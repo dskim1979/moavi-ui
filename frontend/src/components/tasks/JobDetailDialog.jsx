@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useLocale } from 'next-intl'
+import { clockOptions } from '@/components/moavi/operations/Overview'
 import { paletteColor } from '@/utils/paletteColor'
 
 import {
@@ -97,11 +99,11 @@ export { isAtTail } from '@/hooks/useFollowTail'
  * paste a whole run into an issue or a mail, and a truncated log is worse than
  * none.
  */
-export function logsAsText(entries) {
+export function logsAsText(entries, locale = undefined) {
   return entries
     .map(normalizeLog)
     .map(log => {
-      const ts = log.timestamp ? `[${new Date(log.timestamp).toLocaleTimeString()}] ` : ''
+      const ts = log.timestamp ? `[${new Date(log.timestamp).toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale || '') })}] ` : ''
       const node = log.node ? `[${log.node}] ` : ''
 
       return `${ts}${node}${log.message}`
@@ -118,6 +120,7 @@ export default function JobDetailDialog({ open, onClose, job: openedJob, onActio
   // showing the previous job's logs under the next job opened.
   const [logState, setLogState] = useState({ jobId: null, entries: [], error: null, detail: null })
   const theme = useTheme()
+  const locale = useLocale()
   const isDark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
   const forThisJob = logState.jobId && logState.jobId === openedJob?.id
@@ -259,14 +262,14 @@ export default function JobDetailDialog({ open, onClose, job: openedJob, onActio
             <Box>
               <Typography variant="caption" color="text.secondary">{t('jobsPage.started')}</Typography>
               <Typography variant="body2">
-                {job.startedAt ? new Date(job.startedAt).toLocaleString() : '—'}
+                {job.startedAt ? new Date(job.startedAt).toLocaleString(locale, clockOptions(locale)) : '—'}
               </Typography>
             </Box>
             {job.endedAt && (
               <Box>
                 <Typography variant="caption" color="text.secondary">{t('jobsPage.ended')}</Typography>
                 <Typography variant="body2">
-                  {new Date(job.endedAt).toLocaleString()}
+                  {new Date(job.endedAt).toLocaleString(locale, clockOptions(locale))}
                 </Typography>
               </Box>
             )}
@@ -473,7 +476,7 @@ export default function JobDetailDialog({ open, onClose, job: openedJob, onActio
                       <IconButton
                         size="small"
                         aria-label={t('common.copy')}
-                        onClick={() => { void logCopy.copy(logsAsText(logs)) }}
+                        onClick={() => { void logCopy.copy(logsAsText(logs, locale)) }}
                         sx={{ opacity: 0.6, '&:hover': { opacity: 1 } }}
                       >
                         <i className={logCopy.copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ fontSize: 14 }} />
@@ -518,7 +521,7 @@ export default function JobDetailDialog({ open, onClose, job: openedJob, onActio
                         lineHeight: 1.4,
                       }}
                     >
-                      {log.timestamp && `[${new Date(log.timestamp).toLocaleTimeString()}]`}
+                      {log.timestamp && `[${new Date(log.timestamp).toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale) })}]`}
                       {log.node && ` [${log.node}]`}
                       {' '}{log.message}
                     </Box>

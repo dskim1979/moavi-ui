@@ -3,29 +3,19 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
-  FormControl,
-  InputAdornment,
-  MenuItem,
-  Select,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
-  Typography,
-  alpha,
-  useTheme
+  Typography
 } from '@mui/material'
-import { DataGrid } from '@mui/x-data-grid'
+import { Choice, Header, Highlights, Overview, Panel, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import EventTrend from '@/components/moavi/operations/EventTrend'
+import OperationsGrid from '@/components/moavi/operations/OperationsGrid'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useLicense } from '@/contexts/LicenseContext'
@@ -34,9 +24,7 @@ import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 
 import TaskDetailDialog from '@/components/TaskDetailDialog'
 import TaskArchive from '@/components/events/TaskArchive'
-import EmptyState from '@/components/EmptyState'
-import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
-import { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'
+import { CardsSkeleton } from '@/components/skeletons'
 
 /* --------------------------------
    Helpers
@@ -83,11 +71,11 @@ function LevelChip({ level, t }) {
   const cfg = config[level] || config.info
 
 
-return <Chip size='small' label={cfg.label} color={cfg.color} sx={{ minWidth: 70 }} />
+return <Chip size='small' label={cfg.label} color={cfg.color} variant="outlined" />
 }
 
 function StatusChip({ status, t }) {
-  if (!status) return null
+  if (!status) return '—'
 
   if (status === 'running') {
     return <Chip size='small' label={t('eventsPage.statusRunning')} color='primary' variant='outlined' />
@@ -131,7 +119,12 @@ return (
 
 export default function EventsPage() {
   const t = useTranslations()
-  const theme = useTheme()
+  const locale = useLocale()
+  const [hours, setHours] = useState(6)
+  const [slot, setSlot] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const tr = useTranslations('opsOverview')
   const { isEnterprise } = useLicense()
 
   const { setPageInfo } = usePageTitle()
@@ -157,7 +150,7 @@ export default function EventsPage() {
 
   // SWR data fetching with configurable polling
   const eventsRefreshInterval = useRefreshInterval(30000)
-  const { data: eventsResponse, error, isLoading, mutate } = useSWRFetch(view === 'recent' ? '/api/v1/events?limit=500' : null, {
+  const { data: eventsResponse, error, isLoading, isValidating, mutate } = useSWRFetch('/api/v1/events?limit=500', {
     refreshInterval: eventsRefreshInterval,
     onSuccess: (json) => {
       // Envoyer les événements à l'orchestrator pour analyse (alertes sur événements)
@@ -179,7 +172,12 @@ export default function EventsPage() {
   const events = useMemo(() => {
     return Array.isArray(eventsResponse?.data) ? eventsResponse.data : []
   }, [eventsResponse])
-  const loading = isLoading
+  useEffect(() => {
+    if (view === 'archive' && !isLoading) reveal('task-archive')
+  }, [view, isLoading])
+  useEffect(() => {
+    if (!isValidating && !error && !slot) setNow(Date.now())
+  }, [isValidating, error, slot])
 
   useEffect(() => {
     setPageInfo(t('events.title'), t('events.title'), 'ri-calendar-event-line')
@@ -206,7 +204,7 @@ return ['all', ...Array.from(names)]
   }, [events])
 
   // Filtrage
-  const filtered = useMemo(() => {
+  const base = useMemo(() => {
     const qq = q.trim().toLowerCase()
 
 
@@ -220,28 +218,19 @@ return events.filter(e => {
         e.initiatedBy?.email?.toLowerCase().includes(qq) ||
         e.typeLabel?.toLowerCase().includes(qq)
 
-      const matchLevel = levelFilter === 'all' || e.level === levelFilter
+      const matchLevel = running ? e.status === 'running' : levelFilter === 'all' || e.level === levelFilter
       const matchCategory = categoryFilter === 'all' || e.category === categoryFilter
       const matchConnection = connectionFilter === 'all' || e.connectionName === connectionFilter
 
 
 return matchQ && matchLevel && matchCategory && matchConnection
     })
-  }, [events, q, levelFilter, categoryFilter, connectionFilter])
+  }, [events, q, levelFilter, categoryFilter, connectionFilter, running])
 
-  // Stats
-  const stats = useMemo(() => {
-    const total = filtered.length
-    const errors = filtered.filter(e => e.level === 'error').length
-    const warnings = filtered.filter(e => e.level === 'warning').length
-    const running = filtered.filter(e => e.status === 'running').length
+  const filtered = slot ? base.filter(e => Date.parse(e.ts) >= slot.from && Date.parse(e.ts) < slot.to) : base
 
-
-return { total, errors, warnings, running }
-  }, [filtered])
-
-  // Handle double-click on row
-  const handleRowDoubleClick = (params) => {
+  // Shared by the row, detail button and review shortcuts.
+  const openTask = (params) => {
     const event = params.row
 
 
@@ -265,10 +254,10 @@ return { total, errors, warnings, running }
     () => [
       {
         field: 'ts',
-        headerName: t('eventsPage.columnDate'),
-        width: 120,
+        headerName: tr('shortTime'),
+        flex: 0.88, minWidth: 73,
         renderCell: params => (
-          <Tooltip title={new Date(params.row.ts).toLocaleString()}>
+          <Tooltip title={new Date(params.row.ts).toLocaleString(locale, clockOptions(locale))}>
             <Typography variant='body2' sx={{ fontSize: 13 }}>
               {timeAgo(params.row.ts, t)}
             </Typography>
@@ -277,20 +266,20 @@ return { total, errors, warnings, running }
       },
       {
         field: 'level',
-        headerName: t('eventsPage.columnLevel'),
-        width: 100,
+        headerName: tr('levelLabel'),
+        flex: 0.74, minWidth: 61,
         renderCell: params => <LevelChip level={params.row.level} t={t} />
       },
       {
         field: 'category',
         headerName: t('eventsPage.columnType'),
-        width: 100,
+        flex: 0.78, minWidth: 65,
         renderCell: params => <CategoryChip category={params.row.category} t={t} />
       },
       {
         field: 'typeLabel',
         headerName: t('eventsPage.columnAction'),
-        width: 160,
+        flex: 1.02, minWidth: 85,
         renderCell: params => (
           <Typography variant='body2' sx={{ fontWeight: 500 }}>
             {formatTaskType(params.row.type, t) || params.row.typeLabel || params.row.type}
@@ -300,7 +289,7 @@ return { total, errors, warnings, running }
       {
         field: 'entity',
         headerName: t('eventsPage.columnEntity'),
-        width: 120,
+        flex: 1.15, minWidth: 95,
         renderCell: params => (
           <Typography variant='body2' sx={{ color: 'text.secondary' }}>
             {params.row.entity || '—'}
@@ -310,34 +299,35 @@ return { total, errors, warnings, running }
       {
         field: 'node',
         headerName: t('eventsPage.columnNode'),
-        width: 150,
+        flex: 1.0, minWidth: 83,
         renderCell: params => (
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {params.row.node}
-          </Typography>
+          <Box sx={{ minWidth: 0 }}>
+              <Typography variant='body2'>{params.row.node || '—'}</Typography>
+              <Typography variant='caption' display='block' title={params.row.connectionName}>{params.row.connectionName}</Typography>
+            </Box>
         )
       },
       {
         field: 'status',
         headerName: t('eventsPage.columnStatus'),
-        width: 110,
+        flex: 0.9, minWidth: 75,
         renderCell: params => <StatusChip status={params.row.status} t={t} />
       },
       {
         field: 'duration',
         headerName: t('eventsPage.columnDuration'),
-        width: 80,
+        flex: 0.88, minWidth: 73,
         renderCell: params =>
           params.row.duration ? (
             <Typography variant='body2' sx={{ color: 'text.secondary' }}>
               {params.row.duration}
             </Typography>
-          ) : null
+          ) : '—'
       },
       {
         field: 'user',
         headerName: t('eventsPage.columnUser'),
-        width: 200,
+        flex: 1.32, minWidth: 110,
         renderCell: params =>
           params.row.initiatedBy?.email ? (
             // ProxCenter operator first, the technical PVE identity that
@@ -360,7 +350,7 @@ return { total, errors, warnings, running }
         field: 'message',
         headerName: t('eventsPage.columnMessage'),
         flex: 1,
-        minWidth: 250,
+        minWidth: 145,
         renderCell: params => (
           <Tooltip title={params.row.message}>
             <Typography
@@ -377,195 +367,95 @@ return { total, errors, warnings, running }
         )
       }
     ],
-    [t]
+    [t, locale, tr]
   )
 
-  // Header Actions, shared by both views
-  const header = (
-    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-      <ToggleButtonGroup size='small' exclusive value={view} onChange={(_, next) => setView(next)}>
-        <ToggleButton value='recent' sx={{ gap: 0.75, px: 1.5 }}>
-          <i className='ri-pulse-line' style={{ fontSize: 16 }} />
-          {t('eventsPage.archive.viewRecent')}
-        </ToggleButton>
-        <ToggleButton value='archive' sx={{ gap: 0.75, px: 1.5 }}>
-          <i className='ri-history-line' style={{ fontSize: 16 }} />
-          {t('eventsPage.archive.viewArchive')}
-        </ToggleButton>
-      </ToggleButtonGroup>
-      <Button
-        variant='outlined'
-        size='small'
-        startIcon={<i className='ri-refresh-line' />}
-        onClick={() => (view === 'archive' ? setArchiveRefreshedAt(Date.now()) : mutate())}
-        disabled={view === 'recent' && loading}
-      >
-        {t('common.refresh')}
-      </Button>
-    </Box>
-  )
-
-  if (view === 'archive') {
-    return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
-        {header}
-        <TaskArchive refreshedAt={archiveRefreshedAt} />
-      </Box>
-    )
+  const levels = { all: tr('levels'), error: t('eventsPage.levelError'), warning: t('eventsPage.levelWarning'), info: t('eventsPage.levelInfo') }
+  const categories = { all: t('eventsPage.allTypes'), task: t('eventsPage.tasks'), log: t('eventsPage.logs') }
+  const chooseLevel = value => {
+    setRunning(value === 'running')
+    setLevelFilter(value === 'running' ? 'all' : value)
   }
+  const show = value => {
+    chooseLevel(value)
+    reveal('recent-events')
+  }
+  const total = filtered.length
+  const tasks = filtered.filter(row => row.category === 'task').length
+  const distribution = ['error', 'warning', 'info'].map((key, i) => {
+    const value = filtered.filter(row => row.level === key).length
+    const percentage = total ? (value / total).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 }) + ' · ' : ''
+
+    return {
+      label: levels[key], value, tone: ['red', 'amber', 'teal'][i],
+      icon: ['ri-error-warning-line', 'ri-alert-line', 'ri-information-line'][i],
+      hint: percentage + tr('only', { level: levels[key] }), active: levelFilter === key, onClick: () => show(key)
+    }
+  })
+  const items = [
+    { label: tr('recent'), value: total, icon: 'ri-pulse-line', tone: 'blue', hint: tr('mix', { tasks, logs: total - tasks }), onClick: () => show('all') },
+    { label: t('eventsPage.statusRunning'), value: filtered.filter(row => row.status === 'running').length, icon: 'ri-loader-4-line', tone: 'blue', hint: tr('progress'), active: running, onClick: () => show('running') },
+    ...distribution
+  ]
+  const actions = [
+    filtered.find(row => row.level === 'error'), filtered.find(row => row.level === 'warning'),
+    filtered.find(row => row.status === 'running')
+  ].filter((row, i, all) => row && all.indexOf(row) === i).map(row => ({
+    title: row.category === 'task' ? [row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,
+    detail: [row.connectionName, row.node, row.category === 'task' && row.message].filter(Boolean).join(' · '),
+    tone: row.level === 'error' ? 'red' : row.level === 'warning' ? 'amber' : 'blue',
+    icon: row.status === 'running' ? 'ri-swap-line' : 'ri-error-warning-line',
+    label: row.category === 'task' ? (row.status === 'running' ? tr('progress') : t('tasks.viewLog')) : tr('only', { level: levels[row.level] }),
+    onClick: () => row.category === 'task' ? openTask({ row }) : show(row.level)
+  }))
+  const ready = Array.isArray(eventsResponse?.data) && !error
+  const archive = view === 'archive'
+  const openArchive = () => archive ? reveal('task-archive') : setView('archive')
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
-      {header}
-
-      {/* Stats */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, flexShrink: 0 }}>
-        <DonutTotalCard
-          title={t('common.total')} value={stats.total}
-          segments={[
-            { value: stats.running, color: '#2196f3' },
-            { value: stats.warnings, color: '#ff9800' },
-            { value: stats.errors, color: '#f44336' },
-            { value: Math.max(0, stats.total - stats.running - stats.warnings - stats.errors), color: '#4caf50' },
-          ]}
-        />
-        <DonutStatCard title={t('jobs.running')} value={stats.running} total={stats.total} color='#2196f3' />
-        <DonutStatCard title={t('alerts.warnings')} value={stats.warnings} total={stats.total} color='#ff9800' />
-        <DonutStatCard title={t('common.error')} value={stats.errors} total={stats.total} color='#f44336' />
-      </Box>
-
-      {/* Filtres + Table */}
-      <Card variant='outlined' sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        <CardContent sx={{ pb: 0, flexShrink: 0 }}>
-          <Stack direction='row' spacing={1.5} sx={{ flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-            <TextField
-              size='small'
-              placeholder={t('common.search')}
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              sx={{ minWidth: 200 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position='start'>
-                    <i className='ri-search-line' />
-                  </InputAdornment>
-                )
-              }}
-            />
-
-            <FormControl size='small' sx={{ minWidth: 120 }}>
-              <Select value={levelFilter} onChange={e => setLevelFilter(e.target.value)}>
-                <MenuItem value='all'>{t('eventsPage.allLevels')}</MenuItem>
-                <MenuItem value='error'>{t('eventsPage.levelError')}</MenuItem>
-                <MenuItem value='warning'>{t('eventsPage.levelWarning')}</MenuItem>
-                <MenuItem value='info'>{t('eventsPage.levelInfo')}</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl size='small' sx={{ minWidth: 120 }}>
-              <Select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
-                <MenuItem value='all'>{t('eventsPage.allTypes')}</MenuItem>
-                <MenuItem value='task'>{t('eventsPage.tasks')}</MenuItem>
-                <MenuItem value='log'>{t('eventsPage.logs')}</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl size='small' sx={{ minWidth: 160 }}>
-              <Select value={connectionFilter} onChange={e => setConnectionFilter(e.target.value)}>
-                <MenuItem value='all'>{t('eventsPage.allConnections')}</MenuItem>
-                {connections
-                  .filter(c => c !== 'all')
-                  .map(c => (
-                    <MenuItem key={c} value={c}>
-                      {c}
-                    </MenuItem>
-                  ))}
-              </Select>
-            </FormControl>
-
-            <Button
-              variant='outlined'
-              size='small'
-              onClick={() => {
-                setQ('')
-                setLevelFilter('all')
-                setCategoryFilter('all')
-                setConnectionFilter('all')
-              }}
-            >
-              {t('common.reset')}
-            </Button>
-
-            <Typography variant='body2' sx={{ ml: 'auto', color: 'text.secondary' }}>
-              {t('eventsPage.eventsCount', { count: filtered.length })}
-            </Typography>
-          </Stack>
-        </CardContent>
-
-        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-          {error ? (
-            <Box sx={{ p: 2 }}>
-              <Alert severity='error'>{t('common.error')}: {error.message}</Alert>
-            </Box>
-          ) : !loading && filtered.length === 0 ? (
-            <EmptyState
-              icon="ri-calendar-event-line"
-              title={t('emptyState.noEvents')}
-              description={t('emptyState.noEventsDesc')}
-              size="large"
-            />
-          ) : (
-            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-              <DataGrid
-                rows={filtered}
-                columns={columns}
-                loading={loading}
-                getRowId={row => row.id}
-                density='compact'
-                pageSizeOptions={[25, 50, 100]}
-                initialState={{ pagination: { paginationModel: { pageSize: 25 } } }}
-                disableRowSelectionOnClick
-                onRowDoubleClick={handleRowDoubleClick}
-                getRowClassName={(params) => {
-                  if (params.row.status === 'running') return 'row-running'
-                  if (params.row.level === 'error' || (params.row.status && params.row.status !== 'OK' && !params.row.status.includes('WARNINGS'))) return 'row-error'
-                  if (params.row.level === 'warning' || params.row.status?.includes('WARNINGS')) return 'row-warning'
-                  return ''
-                }}
-                sx={{
-                  border: 'none',
-                  '& .MuiDataGrid-row': {
-                    minHeight: '36px !important',
-                    maxHeight: '36px !important',
-                    cursor: 'pointer',
-                    '&:hover': {
-                      bgcolor: 'action.hover'
-                    }
-                  },
-                  '& .row-running': {
-                    bgcolor: alpha(theme.palette.primary.main, 0.05),
-                  },
-                  '& .row-error': {
-                    bgcolor: alpha(theme.palette.error.main, 0.06),
-                  },
-                  '& .row-warning': {
-                    bgcolor: alpha(theme.palette.warning.main, 0.05),
-                  },
-                  '& .MuiDataGrid-cell': {
-                    display: 'flex',
-                    alignItems: 'center',
-                    py: 0.5,
-                  },
-                  '& .MuiDataGrid-columnHeaders': {
-                    borderBottom: '1px solid',
-                    borderColor: 'divider'
-                  }
-                }}
-              />
-            </Box>
-          )}
-        </Box>
-      </Card>
+    <Overview>
+      <Header title={t('events.title')} interval={eventsRefreshInterval} refresh={() => mutate()} busy={isValidating}
+        danger badge={ready && distribution[0].value > 0 && tr('errors', { count: distribution[0].value })}>
+        <Button variant='contained' startIcon={<i className='ri-history-line' />} onClick={openArchive}>{tr('archive')}</Button>
+      </Header>
+      {isLoading && !eventsResponse ? <CardsSkeleton count={3} /> : !ready ?
+        <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>{error?.message || tr('missing')}</Alert> :
+        <>
+          <Summary items={items} segments={distribution} />
+          <Highlights actions={actions}>
+            <EventTrend rows={base} hours={hours} now={now} setHours={setHours} slot={slot} setSlot={setSlot} />
+          </Highlights>
+          <Panel id='recent-events' title={tr('recent')} icon='ri-calendar-event-line' count={total} extra={<>
+            {slot && <Chip size='small' label={[slot.from,slot.to].map(ms => new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })).join(' – ')} onDelete={() => setSlot(null)} />}
+            <small>{tr('eventHint')}</small>
+          </>}>
+            <OperationsGrid rows={filtered} columns={columns} openRow={openTask} isDetail={row => row.category === 'task'}
+              sizes={[25, 50, 100]} search={{ value: q, set: setQ, label: tr('eventSearch') }}
+              filtersKey={JSON.stringify([q, levelFilter, running, categoryFilter, connectionFilter, slot])}
+              groupOptions={{ level: tr('level'), connectionName: tr('connection'), node: tr('node'), category: tr('type') }}
+              groupLabel={(row, key) => key === 'level' ? levels[row.level] : key === 'category' ? categories[row.category] : row[key]}
+              reset={() => { setQ(''); chooseLevel('all'); setCategoryFilter('all'); setConnectionFilter('all'); setSlot(null) }}
+              rowClass={({ row }) => {
+                const failed = row.status && row.status !== 'running' && row.status !== 'OK' && !row.status.includes('WARNINGS')
+                const tone = failed ? 'error' : row.status?.includes('WARNINGS') ? 'warning' : row.level
+                return 'row-' + tone + (row.category === 'task' ? '' : ' row-log')
+              }}>
+              <Choice label={t('eventsPage.columnLevel')} value={running ? 'running' : levelFilter} set={chooseLevel} options={{ ...levels, running: t('eventsPage.statusRunning') }} />
+              <Choice label={t('eventsPage.columnType')} value={categoryFilter} set={setCategoryFilter} options={categories} />
+              <Choice label={t('eventsPage.allConnections')} value={connectionFilter} set={setConnectionFilter}
+                options={Object.fromEntries(connections.map(c => [c, c === 'all' ? t('eventsPage.allConnections') : c]))} />
+            </OperationsGrid>
+          </Panel>
+        </>
+      }
+      <Panel id='task-archive' title={tr('archive')} icon='ri-history-line' extra={<>
+        {archive && <button type='button' onClick={() => setArchiveRefreshedAt(Date.now())}><i className='ri-refresh-line'/> {t('common.refresh')}</button>}
+        <button type='button' aria-expanded={archive} onClick={() => setView(archive ? 'recent' : 'archive')}>
+          {t(archive ? 'changes.collapse' : 'changes.expand')} <i className={archive ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'}/>
+        </button>
+      </>}>
+        {archive && <TaskArchive refreshedAt={archiveRefreshedAt} />}
+      </Panel>
 
       {/* Task Detail Dialog */}
       <TaskDetailDialog
@@ -573,6 +463,6 @@ return { total, errors, warnings, running }
         task={selectedTask}
         onClose={handleCloseDialog}
       />
-    </Box>
+    </Overview>
   )
 }

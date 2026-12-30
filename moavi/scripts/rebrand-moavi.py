@@ -8368,6 +8368,979 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
     _words = {k: v[0 if _lang == "ko" else 1] for k, v in _networkCards.items()}
     _section = _json.dumps({"networkCards": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"networkCards": {')])
+# MOAVI operations/events · changes · task-center 공통 문구 — 한눈에
+import json as _ops_json
+for _ops_locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _ops_strings = {
+        'confirmCount': ('저장된 변경 기록 {count, number}건을 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', 'All {count, number} saved changes will be permanently deleted. This cannot be undone.'),
+        'dayCount': ('{days}일', '{days}d'),
+        'groupRows': ('{count, number}행', '{count, number} rows'),
+        'shortTime': ('시각', 'Time'),
+        'levelLabel': ('수준', 'Level'),
+        'levels': ('모든 수준', 'All levels'),
+        'activity': ('변경 활동', 'Change activity'),
+        'author': ('작업자', 'Author'),
+        'action': ('동작', 'Action'),
+        'detail': ('변경 내용', 'Changes'),
+        'actionAll': ('모든 동작', 'All actions'),
+        'resourceAll': ('모든 리소스', 'All resources'),
+        'authorAll': ('모든 작업자', 'All authors'),
+        'journalSearch': ('리소스, 노드, 작업자 검색', 'Search resource, node or author'),
+        'ct': ('컨테이너', 'Container'),
+        'pool': ('풀', 'Pool'),
+        'shorten': ('보존 기간을 줄이면 새 기간보다 오래된 기록이 삭제됩니다.', 'Shortening the retention period deletes older records.'),
+        'invalidRange': ('종료 시각을 시작 시각보다 늦게 지정하세요.', 'The end must be later than the start.'),
+        'missing': ('데이터 없음', 'No data'),
+        'unit': ('건', ''),
+        'objects': ('개', ''),
+        'poll': ('{seconds}초마다 갱신', 'Refresh every {seconds}s'),
+        'count': ('{count, number}건', '{count, number} records'),
+        'review': ('지금 할 일', 'Needs attention'),
+        'recentOnly': ('최근 기록 기준', 'Recent records'),
+        'clear': ('확인할 항목이 없습니다.', 'No items to review.'),
+        'columns': ('열 설정', 'Columns'),
+        'group': ('묶기', 'Group by'),
+        'none': ('묶기 없음', 'No grouping'),
+        'details': ('상세 보기', 'View details'),
+        'empty': ('조건에 맞는 항목이 없습니다.', 'No matching records.'),
+        'recent': ('최근 이벤트', 'Recent events'),
+        'archive': ('작업 보관함', 'Task archive'),
+        'eventHint': ('최근 최대 500건 · 작업 행에서 상세 보기', 'Latest 500 at most · Select a task for details'),
+        'eventSearch': ('메시지, 대상, 사용자 검색', 'Search message, target or user'),
+        'mix': ('작업 {tasks}건 · 로그 {logs}건', '{tasks} tasks · {logs} logs'),
+        'errors': ('오류 {count}건', '{count} errors'),
+        'only': ('{level}만 보기', 'Show {level} only'),
+        'progress': ('진행 확인', 'View progress'),
+        'trend': ('이벤트 발생 추이', 'Event trend'),
+        'minutes': ('{step}분 단위 · {count}건', '{step} min · {count} events'),
+        'hours': ('{hours}시간', '{hours} h'),
+        'withErrors': ('오류 포함', 'Includes errors'),
+        'withWarnings': ('경고 포함', 'Includes warnings'),
+        'level': ('수준별', 'By level'),
+        'connection': ('연결별', 'By connection'),
+        'node': ('노드별', 'By node'),
+        'type': ('유형별', 'By type'),
+        'status': ('상태별', 'By status'),
+        'target': ('대상별', 'By target'),
+        'resource': ('리소스별', 'By resource'),
+        'burst': ('연속 변경 묶기', 'Group consecutive changes'),
+        'journal': ('변경 내역', 'Change history'),
+        'records': ('변경 기록', 'Changes'),
+        'resources': ('변경된 리소스', 'Resources changed'),
+        'verified': ('작업자 확인', 'Verified author'),
+        'inferred': ('작업자 추정', 'Inferred author'),
+        'unknown': ('작업자 미확인', 'Unknown author'),
+        'rows': ('목록 {count}행 · 원본 기준', '{count} rows · Raw records'),
+        'journalHint': ('원본 건수 기준 · 행을 펼쳐 변경 전후 비교', 'Raw count · Expand a row to compare'),
+        'compare': ('변경 비교', 'Compare'),
+        'login': ('접속 기록', 'Login details'),
+        'retention': ('보존 설정', 'Retention'),
+        'purge': ('기록 정리', 'Clear history'),
+        'scope': ('현재 기간과 필터에 관계없이 모든 테넌트의 변경 기록을 삭제합니다.', 'This deletes the change history of all tenants, regardless of the selected period or filters.'),
+        'csv': ('CSV 내보내기', 'Export CSV'),
+        'jobs': ('작업 목록', 'Job list'),
+        'allJobs': ('전체 작업', 'All jobs'),
+        'jobSearch': ('작업명, 대상, 상세 검색', 'Search name, target or details'),
+        'jobHint': ('최근 최대 50건 · 행을 누르면 상세 보기', 'Latest 50 at most · Select a row for details'),
+        'running': ('실행 중 보기', 'View running'),
+        'failed': ('실패·취소', 'Failed or cancelled'),
+        'failures': ('실패·취소 {count}건', '{count} failed or cancelled'),
+        'split': ('실패 {failed} · 취소 {cancelled}', '{failed} failed · {cancelled} cancelled'),
+        'approval': ('승인 대기 {count}건', '{count} awaiting approval'),
+        'approve': ('승인 검토', 'Review approval'),
+        'result': ('결과 확인', 'View result'),
+        'types': ('유형별 작업', 'Jobs by type'),
+        'typesHint': ('목록 {count}건 · 유형을 누르면 필터 적용', '{count} listed · Select type to filter'),
+        'protection': ('복제 보호 상태 포함', 'Includes protected replicas'),
+        'waiting': ('시작 전 작업', 'Waiting to start'),
+        'done': ('완료된 작업', 'Completed jobs'),
+        'typeCount': ('{count}개 유형', '{count} types'),
+        'replica': ('Proxmox 복제', 'Proxmox replica'),
+    }
+    _ops_text = _ops_json.dumps({"opsOverview": {k: v[0 if _ops_locale == "ko" else 1] for k,v in _ops_strings.items()}}, ensure_ascii=False, indent=2)[2:-2]
+    patch(FE / "src/messages" / (_ops_locale + ".json"), [(r"^\{\n", "{\n" + _ops_text + ",\n", '"opsOverview":')])
+
+# MOAVI 한눈에 — 같은 화면의 패치는 앞의 변경에 이어 적용한다.
+# upstream 쪽에서 파일을 옮기거나 지운 경우도 기존 patch()의 경고를 남긴다.
+def _ops_screen(rel, edits):
+    target = fe_path(FE / "src" / rel)
+    if not target.is_file():
+        patch(target, [])
+        return
+    for marker, pairs in edits:
+        if marker not in target.read_text(encoding="utf-8"):
+            patch(target, pairs)
+
+
+# MOAVI app/(dashboard)/operations/events/page.jsx — 한눈에
+_ops_screen("app/(dashboard)/operations/events/page.jsx", [
+    ('EventTrend', [
+        (re.escape('import { useTranslations }'), 'import { useLocale, useTranslations }', None),
+        (re.escape('  Card,\n  CardContent,\n  Chip,\n  FormControl,\n  InputAdornment,\n  MenuItem,\n  Select,\n  Stack,\n  TextField,\n  ToggleButton,\n  ToggleButtonGroup,\n  Tooltip,\n  Typography,\n  alpha,\n  useTheme\n'), """  Chip,
+  Tooltip,
+  Typography
+""", None),
+        (re.escape("import { DataGrid } from '@mui/x-data-grid'"), """import { Choice, Header, Highlights, Overview, Panel, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import EventTrend from '@/components/moavi/operations/EventTrend'
+import OperationsGrid from '@/components/moavi/operations/OperationsGrid'""", None),
+        (re.escape("import EmptyState from '@/components/EmptyState'\nimport { CardsSkeleton, TableSkeleton } from '@/components/skeletons'\nimport { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'\n"), """import { CardsSkeleton } from '@/components/skeletons'
+""", None),
+        (re.escape('  const theme = useTheme()'), """  const locale = useLocale()
+  const [hours, setHours] = useState(6)
+  const [slot, setSlot] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const tr = useTranslations('opsOverview')""", None),
+        (re.escape("isLoading, mutate } = useSWRFetch(view === 'recent' ? '/api/v1/events?limit=500' : null"), "isLoading, isValidating, mutate } = useSWRFetch('/api/v1/events?limit=500'", None),
+        (re.escape('  const loading = isLoading'), """  useEffect(() => {
+    if (view === 'archive' && !isLoading) reveal('task-archive')
+  }, [view, isLoading])
+  useEffect(() => {
+    if (!isValidating && !error && !slot) setNow(Date.now())
+  }, [isValidating, error, slot])""", None),
+        (re.escape('  const filtered = useMemo'), '  const base = useMemo', None),
+        (re.escape('const matchLevel = levelFilter'), "const matchLevel = running ? e.status === 'running' : levelFilter", None),
+        (re.escape('}, [events, q, levelFilter, categoryFilter, connectionFilter])'), """}, [events, q, levelFilter, categoryFilter, connectionFilter, running])
+
+  const filtered = slot ? base.filter(e => Date.parse(e.ts) >= slot.from && Date.parse(e.ts) < slot.to) : base""", None),
+        (re.escape("  // Stats\n  const stats = useMemo(() => {\n    const total = filtered.length\n    const errors = filtered.filter(e => e.level === 'error').length\n    const warnings = filtered.filter(e => e.level === 'warning').length\n    const running = filtered.filter(e => e.status === 'running').length\n\n\nreturn { total, errors, warnings, running }\n  }, [filtered])\n\n"), '', None),
+        (re.escape('if (!status) return null'), "if (!status) return '—'", None),
+        (re.escape('sx={{ minWidth: 70 }}'), 'variant="outlined"', None),
+        (re.escape('new Date(params.row.ts).toLocaleString()'), 'new Date(params.row.ts).toLocaleString(locale, clockOptions(locale))', None),
+        (re.escape("field: 'ts',\n        headerName: t('eventsPage.columnDate'),\n        width: 120,\n        "), """field: 'ts',
+        headerName: t('eventsPage.columnDate'),
+        flex: 0.88, minWidth: 73,
+        """, None),
+        (re.escape("field: 'level',\n        headerName: t('eventsPage.columnLevel'),\n        width: 100,\n        "), """field: 'level',
+        headerName: t('eventsPage.columnLevel'),
+        flex: 0.74, minWidth: 61,
+        """, None),
+        (re.escape("field: 'category',\n        headerName: t('eventsPage.columnType'),\n        width: 100,\n        "), """field: 'category',
+        headerName: t('eventsPage.columnType'),
+        flex: 0.78, minWidth: 65,
+        """, None),
+        (re.escape("field: 'typeLabel',\n        headerName: t('eventsPage.columnAction'),\n        width: 160,\n        "), """field: 'typeLabel',
+        headerName: t('eventsPage.columnAction'),
+        flex: 1.02, minWidth: 85,
+        """, None),
+        (re.escape("field: 'entity',\n        headerName: t('eventsPage.columnEntity'),\n        width: 120,\n        "), """field: 'entity',
+        headerName: t('eventsPage.columnEntity'),
+        flex: 1.15, minWidth: 95,
+        """, None),
+        (re.escape("field: 'node',\n        headerName: t('eventsPage.columnNode'),\n        width: 150,\n        "), """field: 'node',
+        headerName: t('eventsPage.columnNode'),
+        flex: 1.0, minWidth: 83,
+        """, None),
+        (re.escape("field: 'status',\n        headerName: t('eventsPage.columnStatus'),\n        width: 110,\n        "), """field: 'status',
+        headerName: t('eventsPage.columnStatus'),
+        flex: 0.9, minWidth: 75,
+        """, None),
+        (re.escape("field: 'duration',\n        headerName: t('eventsPage.columnDuration'),\n        width: 80,\n        "), """field: 'duration',
+        headerName: t('eventsPage.columnDuration'),
+        flex: 0.88, minWidth: 73,
+        """, None),
+        (re.escape("field: 'user',\n        headerName: t('eventsPage.columnUser'),\n        width: 200,\n        "), """field: 'user',
+        headerName: t('eventsPage.columnUser'),
+        flex: 1.32, minWidth: 110,
+        """, None),
+        (re.escape('minWidth: 250'), 'minWidth: 145', None),
+        (re.escape("          <Typography variant='body2' sx={{ color: 'text.secondary' }}>\n            {params.row.node}\n          </Typography>"), """          <Box sx={{ minWidth: 0 }}>
+              <Typography variant='body2'>{params.row.node || '—'}</Typography>
+              <Typography variant='caption' display='block' title={params.row.connectionName}>{params.row.connectionName}</Typography>
+            </Box>""", None),
+        (re.escape('    [t]\n  )\n\n  // Header Actions, shared by both views\n  const header = (') + r"[\s\S]*?" + re.escape(": 'divider'\n                  }\n                }}\n              />\n            </Box>\n          )}\n        </Box>\n      </Card>\n\n") + r"(?=" + re.escape('      {/* Task Detail Dialog */}\n      <TaskDetailDialog\n        open={dialogOpen}\n        task={selectedTask}') + ")", """    [t, locale]
+  )
+
+  const levels = { all: t('eventsPage.allLevels'), error: t('eventsPage.levelError'), warning: t('eventsPage.levelWarning'), info: t('eventsPage.levelInfo') }
+  const categories = { all: t('eventsPage.allTypes'), task: t('eventsPage.tasks'), log: t('eventsPage.logs') }
+  const chooseLevel = value => {
+    setRunning(value === 'running')
+    setLevelFilter(value === 'running' ? 'all' : value)
+  }
+  const show = value => {
+    chooseLevel(value)
+    reveal('recent-events')
+  }
+  const total = filtered.length
+  const tasks = filtered.filter(row => row.category === 'task').length
+  const distribution = ['error', 'warning', 'info'].map((key, i) => {
+    const value = filtered.filter(row => row.level === key).length
+    const percentage = total ? (value / total).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 }) + ' · ' : ''
+
+    return {
+      label: levels[key], value, tone: ['red', 'amber', 'teal'][i],
+      icon: ['ri-error-warning-line', 'ri-alert-line', 'ri-information-line'][i],
+      hint: percentage + tr('only', { level: levels[key] }), active: levelFilter === key, onClick: () => show(key)
+    }
+  })
+  const items = [
+    { label: tr('recent'), value: total, icon: 'ri-pulse-line', tone: 'blue', hint: tr('mix', { tasks, logs: total - tasks }), onClick: () => show('all') },
+    { label: t('eventsPage.statusRunning'), value: filtered.filter(row => row.status === 'running').length, icon: 'ri-loader-4-line', tone: 'blue', hint: tr('progress'), active: running, onClick: () => show('running') },
+    ...distribution
+  ]
+  const actions = [
+    filtered.find(row => row.level === 'error'), filtered.find(row => row.level === 'warning'),
+    filtered.find(row => row.status === 'running')
+  ].filter((row, i, all) => row && all.indexOf(row) === i).map(row => ({
+    title: row.category === 'task' ? [row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,
+    detail: [row.connectionName, row.node, row.category === 'task' && row.message].filter(Boolean).join(' · '),
+    tone: row.level === 'error' ? 'red' : row.level === 'warning' ? 'amber' : 'blue',
+    icon: row.status === 'running' ? 'ri-swap-line' : 'ri-error-warning-line',
+    label: row.category === 'task' ? (row.status === 'running' ? tr('progress') : t('tasks.viewLog')) : tr('only', { level: levels[row.level] }),
+    onClick: () => row.category === 'task' ? handleRowDoubleClick({ row }) : show(row.level)
+  }))
+  const ready = Array.isArray(eventsResponse?.data) && !error
+  const archive = view === 'archive'
+  const openArchive = () => archive ? reveal('task-archive') : setView('archive')
+
+  return (
+    <Overview>
+      <Header title={t('events.title')} interval={eventsRefreshInterval} refresh={() => mutate()} busy={isValidating}
+        danger badge={ready && distribution[0].value > 0 && tr('errors', { count: distribution[0].value })}>
+        <Button variant='contained' startIcon={<i className='ri-history-line' />} onClick={openArchive}>{tr('archive')}</Button>
+      </Header>
+      {isLoading && !eventsResponse ? <CardsSkeleton count={3} /> : !ready ?
+        <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>{error?.message || tr('missing')}</Alert> :
+        <>
+          <Summary items={items} segments={distribution} />
+          <Highlights actions={actions}>
+            <EventTrend rows={base} hours={hours} now={now} setHours={setHours} slot={slot} setSlot={setSlot} />
+          </Highlights>
+          <Panel id='recent-events' title={tr('recent')} icon='ri-calendar-event-line' count={total} extra={<>
+            {slot && <Chip size='small' label={[slot.from,slot.to].map(ms => new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })).join(' – ')} onDelete={() => setSlot(null)} />}
+            <small>{tr('eventHint')}</small>
+          </>}>
+            <OperationsGrid rows={filtered} columns={columns} openRow={handleRowDoubleClick} isDetail={row => row.category === 'task'}
+              sizes={[25, 50, 100]} search={{ value: q, set: setQ, label: tr('eventSearch') }}
+              filtersKey={JSON.stringify([q, levelFilter, running, categoryFilter, connectionFilter, slot])}
+              groupOptions={{ level: tr('level'), connectionName: tr('connection'), node: tr('node'), category: tr('type') }}
+              groupLabel={(row, key) => key === 'level' ? levels[row.level] : key === 'category' ? categories[row.category] : row[key]}
+              reset={() => { setQ(''); chooseLevel('all'); setCategoryFilter('all'); setConnectionFilter('all'); setSlot(null) }}
+              rowClass={({ row }) => 'row-' + row.level}>
+              <Choice label={t('eventsPage.columnLevel')} value={running ? 'running' : levelFilter} set={chooseLevel} options={{ ...levels, running: t('eventsPage.statusRunning') }} />
+              <Choice label={t('eventsPage.columnType')} value={categoryFilter} set={setCategoryFilter} options={categories} />
+              <Choice label={t('eventsPage.allConnections')} value={connectionFilter} set={setConnectionFilter}
+                options={Object.fromEntries(connections.map(c => [c, c === 'all' ? t('eventsPage.allConnections') : c]))} />
+            </OperationsGrid>
+          </Panel>
+        </>
+      }
+      <Panel id='task-archive' title={tr('archive')} icon='ri-history-line' extra={<>
+        {archive && <button type='button' onClick={() => setArchiveRefreshedAt(Date.now())}><i className='ri-refresh-line'/> {t('common.refresh')}</button>}
+        <button type='button' aria-expanded={archive} onClick={() => setView(archive ? 'recent' : 'archive')}>
+          {t(archive ? 'changes.collapse' : 'changes.expand')} <i className={archive ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'}/>
+        </button>
+      </>}>
+        {archive && <TaskArchive refreshedAt={archiveRefreshedAt} />}
+      </Panel>
+
+""", None),
+        (re.escape('    </Box>\n  )\n}'), """    </Overview>
+  )
+}""", None),
+    ]),
+    ("tr('shortTime')", [
+        (re.escape("headerName: t('eventsPage.columnDate')"), "headerName: tr('shortTime')", None),
+        (re.escape("headerName: t('eventsPage.columnLevel')"), "headerName: tr('levelLabel')", None),
+        (re.escape("const levels = { all: t('eventsPage.allLevels')"), "const levels = { all: tr('levels')", None),
+        (re.escape('    [t, locale]'), '    [t, locale, tr]', None),
+        (re.escape("          ) : null\n      },\n      {\n        field: 'user',"), """          ) : '—'
+      },
+      {
+        field: 'user',""", None),
+    ]),
+    ('row-log', [
+        (re.escape("rowClass={({ row }) => 'row-' + row.level}"), """rowClass={({ row }) => {
+                const failed = row.status && row.status !== 'running' && row.status !== 'OK' && !row.status.includes('WARNINGS')
+                const tone = failed ? 'error' : row.status?.includes('WARNINGS') ? 'warning' : row.level
+                return 'row-' + tone + (row.category === 'task' ? '' : ' row-log')
+              }}""", None),
+        (re.escape('const handleRowDoubleClick ='), 'const openTask =', None),
+        (re.escape('handleRowDoubleClick({ row })'), 'openTask({ row })', None),
+        (re.escape('openRow={handleRowDoubleClick}'), 'openRow={openTask}', None),
+        (re.escape('  // Handle double-click on row'), '  // Shared by the row, detail button and review shortcuts.', None),
+    ]),
+])
+
+# MOAVI components/events/TaskArchive.tsx — 한눈에
+_ops_screen("components/events/TaskArchive.tsx", [
+    ('clockOptions', [
+        (re.escape("import { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'"), "import { clockOptions } from '@/components/moavi/operations/Overview'", None),
+        (re.escape('const summary = meta?.summary ?? { total: 0, ok: 0, warning: 0, error: 0, running: 0 }'), 'const summary = meta?.summary', None),
+        (re.escape("      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' ") + r"[\s\S]*?" + re.escape("('eventsPage.archive.statusError')} value={summary.error} total={summary.total} color={theme.palette.error.main} />\n      </Box>\n\n") + r"(?=" + re.escape("      <Card variant='outlined' sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow") + ")", """      <Stack direction='row' spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', px: 2, pt: 1.5 }}>
+        {summary ? <>
+          <strong>{t('eventsPage.archive.total')} {summary.total}</strong>
+          <span style={{color: 'var(--green)'}}>{t('eventsPage.archive.statusOk')} {summary.ok}</span>
+          <span style={{color: 'var(--red)'}}>{t('eventsPage.archive.statusError')} {summary.error}</span>
+          <span style={{color: 'var(--amber)'}}>{t('eventsPage.archive.statusWarning')} {summary.warning}</span>
+          <span style={{color: 'var(--blue)'}}>{t('eventsPage.statusRunning')} {summary.running}</span>
+        </> : <span>{t('opsOverview.missing')}</span>}
+        <TaskHistoryRetention />
+      </Stack>
+
+""", None),
+        (re.escape('            <TaskHistoryRetention />\n'), '', None),
+        (re.escape("<Card variant='outlined' sx={{ flex: 1,"), "<Card variant='outlined' sx={{ border: 0, boxShadow: 'none',", None),
+        (re.escape("          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>"), """          <Box sx={{
+            display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center',
+            '& > .MuiTextField-root': { flex: '1 1 115px', minWidth: 0 },
+            '& .MuiInputBase-root': { height: 36, fontSize: 13 },
+            '& > .MuiTextField-root:has(input[type=datetime-local])': { order: 2, flexBasis: '45%', mt: 1 }
+          }}>""", None),
+        (re.escape("        {/* Absolute scroller: the rows never size the page, only this card. */}\n        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>\n          <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', px: 2, pb: 1 }}>\n"), """        <Box>
+          <Box sx={{ px: 2, pb: 1 }}>
+""", None),
+        (re.escape('gridTemplateColumns: ROW_COLUMNS,'), "gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: ROW_COLUMNS },", None),
+        (re.escape("minmax(110px, 1.3fr) 72px 24px'"), "minmax(110px, 1.3fr) 72px 24px 18px'", None),
+        (re.escape('{statusGlyph(row)}'), """{statusGlyph(row)}
+                            <i className='ri-arrow-right-s-line' />""", None),
+        (re.escape("{ hour: '2-digit', minute: '2-digit' }"), "{ ...clockOptions(locale), hour: '2-digit', minute: '2-digit' }", None),
+    ]),
+    ('familyOpen', [
+        (re.escape("import ListItemText from '@mui/material/ListItemText'"), "import { Button, Dialog, DialogTitle, DialogContent, DialogActions, FormControlLabel } from '@mui/material'", None),
+        (re.escape('  const [families, setFamilies]'), """  const [familyOpen, setFamilyOpen] = useState(false)
+  const [families, setFamilies]""", None),
+        (re.escape("            <TextField\n              select\n              size='small'\n              label={t('eventsPage.archive.families')}") + r"[\s\S]*?" + re.escape('{t(`eventsPage.archive.${FAMILY_LABEL_KEYS[family]}`)} />\n                </MenuItem>\n              ))}\n            </TextField>\n\n') + r"(?=" + re.escape("            <TextField\n              size='small'\n              label={t('eventsPage.archive.vmid')}\n         ") + ")", """            <Button variant='outlined' size='small' aria-haspopup='dialog' aria-label={t('eventsPage.archive.families')}
+              sx={{ height: 36, maxWidth: 210, gap: 1 }} onClick={() => setFamilyOpen(true)}>
+              {t('eventsPage.archive.families')} · {renderFamilies()}
+            </Button>
+            <Dialog open={familyOpen} onClose={() => setFamilyOpen(false)} fullWidth maxWidth='xs'>
+              <DialogTitle>{t('eventsPage.archive.families')}</DialogTitle>
+              <DialogContent sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                <FormControlLabel label={t('eventsPage.archive.familyAll')} sx={{ gridColumn: '1 / -1' }}
+                  control={<Checkbox checked={allFamilies} indeterminate={!allFamilies && families.length > 0}
+                    onChange={() => setFamilies(allFamilies ? [] : [...TASK_FAMILIES])} />} />
+                {TASK_FAMILIES.map(family => (
+                  <FormControlLabel key={family} label={t('eventsPage.archive.' + FAMILY_LABEL_KEYS[family])}
+                    control={<Checkbox checked={families.includes(family)} onChange={(_, checked) =>
+                      setFamilies(TASK_FAMILIES.filter(f => f === family ? checked : families.includes(f)))} />} />
+                ))}
+              </DialogContent>
+              <DialogActions><Button variant='contained' onClick={() => setFamilyOpen(false)}>{t('common.close')}</Button></DialogActions>
+            </Dialog>
+
+""", None),
+        (re.escape('          {(unavailable.length'), """          {!rangeValid && <Typography color='error' variant='body2'>{t('opsOverview.invalidRange')}</Typography>}
+          {(unavailable.length""", None),
+        (re.escape('        {families.map(f => ('), '        {families.slice(0, 2).map(f => (', None),
+        (re.escape("    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>"), "    <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>", None),
+    ]),
+])
+
+# MOAVI components/events/TaskArchive.test.tsx — 한눈에
+_ops_screen("components/events/TaskArchive.test.tsx", [
+    ('eventsPage.archive.total 45', [
+        (re.escape("vi.mock('@/components/charts/DonutStatCards', () => ({\n  DonutTotalCard: ({ title, value }: any) => <div data-testid='donut-total'>{`${title}:${value}`}</div>,\n  DonutStatCard: ({ title, value }: any) => <div data-testid='donut'>{`${title}:${value}`}</div>,\n}))\n"), '', None),
+        (re.escape("expect(screen.getByTestId('donut-total')).toHaveTextContent('eventsPage.archive.total:45')"), """expect(screen.getByText('eventsPage.archive.total 45')).toBeInTheDocument()
+    expect(screen.getByText('eventsPage.statusRunning 1')).toBeInTheDocument()""", None),
+    ]),
+    ('familyDialog', [
+        (re.escape("    fireEvent.click(within(openSelect('eventsPage.archive.families')).getByText('eventsPage.archive.familyAll'))"), """    fireEvent.click(screen.getByRole('button', { name: 'eventsPage.archive.families' }))
+    const familyDialog = within(screen.getByRole('dialog'))
+    fireEvent.click(familyDialog.getByText('eventsPage.archive.familyAll'))""", None),
+        (re.escape("within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyMigration')"), "familyDialog.getByText('eventsPage.archive.familyMigration')", None),
+        (re.escape("within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyHa')"), "familyDialog.getByText('eventsPage.archive.familyHa')", None),
+        (re.escape("within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyAll')"), "familyDialog.getByText('eventsPage.archive.familyAll')", None),
+    ]),
+])
+
+# MOAVI app/(dashboard)/operations/changes/page.tsx — 한눈에
+_ops_screen("app/(dashboard)/operations/changes/page.tsx", [
+    ("tr('purge')", [
+        (re.escape('  IconButton,'), '', None),
+        (re.escape('import ChangeJournal'), """import { Header, Overview } from '@/components/moavi/operations/Overview'
+import { useRefreshInterval } from '@/hooks/useRefreshInterval'
+import ChangeJournal""", None),
+        (re.escape('  const toast = useToast()'), """  const toast = useToast()
+  const tr = useTranslations('opsOverview')
+  const interval = useRefreshInterval(30000)""", None),
+        (re.escape('data: response, isLoading, error'), 'data: response, isLoading, isValidating, error', None),
+        (re.escape('  // Icon-only actions, pinned right. Each carries its own aria-label: with no') + r"[\s\S]*?" + re.escape("     )}\n    </>\n  )\n\n  return (\n    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', minHeight: 0 }}>\n") + r"(?=" + re.escape("      {error && <Alert severity='error'>{t('common.error')}</Alert>}\n      {response?.truncated && (\n        <") + ")", """  const toolbar = (filtered: JournalChange[], period = '30d') => (
+    <Header title={t('changes.title')} badge={t('changes.period.' + period)} interval={interval} refresh={() => mutate()} busy={isValidating}>
+      {canManage && <>
+        <Tooltip describeChild title={t('changes.retentionInfo', { days: currentRetention })}>
+          <Button size='small' variant='outlined' startIcon={<i className='ri-settings-3-line' />} onClick={handleOpenSettings}>
+            {tr('retention')}
+          </Button>
+        </Tooltip>
+        <Button size='small' color='error' variant='outlined' startIcon={<i className='ri-delete-bin-line' />}
+          disabled={!totalRecords || !!error} onClick={() => setPurgeOpen(true)}>
+          {tr('purge')}
+        </Button>
+      </>}
+      <Button size='small' variant='contained' startIcon={<i className='ri-download-line' />}
+        onClick={() => exportCsv(filtered)} disabled={!filtered.length}>
+        {tr('csv')}
+      </Button>
+    </Header>
+  )
+
+  return (
+    <Overview>
+""", None),
+        (re.escape('      {changes.length === 0 ? ('), """      {changes.length === 0 && toolbar([])}
+      {changes.length === 0 ? (""", None),
+        (re.escape('toolbar={toolbar} fill timeline'), 'toolbar={toolbar} timeline', None),
+        (re.escape('<Dialog open={purgeOpen} onClose={() => setPurgeOpen(false)}'), '<Dialog open={purgeOpen && canManage} onClose={() => !purging && setPurgeOpen(false)}', None),
+        (re.escape("            {t('changes.purgeDescription', { count: totalRecords })}"), """            {tr('scope')}
+          </Typography>
+          <Typography sx={{ mt: 2, fontWeight: 600 }} color='error'>
+            {t('changes.purgeDescription', { count: totalRecords })}""", None),
+        (re.escape('onClick={handlePurge} disabled={purging}'), 'onClick={handlePurge} disabled={purging || !totalRecords || !!error}', None),
+        (re.escape('<Button onClick={() => setPurgeOpen(false)}>'), '<Button disabled={purging} onClick={() => setPurgeOpen(false)}>', None),
+        (re.escape('    </Box>\n  )'), """    </Overview>
+  )""", None),
+        (re.escape('  Box,\n'), '', None),
+    ]),
+    ("tr('confirmCount'", [
+        (re.escape("{t('changes.purgeDescription', { count: totalRecords })}"), "{tr('confirmCount', { count: totalRecords })}", None),
+        (re.escape("{error && <Alert severity='error'>{t('common.error')}</Alert>}"), """{error && <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>
+        {t('common.error')}
+      </Alert>}""", None),
+        (re.escape('{changes.length === 0 ? (\n        <EmptyState'), """{changes.length === 0 ? !error && (
+        <EmptyState""", None),
+        (re.escape('          <Slider\n            value={retentionDays}'), """          <Slider
+            aria-label={t('changes.retentionDays')}
+            value={retentionDays}""", None),
+        (re.escape("            marks={[\n              { value: 7, label: '7d' },\n              { value: 30, label: '30d' },\n              { value: 90, label: '90d' },\n              { value: 180, label: '180d' },\n              { value: 365, label: '365d' }\n            ]}\n            valueLabelDisplay='auto'\n            valueLabelFormat={v => `${v}d`}\n"), """            marks={[7, 30, 90, 180, 365].map(value => ({ value, label: tr('dayCount', { days: value }) }))}
+            valueLabelDisplay='auto'
+            valueLabelFormat={v => tr('dayCount', { days: v })}
+""", None),
+    ]),
+])
+
+# MOAVI app/(dashboard)/operations/changes/page.test.tsx — 한눈에
+_ops_screen("app/(dashboard)/operations/changes/page.test.tsx", [
+    ('Clear history', [
+        (re.escape("vi.mock('@/hooks/useChanges'"), """vi.mock('@/hooks/useRefreshInterval', () => ({ useRefreshInterval: () => 30000 }))
+vi.mock('@/hooks/useChanges'""", None),
+        (re.escape("  await userEvent.click(screen.getByRole('button', { name: 'Purge all changes' }))"), "  await userEvent.click(screen.getByRole('button', { name: 'Clear history' }))", None),
+        (re.escape("acme'\n    renderWithProviders(<ChangesPage />)\n\n    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()"), """acme'
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument()""", None),
+        (re.escape("    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()"), "    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument()", None),
+        (re.escape("  await userEvent.click(screen.getByRole('button', { name: 'Settings' }))"), "  await userEvent.click(screen.getByRole('button', { name: 'Retention' }))", None),
+        (re.escape("it('hides settings and purge outside the provider tenant', () => {\n    state.tenant = 'acme'\n    renderWithProviders(<ChangesPage />)\n\n    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()"), """it('hides settings and purge outside the provider tenant', () => {
+    state.tenant = 'acme'
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.queryByRole('button', { name: 'Retention' })).not.toBeInTheDocument()""", None),
+        (re.escape("    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()"), "    expect(screen.queryByRole('button', { name: 'Retention' })).not.toBeInTheDocument()", None),
+        (re.escape('    expect(dialog.getByText(/7,?321/))'), """    expect(dialog.getByText(/all tenants/)).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(dialog.getByText(/7,?321/))""", None),
+    ]),
+])
+
+# MOAVI components/changes/ActivityTimeline.tsx — 한눈에
+_ops_screen("components/changes/ActivityTimeline.tsx", [
+    ('ops-segments', [
+        (re.escape('import { useLocale'), """import { useId } from 'react'
+import { CardHeading, clockOptions } from '@/components/moavi/operations/Overview'
+import { useLocale""", None),
+        (re.escape('import { Box, Chip, ToggleButton, ToggleButtonGroup, Typography }'), 'import { Box, Chip, Typography }', None),
+        (re.escape('  const theme = useTheme()'), """  const theme = useTheme()
+  const gradient = useId()""", None),
+        (re.escape('new Date(ms).toLocaleTimeString(locale, { hour:'), 'new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('d.toLocaleTimeString(locale, { hour:'), 'd.toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('  const selectedBucket = selected === null ? undefined : buckets.find(b => b.from === selected)') + r"[\s\S]*?" + re.escape('S.map(p => <ToggleButton key={p} value={p}>{t(`changes.period.${p}`)}</ToggleButton>)}\n        </ToggleButtonGroup>\n      </Box>\n\n') + r"(?=" + re.escape('      {/* The chart keeps its keyboard layer: the focus ring shows for the\n          keyboard only, not after ') + ")", """  const present = FAMILIES.filter(f => family === f || buckets.some(b => b.counts[f] > 0))
+
+  return (
+    <Box className='ops-card'>
+      <CardHeading title={t('changes.activity')} icon='ri-bar-chart-2-line' extra={<>
+        <small style={{ marginLeft: 0 }}>{t('changes.activitySummary', summary)}</small>
+        <div className='ops-segments'>
+          {PERIODS.map(p => <button type='button' key={p} aria-pressed={period === p} onClick={() => onPeriod(p)}>{t('changes.period.' + p)}</button>)}
+        </div>
+      </>} />
+
+""", None),
+        (re.escape('height={110} sx={{'), 'height={146} sx={{ mt: 1.5,', None),
+        (re.escape('top: 4, right: 4, left: 0, bottom: 0'), 'top: 16, right: 26, left: 12, bottom: 6', None),
+        (re.escape('if (b) onSelect(b.total === 0 || b.from === selected ? null : b)'), 'if (b?.total) onSelect(b.from === selected ? null : b)', None),
+        (re.escape('          <CartesianGrid'), """          <defs>
+            {FAMILIES.map(f => (
+              <linearGradient id={gradient + f} key={f} x2='0' y2='1'>
+                <stop stopColor={colors[f]} stopOpacity={0.65} />
+                <stop offset='1' stopColor={colors[f]} />
+              </linearGradient>
+            ))}
+          </defs>
+          <CartesianGrid""", None),
+        (re.escape('<YAxis width={28}'), '<YAxis width={40}', None),
+        (re.escape('              fill={colors[f]}'), "              fill={'url(#' + gradient + f + ')'}", None),
+        (re.escape('gap: 0.5, mt: 0.5'), "gap: 0.25, mt: 0.5, justifyContent: 'center', pb: 1", None),
+        (re.escape("sx={{ height: 22, fontSize: '0.75rem', borderColor: 'divider' }}"), "sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { px: 0.5 } }}", None),
+    ]),
+    ('opsOverview.activity', [
+        (re.escape("title={t('changes.activity')}"), "title={t('opsOverview.activity')}", None),
+    ]),
+])
+
+# MOAVI components/changes/AuthorCell.tsx — 한눈에
+_ops_screen("components/changes/AuthorCell.tsx", [
+    ('stacked?: boolean', [
+        (re.escape('import TaskLogButton'), """import { clockOptions } from '@/components/moavi/operations/Overview'
+import TaskLogButton""", None),
+        (re.escape('function AuthorCell({ changes }: Readonly<{ changes: readonly JournalChange[] }>)'), 'function AuthorCell({ changes, stacked }: Readonly<{ changes: readonly JournalChange[]; stacked?: boolean }>)', None),
+        (re.escape("      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>\n        <AttributionIcon level={level} />"), """      <Box sx={{ display: 'flex', flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'start' : 'center', gap: 0.5, minWidth: 0 }}>
+        {!stacked && <AttributionIcon level={level} />}""", None),
+        (re.escape('fontStyle: unnamed'), "maxWidth: '100%', fontWeight: stacked ? 600 : 400, fontStyle: unnamed", None),
+        (re.escape('          {text}\n        </Typography>'), """          {text}
+        </Typography>
+        {stacked && <Box component='small' sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <AttributionIcon level={level} />{t(meta.label)}
+        </Box>}""", None),
+        (re.escape('toLocaleTimeString(locale, { hour:'), 'toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+    ]),
+])
+
+# MOAVI components/changes/ChangeJournal.tsx — 한눈에
+_ops_screen("components/changes/ChangeJournal.tsx", [
+    ('journal-list', [
+        (re.escape('import ActivityTimeline from'), """import { CardHeading, Choice, Filters, Highlights, Search, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import ActivityTimeline, { bucketLabel } from""", None),
+        (re.escape('toolbar?: (filtered: JournalChange[])'), 'toolbar?: (filtered: JournalChange[], period?: Period)', None),
+        (re.escape('const DAY ='), """const resourceKey = (c: JournalChange) => JSON.stringify([c.connectionId || c.connectionName, c.resourceType, c.resourceId])
+const resourceCount = (rows: JournalChange[]) => new Set(rows.map(resourceKey)).size
+
+const DAY =""", None),
+        (re.escape('new Date(ts).toLocaleTimeString(locale, { hour:'), 'new Date(ts).toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('b.start.toLocaleTimeString(locale, { hour:'), 'b.start.toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('b.end.toLocaleTimeString(locale, { hour:'), 'b.end.toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('d.toLocaleString(locale, { dateStyle:'), 'd.toLocaleString(locale, { ...clockOptions(locale), dateStyle:', None),
+        (re.escape('new Date(iso).toLocaleString(locale, { dateStyle:'), 'new Date(iso).toLocaleString(locale, { ...clockOptions(locale), dateStyle:', None),
+        (re.escape('  const [search, setSearch]'), """  const tr = useTranslations('opsOverview')
+  const [confidence, setConfidence] = useState('')
+  const [group, setGroup] = useState('burst')
+  const [search, setSearch]""", None),
+        (re.escape('() => filterJournal(changes, { search, family, resourceType, user, from: periodStart(period, now) }),\n    [changes, search, family, resourceType, user, period, now]'), """() => filterJournal(changes, { search, family, resourceType, user, from: periodStart(period, now) })
+      .filter(c => !confidence || confidence === c.attribution),
+    [changes, search, family, resourceType, user, period, now, confidence]""", None),
+        (re.escape('  const entries = useMemo(() => groupBursts(filtered), [filtered])'), """  const entries = useMemo(() => {
+    const list = groupBursts(filtered, group === 'none' ? -1 : undefined)
+    if (group !== 'resource') return list
+
+    const grouped = new Map<string, JournalEntry[]>()
+    for (const entry of list) {
+      const key = resourceKey(entry.latest)
+      if (!grouped.has(key)) grouped.set(key, [])
+      grouped.get(key)!.push(entry)
+    }
+    return Array.from(grouped.values()).flat()
+  }, [filtered, group])""", None),
+        (re.escape('  const columns = showResource'), """  const columns = timeline
+    ? '1.25fr 1.2fr 1.8fr 1fr 0.85fr 108px 24px'
+    : showResource""", None),
+        (re.escape("    if (INFRA_TYPES.has(c.resourceType || '')) {\n      const name"), """    if (timeline) {
+      const type = c.resourceType || ''
+      const name = c.resourceName || String(c.resourceId ?? '—')
+      return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+          {INFRA_TYPES.has(type) ? <i className={INFRA_ICONS[type]} /> : type === 'node'
+            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />
+            : <GuestGlyph type={type === 'ct' ? 'lxc' : 'qemu'} status={guestStatus[String(c.connectionId) + ':' + c.resourceId]} dotBorder={dotBorder} />}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap title={name} sx={{ fontWeight: 600, fontSize: 13 }}>{name}</Typography>
+            <small>{RESOURCE_LABELS[type] || type} {['vm', 'ct'].includes(type) && c.resourceId}</small>
+          </Box>
+        </Box>
+      )
+    }
+    if (INFRA_TYPES.has(c.resourceType || '')) {
+      const name""", None),
+        (re.escape('  const locationCell = (c: JournalChange) => ('), """  const locationCell = (c: JournalChange) => timeline ? (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{c.connectionName || c.connectionId}</Typography>
+      <Typography variant='caption' display='block' noWrap>{c.node}</Typography>
+    </Box>
+  ) : (""", None),
+        (re.escape('    gridTemplateColumns: columns,\n    columnGap'), """    gridTemplateColumns: timeline ? { xs: 'repeat(2, minmax(0,1fr))', lg: columns } : columns,
+    minHeight: timeline ? 52 : undefined,
+    columnGap""", None),
+        (re.escape("    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>\n      <Box>\n        {sectionTitle"), """    <Box sx={timeline ? { display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1fr) minmax(0,1fr)' }, gap: 2 }
+      : { display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box>
+        {sectionTitle""", None),
+        (re.escape("gridTemplateColumns: '48px 20px minmax(110px, 160px) minmax(0, 1fr) minmax(80px, 140px) 18px',"), "gridTemplateColumns: timeline ? { xs: '1fr 1fr', lg: '64px 20px 1fr 1.2fr 1fr 18px' } : '48px 20px minmax(110px, 160px) minmax(0, 1fr) minmax(80px, 140px) 18px',", None),
+        (re.escape("<Box key={e.key} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>"), """<Box key={e.key} id={timeline ? 'change-' + c.id : undefined}
+        sx={timeline ? { borderBottom: '1px solid', borderColor: 'divider', scrollMarginTop: 80 } : { border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>""", None),
+        (re.escape('<AuthorCell changes={e.changes} />'), '<AuthorCell changes={e.changes} stacked={timeline} />', None),
+        (re.escape('            {burst ? `${clock(e.earliest.timestamp, locale)}'), """            {group === 'resource' && <small style={{ display: 'block' }}>{dayLabel(startOfDay(Date.parse(c.timestamp)))}</small>}
+            {burst ? `${clock(e.earliest.timestamp, locale)}""", None),
+        (re.escape("  return (\n    <Card variant='outlined' sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined }}>"), """  const selectConfidence = (value: string) => {
+    onFilter(setConfidence)(value === confidence ? '' : value)
+    reveal('journal-list')
+  }
+
+  const distribution = ['verified', 'inferred', 'unknown'].map((key, i) => ({
+    label: tr(key), value: filtered.filter(c => c.attribution === key).length,
+    icon: ['ri-shield-check-line', 'ri-search-eye-line', 'ri-question-line'][i],
+    tone: ['green', 'purple', 'amber'][i], active: confidence === key,
+    hint: tr('only', { level: tr(key) }), onClick: () => selectConfidence(key)
+  }))
+
+  const review = [
+    filtered.find(c => c.action === 'login_failed' && hasDetails(c)),
+    filtered.find(c => c.resourceType === 'firewall' && hasDetails(c)),
+    filtered.find(c => c.action === 'backup' && backupSummary(c).state === 'failed')
+  ].flatMap((c, i) => {
+    if (!c) return []
+    const index = entries.findIndex(entry => entry.changes.includes(c))
+    if (index === -1) return []
+    const id = entries[index].latest.id
+
+    return [{
+      title: [c.resourceName || c.resourceId, t(actionMeta(c.action).label), i === 2 && t('changes.backupState.failed')].filter(Boolean).join(' · '),
+      detail: [c.connectionName, c.node, i === 0 && infraSummary(c.action, c.fields, infraWords)].filter(Boolean).join(' · '),
+      icon: actionMeta(c.action).icon, tone: i === 1 ? 'amber' : 'red',
+      label: tr(['login', 'compare', 'result'][i]),
+      onClick: () => {
+        setPage(Math.floor(index / perPage))
+        setExpanded(prev => ({ ...prev, [id]: true }))
+        reveal('change-' + id)
+      }
+    }]
+  })
+
+  const reset = () => {
+    setSearch('')
+    setFamily('')
+    setUser('')
+    setResourceType('')
+    setConfidence('')
+    setSlot(null)
+    setPage(0)
+    setGroup('burst')
+  }
+
+  return (
+    <>
+      {timeline && <>
+        {toolbar?.(filtered, period)}
+        <Summary segments={distribution} items={[
+          { label: tr('records'), value: filtered.length, tone: 'blue', icon: 'ri-git-commit-line',
+            hint: tr('rows', { count: entries.length }), onClick: () => selectConfidence('') },
+          { label: tr('resources'), value: resourceCount(filtered), tone: 'teal', icon: 'ri-stack-line', unit: tr('objects'),
+            hint: tr('resource'), onClick: () => { onFilter(setGroup)('resource'); reveal('journal-list') } },
+          ...distribution
+        ]} />
+        <Highlights actions={review}>
+          <ActivityTimeline buckets={buckets} period={period} onPeriod={filterPeriod} selected={slot?.from ?? null}
+            onSelect={filterSlot} family={family} onFamily={f => filterFamily(family === f ? '' : f)}
+            summary={{ changes: base.length, resources: resourceCount(base) }} />
+        </Highlights>
+      </>}
+      <Card variant='outlined' id={timeline ? 'journal-list' : undefined} className={timeline ? 'ops-card' : undefined}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined }}>
+      {timeline ? <>
+        <CardHeading title={tr('journal')} icon='ri-git-commit-line' count={filtered.length} extra={<>
+          {slot && <Chip size='small' label={bucketLabel(slot, locale)} onDelete={() => filterSlot(null)} />}
+          {confidence && <Chip size='small' label={tr(confidence)} onDelete={() => selectConfidence('')} />}
+          <small>{tr('journalHint')}</small>
+        </>} />
+        <Filters reset={reset}>
+          <Search value={search} set={filterSearch} label={t('changes.search')} />
+          <Choice value={group} label={tr('group')} set={onFilter(setGroup)}
+            options={{ burst: tr('burst'), none: tr('none'), resource: tr('resource') }} />
+          <Choice value={family} label={t('changes.colAction')} set={f => filterFamily(f as Family | '')}
+            options={{ '': t('changes.familyAll'), ...Object.fromEntries(FAMILIES.map(f => [f, t(FAMILY_LABELS[f])])) }} />
+          <Choice value={resourceType} label={t('changes.colResource')} set={filterResourceType}
+            options={{ '': t('changes.allTypes'), ...Object.fromEntries(resourceTypes.map(rt => [rt, RESOURCE_LABELS[rt] || rt])) }} />
+          <Choice value={user} label={t('changes.colAuthor')} set={filterUser}
+            options={{ '': t('changes.authorAll'), ...Object.fromEntries(users.map(u => [u, u])) }} />
+        </Filters>
+      </> : <>
+""", None),
+        (re.escape('      {timeline && (') + r"[\s\S]*?" + re.escape(".resourceId}`)).size }}\n          />\n        </Box>\n      )}\n\n      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: 2 }}>\n") + r"(?=" + re.escape("        <Box\n          sx={{\n            display: 'grid',\n            gridTemplateColumns: columns,\n          ") + ")", """      </>}
+
+      <Box sx={timeline ? {} : { flex: 1, minHeight: 0, overflow: 'auto', px: 2 }}>
+""", None),
+        (re.escape('            gridTemplateColumns: columns,'), """            gridTemplateColumns: columns,
+            ...(timeline && { display: { xs: 'none', lg: 'grid' }, alignItems: 'center', bgcolor: 'var(--wash)', pt: 1, minHeight: 36 }),""", None),
+        (re.escape('gap: 0.75, py: 1 }}>'), 'gap: timeline ? 0 : 0.75, py: timeline ? 0 : 1 }}>', None),
+        (re.escape('                  {day !== prev && ('), """                  {group === 'resource' ? (
+                    (!i || resourceKey(rows[i - 1].latest) !== resourceKey(e.latest)) &&
+                    <Box sx={{ bgcolor: 'var(--wash)', px: 2, py: 1, fontWeight: 600 }}>
+                      {e.latest.connectionName || e.latest.connectionId} · {e.latest.resourceName || e.latest.resourceId}
+                    </Box>
+                  ) : day !== prev && (""", None),
+        (re.escape('pt: i > 0 ? 1.25 : 0.25, pb: 0.25, px: 0.5'), "pt: timeline ? 0.75 : i > 0 ? 1.25 : 0.25, pb: timeline ? 0.75 : 0.25, px: timeline ? 2 : 0.5, bgcolor: timeline ? 'var(--wash)' : undefined", None),
+        (re.escape('sx={STICKY_PAGER_SX}'), 'sx={timeline ? undefined : STICKY_PAGER_SX}', None),
+        (re.escape('    </Card>\n  )'), """    </Card>
+    </>
+  )""", None),
+    ]),
+    ("tr('journalSearch')", [
+        (re.escape('  const headers = ['), """  const resourceLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      ct: tr('ct'), node: t('common.node'), pool: tr('pool'), firewall: t('changes.familyFirewall'),
+      access: t('changes.familyAccess'), network: t('changes.familyNetwork'), storage: t('navigation.storage')
+    }
+
+    return labels[type] || RESOURCE_LABELS[type] || type
+  }
+
+  const headers = timeline ? [
+    tr('action'), t('changes.colResource'), tr('detail'), tr('author'), t('changes.colLocation'), tr('shortTime'), ''
+  ] : [""", None),
+        (re.escape("RESOURCE_LABELS[type] || type} {['vm'"), "resourceLabel(type)} {['vm'", None),
+        (re.escape("<Search value={search} set={filterSearch} label={t('changes.search')}"), "<Search value={search} set={filterSearch} label={tr('journalSearch')}", None),
+        (re.escape("options={{ '': t('changes.familyAll')"), "options={{ '': tr('actionAll')", None),
+        (re.escape("options={{ '': t('changes.allTypes')"), "options={{ '': tr('resourceAll')", None),
+        (re.escape("options={{ '': t('changes.authorAll')"), "options={{ '': tr('authorAll')", None),
+        (re.escape('rt => [rt, RESOURCE_LABELS[rt] || rt]'), 'rt => [rt, resourceLabel(rt)]', None),
+    ]),
+    ("tr('groupRows'", [
+        (re.escape('{perDay.get(day)}</Typography>'), "{timeline ? tr('groupRows', { count: perDay.get(day) || 0 }) : perDay.get(day)}</Typography>", None),
+        (re.escape('  const review = ['), '  const review = !timeline ? [] : [', None),
+    ]),
+])
+
+# MOAVI components/changes/ChangeJournal.test.tsx — 한눈에
+_ops_screen("components/changes/ChangeJournal.test.tsx", [
+    ('keeps CSV on raw records', [
+        (re.escape("  it('reads each row"), """  it('keeps CSV on raw records and opens a review item on its page', () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({
+      ...base, id: 900 + i, timestamp: ago((i + 1) * MIN), resourceId: '600',
+      action: 'config_changed', fields: [f('cores', '1', '2')], attribution: 'verified'
+    }))
+    const login = { ...base, id: 950, timestamp: ago(28 * MIN), resourceType: 'access', resourceId: 'login:user',
+      action: 'login_failed', fields: [f('rhost', '', '10.0.0.1')], attribution: 'unknown' }
+
+    renderWithProviders(<ChangeJournal changes={[...many, login]} timeline toolbar={rows => <span>{rows.length} raw</span>} />)
+    expect(screen.getByText('×21')).toBeVisible()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: 'none' } })
+    expect(screen.getByText('1-20 of 22')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Login details/ }))
+    expect(screen.getByText('Source address')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Verified author/ }))
+    expect(screen.getByText('21 raw')).toBeVisible()
+    expect(screen.getByText('1-20 of 21')).toBeVisible()
+  })
+
+  it('reads each row""", None),
+    ]),
+])
+
+# MOAVI app/(dashboard)/operations/task-center/page.jsx — 한눈에
+_ops_screen("app/(dashboard)/operations/task-center/page.jsx", [
+    ('ops-bars', [
+        (re.escape('  Box,\n  Button,\n  Card,\n  CardContent,\n  Chip,\n  CircularProgress,\n  FormControl,\n  IconButton,\n  InputAdornment,\n  LinearProgress,\n  MenuItem,\n  Select,\n  Snackbar,\n  TextField,\n'), """  Alert,
+  Box,
+  Button,
+  Chip,
+  LinearProgress,
+  Snackbar,
+""", None),
+        (re.escape("import { DataGrid } from '@mui/x-data-grid'\nimport { PieChart, Pie, Cell } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n"), """import { Choice, Header, Highlights, Overview, Panel, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import OperationsGrid from '@/components/moavi/operations/OperationsGrid'
+import { jobTypeIcon, JOB_TYPE_LABEL_KEYS } from '@/lib/tasks/jobTypes'
+import { parseUpid } from '@/lib/proxmox/upid'
+import TaskDetailDialog from '@/components/TaskDetailDialog'
+""", None),
+        (re.escape("import EmptyState from '@/components/EmptyState'\nimport { CardsSkeleton, TableSkeleton }"), 'import { CardsSkeleton }', None),
+        (re.escape("// Every control in the filter toolbar is normalised to this height: MUI gives\n// a size='small' TextField/Select 40px but a size='small' Button ~31px, so the\n// row looked ragged.\nconst CONTROL_HEIGHT = 40\n\n// Icon-only toolbar buttons keep the outlined look and the exact height of the\n// text field and the selectors next to them.\nconst CONTROL_ICON_BUTTON_SX = {\n  width: CONTROL_HEIGHT,\n  height: CONTROL_HEIGHT,\n  border: '1px solid',\n  borderColor: 'divider',\n  borderRadius: 1\n}\n\n/* --------------------------------\n   Components\n-------------------------------- */\n\n\n"), """const jobTypes = ['rolling_update', 'replication', 'drs', 'migration', 'replica', 'site_recovery', 'host_drain']
+const typeTones = ['blue', 'purple', 'teal', 'indigo', 'amber', 'green', 'red']
+const displayType = job => isReplicaRow(job) ? 'replica' : job.type
+const awaitingApproval = job => job.type === 'rolling_update' && job.status === 'paused' && job.metadata?.pendingApproval
+
+""", None),
+        (re.escape("  const moaviKo = useLocale() !== 'en'"), """  const tr = useTranslations('opsOverview')
+  const locale = useLocale()
+  const moaviKo = locale === 'ko'""", None),
+        (re.escape('  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 })'), '  const [taskLog, setTaskLog] = useState(null)', None),
+        (re.escape('  const stats = jobsResponse?.stats || { total: 0, running: 0, pending: 0, failed: 0 }\n  const loading = isLoading'), """  const stats = jobsResponse?.stats || {}
+  const ready = Array.isArray(jobsResponse?.data) && !error""", None),
+        (re.escape("status === 'failed' || status === 'cancelled'"), "status === 'failed' || status === 'cancelled' || !Number.isFinite(value)", None),
+        (re.escape('  // Time ago helper'), """  const typeNames = Object.fromEntries(jobTypes.map(key => [key, key === 'replica' ? tr('replica') : t(JOB_TYPE_LABEL_KEYS[key])]))
+  const statusNames = {
+    running: t('jobsPage.statusRunning'), queued: t('jobsPage.statusQueued'), paused: t('jobsPage.statusPaused'),
+    failed: tr('failed'), success: t('jobsPage.statusSuccess')
+  }
+  const counts = jobTypes.map(key => jobs.filter(job => displayType(job) === key).length)
+  const max = Math.max(1, ...counts)
+  const chooseStatus = status => {
+    setStatusFilter(status)
+    reveal('job-list')
+  }
+  const complete = stats.total === jobs.length
+  const failed = jobs.filter(job => job.status === 'failed')
+  const approvals = jobs.filter(awaitingApproval)
+  const hints = [
+    tr('protection'), tr('waiting'),
+    complete ? tr('approval', { count: approvals.length }) : tr('missing'),
+    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : tr('missing'),
+    tr('done')
+  ]
+  const distribution = Object.keys(statusNames).map((key, i) => ({
+    label: statusNames[key], value: stats[key === 'queued' ? 'pending' : key],
+    icon: ['ri-loader-4-line', 'ri-hourglass-line', 'ri-pause-circle-line', 'ri-close-circle-line', 'ri-checkbox-circle-line'][i],
+    tone: ['blue', 'amber', 'purple', 'red', 'green'][i], hint: hints[i],
+    onClick: () => chooseStatus(key), active: statusFilter === key
+  }))
+  const items = [{
+    label: tr('allJobs'), value: stats.total, tone: 'blue', icon: 'ri-stack-line',
+    hint: complete ? tr('typeCount', { count: counts.filter(Boolean).length }) : tr('jobHint'),
+    onClick: () => { setQ(''); setTypeFilter('all'); chooseStatus('all') }
+  }, ...distribution]
+
+  // Include both actionable approvals and failures, even in a long sequence of retries.
+  const review = [...new Set([failed[0], approvals[0], failed.find(job => job.type === 'site_recovery'), ...failed, ...approvals])]
+    .filter(Boolean).slice(0, 3).map(job => {
+      const approval = awaitingApproval(job)
+      const { taskId, connectionId } = job.metadata || {}
+      const task = !approval && connectionId && parseUpid(taskId)
+      return {
+        title: [job.name, approval || job.target].filter(Boolean).join(' · '),
+        detail: [typeNames[displayType(job)], job.metadata?.error || job.detail].filter(Boolean).join(' · '),
+        icon: approval ? 'ri-pause-circle-line' : 'ri-error-warning-line', tone: approval ? 'amber' : 'red',
+        label: approval ? tr('approve') : task ? t('tasks.viewLog') : tr('result'),
+        onClick: () => task ? setTaskLog({ id: taskId, node: task.node, connectionId, type: taskId.split(':')[5] || '', status: 'stopped' }) : handleRowClick({ row: job })
+      }
+    })
+
+  // Time ago helper""", None),
+        (re.escape("field: 'name',\n        headerName: t('jobsPage.columnJob'),\n        flex: 1.2,\n        minWidth: 220,\n        "), """field: 'name',
+        headerName: t('jobsPage.columnJob'),
+        flex: 1.57, minWidth: 126,
+        """, None),
+        (re.escape("field: 'type',\n        headerName: t('common.type'),\n        width: 150,\n        "), """field: 'type',
+        headerName: t('common.type'),
+        flex: 1.66, minWidth: 133,
+        """, None),
+        (re.escape("field: 'status',\n        headerName: t('jobsPage.columnStatus'),\n        width: 110,\n        "), """field: 'status',
+        headerName: t('jobsPage.columnStatus'),
+        flex: 1.15, minWidth: 92,
+        """, None),
+        (re.escape("field: 'progress',\n        headerName: t('jobsPage.columnProgress'),\n        width: 150,\n        "), """field: 'progress',
+        headerName: t('jobsPage.columnProgress'),
+        flex: 1.49, minWidth: 119,
+        """, None),
+        (re.escape("field: 'startedAt',\n        headerName: t('jobsPage.columnStarted'),\n        width: 140,\n        "), """field: 'startedAt',
+        headerName: t('jobsPage.columnStarted'),
+        flex: 1.03, minWidth: 82,
+        """, None),
+        (re.escape("field: 'target',\n        headerName: t('jobsPage.columnTarget'),\n        width: 180,\n        "), """field: 'target',
+        headerName: t('jobsPage.columnTarget'),
+        flex: 1.36, minWidth: 109,
+        """, None),
+        (re.escape("field: 'detail',\n        headerName: t('jobsPage.columnDetail'),\n        flex: 1,\n        minWidth: 200,\n        "), """field: 'detail',
+        headerName: t('jobsPage.columnDetail'),
+        flex: 2.38, minWidth: 190,
+        """, None),
+        (re.escape("            {params.row.startedAt ? timeAgo(params.row.startedAt) : '—'}"), """            <span title={params.row.startedAt ? new Date(params.row.startedAt).toLocaleString(locale, clockOptions(locale)) : ''}>
+              {params.row.startedAt ? timeAgo(params.row.startedAt) : '—'}
+            </span>""", None),
+        (re.escape("display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, height: '100%'"), "minWidth: 0, width: '100%'", None),
+        (re.escape("whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '50%'"), "whiteSpace: 'nowrap'", None),
+        (re.escape('[timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo]'), '[timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo, locale]', None),
+        (re.escape("      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>") + r"[\s\S]*?" + re.escape(" 'divider'\n                  },\n                }}\n              />\n            )}\n          </Box>\n        </Box>\n      </Card>\n\n") + r"(?=" + re.escape('      <StopTaskConfirmDialog\n        open={!!stop.target}\n        busy={stop.busy}\n        title={stop.target?') + ")", """      <Overview>
+        <Header title={t('jobs.title')} danger badge={ready && stats.failed > 0 && tr('failures', { count: stats.failed })}
+          interval={stats.running > 0 && isEnterprise ? 5000 : 0} busy={isValidating} refresh={() => mutate()}>
+          <Button variant='contained' startIcon={<i className='ri-play-circle-line' />} onClick={() => chooseStatus('running')}>
+            {tr('running')}
+          </Button>
+        </Header>
+        {isLoading && !jobsResponse ? <CardsSkeleton count={3} /> : !ready ?
+          <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>{error?.message || tr('missing')}</Alert> :
+          <>
+            <Summary items={items} segments={distribution} />
+            <Highlights actions={review}>
+              <Panel title={tr('types')} icon='ri-bar-chart-horizontal-line' extra={<small>{tr('typesHint', { count: jobs.length })}</small>}>
+                <div className='ops-bars'>
+                  {jobTypes.map((key, i) => (
+                    <button key={key} type='button' data-tone={typeTones[i]} aria-pressed={typeFilter === key}
+                      onClick={() => setTypeFilter(typeFilter === key ? 'all' : key)}>
+                      <i className={key === 'replica' ? 'ri-shield-check-line' : jobTypeIcon(key)} />
+                      {typeNames[key]}
+                      <span><em style={{ width: (counts[i] * 100 / max) + '%' }} /></span>
+                      <b>{counts[i]}</b>
+                    </button>
+                  ))}
+                </div>
+              </Panel>
+            </Highlights>
+            <Panel title={tr('jobs')} id='job-list' count={filtered.length} icon='ri-play-list-2-line' extra={<small>{tr('jobHint')}</small>}>
+              <OperationsGrid rows={filtered} columns={columns} openRow={handleRowClick} sizes={[20, 50, 100]}
+                filtersKey={JSON.stringify([q, typeFilter, statusFilter])}
+                search={{ value: q, set: setQ, label: tr('jobSearch') }}
+                groupOptions={{ type: tr('type'), status: tr('status'), target: tr('target') }}
+                groupLabel={(row, key) => key === 'type' ? typeNames[displayType(row)] : key === 'status'
+                  ? (row.status === 'cancelled' ? t('jobsPage.statusCancelled') : row.status === 'failed' ? t('jobsPage.statusFailed')
+                    : statusNames[{ completed: 'success', pending: 'queued' }[row.status] || row.status] || row.status)
+                  : row.target}
+                reset={() => { setQ(''); setTypeFilter('all'); setStatusFilter('all') }}>
+                <Choice label={t('common.type')} value={typeFilter} set={setTypeFilter} options={{ all: t('jobsPage.allTypes'), ...typeNames }} />
+                <Choice label={t('jobsPage.columnStatus')} value={statusFilter} set={setStatusFilter} options={{ all: t('jobsPage.allStatuses'), ...statusNames }} />
+              </OperationsGrid>
+            </Panel>
+          </>
+        }
+        {taskLog && <TaskDetailDialog open task={taskLog} onClose={() => setTaskLog(null)} />}
+""", None),
+        (re.escape('      </Box>\n    </EnterpriseGuard>'), """      </Overview>
+    </EnterpriseGuard>""", None),
+    ]),
+    ('aria-label={typeNames[key]', [
+        (re.escape("<button key={key} type='button' data-tone={typeTones[i]}"), "<button key={key} type='button' aria-label={typeNames[key] + ' ' + tr('count', { count: counts[i] })} data-tone={typeTones[i]}", None),
+    ]),
+])
+
+# MOAVI components/tasks/JobDetailDialog.jsx — 한눈에
+_ops_screen("components/tasks/JobDetailDialog.jsx", [
+    ('clockOptions', [
+        (re.escape('import { paletteColor }'), """import { useLocale } from 'next-intl'
+import { clockOptions } from '@/components/moavi/operations/Overview'
+import { paletteColor }""", None),
+        (re.escape('function logsAsText(entries)'), 'function logsAsText(entries, locale)', None),
+        (re.escape('const ts = log.timestamp ? `[${new Date(log.timestamp).toLocaleTimeString()}]'), "const ts = log.timestamp ? `[${new Date(log.timestamp).toLocaleTimeString(locale, clockOptions(locale || ''))}]", None),
+        (re.escape('  const theme = useTheme()'), """  const theme = useTheme()
+  const locale = useLocale()""", None),
+        (re.escape('new Date(job.startedAt).toLocaleString()'), 'new Date(job.startedAt).toLocaleString(locale, clockOptions(locale))', None),
+        (re.escape('new Date(job.endedAt).toLocaleString()'), 'new Date(job.endedAt).toLocaleString(locale, clockOptions(locale))', None),
+        (re.escape('logsAsText(logs)'), 'logsAsText(logs, locale)', None),
+        (re.escape('new Date(log.timestamp).toLocaleTimeString()'), 'new Date(log.timestamp).toLocaleTimeString(locale, clockOptions(locale))', None),
+    ]),
+    ("timeStyle: 'medium'", [
+        (re.escape("toLocaleTimeString(locale, clockOptions(locale || ''))"), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale || '') })", None),
+        (re.escape('toLocaleTimeString(locale, clockOptions(locale))'), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale) })", None),
+    ]),
+    ('entries, locale = undefined', [
+        (re.escape('function logsAsText(entries, locale)'), 'function logsAsText(entries, locale = undefined)', None),
+    ]),
+])
+
+# MOAVI components/tasks/JobDetailDialog.test.tsx — 한눈에
+_ops_screen("components/tasks/JobDetailDialog.test.tsx", [
+    ('Korean log copies', [
+        (re.escape('useTranslations: () => (key: string) => key'), 'useLocale: () => "en", useTranslations: () => (key: string) => key', None),
+        (re.escape('  it("carries the node'), """  it("uses a 24-hour clock for Korean log copies", () => {
+    expect(logsAsText([{ ts: new Date(2026, 7, 24, 16, 58, 41).toISOString(), msg: "OK" }], "ko")).toBe("[16:58:41] OK")
+  })
+
+  it("carries the node""", None),
+    ]),
+])
+
+# MOAVI components/events/TaskHistoryRetention.tsx — 한눈에
+_ops_screen("components/events/TaskHistoryRetention.tsx", [
+    ('opsOverview.shorten', [
+        (re.escape("import IconButton from '@mui/material/IconButton'\n"), '', None),
+        (re.escape('        <IconButton\n'), """        <Button variant='outlined' startIcon={<i className='ri-settings-3-line' />}
+""", None),
+        (re.escape("          <i className='ri-settings-3-line' style={{ fontSize: 18 }} />\n        </IconButton>"), """          {t('opsOverview.retention')}
+        </Button>""", None),
+        (re.escape('          {error && ('), """          {days < current && <Alert severity='warning'>{t('opsOverview.shorten')}</Alert>}
+          {error && (""", None),
+    ]),
+    ('opsOverview.dayCount', [
+        (re.escape('marks={MARKS.filter(m => m.value <= max)}'), "marks={MARKS.filter(m => m.value <= max).map(({ value }) => ({ value, label: t('opsOverview.dayCount', { days: value }) }))}", None),
+        (re.escape('valueLabelFormat={v => `${v}d`}'), "valueLabelFormat={v => t('opsOverview.dayCount', { days: v })}", None),
+    ]),
+])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
