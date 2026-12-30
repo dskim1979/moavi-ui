@@ -380,16 +380,28 @@ patch(_timeline_path, [(re.escape(old), new, _timeline_done.get(old, new) if _ti
 ]])
 
 # 네트워크 한눈에 보기에서만 그래프 비율과 눈금, 머리줄을 조정
-patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
+# 기존 그라데이션과 축 여백 보정이 있는 파일도 같은 화면으로 인식한다.
+_overview_done = {
+    "import { useState } from 'react'": "import { OverviewTitle, OverviewTrend }",
+    "  const left = unit === 'bytes' ? LEFT_BYTES : LEFT": "const left = overview ?",
+}
+patch(_timeline_path, [(re.escape(old), new, "textAnchor={(overview || longRange)" if "boardClock(buckets" in new else _overview_done.get(old, new)) for old, new in [
     ("import { useState } from 'react'", "import { useContext, useState } from 'react'\nimport { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'\nimport { useDashboardClock } from '@/components/moavi/enterprise/DashboardParts'"),
     ("  const left = unit === 'bytes' ? LEFT_BYTES : LEFT", "  const overview = useContext(OverviewTitle)\n  const boardClock = useDashboardClock()\n  const first = buckets[0]?.start\n  const last = buckets[buckets.length - 1]?.start\n  const dates = overview && new Date(first).toDateString() !== new Date(last).toDateString()\n  const left = overview ? (unit === 'bytes' ? 81 : 52) : unit === 'bytes' ? LEFT_BYTES : LEFT"),
     ('width - left - RIGHT), top: TOP, height: height - TOP - BOTTOM', 'width - left - (overview ? 20 : RIGHT)), top: TOP, height: height - TOP - (overview ? 30 : BOTTOM)'),
     ('box.width / (longRange ? 135 : 95)', 'box.width / (dates || longRange ? 135 : 95)'),
-    ("y={height - 4} textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}", "y={height - (overview ? 8 : 4)} textAnchor={(overview || longRange) && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={overview ? 13 : 10} fill={theme.palette.text.secondary}>\n            {overview && !longRange ? boardClock(buckets[i].start, !!dates && (i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}\n          "),
+    ("y={height - 4} textAnchor={longRange && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={10} fill={theme.palette.text.secondary}>{clock(buckets[i].start)}", "y={height - (overview ? 8 : 4)} textAnchor={(overview || longRange) && i === 0 ? 'start' : tickAnchor(i, buckets.length)} fontSize={overview ? 13 : 10} fill={theme.palette.text.secondary}>\n            {overview ? boardClock(buckets[i].start, !!dates && (longRange || i === 0 || i === buckets.length - 1)) : clock(buckets[i].start)}\n          "),
     ('  const height = fill ? Math.max(minimum, size?.height ?? 0) : base', '  const overview = useContext(OverviewTitle)\n  const height = overview ? Math.max(140, Math.round((measured ?? FALLBACK_WIDTH) / 3.35))\n    : fill ? Math.max(minimum, size?.height ?? 0) : base'),
     ("...(fill && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum })", "...(fill && !overview && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum })"),
     ("    return (\n      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75", "    if (overview) return (\n      <OverviewTrend title={overview} caption={captionLine} controls={<>{unitToggle}{toggles}</>}>\n        {chart}\n        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}\n      </OverviewTrend>\n    )\n    return (\n      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75"),
 ]])
+
+# 주간 추이에는 시간과 요일을 함께 표기한다.
+patch(_timeline_path, [
+    (re.escape('overview ? boardClock(buckets[i].start, !!dates && (longRange || i === 0 || i === buckets.length - 1))'),
+     'overview && !longRange ? boardClock(buckets[i].start, !!dates && (i === 0 || i === buckets.length - 1))',
+     'overview && !longRange ? boardClock'),
+])
 
 # 현황 화면의 날짜 표기
 for _lang, _labels in (
@@ -1127,6 +1139,26 @@ network_layout('components/flows/FlowsTab.tsx', '<Box sx={{ p: 1.5, minWidth: 0 
 
 network_layout('components/flows/SankeyChart.tsx', "<Box sx={{ p: 1.5, display: 'grid', gap: 1, minWidth: 0 }}>", [
     (re.escape("          <Box sx={{ p: 1.5, display: 'grid', gap: 1, maxHeight: 340, overflow: 'auto' }}>\n"), "          <Box sx={{ p: 1.5, display: 'grid', gap: 1, minWidth: 0 }}>\n"),
+])
+
+# 네트워크 보안 B안 — 방화벽 규칙 표와 더 보기 창
+network_layout('components/rules/FirewallingView.tsx', "md: cluster ? 'repeat(2, minmax(0,1fr))'", [
+    (re.escape("      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>\n"), "      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: cluster ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)' }, gap: 1.5 }}>\n"),
+    (re.escape("        <Table size='small' sx={{ minWidth: 1180 }}>\n"), "        <Table size='small' sx={{ width: '100%', '& th, & td': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}>\n"),
+    (re.escape('      <Box sx={netSplit}>\n'), "      <Box sx={{ ...netSplit, gridTemplateColumns: 'minmax(0,1fr)' }}>\n"),
+])
+
+network_layout('components/rules/FirewallingView.test.tsx', "within(await screen.findByRole('dialog', { name: 'More' }))", [
+    (re.escape("    renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }))\n    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))\n"), "    renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }))\n    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))\n"),
+    (re.escape("    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))\n"), "    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))\n"),
+])
+
+network_layout('components/rules/DfwToolbar.tsx', 'const [moreOpen, setMoreOpen]', [
+    (re.escape("        <Button variant='outlined' size='small' onClick={e => setAnchor(e.currentTarget)} endIcon={<") + r'(?s:.*?)' + re.escape('        {item.label}\n            </MenuItem>\n          ))}\n        </Menu>\n'), "        <Button variant='outlined' size='small' onClick={() => setMoreOpen(true)} endIcon={<i className='ri-more-line' />} aria-haspopup='dialog'>\n          {tg('common.more')}\n        </Button>\n        <NetDialog open={moreOpen} close={() => setMoreOpen(false)} title={tg('common.more')}>\n          <Box sx={{ display: 'grid', gap: 1 }}>\n            {menu.map(item => (\n              <Button key={item.label} variant='outlined' disabled={item.disabled || (item.write && !canWrite)}\n                onClick={() => { setMoreOpen(false); item.onClick() }} sx={{ justifyContent: 'flex-start' }}>\n                {item.label}\n              </Button>\n            ))}\n          </Box>\n        </NetDialog>\n"),
+    (re.escape("  const [anchor, setAnchor] = useState<HTMLElement | null>(null)\n  return (\n    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 24px' }}>\n      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, minWidth: 0 }}>\n"), "  const [moreOpen, setMoreOpen] = useState(false)\n  return (\n    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>\n      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, flex: '1 1 auto', minWidth: 0 }}>\n"),
+    (re.escape("        sx={{ width: 240, '& fieldset': { borderColor: paletteAlpha(theme, 'divider', 0.6) } }} />\n"), "        sx={{ flex: '1 1 160px', minWidth: 125, maxWidth: 280, '& fieldset': { borderColor: paletteAlpha(theme, 'divider', 0.6) } }} />\n"),
+    (re.escape("import { WriteTip } from '../microseg/microsegAccess'\n"), "import { NetDialog } from '@/components/moavi/enterprise/network/NetPanels'\nimport { WriteTip } from '../microseg/microsegAccess'\n"),
+    (re.escape("import { Box, Button, Menu, MenuItem, Select, TextField, useTheme } from '@mui/material'\n"), "import { Box, Button, MenuItem, Select, TextField, useTheme } from '@mui/material'\n"),
 ])
 
 # 네트워크 보안 B안 끝

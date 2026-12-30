@@ -148,6 +148,7 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
     const el = svgRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
+      if (overview && !e.ctrlKey && !e.metaKey) return
       e.preventDefault()
       const p = toSvg(e.clientX, e.clientY)
       zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y)
@@ -491,14 +492,14 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                   <line x1={1} y1={7} x2={29} y2={7} stroke={C[k]} strokeWidth={2} strokeDasharray={k === 'unprotected' ? '5 4' : undefined} />
                 )}
               </svg>
-              <Typography variant='caption' color='text.secondary'>{L.legend[k]}</Typography>
+              <Typography variant='caption' color='text.secondary' title={overview ? L.legend[k] : undefined}>{overview ? L.kind[k] : L.legend[k]}</Typography>
             </Box>
           ))}
-          <Typography variant='caption' color='text.secondary'>{L.weight}</Typography>
+          {!overview && <Typography variant='caption' color='text.secondary'>{L.weight}</Typography>}
           <Box sx={{ flex: 1 }} />
           {!model.links.length && <Typography variant='caption' color='text.secondary'>{only ? L.noFlowShown : L.noFlow}</Typography>}
           {built.hiddenLinks > 0 && <Typography variant='caption' color='text.secondary' data-testid='pulse-more-links'>{L.moreLinks(built.hiddenLinks)}</Typography>}
-          <Typography variant='caption' color='text.secondary'>{L.border}</Typography>
+          {!overview && <Typography variant='caption' color='text.secondary'>{L.border}</Typography>}
         </Box>
       </Box>
 

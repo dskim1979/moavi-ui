@@ -3,6 +3,7 @@
 import { useContext, useEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 
 import { createPortal } from 'react-dom'
+import { TAB } from '@/app/(dashboard)/automation/network/networkLink'
 import { NetworkView, STATS, VMS, DECISIONS } from './NetworkShell'
 import MoaviPathSearch from './MoaviPathSearch'
 import { useLocale, useTranslations } from 'next-intl'
@@ -962,7 +963,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         <IconButton size='small' aria-label={nt('close')} onClick={() => {
           setList(false)
           setFilters({})
-          if (listView) view?.navigate(0)
+          if (listView) view?.navigate(TAB.dashboard)
         }}><i className='ri-close-line' /></IconButton>
       </Box>
       {!!chips.length && (

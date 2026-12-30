@@ -105,7 +105,7 @@ export default function NetworkShell({ title, status, flowsLicensed, value, onCh
             </Box>
           </Box>
           <Tabs aria-label={title} value={current.label} sx={{ mt: 1, borderBottom: 1, borderColor: 'divider',
-            '& .MuiTabs-indicator': { height: 3 }, '& .MuiTab-root': { minWidth: 76, fontWeight: 700, textTransform: 'none' } }}>
+            '& .MuiTabs-indicator': { height: 3 }, '& .MuiTab-root': { minWidth: 76, minHeight: 48, fontWeight: 700, textTransform: 'none' } }}>
             {groups.map(group => <Tab key={group.label} value={group.label} label={group.label} iconPosition='start'
               icon={<i className={`ri-${group.icon}-line`} />} onClick={() => onChange(group.pages[0].value)} />)}
           </Tabs>
