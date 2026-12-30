@@ -4178,6 +4178,28 @@ patch(_ceph / "LogsTab.test.tsx", [
 """, ".MuiDataGrid-autoHeight"),
 ])
 
+_ceph_labels = _json.loads((KIT / "i18n/ceph-glance.json").read_text(encoding="utf-8"))
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _file = FE / f"src/messages/{_lang}.json"
+    _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _ceph_labels.items()}
+    _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n    ")
+    _before = _file.read_text(encoding="utf-8")
+    _after = re.sub(r'(^  "cephCockpit": \{\n)(?:    "glance": \{\n.*?^    \},\n)?',
+                    lambda m: m[1] + '    "glance": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    _cockpit = _json.loads(_after)["cephCockpit"]
+    for _old, _ko, _en in (
+        (_cockpit["pools"]["ruleOpen"], "CRUSH 열기, 규칙 {rule}", "Open CRUSH, rule {rule}"),
+        (_cockpit["provision"]["deploy"]["monitors"]["none"],
+         "다른 온라인 노드가 없습니다. 나중에 서비스·설정에서 모니터를 추가하세요.",
+         "No other node is online. Add monitors later under Services & settings."),
+    ):
+        _after = _after.replace(_json.dumps(_old, ensure_ascii=False), _json.dumps(_ko if _lang == "ko" else _en, ensure_ascii=False), 1)
+    if _json.loads(_after)["cephCockpit"]["glance"] != _labels:
+        sys.exit(f"{_file} Ceph 문구 위치를 확인하세요.")
+    if _after != _before:
+        _file.write_text(_after, encoding="utf-8")
+        changed.append(str(_file.relative_to(ROOT)))
+
 # 리소스 한눈에 보기. 화면과 UI 시험은 6-1의 overlay에서 복사한다.
 _resource_labels = _json.loads((KIT / "i18n/resources.json").read_text(encoding="utf-8"))
 for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
