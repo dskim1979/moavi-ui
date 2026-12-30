@@ -1,3 +1,5 @@
+import { serverClock } from '../networkDisplay'
+
 // MOAVI 이상 트래픽 계산 (화면과 분리 — 시험 대상)
 //  sFlow 기록(엔진, 7일 보관)의 "지금 기간" 과 "7일" 합계를 비교 — 평소 = 7일에서 지금을 뺀 나머지를 같은 길이 기간으로 나눈 평균
 //  찾는 것: VM 별 급증·급감 · 외부로 대량 전송(유출 의심) · 짧은 기간에 많은 대상(스캔 의심) · 외부에서 주의 포트 · 7일 동안 없던 연결
@@ -322,15 +324,16 @@ export function rrdSeries(points: RrdPoint[], dir: Direction): Array<{ t: number
 }
 
 /** 일주일 기록을 하루씩 자름 — [오늘, 어제, …] 각각 하루 안 시각(0~86400초)·값 */
-export function splitDays(series: Array<{ t: number; v: number }>, now = Date.now()) {
-  const dayMs = 86_400_000
-  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0)
+export function splitDays(series: Array<{ t: number; v: number }>, now = Date.now(), timeZone?: string) {
+  const clock = serverClock(timeZone)
+  const today = clock(now).date
   const days: Array<Array<{ s: number; v: number }>> = []
   for (const p of series) {
-    const back = Math.floor((startToday.getTime() + dayMs - 1 - p.t) / dayMs)
+    if (!Number.isFinite(p.t)) continue
+    const { date, seconds } = clock(p.t)
+    const back = (today - date) / 86_400_000
     if (back < 0 || back > 6) continue
-    const dayStart = startToday.getTime() - back * dayMs
-    ;(days[back] ??= []).push({ s: (p.t - dayStart) / 1000, v: p.v })
+    ;(days[back] ??= []).push({ s: seconds, v: p.v })
   }
   // 기록 없는 날은 빈 칸(hole)이 되므로 map 대신 길이만큼 채움 — 빈 칸은 for…of 에서 'is not iterable'
   return Array.from({ length: days.length }, (_, i) => (days[i] ?? []).sort((a, b) => a.s - b.s))

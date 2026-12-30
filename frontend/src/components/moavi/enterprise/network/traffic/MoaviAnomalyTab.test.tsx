@@ -32,18 +32,46 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('MoaviAnomalyTab', () => {
-  it('shows a failed baseline request instead of a healthy zero or an endless loading state', async () => {
-    const base = vi.mocked(fetch).getMockImplementation()!
-    vi.mocked(fetch).mockImplementation((url, init) =>
-      String(url).includes('window=604800') ? Promise.reject(new Error('offline')) : base(url, init))
+  it('opens the VM detail once when coming from the board', async () => {
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' initialTarget={{ id: 'exfil', vmid: 1 }} />
+      </SWRConfig>,
+    )
+    expect(await screen.findByTestId('anomaly-detail')).toHaveTextContent('db-01')
+    await waitFor(() => expect(screen.getByTestId('anomaly-detail')).toHaveFocus())
+  })
+
+  it('opens a VM or focuses the matching advice when a summary has no VM', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = new URL(url, 'http://x')
+      const week = u.searchParams.get('window') === '604800'
+      if (u.searchParams.get('endpoint') === 'top-talkers') return Response.json(talkers(week))
+      if (u.searchParams.get('endpoint') === 'ip-pairs') return Response.json(week ? [] : pairs)
+      return Response.json([])
+    }))
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    await screen.findByTestId('advice-new')
+    fireEvent.click(screen.getByTestId('anomaly-card-exfil'))
+    expect(await screen.findByTestId('anomaly-detail')).toHaveFocus()
+    fireEvent.click(screen.getByTestId('anomaly-card-new'))
+    expect(screen.getByTestId('advice-new')).toHaveFocus()
+    expect(screen.queryByTestId('anomaly-detail')).toBeNull()
+  })
+
+  it('reports an unavailable baseline instead of reporting a clean interval', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('604800') ? Response.error() : Response.json([])))
     renderWithProviders(
       <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true, shouldRetryOnError: false }}>
         <MoaviAnomalyTab connectionId='c' />
       </SWRConfig>,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load traffic records')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load sFlow traffic')
     expect(screen.queryByTestId('anomaly-advice')).toBeNull()
-    expect(screen.getByTestId('anomaly-count-exfil')).toHaveTextContent('–')
   })
 
   it('flags the large send to a new outside address and shows the VM against its usual', async () => {

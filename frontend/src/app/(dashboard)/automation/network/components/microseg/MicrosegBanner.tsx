@@ -1,8 +1,6 @@
 'use client'
 
-import { AdminContext } from '@/components/moavi/enterprise/network/NetworkShell'
-import { useRunsInProgress } from './runsInProgress'
-import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Box, Button, Chip, Paper, Tooltip, Typography } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -259,11 +257,8 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
   const logForwarded = logNodes.some(n => n.source === 'forwarder')
   const logTrouble = forwarderTrouble(logNodes)
 
-  const admin = useContext(AdminContext)
-  const { applying } = useRunsInProgress()
-  const showPending = !!policy.pending_changes && (!admin || applying)
   const hasContent = stopOn || Object.keys(peerFailures).length > 0 || unreachableLines.length > 0 || firewallOffLines.length > 0 || followLines.length > 0 || !!status?.engine.held || !!shownNotice || actionError != null
-    || statusFailed || stale || pausedShown || logBehind || logForwarded || showPending || ipFilter.off || ipFilter.unzoned > 0
+    || statusFailed || stale || pausedShown || logBehind || logForwarded || !!policy.pending_changes || ipFilter.off || ipFilter.unzoned > 0
 
   return (
     <>
@@ -377,7 +372,7 @@ export default function MicrosegBanner({ connectionId, policy, controls, onOpenP
             </Box>
           )}
 
-          {showPending && <PendingChangesBar connectionId={connectionId} policy={policy} onOpenPlan={onOpenPlan} clusterName={controls.clusterName} />}
+          <PendingChangesBar connectionId={connectionId} policy={policy} onOpenPlan={onOpenPlan} clusterName={controls.clusterName} />
         </Paper>
       )}
 

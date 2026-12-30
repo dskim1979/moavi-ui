@@ -1,8 +1,6 @@
 'use client'
 
-import AdminOverview from '@/components/moavi/enterprise/network/AdminOverview'
-import { AdminContext, ZONES_TAB } from '@/components/moavi/enterprise/network/NetworkShell'
-import { useContext, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Box, Button, Chip, Tooltip, Typography } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -23,10 +21,9 @@ import GuestPanel from './GuestPanel'
 import GuestViewBar from './GuestViewBar'
 import { defaultCentre } from './guestViewModel'
 import { EdgeVolumeContext, MapNamesContext, edgeAria, type EdgeT, type MapNames } from './FlowEdge'
-import MapToolbar, { ViewSwitch, useExternalAddresses, useFlowFilters, useMapView, type MapView } from './MapToolbar'
+import MapToolbar, { useExternalAddresses, useFlowFilters, useMapView, type MapView } from './MapToolbar'
 import MoaviZoneIso from '@/components/moavi/enterprise/network/MoaviZoneIso'
 import MoaviZoneBlast from '@/components/moavi/enterprise/network/MoaviZoneBlast'
-import { isNocLink } from '@/components/moavi/enterprise/network/useNocMode'
 import MoaviFlowPulse from '@/components/moavi/enterprise/network/MoaviFlowPulse'
 import MoaviPathSearch from '@/components/moavi/enterprise/network/MoaviPathSearch'
 import { useMicrosegAccess } from './microsegAccess'
@@ -111,9 +108,7 @@ const sameFlow = (a: MicrosegFlow, b: MicrosegFlow) => a.src_zone_id === b.src_z
  * tooltip and on its line of the zone panel, the node view grouped per cluster. A cluster whose guests cannot be read is
  * said in one line, the others are drawn; one outside the user's scope is never read and is counted in general words.
  */
-export default function ZoneMap(props: MicrosegSubTabProps) {
-  const { connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, targetVm, pveNodes: nodeNames, pveNodeStatus, clusterIds, clusterName } = props
-  const admin = useContext(AdminContext)
+export default function ZoneMap({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, targetVm, pveNodes: nodeNames, pveNodeStatus, clusterIds, clusterName }: MicrosegSubTabProps) {
   const t = useTranslations('microsegPilot.overview')
   const tObs = useTranslations('microsegPilot.observation')
   const other = useTranslations('microsegPilot.plan.cluster')('other')
@@ -169,10 +164,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
   // The services not drawn on the canvas (the matrix and the Sankey diagram draw every one).
   const [hiddenServices, setHiddenServices] = useState<ReadonlySet<string>>(() => new Set())
   const edits = useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onOpenPlan, clusterName })
-  const [savedView, setView] = useMapView()
-  // 즐겨찾기로 연 지도에서는 저장된 보기 설정을 덮어쓰지 않는다.
-  const [monitorLink, setMonitorLink] = useState(isNocLink)
-  const view = admin || monitorLink ? 'pulse' : savedView
+  const [view, setView] = useMapView()
   const [centre, setCentre] = useState<string | null>(null)
   // The zone that was entered (a double click on it): the canvas shows its inside until the way back, without
   // changing the rendering kept in the browser. A zone deleted meanwhile brings the map back.
@@ -368,7 +360,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
   const unzonedIps = useMemo(() => new Set((input.unzoned ?? []).flatMap(m => m.ips.map(bareIp))), [input.unzoned])
   const externals = useMemo(() => externalSources(filteredEdges, input.suggestions, unzonedIps), [filteredEdges, input.suggestions, unzonedIps])
   // Where the volume read starts: a flow last refused before it shows none of that volume.
-  const volumeSince = useMemo(() => { const at = volume ? Date.parse(volume.from) : NaN; return Number.isFinite(at) ? at : undefined }, [volume])
+  const volumeSince = useMemo(() => { const at = volume ? Date.parse(volume.from) : Number.NaN; return Number.isFinite(at) ? at : undefined }, [volume])
   const sankeyVolume = useMemo(() => (volume?.covered ? { rows: volume.buckets, zoneName, since: volumeSince } : null), [volume, zoneName, volumeSince])
   // The sFlow volume of the edges between zones over the period of the map: the totals already read, no request per edge.
   // The guest a node of the map stands for: its VMID in its cluster (the last part of its id is the guest's key).
@@ -434,7 +426,6 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
   }, [])
   // A zone panel stays open across renderings; an edge, a cell or a guest belongs to the rendering it was picked in.
   const changeView = useCallback((next: MapView) => {
-    setMonitorLink(false)
     setView(next)
     setInside(null)
     setSelection(s => (s?.kind === 'zone' ? s : null))
@@ -487,12 +478,11 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
   }, [shown, graph.nodes, candidates, changeTarget])
   const openTargetZone = useCallback((zoneId: string) => { setResolved(null); setSelection({ kind: 'zone', id: zoneId }) }, [])
 
-  const createZone = <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => goToSubTab('policy')}>{t('createZone')}</Button>
-  if (zones.length === 0 && shown !== 'pulse') {
+  if (zones.length === 0) {
     return (
       <Box sx={{ px: 3, pb: 3 }}>
         <Typography color='text.secondary' sx={{ mb: 1.5 }}>{t('empty')}</Typography>
-        {createZone}
+        <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => goToSubTab('policy')}>{t('createZone')}</Button>
       </Box>
     )
   }
@@ -506,7 +496,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
   if (shown === 'nodes' && guestsStatus === 'error') nodesNote = 'unavailable'
   else if (shown === 'nodes' && membersKnown && graph.nodes.length === 0 && !filtering) nodesNote = 'none'
   // A filter that keeps nothing of this rendering says so, instead of an empty box.
-  const filterEmpty = filtering && (shown === 'pulse' ? !shownInput.zones.length && !shownInput.unzoned?.length : matrix ? matrix.cells.size === 0 && shownInput.zones.length === 0 : graph.nodes.length === 0)
+  const filterEmpty = filtering && (matrix ? matrix.cells.size === 0 && shownInput.zones.length === 0 : graph.nodes.length === 0)
   const targetPanel = !!target && mapTarget.panelOpen && !selectedZone && !selectedEdge
   // A guest clicked on the views around a zone opens its panel (its firewall log); on the node view a click targets it.
   const guestNode = selection?.kind === 'guest' && shown !== 'nodes' ? graph.nodes.find(n => n.id === selection.id)?.data as unknown as MapNodeData | undefined : undefined
@@ -514,89 +504,22 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
   const panelOpen = !!selectedZone || !!selectedEdge || targetPanel || !!selectedGuest
   // Inside a zone every flow drawn is one of its own: the zone selected isolates nothing, so the map does not offer it.
   const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)
-  const targetPicker = <TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />
-  const zoneDetail = (selectedZone || (targetPanel && target)) ? <>
-          {selectedZone && (
-            <ZonePanel
-              key={selectedZone.id}
-              zone={selectedZone}
-              members={membersByZone.get(selectedZone.id) ?? []}
-              membersKnown={membersKnown}
-              flows={flows}
-              zonesById={zonesById}
-              edits={edits}
-              onClose={clear}
-              onAssign={() => setAssigning(true)}
-              onInside={admin || insideZone?.id === selectedZone.id ? undefined : () => enterZone(selectedZone.id)}
-              connectionId={connectionId}
-              clusterName={memberCluster}
-              membersNote={membersNote}
-              version={policy.version}
-              suggestions={input.suggestions}
-              reloadPolicy={reloadPolicy}
-              reloadSuggestions={suggestions.reload}
-              onResolved={setResolved}
-              onOpenDrifts={zoneId => goToSubTab('drifts', { zoneId })}
-              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
-              peers={mapTarget.peers}
-            />
-          )}
-          {targetPanel && target && (
-            <TargetPanel
-              key={target.id}
-              target={target}
-              zonesById={zonesById}
-              suggestions={input.suggestions}
-              flows={flows}
-              peers={mapTarget.peers}
-              connectionId={connectionId}
-              version={policy.version}
-              reloadPolicy={reloadPolicy}
-              reloadSuggestions={suggestions.reload}
-              onResolved={setResolved}
-              onOpenZone={openTargetZone}
-              onClose={hidePanel}
-              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
-            />
-          )}
-  </> : null
-  const overview = !!admin
-  const closeMonitor = useCallback(() => setMonitorLink(false), [])
-  const monitor = {
-    connectionId, name: clusterName?.(connectionId), readIds, policy, filtered: filtering, partial: !!partial,
-    pending: suggestions.error ? null : suggestions.data?.length ?? null,
-    loading: suggestions.loading || guestsStatus === 'loading',
-    mapError: !!suggestions.error || guestsStatus === 'error' || Object.keys(guestErrors).length > 0,
-  }
-  useEffect(() => {
-    if (!admin || monitorLink) return
-    const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
-      if (e.key.toLowerCase() !== 'f' && e.code !== 'KeyF') return
-      if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select,[role=textbox]'))) return
-      if (document.querySelector('[role=dialog], [role=menu], [role=listbox]')) return
-      e.preventDefault()
-      setMonitorLink(true)
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [admin, monitorLink])
   return (
-    <Box sx={{ px: overview ? 0 : 3, pb: overview ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {!overview && (<Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1, flexWrap: 'wrap' }}>
-        {shown !== 'pulse' && <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
+    <Box sx={{ px: 3, pb: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1, flexWrap: 'wrap' }}>
+        <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
           <MapToolbar
             view={insideZone ? null : view}
             onView={changeView}
-            lead={targetPicker}
+            lead={<TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />}
             filters={filters}
             onFilters={setFilters}
             addresses={shown === 'guests' || shown === 'inside' ? addresses : undefined}
             onAddresses={setAddresses}
           />
-        </Box>}
+        </Box>
         {/* What the map keeps of the flows, on the row of the sub-tabs next to Check now (in place outside the tab). */}
-        {shown !== 'matrix' && shown !== 'sankey' && shown !== 'pulse' && (
+        {shown !== 'matrix' && shown !== 'sankey' && (
           <SlotActions order={1}>
             <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
               <ServiceFilter services={services} hidden={hiddenServices} onHidden={setHiddenServices} />
@@ -609,7 +532,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
             <Chip size='small' color='warning' variant='outlined' icon={<i className='ri-edit-circle-line' />} label={t('unapplied')} />
           </Tooltip>
         )}
-      </Box>)}
+      </Box>
       {shared && guestsStatus !== 'loading' && Object.keys(guestErrors).length > 0 && (
         <Box sx={{ mb: 1, minWidth: 0 }}><GroupGuestsUnread errors={guestErrors} clusterName={clusterName} /></Box>
       )}
@@ -634,29 +557,11 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
       <MapRangeContext.Provider value={rangeOfPeriod(seenPeriod)}>
       <TrafficClustersContext.Provider value={readIds}>
       <ExternalSourcesContext.Provider value={externals}>
-        {admin && monitorLink && <MoaviFlowPulse input={shownInput} volume={volume} noc={monitor}
-          filters={filters} period={seenPeriod} now={now} onExitMonitor={closeMonitor} />}
-        {admin ? (
-          <AdminOverview {...props} limit={PENDING_LIMIT} guests={guests} known={membersKnown && hiddenClusters === 0 && !Object.keys(guestErrors).length}
-            edits={edits} readIds={readIds} seen={shownInput.suggestions} snapshot={revision?.snapshot}
-            loading={suggestions.loading} failed={!!suggestions.error} reload={suggestions.reload}
-            period={seenPeriod} setPeriod={setSeenPeriod} filters={filters} setFilters={setFilters} volume={sankeyVolume}
-            monitor={() => setMonitorLink(true)} targetPicker={targetPicker} detail={zoneDetail}
-            target={selectedZone ? {zone:selectedZone.id} : targetPanel && target ? {zone:target.zoneId ?? '',vm:target.id} : null}
-            selectTarget={o => {
-              const guest = o?.vm ? candidates.find(c => c.id === o.vm) : null
-              changeTarget(guest ?? null)
-              if (o && !guest) {
-                if (o.zone) selectZone(o.zone)
-                else admin.navigate(ZONES_TAB)
-              }
-            }}
-          />
-        ) : <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', lg: 'nowrap' }, flex: 1, minHeight: 560 }}>
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', lg: 'nowrap' }, flex: 1, minHeight: 560 }}>
           <Box
             role='region'
             aria-label={t('mapLabel')}
-            sx={{ position: 'relative', flex: '1 1 0', minWidth: 0, width: '100%', minHeight: 560, border: shown === 'pulse' ? 0 : 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}
+            sx={{ position: 'relative', flex: '1 1 0', minWidth: 0, width: '100%', minHeight: 560, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}
           >
             {sankey && (
               <ZoneSankey
@@ -673,7 +578,6 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
             )}
             {matrix && !sankey && (
               <ZoneMatrix
-                onOpenPath={() => setPathOpen(true)}
                 model={matrix}
                 filters={filters}
                 unapplied={unapplied}
@@ -694,7 +598,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
                   {t('inside.back')}
                 </Button>
               )}
-              {shown !== 'pulse' && !matrix && !lock && selectedNode && !insideCentreSelected && (
+              {!matrix && !lock && selectedNode && !insideCentreSelected && (
                 <Box
                   data-testid='map-isolation'
                   sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1.5, pr: 0.5, py: 0.25, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 5, boxShadow: 1 }}
@@ -707,7 +611,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
               )}
             </Box>
             {/* Top right of the map: the map draws only the first page of pending flows, said on hover. */}
-            {partial && shown !== 'pulse' && (
+            {partial && (
               <Tooltip title={partial}>
                 <Box
                   role='note'
@@ -720,7 +624,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
                 </Box>
               </Tooltip>
             )}
-            {filterEmpty && shown !== 'pulse' && (
+            {filterEmpty && (
               <Typography data-testid='map-filter-empty' color='text.secondary' sx={{ position: 'absolute', inset: 0, zIndex: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2, textAlign: 'center', pointerEvents: 'none' }}>
                 {t('target.empty')}
               </Typography>
@@ -731,26 +635,14 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
               </Typography>
             )}
             {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}
-            {((matrix && !sankey) || (!matrix && shown === 'pulse')) && pathOpen && (
+            {!matrix && shown === 'pulse' && pathOpen && (
               <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}
                 onResolve={async ids => !!(await resolvePath(ids, 'accept'))?.resolved}
                 onOpenPolicy={() => goToSubTab('policy')} onClose={() => setPathOpen(false)} />
             )}
-            {!matrix && shown === 'pulse' && <MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}
-              noc={monitor}
-              filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}
-              activeZone={selectedZone?.id} emptyMessage={!zones.length ? t('empty') : filterEmpty ? t('target.empty') : undefined} targetKey={targetKey} targetZone={targetZone}
-              onClearPanel={() => { clear(); hidePanel() }}
-              lead={<>
-                {partial && <Typography role='note' data-testid='map-partial' variant='caption'>{partial}</Typography>}
-                <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>
-                  {targetPicker}
-                </Box>
-                <ViewSwitch view={view} onView={changeView} />
-              </>}
-              headerAction={!zones.length ? createZone : pathOpen ? null : (
+            {!matrix && shown === 'pulse' && <MoaviFlowPulse input={shownInput} filters={filters} headerAction={pathOpen ? null : (
               <Button size='small' variant='contained' disableElevation onClick={() => setPathOpen(true)} startIcon={<i className='ri-route-line' />} data-testid='path-open' sx={{ textTransform: 'none', flexShrink: 0 }}>
-                {locale === 'ko' ? '정책 및 경로 검색' : 'Policy & path search'}
+                {locale === 'en' ? 'Policy & path search' : '정책 및 경로 검색'}
               </Button>
             )} onSelectZone={selectZone} onSelectVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }} hideSide={panelOpen} onOpenObservation={zoneId => goToSubTab('observation', { zoneId })} />}
             {!matrix && shown === 'iso' && (
@@ -758,8 +650,6 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
             )}
             {!matrix && shown === 'blast' && (
               <MoaviZoneBlast
-                members={input.members}
-                onOpenVm={key => { const guest = candidates.find(c => c.key === key); if (guest) changeTarget(guest) }}
                 zones={zones.map(z => ({ id: z.id, name: z.name, color: z.color, isolate: z.isolate_members, members: membersByZone.get(z.id)?.length ?? 0 }))}
                 flows={policy.flows}
                 onOpenZone={selectZone}
@@ -794,7 +684,49 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
               />
             )}
           </Box>
-          {zoneDetail}
+          {selectedZone && (
+            <ZonePanel
+              key={selectedZone.id}
+              zone={selectedZone}
+              members={membersByZone.get(selectedZone.id) ?? []}
+              membersKnown={membersKnown}
+              flows={flows}
+              zonesById={zonesById}
+              edits={edits}
+              onClose={clear}
+              onAssign={() => setAssigning(true)}
+              onInside={insideZone?.id === selectedZone.id ? undefined : () => enterZone(selectedZone.id)}
+              connectionId={connectionId}
+              clusterName={memberCluster}
+              membersNote={membersNote}
+              version={policy.version}
+              suggestions={input.suggestions}
+              reloadPolicy={reloadPolicy}
+              reloadSuggestions={suggestions.reload}
+              onResolved={setResolved}
+              onOpenDrifts={zoneId => goToSubTab('drifts', { zoneId })}
+              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
+              peers={mapTarget.peers}
+            />
+          )}
+          {targetPanel && target && (
+            <TargetPanel
+              key={target.id}
+              target={target}
+              zonesById={zonesById}
+              suggestions={input.suggestions}
+              flows={flows}
+              peers={mapTarget.peers}
+              connectionId={connectionId}
+              version={policy.version}
+              reloadPolicy={reloadPolicy}
+              reloadSuggestions={suggestions.reload}
+              onResolved={setResolved}
+              onOpenZone={openTargetZone}
+              onClose={hidePanel}
+              partialLimit={(suggestions.data?.length ?? 0) >= PENDING_LIMIT ? PENDING_LIMIT : null}
+            />
+          )}
           {selectedGuest && <GuestPanel key={selectedGuest.key} guest={selectedGuest} connectionId={connectionId} onClose={clear} />}
           {selectedEdge && (
             <EdgePanel
@@ -824,7 +756,7 @@ export default function ZoneMap(props: MicrosegSubTabProps) {
               onEdit={() => goToSubTab('policy')}
             />
           )}
-        </Box>}
+        </Box>
       </ExternalSourcesContext.Provider>
       </TrafficClustersContext.Provider>
       </MapRangeContext.Provider>

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { MicrosegFlow, MicrosegSuggestion } from '@/lib/microseg/types'
 
-import { ruleChecks, flowOverlap, observedBetween, portCovered, unblockedBy } from './flowAssist'
+import { flowOverlap, observedBetween, portCovered, unblockedBy } from './flowAssist'
 
 const sug = (o: Partial<MicrosegSuggestion>): MicrosegSuggestion => ({
   id: Math.random().toString(36), policy_id: 'p', connection_id: 'c', kind: 'blocked', src_key: '', src_ip: '10.0.0.1', src_zone_id: 'web',
@@ -51,12 +51,4 @@ describe('unblockedBy', () => {
     expect(unblockedBy(obs, 'tcp', '3306').map(o => o.dport)).toEqual(['3306'])
     expect(unblockedBy(obs, 'udp', '3306')).toEqual([])
   })
-})
-
-it('중복과 부분 겹침을 구분하고 다른 영역과 프로토콜은 제외한다', () => {
-  const checks = ruleChecks([flow({}), flow({id:'copy'}), flow({id:'range',dport:'3300:3400'}),
-    flow({id:'other',dst_zone_id:'other'}), flow({id:'udp',proto:'udp'})])
-  expect(checks.get('copy')).toEqual(new Set(['duplicate','overlap']))
-  expect(checks.get('range')).toEqual(new Set(['overlap']))
-  expect(checks.size).toBe(3)
 })

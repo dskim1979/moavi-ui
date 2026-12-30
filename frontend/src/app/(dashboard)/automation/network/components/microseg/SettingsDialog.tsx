@@ -1,7 +1,5 @@
 'use client'
 
-import { netCard, netDialog } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useMemo, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
 import { useTranslations } from 'next-intl'
@@ -187,7 +185,7 @@ export default function SettingsDialog({
 
   return (
     <>
-      <Dialog open onClose={busy ? undefined : onClose} maxWidth='xl' sx={netDialog} fullWidth scroll='paper' aria-labelledby='microseg-settings-title'>
+      <Dialog open onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth scroll='paper' aria-labelledby='microseg-settings-title'>
         <DialogTitle id='microseg-settings-title' sx={{ ...ONE_LINE_SX, display: 'flex', alignItems: 'center', gap: 1 }}>
           <i className='ri-settings-3-line' data-testid='settings-dialog-icon' style={{ fontSize: 18, flexShrink: 0 }} />
           <Box component='span' sx={ONE_LINE_SX}>{t('title')}</Box>
@@ -215,7 +213,6 @@ export default function SettingsDialog({
             )}
             onChange={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}
           />
-          <Box sx={{ ...netCard, p: 1.5, mt: 1.5, borderColor: 'error.main' }}>
           <SectionTitle>{t('sections.removal')}</SectionTitle>
           <FormRow label={t('remove.row')} tip={t('remove.hint')} labelWidth={SETTINGS_LABEL_WIDTH}>
             <WriteTip title={canRemove ? undefined : t('remove.needsEveryCluster')}>
@@ -231,7 +228,6 @@ export default function SettingsDialog({
               </Button>
             </WriteTip>
           </FormRow>
-          </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>

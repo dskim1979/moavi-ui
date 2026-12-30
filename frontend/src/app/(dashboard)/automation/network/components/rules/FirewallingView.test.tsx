@@ -196,18 +196,6 @@ describe('Firewalling: edits go to the draft', () => {
     expect(within(screen.getByTestId('dfw-section-cluster')).getByText('1 unpublished')).toBeInTheDocument()
   })
 
-  it('filters the loaded rules without changing their positions or the pending draft', () => {
-    renderView()
-    const state = screen.getByRole('combobox', { name: 'Filter by state' })
-    fireEvent.change(state, { target: { value: 'disabled' } })
-    expect(ruleRow('Old Zabbix')).toBeInTheDocument()
-    expect(within(ruleRow('Old Zabbix')).getByRole('button', { name: 'Delete rule 2' })).toBeEnabled()
-    expect(ruleRow('Admin SSH')).toBeUndefined()
-    fireEvent.change(state, { target: { value: '' } })
-    expect(ruleRow('Admin SSH')).toBeInTheDocument()
-    expect(publishButton()).toBeDisabled()
-  })
-
   it('a switch toggled twice is no change', () => {
     renderView()
     const enabled = () => within(ruleRow('Admin SSH')).getByRole('switch', { name: 'Rule 1 enabled' })
@@ -314,7 +302,7 @@ describe('Firewalling: a large publish', () => {
     fetchSpy.mockRestore()
   })
 
-  it('sends 100 changes at most per call and keeps the rest for the next publish', { timeout: 60_000 }, async () => {
+  it('sends 100 changes at most per call and keeps the rest for the next publish', async () => {
     let d = EMPTY_DRAFT
     for (let i = 0; i < 104; i++) d = addRule(d, { kind: 'cluster' }, CLUSTER_RULES, toFields({ comment: `bulk ${i}` }))
     sessionStorage.setItem('firewall.draft.c1', serializeDraft(d))
@@ -328,7 +316,7 @@ describe('Firewalling: a large publish', () => {
     // suite with coverage the CI runner needs more than the default second.
     await waitFor(() => expect(publishButton()).toHaveTextContent('Publish (4)'), { timeout: 10_000 })
     fetchSpy.mockRestore()
-  })
+  }, 40_000) // Rendering 104 draft rows twice can exceed the default 20 seconds on a shared runner.
 })
 
 describe('Firewalling: the engine block of a guest and the way out of a conflict', () => {
@@ -815,7 +803,7 @@ describe('Firewalling for a read-only user', () => {
   it('shows the cluster options read-only: the firewall switch and the IN/OUT default policies disabled, with the reason', async () => {
     renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }), false)
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))
     const dialog = await screen.findByRole('dialog')
     const selects = within(dialog).getAllByRole('combobox')
     expect(selects).toHaveLength(3)
@@ -837,7 +825,7 @@ describe('Firewalling for a read-only user', () => {
   it('changes a cluster default policy in the draft with the right', async () => {
     renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }))
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[1])
     fireEvent.click(await screen.findByRole('option', { name: 'ACCEPT' }))

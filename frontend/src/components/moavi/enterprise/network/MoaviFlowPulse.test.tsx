@@ -2,7 +2,6 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NextIntlClientProvider } from 'next-intl'
 import { cleanup, fireEvent } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
@@ -55,7 +54,7 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getAllByTestId('pulse-dot').length).toBeGreaterThan(0)
     expect(screen.getByTestId('pulse-total-allowed')).toHaveTextContent('1')
     expect(screen.getByTestId('pulse-total-blocked')).toHaveTextContent('1')
-    expect(screen.getByTestId('pulse-total-unprotected')).toHaveTextContent('0')
+    expect(screen.queryByTestId('pulse-total-unprotected')).toBeNull()
     expect(screen.getByTestId('pulse-flows')).toHaveTextContent('web → db')
     fireEvent.click(screen.getByRole('tab', { name: 'Rules per VM' }))
     expect(screen.getByTestId('pulse-rules')).toHaveTextContent('db-01')
@@ -170,7 +169,7 @@ describe('MoaviFlowPulse', () => {
     expect(screen.queryByTestId('pulse-detail')).toBeNull()
   })
 
-  it('records the worst flow on a zone and shows its blocked inbound count', () => {
+  it('outlines a zone by its worst flow and shows its blocked inbound count', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={input()} />)
     expect(screen.getByTestId('pulse-zone-box-db')).toHaveAttribute('data-state', 'blocked')
@@ -188,7 +187,7 @@ describe('MoaviFlowPulse', () => {
   it('zooms in and out and fits back', () => {
     reducedMotion(false)
     renderWithProviders(<MoaviFlowPulse input={input()} />)
-    const svg = screen.getByRole('group', { name: 'Traffic between zones' })
+    const svg = screen.getByRole('img', { name: 'Traffic between zones' })
     expect(svg).toHaveAttribute('data-zoom', 'fit')
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     expect(svg).toHaveAttribute('data-zoom', '1.25')
@@ -200,7 +199,7 @@ describe('MoaviFlowPulse', () => {
     reducedMotion(false)
     const onSelectZone = vi.fn()
     renderWithProviders(<MoaviFlowPulse input={input()} onSelectZone={onSelectZone} />)
-    const svg = screen.getByRole('group', { name: 'Traffic between zones' })
+    const svg = screen.getByRole('img', { name: 'Traffic between zones' })
     fireEvent.wheel(svg, { deltaY: -100, clientX: 0, clientY: 0 })
     expect(svg).toHaveAttribute('data-zoom', '1.15')
     fireEvent.wheel(svg, { deltaY: 100, clientX: 0, clientY: 0 })
@@ -259,36 +258,20 @@ describe('MoaviFlowPulse', () => {
     renderWithProviders(<MoaviFlowPulse input={{ ...input(), suggestions: many }} />)
     expect(screen.getByTestId('pulse-total-scan')).toHaveTextContent('1')
     expect(screen.getByTestId('pulse-scan-label')).toHaveTextContent('⚠ 25 ports')
-    fireEvent.click(screen.getByTestId('pulse-total-scan'))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Verdict' }), { target: { value: 'blocked' } })
-    expect(screen.getByRole('tab', { name: 'Likely scan' })).toHaveAttribute('aria-selected', 'true')
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '10.0.2.11' } })
-    expect(screen.getByTestId('pulse-flow-row-0')).toHaveTextContent('db-01')
     fireEvent.click(screen.getByTestId('pulse-link-0'))
     expect(screen.getByTestId('pulse-scan-note')).toHaveTextContent('25 ports were tried')
-    expect(screen.getByTestId('pulse-detail')).toHaveTextContent('db-01 · 10.0.2.11')
   })
 
   it('shows one zone only from its ◎, and all again', () => {
     reducedMotion(false)
     const three: MapInput = { ...input(), zones: [zone('web'), zone('app'), zone('db')], flows: [flow, { ...flow, id: 'f9', src_zone_id: 'app', dst_zone_id: 'web' }] }
     renderWithProviders(<MoaviFlowPulse input={three} />)
-    // web ↔ app and web → db are three separate curves
-    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(3)
+    // web ↔ app (both ways, one line) and web → db
+    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(2)
     fireEvent.click(screen.getByTestId('pulse-focus-db'))
     expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(1)
     fireEvent.click(screen.getByTestId('pulse-zone-only'))
-    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(3)
-  })
-
-  it('distinguishes matrix columns sharing a prefix and names their actions', () => {
-    reducedMotion(false)
-    const zones = input().zones.map(z => ({ ...z, name: 'production-' + z.id }))
-    renderWithProviders(<MoaviFlowPulse input={{ ...input(), zones }} />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Matrix' }))
-    expect(screen.getByRole('columnheader', { name: 'production-db' })).toBeVisible()
-    expect(screen.getByTestId('pulse-cell-web-db')).toHaveAccessibleName(/production-web → production-db/)
-    expect(screen.getByTestId('pulse-link-0')).toHaveAttribute('role', 'button')
+    expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(2)
   })
 
   it('puts the pairs of zones in a matrix, coloured by their worst flow', () => {
@@ -302,13 +285,12 @@ describe('MoaviFlowPulse', () => {
     expect(screen.getByTestId('pulse-detail')).toHaveTextContent('SSH 22')
   })
 
-  it('draws a flow and its way back separately, and lists the other flows of the pair in the details', () => {
+  it('draws a flow and its way back as one line, and lists the other flows of the pair in the details', () => {
     reducedMotion(false)
     const back: MicrosegSuggestion = { ...blocked, id: 's9', src_ip: '10.0.2.11', src_zone_id: 'db', dst_ip: '10.0.0.11', dst_zone_id: 'web', dport: '3306' }
     renderWithProviders(<MoaviFlowPulse input={{ ...input(), suggestions: [blocked, back] }} />)
-    const line = screen.getByTestId('pulse-link-0')
-    expect(screen.getAllByTestId('pulse-cross')).toHaveLength(2)
-    expect(line.querySelectorAll('[data-testid="pulse-cross"]')).toHaveLength(1)
+    const line = screen.getAllByTestId(/^pulse-link-/).find(e => e.getAttribute('data-flows') === '2')!
+    expect(line.querySelectorAll('[data-testid="pulse-cross"]')).toHaveLength(2)
     fireEvent.click(line)
     expect(screen.getByTestId('pulse-pair')).toHaveTextContent(/web → db|db → web/)
   })
@@ -318,69 +300,4 @@ describe('MoaviFlowPulse', () => {
     renderWithProviders(<MoaviFlowPulse input={{ zones: [], flows: [], suggestions: [] }} />)
     expect(screen.queryByTestId('flow-pulse')).toBeNull()
   })
-})
-
-it('applies service, time and verdict before inspecting a line or a matrix cell, keeping totals', () => {
-  const recent = { ...blocked, last_seen: '2026-12-30T09:52:00Z' }
-  const suggestions = [recent, { ...recent, dport: '443', hits: 65 }, { ...recent, last_seen: '2026-12-29T04:00:00Z', hits: 100 }]
-  renderWithProviders(<MoaviFlowPulse input={{ ...input(), suggestions }} now={Date.parse('2026-12-30T10:00:00Z')} />)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Service' }), { target: { value: 'remote' } })
-  fireEvent.change(screen.getByRole('combobox', { name: 'Last seen' }), { target: { value: '1h' } })
-  fireEvent.click(screen.getByTestId('pulse-label'))
-  expect(screen.getByTestId('pulse-detail')).toHaveTextContent('seen 9 times')
-  expect(screen.getByTestId('pulse-total-blocked')).toHaveTextContent('3')
-  fireEvent.click(screen.getByRole('tab', { name: 'Matrix' }))
-  expect(screen.getByTestId('pulse-cell-web-db')).toHaveTextContent('1')
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Blocked' }))
-  expect(screen.queryByTestId('pulse-detail')).toBeNull()
-  expect(screen.getByTestId('pulse-cell-web-db')).toHaveTextContent('—')
-})
-
-it('supports minimap panning, keyboard selection, top flows and Escape', () => {
-  renderWithProviders(<MoaviFlowPulse input={input()} />)
-  fireEvent.keyDown(screen.getByTestId('pulse-minimap'), { key: 'ArrowRight' })
-  expect(screen.getByTestId('pulse-viewport').getAttribute('transform')).not.toBe('translate(0 0) scale(1)')
-  fireEvent.keyDown(screen.getByTestId('pulse-link-0'), { key: 'Enter' })
-  expect(screen.getByTestId('pulse-detail')).toHaveTextContent('SSH 22')
-  fireEvent.keyDown(screen.getByTestId('pulse-link-0'), { key: 'Escape' })
-  expect(screen.queryByTestId('pulse-detail')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Top flows' }))
-  expect(screen.getByTestId('pulse-side')).toHaveTextContent('seen 9 times')
-})
-
-it('caps motion and switches from grouped to all 50 cards, including the targeted VM', () => {
-  const zones = Array.from({ length: 50 }, (_, i) => zone('zone-' + i))
-  const members = new Map(zones.map((z, i) => [z.id, Array.from({ length: 10 }, (_, j) => vm(i * 10 + j, 'vm-' + j, '10.0.' + i + '.' + j))]))
-  const flows = zones.map((z, i) => ({ ...flow, src_zone_id: z.id, dst_zone_id: zones[(i + 1) % zones.length].id }))
-  renderWithProviders(<MoaviFlowPulse input={{ zones, flows, members, suggestions: [] }} targetZone='zone-49' targetKey='qemu/499' />)
-  expect(screen.getByTestId('pulse-vm-qemu/499')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Show all zones' }))
-  expect(screen.getAllByTestId(/^pulse-zone-box-/)).toHaveLength(50)
-  expect(screen.getAllByTestId(/^pulse-link-/)).toHaveLength(40)
-  expect(document.querySelectorAll('animateMotion').length).toBeLessThanOrEqual(16)
-})
-
-it('shows absolute samples, observed totals, level and capped motion on the line', () => {
-  reducedMotion(false)
-  const data = input()
-  data.suggestions[0] = { ...blocked, hits: 12345, first_seen: '2026-12-30T00:00Z', last_seen: '2026-12-30T10:00Z' }
-  renderWithProviders(<MoaviFlowPulse input={data} />)
-  const line = screen.getByTestId('pulse-link-0')
-  expect(screen.getByTestId('pulse-scale').querySelectorAll('svg')).toHaveLength(4)
-  expect(screen.getByTestId('pulse-scale')).toHaveTextContent('≥ 1,000')
-  expect(line.getAttribute('aria-label')).toContain('Level 4 · 1,234.5 observations/hour · Total observations 12,345')
-  expect(line.querySelectorAll('animateMotion')).toHaveLength(4)
-  fireEvent.mouseEnter(line)
-  expect(line.querySelector('path[vector-effect]')).toHaveAttribute('stroke-width', '8')
-})
-
-it('shows the last observation in Korean date order and 24-hour server time in both views', () => {
-  const data = { ...input(), suggestions: [{ ...blocked, last_seen: '2026-12-30T01:26:48Z' }] }
-  renderWithProviders(
-    <NextIntlClientProvider locale='ko' timeZone='America/New_York'><MoaviFlowPulse input={data} /></NextIntlClientProvider>,
-    { locale: 'ko' },
-  )
-  expect(screen.getByTestId('pulse-flows')).toHaveTextContent('2026. 12. 29. 20:26:48')
-  fireEvent.click(screen.getByTestId('pulse-link-0'))
-  expect(screen.getByTestId('pulse-detail')).toHaveTextContent('2026. 12. 29. 20:26:48')
 })

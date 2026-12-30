@@ -5,10 +5,8 @@
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import type { MicrosegFlow, MicrosegSuggestion } from '@/lib/microseg/types'
-import type { MicrosegVolume } from '@/lib/microseg/types'
-import { pulseVolumes, type PulseSources } from './pulseVolume'
 import { serviceName } from '@/lib/network/serviceNames'
-import { bareIp, byGuestPair, type MapInput, type MapMember, type SeenPeriod } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
+import { bareIp, byGuestPair, type MapInput, type MapMember } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
 
 export type PulseKind = 'allowed' | 'blocked' | 'unprotected'
 /** 선의 한쪽 끝: 영역(id), 외부 네트워크(출발지 · 도착지 주소), 그리지 않은 영역 묶음 */
@@ -21,12 +19,9 @@ export type PortCat = 'remote' | 'web' | 'db' | 'monitor' | 'name' | 'other'
 export type PulseSvc = { text: string; proto: string; port: number | null; cat: PortCat }
 export type PulseLink = {
   id: string; kind: PulseKind; from: PulseEnd; to: PulseEnd
-  volume?: { packets: number; bytes: number; minutes: number }
   services: PulseSvc[]
   /** 관찰 횟수 합 — 허용 규칙은 null */
   hits: number | null
-  firstSeen?: string
-  hours?: number
   /** 이 선으로 오간 VM (마우스를 올린 VM 의 선을 밝힐 때) */
   fromVms: string[]; toVms: string[]
   /** 포트가 아주 많음 (PULSE_SCAN 개 이상): 포트 스캔으로 보임 */
@@ -125,31 +120,15 @@ export function topCats(services: readonly PulseSvc[]): PortCat[] {
   return [...n].sort((a, b) => b[1] - a[1] || PORT_CATS.indexOf(a[0]) - PORT_CATS.indexOf(b[0])).map(([c]) => c)
 }
 
-type Raw = { flow?: MicrosegFlow; observed?: MicrosegSuggestion; kind: PulseKind; from: PulseEnd; to: PulseEnd; fromVm?: string; toVm?: string; svc: PulseSvc; hits: number | null; lastSeen: string | null }
+type Raw = { kind: PulseKind; from: PulseEnd; to: PulseEnd; fromVm?: string; toVm?: string; svc: PulseSvc; hits: number | null; lastSeen: string | null }
 
 const endKey = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}`
 
 /** 관찰된 흐름의 kind → 그림의 kind (차단됨 / 정책을 켜면 막힐 것 = 지금은 보호 안 됨) */
 const observedKind = (s: MicrosegSuggestion): PulseKind => (s.kind === 'blocked' ? 'blocked' : 'unprotected')
 
-// 최근 관찰 시각 기준. 날짜가 없는 관찰과 시각이 없는 허용 규칙은 기존 지도처럼 남긴다.
-export const PULSE_HOURS = { '1h': 1, '6h': 6, '24h': 24, '7d': 168 }
-type PulseInput = MapInput & { hours?: number }
-
-export function filterPulseInput(input: MapInput, service: string, period: SeenPeriod, now: number): PulseInput {
-  if (!service && period === 'all') return input
-  const matches = (flow: { dport: string }) => !service || portCat(/^\d+$/.test(flow.dport.trim()) ? Number(flow.dport) : null) === service
-  const since = period === 'all' ? -Infinity : now - PULSE_HOURS[period] * 3_600_000
-  return {
-    ...input,
-    hours: period === 'all' ? undefined : PULSE_HOURS[period],
-    flows: input.flows.filter(matches),
-    suggestions: input.suggestions.filter(s => matches(s) && !(Date.parse(s.last_seen) < since)),
-  }
-}
-
 /** `expanded`: VM 을 모두 펼친 영역 (+N 을 누른 영역) */
-export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set(), priority?: { zone?: string | null; vm?: string | null }, volume?: MicrosegVolume | null): PulseModel {
+export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set()): PulseModel {
   const zonesById = new Map(input.zones.map(z => [z.id, z]))
   const members = input.members ?? null
   // 영역마다 주소 → VM
@@ -172,7 +151,7 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
     const from: PulseEnd | null = f.src_cidr ? { kind: 'external' } : zonesById.has(f.src_zone_id) ? { kind: 'zone', zone: f.src_zone_id } : null
     const to: PulseEnd | null = f.dst_cidr ? { kind: 'outside' } : zonesById.has(f.dst_zone_id) ? { kind: 'zone', zone: f.dst_zone_id } : null
     if (!from || !to) continue
-    raw.push({ flow: f, kind: 'allowed', from, to, svc: svcOf(f.proto, f.dport), hits: null, lastSeen: null })
+    raw.push({ kind: 'allowed', from, to, svc: svcOf(f.proto, f.dport), hits: null, lastSeen: null })
   }
   for (const s of byGuestPair(input.suggestions.filter(x => x.status === 'pending'))) {
     const toZone = zonesById.has(s.dst_zone_id) ? s.dst_zone_id : unzonedBook.has(bareIp(s.dst_ip || '')) ? PULSE_UNZONED : null
@@ -181,7 +160,7 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
     const fromZone = zonesById.has(s.src_zone_id) ? s.src_zone_id : unzonedBook.has(bareIp(s.src_ip || '')) ? PULSE_UNZONED : null
     const from: PulseEnd = fromZone ? { kind: 'zone', zone: fromZone } : { kind: 'external' }
     raw.push({
-      observed: s, kind: observedKind(s), from, to, fromVm: fromZone ? vmOf(fromZone, s.src_ip) : undefined, toVm: toZone ? vmOf(toZone, s.dst_ip) : undefined,
+      kind: observedKind(s), from, to, fromVm: fromZone ? vmOf(fromZone, s.src_ip) : undefined, toVm: toZone ? vmOf(toZone, s.dst_ip) : undefined,
       svc: svcOf(s.proto, s.dport), hits: s.hits || 0, lastSeen: s.last_seen || null,
     })
   }
@@ -192,7 +171,7 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
   const order = new Map(input.zones.map((z, i) => [z.id, i]))
   const picked = new Set(
     [...input.zones]
-      .sort((a, b) => Number(b.id === priority?.zone) - Number(a.id === priority?.zone) || (touches.get(b.id) ?? 0) - (touches.get(a.id) ?? 0) || order.get(a.id)! - order.get(b.id)!)
+      .sort((a, b) => (touches.get(b.id) ?? 0) - (touches.get(a.id) ?? 0) || order.get(a.id)! - order.get(b.id)!)
       .slice(0, limits.zones)
       .map(z => z.id),
   )
@@ -207,7 +186,7 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
   ]
   const zonesOut: PulseZone[] = shownZones.map(z => {
     const all = z.id === PULSE_UNZONED ? unzoned : members?.get(z.id) ?? null
-    const sorted = [...(all ?? [])].sort((a, b) => Number(b.key === priority?.vm) - Number(a.key === priority?.vm) || Number(linked.has(b.key)) - Number(linked.has(a.key))
+    const sorted = [...(all ?? [])].sort((a, b) => Number(linked.has(b.key)) - Number(linked.has(a.key))
       || Number(b.status === 'running') - Number(a.status === 'running') || byText(a.name, b.name))
     const vms = sorted.slice(0, expanded.has(z.id) ? Math.max(limits.vms, PULSE_EXPANDED_VMS) : limits.vms).map(m => ({ key: m.key, name: m.name || `${m.vmid}`, running: m.status === 'running', ip: m.ips[0] ? bareIp(m.ips[0]) : '' }))
     const blockedIn = input.suggestions.filter(x => x.status === 'pending' && x.kind === 'blocked' && x.dst_zone_id === z.id).length
@@ -232,25 +211,16 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
 
   // 5) 선: 같은 두 끝 · 같은 판정은 하나로 (서비스 · 횟수 · VM 합침), 차단 → 보호 안 됨 → 허용 순으로 상위 N개
   const out = new Map<string, PulseLink>()
-  const sources = new Map<string, PulseSources>()
   for (const r of raw) {
     const from = fold(r.from), to = fold(r.to)
     if (endKey(from) === endKey(to)) continue
     const id = `${r.kind}|${endKey(from)}>${endKey(to)}`
-    const link: PulseLink = out.get(id) ?? { id, hours: input.hours, kind: r.kind, from, to, services: [], hits: r.hits === null ? null : 0, fromVms: [], toVms: [], scan: false, lastSeen: null }
+    const link = out.get(id) ?? { id, kind: r.kind, from, to, services: [], hits: r.hits === null ? null : 0, fromVms: [], toVms: [], scan: false, lastSeen: null }
     if (!link.services.some(s => s.text === r.svc.text)) link.services.push(r.svc)
     if (r.hits !== null) link.hits = (link.hits ?? 0) + r.hits
     if (r.fromVm && !link.fromVms.includes(r.fromVm)) link.fromVms.push(r.fromVm)
     if (r.toVm && !link.toVms.includes(r.toVm)) link.toVms.push(r.toVm)
-    const first = r.observed?.first_seen
-    if (first && Date.parse(first) < (link.firstSeen ? Date.parse(link.firstSeen) : Infinity)) link.firstSeen = first
-    if (r.lastSeen && Date.parse(r.lastSeen) > (link.lastSeen ? Date.parse(link.lastSeen) : -Infinity)) link.lastSeen = r.lastSeen
-    if (volume?.covered) {
-      const data: PulseSources = sources.get(id) ?? { kind: r.kind, flows: [], observed: [] }
-      if (r.flow) data.flows.push(r.flow)
-      if (r.observed) data.observed.push(r.observed)
-      sources.set(id, data)
-    }
+    if (r.lastSeen && (!link.lastSeen || r.lastSeen > link.lastSeen)) link.lastSeen = r.lastSeen
     out.set(id, link)
   }
   const RANK: Record<PulseKind, number> = { blocked: 0, unprotected: 1, allowed: 2 }
@@ -259,7 +229,6 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
     l.services.sort((a, b) => byText(a.text, b.text))
     l.scan = l.kind !== 'allowed' && l.services.length >= PULSE_SCAN
   }
-  if (volume?.covered && volume.buckets.length) pulseVolumes(all, sources, volume, id => zonesById.get(id)?.name)
   const links = all.slice(0, limits.links)
 
   // 6) 합계: 초안 전체 (그리지 않은 것도)
@@ -279,19 +248,13 @@ export function buildFlowPulse(input: PulseInput, limits: PulseLimits = PULSE_LI
     return name || e.zone !== PULSE_UNZONED ? { kind: 'zone', name } : { kind: 'unzoned' }
   }
   const rows: PulseRuleRow[] = []
-  const byRecipient = new Map<string, Raw[]>()
-  for (const r of raw) {
-    if (!r.toVm) continue
-    const seen = byRecipient.get(r.toVm) ?? []
-    seen.push(r)
-    byRecipient.set(r.toVm, seen)
-  }
   for (const z of zonesOut) {
     const inbound: PulseEntry[] = input.flows
       .filter((f: MicrosegFlow) => f.dst_zone_id === z.id && !f.dst_cidr)
       .map(f => ({ kind: 'allowed' as const, dir: 'in' as const, peer: f.src_cidr ? { kind: 'external' as const, name: /^(0\.0\.0\.0|::)\/0$/.test(f.src_cidr) ? undefined : f.src_cidr } : { kind: 'zone' as const, name: zonesById.get(f.src_zone_id)?.name }, service: pulseService(f.proto, f.dport) }))
     for (const vm of z.vms) {
-      const seen: PulseEntry[] = (byRecipient.get(vm.key) ?? [])
+      const seen: PulseEntry[] = raw
+        .filter(r => r.kind !== 'allowed' && r.toVm === vm.key)
         .map(r => ({ kind: r.kind, dir: 'in' as const, peer: peerOf(r.from, r.fromVm), service: r.svc.text }))
       const entries: PulseEntry[] = []
       const keys = new Set<string>()

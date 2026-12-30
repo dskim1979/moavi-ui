@@ -6,7 +6,11 @@ import type { MicrosegFlow, MicrosegZone } from '@/lib/microseg/types'
 
 import MoaviZoneFocus from './MoaviZoneFocus'
 
-vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl')
+  const messages = (await import('@/messages/ko.json')).default
+  return { useLocale: () => 'ko', useTranslations: () => createTranslator({ locale: 'ko', messages, namespace: 'networkHints' }) }
+})
 vi.mock('@/lib/microseg/useMicrosegLists', () => ({
   useMicrosegSuggestions: () => ({ data: [
     { id: 's1', dst_zone_id: 'db', src_zone_id: 'web', src_ip: '', proto: 'tcp', dport: '5355', direction: 'in' },

@@ -1,11 +1,9 @@
 'use client'
 
-import { NetMetrics, NetSelect, NetPanel, netHead, netSplit, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
-import { Fragment, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Alert, Box, IconButton, LinearProgress, Link, Menu, MenuItem, Paper, Table, TableBody, TableContainer, Tooltip, Typography, useTheme } from '@mui/material'
+import { Alert, Box, IconButton, LinearProgress, Link, Menu, MenuItem, Paper, Table, TableBody, TableContainer, Typography, useTheme } from '@mui/material'
 
 import * as firewallAPI from '@/lib/api/firewall'
 import type { VMFirewallInfo } from '@/hooks/useVMFirewallRules'
@@ -272,9 +270,6 @@ export default function FirewallingView(p: FirewallingViewProps) {
   const lazy = useSectionRules({ connectionId: p.connectionId, hostRulesByNode: p.hostRulesByNode, setHostRulesByNode: p.setHostRulesByNode, loadGuestRules: p.loadGuestRules })
 
   const [scope, setScope] = useState<ScopeFilter>(p.initialScope)
-  const tr = useNetText()
-  const [decision, setDecision] = useState('')
-  const [ruleState, setRuleState] = useState('')
   const [filter, setFilter] = useState('')
   // Every section starts collapsed, the cluster's too.
   const [open, setOpen] = useState<Set<string>>(() => new Set())
@@ -288,6 +283,8 @@ export default function FirewallingView(p: FirewallingViewProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmCount, setConfirmCount] = useState(0)
   // The scroll to a zone section asked by a guest's Edit zone: cancelled when the tab goes away first.
+  const scrollFrame = useRef<number | null>(null)
+  useEffect(() => () => { if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current) }, [])
   const [refreshing, setRefreshing] = useState(false)
   const pager = usePagesFor(p.listFilter ?? null)
 
@@ -327,14 +324,7 @@ export default function FirewallingView(p: FirewallingViewProps) {
   const hasRules = (s: Section) => s.base !== null || (!!s.scope && !!scopeDraftOf(fw.draft, s.scope)?.rules)
 
   const q = filter.trim()
-  const filtered = !!(q || decision || ruleState)
-  const visibleEntries = (s: Section) => s.entries.map((e, i) => ({ e, i })).filter(({ e }) => {
-    if (decision && (decision === 'deny' ? !['DROP', 'REJECT'].includes(e.rule.action) : e.rule.action !== decision)) return false
-    if (ruleState === 'draft' && !s.states.get(e.id)) return false
-    if (ruleState === 'enabled' && !e.rule.enable) return false
-    if (ruleState === 'disabled' && e.rule.enable) return false
-    return ruleMatches(e.rule, q)
-  })
+  const visibleEntries = (s: Section) => s.entries.map((e, i) => ({ e, i })).filter(({ e }) => ruleMatches(e.rule, q))
   const sectionShown = (s: Section) => !q || s.title.toLowerCase().includes(q.toLowerCase()) || visibleEntries(s).length > 0
   const shownGuests = p.guests.filter(vm => guestMatches(vm, q) || (vm.rulesLoaded && vm.rules.some(r => ruleMatches(toFields(r), q))))
   const groups = vlanGroups(shownGuests)
@@ -371,7 +361,7 @@ export default function FirewallingView(p: FirewallingViewProps) {
   // ── Drag and drop, inside a section ──
   const dragFor = (s: Section, entry: DraftEntry, index: number) => {
     const engine = isEngineComment(entry.rule.comment)
-    const enabled = canEdit && !s.managed && !engine && !filtered
+    const enabled = canEdit && !s.managed && !engine && !q
     return {
       enabled,
       dragging: drag?.sectionKey === s.key && drag.id === entry.id,
@@ -498,10 +488,10 @@ export default function FirewallingView(p: FirewallingViewProps) {
     }
     const rows = visibleEntries(s)
     const deployedZone = s.zone?.state === 'enforce' || s.zone?.state === 'observe'
-    const deny = s.zone && deployedZone && (!decision || (decision === 'deny' && s.zone.state === 'enforce')) && !ruleState ? <DefaultDenyRow key={`${s.key}|deny`} enforce={s.zone.state === 'enforce'} appliedTo={s.appliedTo} hits={zoneDenyHits(hits, s.zone.zone)} hitsTitle={denyTitle()} /> : null
+    const deny = s.zone && deployedZone ? <DefaultDenyRow key={`${s.key}|deny`} enforce={s.zone.state === 'enforce'} appliedTo={s.appliedTo} hits={zoneDenyHits(hits, s.zone.zone)} hitsTitle={denyTitle()} /> : null
     if (rows.length === 0) {
-      const add = s.scope && !filtered ? { label: t('addARule'), onClick: () => startAddRule(s), disabled: !canEdit } : undefined
-      return deny ?? <EmptyRulesRow text={filtered ? t('noMatch') : tg('networkPage.noRules')} action={add} />
+      const add = s.scope && !q ? { label: t('addARule'), onClick: () => startAddRule(s), disabled: !canEdit } : undefined
+      return deny ?? <EmptyRulesRow text={q ? t('noMatch') : tg('networkPage.noRules')} action={add} />
     }
     // Identical rules of a zone group map one to one to identical flows, in order.
     const ranks = s.zone ? occurrences(s.entries.map(x => x.rule)) : []
@@ -573,7 +563,9 @@ export default function FirewallingView(p: FirewallingViewProps) {
     const count = hasRules(s) ? t('ruleCount', { count: s.entries.length }) : tg('networkPage.rulesOnDemand.chip')
     return (
       <>
-        <Typography component='span' noWrap sx={{ fontSize: 12 }}>{objectName(s, t)} · {count}</Typography>
+        <Typography component='span' sx={{ fontSize: 12.5, fontWeight: s.kind === 'host' ? 650 : 500, overflowWrap: 'anywhere' }}>
+          {s.kind === 'host' ? tg('networkView.host', { node: s.node! }) : objectName(s, t)} · {count}
+        </Typography>
       </>
     )
   }
@@ -587,11 +579,16 @@ export default function FirewallingView(p: FirewallingViewProps) {
       </IconButton>
     )
   }
-  /** The zone section of a guest's zone group: opened in place. */
+  /** The zone section of a guest's zone group: opened, shown, scrolled to. */
   const openZone = (group: string) => {
     const key = `zone:${group}`
     if (!showsCluster(scope)) setScope('all')
     setOpen(prev => new Set(prev).add(key))
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current)
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null
+      document.querySelector(`[data-testid="dfw-section-${key}"]`)?.scrollIntoView?.({ block: 'center' })
+    })
   }
 
   const renderSection = (s: Section, indent = 0) => (
@@ -659,28 +656,9 @@ export default function FirewallingView(p: FirewallingViewProps) {
   const shownFixed = inScope.filter(sectionShown)
 
   const menuSection = sectionOrNull(menuFor?.key)
-  // Only count loaded scopes. Expanding a section remains the only way to request its rules.
-  const loaded = [...inScope, ...(guestsShown ? p.guests.filter(vm => vm.rulesLoaded || scopeDraftOf(fw.draft, guestScope(vm))?.rules).map(guestSection) : [])].filter(hasRules)
-  const rules = loaded.flatMap(s => s.entries.map(e => e.rule))
-  const activeCount = rules.filter(r => r.enable === 1).length
-  const cluster = !standalone && p.clusterOptions ? currentOptions(clusterSection) : null
-  const changes = new Map<string, number>()
-  fw.ops.forEach(op => {
-    const key = scopeKey(op.scope)
-    changes.set(key, (changes.get(key) ?? 0) + 1)
-  })
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-      <NetMetrics items={[
-        { label: tr('조회한 규칙', 'Loaded rules'), value: rules.length, hint: tr('선택 범위 기준', 'Within scope'), icon: 'list-check' },
-        { label: tr('활성 규칙', 'Enabled rules'), value: activeCount, total: rules.length, color: 'success.main', icon: 'checkbox-circle-line' },
-        { label: tr('비활성 규칙', 'Disabled rules'), value: rules.length - activeCount, total: rules.length, icon: 'pause-circle-line' },
-        { label: tr('허용 규칙', 'Allow rules'), value: rules.filter(r => r.action === 'ACCEPT').length, total: rules.length, color: 'success.main' },
-        { label: tr('차단 규칙', 'Deny rules'), value: rules.filter(r => ['DROP','REJECT'].includes(r.action)).length, total: rules.length, color: 'error.main' },
-        { label: tr('게시 대기', 'Pending changes'), value: fw.count, hint: tr('전체 범위', 'All scopes'), icon: 'draft-line', color: 'warning.main' },
-      ]} />
-      <Box sx={{ ...netHead, '& > div': { flex: '1 1 100%' } }}>
       <ViewToolbar
         count={fw.count}
         busy={fw.busy}
@@ -693,15 +671,6 @@ export default function FirewallingView(p: FirewallingViewProps) {
         onScope={setScope}
         filter={filter}
         onFilter={value => { setFilter(value); pager.reset() }}
-        extraFilters={<>
-          <NetSelect label={tr('규칙 동작', 'Filter by action')} value={decision} onChange={v => { setDecision(v); pager.reset() }}
-            options={[[ '',tr('모든 동작', 'All actions') ], ['ACCEPT',tr('허용','Allow')], ['deny',tr('차단','Deny')]]} />
-          <NetSelect label={tr('규칙 상태','Filter by state')} value={ruleState} onChange={v => { setRuleState(v); pager.reset() }}
-            options={[[ '',tr('모든 상태','All states') ], ['enabled',tr('활성','Enabled')], ['disabled',tr('비활성','Disabled')], ['draft',tr('초안','Draft')]]} />
-          <Tooltip title={tr('범위를 펼치면 해당 규칙을 읽어 지표에 반영합니다.', 'Expand a section to include its rules in the totals.')} arrow>
-            <Box component='i' className='ri-information-line' aria-label={tr('범위를 펼치면 해당 규칙을 읽어 지표에 반영합니다.', 'Expand a section to include its rules in the totals.')} sx={{ fontSize: 16, color: 'text.secondary', cursor: 'help' }} />
-          </Tooltip>
-        </>}
         menu={[
           ...clusterIfAny.map(() => ({ label: t('clusterOptions'), onClick: () => setOptionsFor('cluster') })),
           { label: tg('common.expandAll'), onClick: () => setOpen(new Set(['cluster', ...zoneList.map(z => z.key)])) },
@@ -709,15 +678,12 @@ export default function FirewallingView(p: FirewallingViewProps) {
         ]}
       />
 
-      </Box>
       <Notices error={fw.error} onCloseError={fw.clearError} notice={notice} onCloseNotice={() => setNotice(null)}
         onDiscardScope={errorDiscard()} />
 
-      <Box sx={{ ...netSplit, gridTemplateColumns: 'minmax(0,1fr)' }}>
-      <Box sx={{ minWidth: 0 }}>
       <ZoneTools connectionId={p.connectionId} policy={policy} deployed={deployed} reloadPolicy={reloadPolicy} onRunFinished={p.reloadFirewall}>
-      <TableContainer component={Paper} variant='outlined' sx={{ borderRadius: '3px' }}>
-        <Table size='small' sx={{ width: '100%', '& th, & td': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}>
+      <TableContainer component={Paper} variant='outlined' sx={{ borderRadius: 2.5 }}>
+        <Table size='small' sx={{ minWidth: 1024, fontVariantNumeric: 'tabular-nums' }}>
           <DfwHead />
           <TableBody>
             {shownFixed.map(s => renderSection(s))}
@@ -726,28 +692,6 @@ export default function FirewallingView(p: FirewallingViewProps) {
         </Table>
       </TableContainer>
       </ZoneTools>
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: cluster ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)' }, gap: 1.5 }}>
-        <NetPanel title={tr('게시 전 검토', 'Review before publishing')} icon="draft-line">
-          <Box sx={{ p: 1.5, fontSize: 13 }}>
-            {[...changes].map(([key,count]) => <Box key={key} sx={{ ...netRow, justifyContent: 'space-between', py: 1, borderBottom: '1px solid var(--mui-palette-divider)' }}>
-              {sectionByKey(key)?.title ?? tr('다른 범위','Other scope')}<b>{count}</b>
-            </Box>)}
-            <Box sx={{ mt: 1, color: 'text.secondary' }}>{fw.count
-              ? tr('게시하면 모든 범위의 초안이 반영됩니다. 기존 연결이 끊길 수 있습니다.', 'Publishing applies all pending changes. Existing connections may be interrupted.')
-              : tr('게시할 변경이 없습니다.', 'No changes to publish.')}</Box>
-          </Box>
-        </NetPanel>
-        {cluster && <NetPanel title={tr('클러스터 설정', 'Cluster settings')} icon="shield-line">
-          <Box sx={{ p: 1.5, fontSize: 13 }}>
-            <b>{tr('방화벽', 'Firewall')} · {cluster.enable === 1 ? tr('켜짐','On') : tr('꺼짐','Off')}</b>
-            <Box sx={{ mt: 1 }}>{tr('들어오기','Inbound')} · {cluster.policy_in || '—'}</Box>
-            <Box sx={{ mt: 1 }}>{tr('나가기','Outbound')} · {cluster.policy_out || '—'}</Box>
-            <Link component="button" sx={{ mt: 1 }} onClick={() => setOptionsFor('cluster')}>{tr('옵션 보기','View options')}</Link>
-          </Box>
-        </NetPanel>}
-      </Box>
-      </Box>
 
       {renderDialogs()}
     </Box>

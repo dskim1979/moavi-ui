@@ -7,7 +7,7 @@
 
 import { useMemo, type ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useTranslations } from 'next-intl'
 
 import { Box, ButtonBase, Typography, alpha, useTheme } from '@mui/material'
 
@@ -18,25 +18,6 @@ import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 
 /** 영역 한 장 · 지도 · 현황과 같은 읽기 */
 const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 }
-
-const TEXT = {
-  ko: {
-    failed: '통신 기록을 불러오지 못했습니다.', waiting: '변경 내역 확인 중…',
-    members: '영역에 든 VM', membersSub: (z: number) => `영역 ${z}개 · 들어간 VM / 전체 VM`,
-    blocked: '막힌 통신', kinds: (n: number) => `${n}종류`, blockedSub: '허용 흐름 밖이라 막혔거나(적용) 막힐(관찰) 통신',
-    pending: '적용 대기', pendingSub: (n: number) => (n > 0 ? '적용해야 Proxmox 에 반영됨' : '변경 요청 없음'),
-    last: '마지막 적용', lastSub: '정책 · 적용 이력', never: '아직 없음',
-    ago: (m: number) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
-  },
-  en: {
-    failed: 'Could not load traffic records.', waiting: 'Checking changes…',
-    members: 'VMs in zones', membersSub: (z: number) => `${z} zones · VMs in a zone / all VMs`,
-    blocked: 'Blocked traffic', kinds: (n: number) => `${n} kinds`, blockedSub: 'outside the allowed flows: blocked (enforce) or to be (observe)',
-    pending: 'Pending', pendingSub: (n: number) => (n > 0 ? 'reaches Proxmox once applied' : 'no change'),
-    last: 'Last applied', lastSub: 'policy · history', never: 'not yet',
-    ago: (m: number) => (m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`),
-  },
-}
 
 export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, pendingCount, lastApplied, onOpenBlocked, onOpenPending, onOpenHistory, now = Date.now() }: {
   connectionId: string
@@ -52,31 +33,34 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
   onOpenHistory: () => void
   now?: number
 }) {
-  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
+  const t = useTranslations('networkPolicyCards')
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const pending = useMicrosegSuggestions(connectionId, PENDING_OBSERVED)
   const blocked = useMemo(() => (pending.data ? new Set(pending.data.map(s => `${s.src_zone_id || s.src_ip}>${s.dst_zone_id || s.dst_ip}>${s.proto}/${s.dport}`)).size : null), [pending.data])
-  const minutes = lastApplied ? Math.max(0, Math.floor((now - Date.parse(lastApplied)) / 60_000)) : null
+  const appliedAt = Date.parse(lastApplied ?? '')
+  const minutes = Math.max(0, Math.floor((now - appliedAt) / 60_000))
+  const applied = !lastApplied ? t('never') : !Number.isFinite(minutes) ? '—'
+    : minutes < 1 ? t('now') : minutes < 60 ? t('minutes', { n: minutes })
+      : minutes < 1440 ? t('hours', { n: Math.floor(minutes / 60) }) : t('days', { n: Math.floor(minutes / 1440) })
 
-  // 표시하는 값과 이동 동작은 그대로 두고 한 줄로 정렬한다.
+  // 한 줄 요약 표: 칸막이로 나눈 네 칸 (업무 화면처럼 카드 · 둥근 아이콘 없이), 막힌 통신만 빨간 숫자
   const line = dark ? 'divider' : '#D0D5DD'
-  const card = (key: string, icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
-    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', columnGap: 1, textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:nth-of-type(3)': { borderLeft: { xs: 0, lg: 1 }, borderColor: line }, '&:nth-of-type(n+3)': { borderTop: { xs: 1, lg: 0 }, borderColor: line }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
-      <Box component='i' aria-hidden className={icon} sx={{ borderRadius: '50%', color: dark ? 'text.primary' : c, bgcolor: alpha(c, .12), p: 0.8, fontSize: 17 }} />
-      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{label}</Typography>
-      <Typography component='div' sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.35, color: tinted ? (dark ? 'error.light' : 'error.dark') : 'text.primary' }}>{value}</Typography>
-      <Typography sx={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'text.secondary', overflowWrap: 'anywhere' }}>{sub}</Typography>
+  const card = (key: string, _icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
+    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
+      <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.secondary' }}>{label}</Typography>
+      <Typography component='div' sx={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums', lineHeight: 1.35, color: tinted ? (dark ? '#ff9ca6' : '#ae2334') : 'text.primary' }}>{value}</Typography>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>{sub}</Typography>
     </ButtonBase>
   )
-  const n = (v: number | null) => (v == null ? '…' : v.toLocaleString())
+  const n = (v: number | null) => (v == null ? '…' : t('number', { n: v }))
 
   return (
-    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: '12px', bgcolor: 'background.paper', overflow: 'hidden' }}>
-      {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, fontSize: 12 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
-      {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, L.blocked, blocked == null ? (pending.error ? '—' : '…') : L.kinds(blocked), pending.error && blocked == null ? L.failed : L.blockedSub, onOpenBlocked, (blocked ?? 0) > 0)}
-      {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, L.pending, n(pendingCount), pendingCount == null ? L.waiting : L.pendingSub(pendingCount), onOpenPending)}
-      {card('last', 'ri-calendar-check-fill', '#7C5CFC', L.last, minutes == null ? L.never : L.ago(minutes), L.lastSub, onOpenHistory)}
+    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' }}>
+      {card('members', 'ri-shield-check-fill', MOAVI_BLUE, t('members'), <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, fontSize: 12 }}>/ {n(guests)}</Box></>, t('membersSub', { n: zones }), undefined)}
+      {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, t('blocked'), blocked == null ? (pending.error ? '—' : '…') : t('kinds', { n: blocked }), pending.error ? t('error') : t('blockedSub'), onOpenBlocked, (blocked ?? 0) > 0)}
+      {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, t('pending'), n(pendingCount), pendingCount == null ? '—' : t(pendingCount > 0 ? 'pendingSub' : 'noChanges'), onOpenPending)}
+      {card('last', 'ri-calendar-check-fill', '#7C5CFC', t('last'), applied, t('lastSub'), onOpenHistory)}
     </Box>
   )
 }

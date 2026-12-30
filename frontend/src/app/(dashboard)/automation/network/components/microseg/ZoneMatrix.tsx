@@ -1,11 +1,8 @@
 'use client'
 
-import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
-import NetObserved from '@/components/moavi/enterprise/network/NetObserved'
 import { paletteAlpha } from '../paletteAlpha'
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
-import { Box, Button, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'
+import { Box, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
 import { flowRules, volumeOf } from '@/lib/microseg/volume'
@@ -74,7 +71,6 @@ function EndHead({ end, name, onSelectZone }: { end: MatrixEnd; name: string; on
 }
 
 type Props = {
-  onOpenPath?: () => void
   model: MatrixModel
   filters: FlowFilters
   unapplied: ReadonlySet<string> | null
@@ -107,7 +103,7 @@ function targetSx(target: TargetGuest | null | undefined) {
  * on a cell lights its row and its column (the grid's CSS does it: no cell renders again); a click, enter or space
  * opens the flow panel of the pair; the arrows move between cells. A click on a zone head opens its panel.
  */
-export default function ZoneMatrix({ onOpenPath, model, filters, unapplied, selectedCell, selectedZone, narrow = false, onSelectCell, onSelectZone, names, target = null, volume = null }: Props) {
+export default function ZoneMatrix({ model, filters, unapplied, selectedCell, selectedZone, narrow = false, onSelectCell, onSelectZone, names, target = null, volume = null }: Props) {
   const t = useTranslations('microsegPilot.overview')
   const tEdge = useTranslations('microsegPilot.overview.edge')
   const [sort, setSort] = useStoredChoice<MatrixSort>(SORT_KEY, MATRIX_SORTS, 'name')
@@ -215,20 +211,8 @@ export default function ZoneMatrix({ onOpenPath, model, filters, unapplied, sele
     return { [heads.join(', ')]: { backgroundImage: `linear-gradient(${tint}, ${tint})` }, [cells.join(', ')]: { boxShadow: `inset 0 0 0 9999px ${tint}` } }
   }
 
-  const tr = useNetText()
-  const current = selectedCell ? views.get(selectedCell) : null
-  const name = (id: string) => rows.find(row => row.zone?.id === id)?.zone?.name ?? id
-
   return (
-    <Box sx={{ ...netCard, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
-      <Box sx={netHead}>
-        <i className='ri-grid-line' aria-hidden />{tr('영역 간 서비스', 'Services between zones')}
-        <Box sx={{ color: 'success.main' }}>{tr('허용', 'Allowed')}</Box>
-        <Box sx={{ color: 'error.main' }}>{tr('차단', 'Blocked')}</Box>
-        <Box sx={{ color: 'warning.main' }}>{tr('적용 시 차단', 'Would block')}</Box>
-        {onOpenPath && <Button size='small' variant='outlined' sx={{ ml: 'auto' }} onClick={onOpenPath}>{tr('경로 검색', 'Path search')}</Button>}
-      </Box>
-    <Box data-testid='matrix-frame' sx={{ width: '100%', height: '100%', flex: 1, minHeight: 230, overflow: 'auto' }} onMouseLeave={() => setHover({ row: null, col: null })}>
+    <Box data-testid='matrix-frame' sx={{ width: '100%', height: '100%', overflow: 'auto' }} onMouseLeave={() => setHover({ row: null, col: null })}>
       <Box
         ref={grid}
         role='grid'
@@ -290,9 +274,6 @@ export default function ZoneMatrix({ onOpenPath, model, filters, unapplied, sele
           </Box>
         ))}
       </Box>
-    </Box>
-    <Typography variant='caption' sx={{ px: 1.5, py: 0.75 }}>{tr('숫자는 서비스 수입니다. — 표시는 현재 조건에서 표시할 흐름이 없는 칸입니다.', 'Counts are services. A dash means no flows match the current filters.')}</Typography>
-    {current && <Box sx={{ flexShrink: 0 }}><NetObserved key={current.id} rows={current.observed} name={name} /></Box>}
     </Box>
   )
 }

@@ -5,11 +5,10 @@
 
 import type { ReactNode } from 'react'
 
-import type { PolicyDiff } from '@/lib/microseg/pendingChanges'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import { usePendingChanges } from '@/app/(dashboard)/automation/network/components/microseg/usePendingChanges'
 
-export default function MoaviPendingCount({ connectionId, policy, children }: { connectionId: string; policy: MicrosegPolicy; children: (count: number | null, pending: boolean, diff: PolicyDiff | null) => ReactNode }) {
-  const { count, pending, diff } = usePendingChanges(connectionId, policy)
-  return <>{children(count, pending, diff)}</>
+export default function MoaviPendingCount({ connectionId, policy, children }: { connectionId: string; policy: MicrosegPolicy; children: (count: number | null, pending: boolean) => ReactNode }) {
+  const { count, pending } = usePendingChanges(connectionId, policy)
+  return <>{children(count, pending)}</>
 }

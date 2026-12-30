@@ -50,9 +50,6 @@ const TEXT = {
 }
 
 export type NetWatchProps = {
-  mapOnly?: boolean
-  hours?: number
-  onZone?: (id: string) => void
   zones: MicrosegZone[]
   flows: MicrosegFlow[]
   suggestions: MicrosegSuggestion[]
@@ -68,13 +65,13 @@ export type NetWatchProps = {
   canWrite?: boolean
 }
 
-export default function MoaviNetWatch({ mapOnly, hours, onZone, zones, flows, suggestions, loading, onOpenMap, onOpenObservation, onOpenPolicy, onResolve, canWrite = true }: NetWatchProps) {
+export default function MoaviNetWatch({ zones, flows, suggestions, loading, onOpenMap, onOpenObservation, onOpenPolicy, onResolve, canWrite = true }: NetWatchProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [doing, setDoing] = useState<string | null>(null)
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const en = useLocale() !== 'ko'
+  const en = useLocale() === 'en'
   const L = TEXT[en ? 'en' : 'ko']
   const w = useMemo(() => netWatch(suggestions), [suggestions])
   const pairs = useMemo(() => topBlockedPairs(suggestions), [suggestions])
@@ -84,7 +81,7 @@ export default function MoaviNetWatch({ mapOnly, hours, onZone, zones, flows, su
     setDoing(key(p))
     try { if (await onResolve(p.ids, action)) setDone(d => ({ ...d, [key(p)]: action })) } finally { setDoing(null) }
   }
-  const input = useMemo(() => ({ zones, flows, suggestions, members: null, hours }), [zones, flows, suggestions, hours])
+  const input = useMemo(() => ({ zones, flows, suggestions, members: null }), [zones, flows, suggestions])
   const zoneName = (id: string) => zones.find(z => z.id === id)?.name ?? ''
   const WARN = theme.palette.warning.main
   const BLUE = EDGE_COLORS.blocked
@@ -94,19 +91,6 @@ export default function MoaviNetWatch({ mapOnly, hours, onZone, zones, flows, su
     <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
       <Typography sx={{ fontWeight: 700, fontSize: '0.86rem', flex: 1 }}>{text}</Typography>
       {extra}
-    </Box>
-  )
-
-  if (mapOnly) return (
-    <Box data-testid='net-watch' sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column',
-      '& [data-testid="flow-pulse"]': { display: 'grid' },
-    }}>
-      {loading ? <Skeleton height={300} /> : !zones.length ? (
-        <Typography sx={{ p: 2, color: 'text.secondary' }}>{L.noZones}</Typography>
-      ) : (
-        <MoaviFlowPulse compact overview input={input} onSelectZone={onZone} onPickLink={onOpenMap}
-          onOpenObservation={id => id && onZone ? onZone(id) : onOpenMap()} />
-      )}
     </Box>
   )
 

@@ -77,12 +77,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderTab(firewallMode: 'cluster' | 'standalone' = 'cluster', openEvents = false) {
+function renderTab(firewallMode: 'cluster' | 'standalone' = 'cluster') {
   // The shared test provider does not read on mount; the page does.
   return renderWithProviders(
     <SWRConfig value={{ revalidateOnMount: true, dedupingInterval: 0, errorRetryCount: 0 }}>
       <LoggingTab
-        openEvents={openEvents}
         selectedConnection="conn-1"
         nodesList={['pve2', 'pve1']}
         securityGroups={[{ group: 'r1114', comment: 'ui#1114 repro' }]}
@@ -102,18 +101,6 @@ async function openList() {
 }
 
 describe('LoggingTab', () => {
-  it('opens zone events from Records only after a revision is available', async () => {
-    renderTab('cluster', true)
-    await waitFor(() => expect(eventReads()).toBeGreaterThan(0))
-    expect(api.getFirewallLog).not.toHaveBeenCalled()
-    cleanup()
-    policy = { ...POLICY, last_revision: null }
-    fetchMock.mockClear()
-    renderTab('cluster', true)
-    expect(await screen.findByRole('status')).toHaveTextContent(/revision|policy/i)
-    expect(eventReads()).toBe(0)
-  })
-
   it('lists the cluster, the nodes, the guests and the groups, and reads nothing yet', async () => {
     renderTab()
 

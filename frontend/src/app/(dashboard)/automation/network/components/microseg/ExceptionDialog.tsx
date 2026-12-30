@@ -1,7 +1,5 @@
 'use client'
 
-import { NetPanel, netDialog, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
-
 import { useMemo, useState } from 'react'
 import {
   Autocomplete, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, MenuItem, Select, Stack, TextField, Typography,
@@ -364,8 +362,6 @@ function ExceptionForm({ exception, guests, members, clusters, onSave, onClose }
   const t = useTranslations('microsegPilot.policy.exceptions')
   const tc = useTranslations('common')
   const td = useTranslations('microsegPilot.policy.zoneDialog')
-  const serviceName = useExceptionServiceName()
-  const tr = useNetText()
   const editing = !!exception?.id
   const [start] = useState(() => startCluster(clusters, exception))
   const [cluster, setCluster] = useState(start.cluster)
@@ -414,15 +410,13 @@ function ExceptionForm({ exception, guests, members, clusters, onSave, onClose }
   })
 
   return (
-    <Dialog sx={netDialog} open onClose={busy ? undefined : onClose} maxWidth='lg' fullWidth aria-labelledby='microseg-exception-title'>
+    <Dialog open onClose={busy ? undefined : onClose} maxWidth='sm' fullWidth aria-labelledby='microseg-exception-title'>
       <DialogTitle sx={{ ...ONE_LINE_SX, display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-door-open-line' style={{ fontSize: 18, flexShrink: 0 }} />
         <Box component='span' id='microseg-exception-title' sx={ONE_LINE_SX}>{editing ? t('edit') : t('createTitle')}</Box>
       </DialogTitle>
-      <DialogContent sx={{ '&&': { pt: 1 } }}>
-        <Box sx={netSplit}>
-        <NetPanel title={tr('통신 범위', 'Traffic scope')} icon="route-line">
-        <Stack spacing={3} sx={{ p: 2 }}>
+      <DialogContent sx={{ '&&': { pt: 5 } }}>
+        <Stack spacing={4}>
           {clusters && <ClusterRow clusters={clusters} value={cluster} editing={editing} note={clusterNote} disabled={busy} onChange={changeCluster} />}
           <FormRow label={t('sources')}>
             <GuestPicker
@@ -464,21 +458,6 @@ function ExceptionForm({ exception, guests, members, clusters, onSave, onClose }
           {overlap.length > 0 && <DialogErrorLine message={t('overlap', { names: overlap.map(r => r.name || String(r.vmid)).join(', ') })} />}
           {error && <DialogErrorLine message={error} />}
         </Stack>
-        </NetPanel>
-        <NetPanel title={tr('예외 확인','Review exception')} icon="shield-check-line">
-          <Box sx={{ p: 2, fontSize: 13 }}>
-            {[ [tr('출발 VM', 'Source VMs'), recorded(sources).map(r => r.name || r.vmid).join(', ')],
-               [tr('도착 VM', 'Destination VMs'), recorded(destinations).map(r => r.name || r.vmid).join(', ')],
-               [tr('선택한 서비스', 'Selected services'), services.map(serviceName).join(', ')] ].map(([label,value]) => (
-              <Box key={label} sx={{ mb: 1.5, overflowWrap: 'anywhere' }}><b>{label}</b><div>{value || '—'}</div></Box>
-            ))}
-            <Box sx={{ py: 1.5, borderTop: '1px solid var(--mui-palette-divider)', color: tooMany || overlap.length ? 'error.main' : 'text.primary' }}>
-              {tr('만들 규칙', 'Rules to create')} · {count} / {MAX_EXCEPTION_RULES}
-            </Box>
-            {tr('예외를 저장한 뒤 정책을 적용하세요.', 'Apply the policy after saving the exception.')}
-          </Box>
-        </NetPanel>
-        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={busy}>{tc('cancel')}</Button>

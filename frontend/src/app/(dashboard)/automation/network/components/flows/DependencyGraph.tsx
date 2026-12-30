@@ -133,7 +133,7 @@ export default function DependencyGraph({ connectionId, lens = null }: Dependenc
                   {lens ? lens.labelOf(ip) : ip}
                 </Typography>
               </Box>
-              <Typography variant="caption" sx={{ fontSize: '0.6rem', opacity: 0.7 }}>
+              <Typography variant="caption" sx={{ fontSize: '0.6rem', color: 'text.secondary' }}>
                 {formatBytes(totalBytes)}
               </Typography>
             </Box>

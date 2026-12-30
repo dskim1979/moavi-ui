@@ -9,6 +9,7 @@ import { useLocale } from 'next-intl'
 
 import { Box, ButtonBase, alpha } from '@mui/material'
 
+import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 
 export type MoaviView = 'cards' | 'table'
 
@@ -25,7 +26,7 @@ export function useMoaviView(key: string, initial: MoaviView = 'cards'): [MoaviV
 
 /** inline: 다른 줄(범례 · 쪽 넘김 줄 등)에 끼워 넣을 때 — 따로 줄을 차지하지 않음 */
 export function MoaviViewSwitch({ value, onChange, inline = false }: { value: MoaviView; onChange: (v: MoaviView) => void; inline?: boolean }) {
-  const ko = useLocale() === 'ko'
+  const ko = useLocale() !== 'en'
   const items: Array<[MoaviView, string, string]> = [['cards', ko ? '그림으로' : 'Cards', 'ri-layout-grid-line'], ['table', ko ? '표로' : 'Table', 'ri-table-line']]
   return (
     <Box sx={inline ? { display: 'inline-flex', flexShrink: 0 } : { display: 'flex', justifyContent: 'flex-end', mb: 1.25 }}>
@@ -34,7 +35,7 @@ export function MoaviViewSwitch({ value, onChange, inline = false }: { value: Mo
           const on = value === v
           return (
             <ButtonBase key={v} role='radio' aria-checked={on} onClick={() => onChange(v)} data-testid={`moavi-view-${v}`}
-              sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 1.4, py: 0.5, borderRadius: 5, fontSize: '0.74rem', fontWeight: on ? 700 : 500, bgcolor: on ? 'background.paper' : 'transparent', color: on ? 'primary.main' : 'text.secondary', boxShadow: on ? `0 1px 3px ${alpha('#000', 0.12)}` : 'none' }}>
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 1.4, py: 0.5, borderRadius: 5, fontSize: '0.74rem', fontWeight: on ? 700 : 500, bgcolor: on ? 'background.paper' : 'transparent', color: on ? MOAVI_BLUE : 'text.secondary', boxShadow: on ? `0 1px 3px ${alpha('#000', 0.12)}` : 'none' }}>
               <i className={icon} />{label}
             </ButtonBase>
           )
