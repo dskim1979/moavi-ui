@@ -58,10 +58,10 @@ function usePanel<T>(open: boolean, url: string, interval: number, update: (data
   }, [open, url, interval, update])
 }
 
-function focusCard(id: string) {
+function focusCard(id: string, block: ScrollLogicalPosition = 'start') {
   const target = document.getElementById(id)
   target?.focus({ preventScroll: true })
-  target?.scrollIntoView({ block: 'start' })
+  target?.scrollIntoView({ block })
 }
 
 function HardwareOverview() {
@@ -148,7 +148,8 @@ function HardwareOverview() {
     const expand = panel === 'smart' ? !smart : !compare
     if (panel === 'smart') setSmart(expand)
     else setCompare(expand)
-    requestAnimationFrame(() => focusCard(expand ? panel : panel === 'smart' ? 'disks' : 'ups'))
+    // MOAVI: 펼침·접기는 그 자리에서 — 안 보일 때만 조금 스크롤 (맨 위로 끌어올리지 않음)
+    requestAnimationFrame(() => focusCard(expand ? panel : panel === 'smart' ? 'disks' : 'ups', 'nearest'))
   }
 
   const fmt = (iso?: string | number | null) =>

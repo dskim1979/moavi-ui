@@ -113,8 +113,9 @@ export function useCockpitUrlState(): CockpitUrlState {
     const url = next ? `${pathname}?${next}` : pathname
 
     queryRef.current = next
-    if ('tab' in patch || 'conn' in patch) router.push(url)
-    else router.replace(url)
+    // MOAVI: 한 페이지 화면 — 주소만 바꾸고 스크롤은 그대로 (펼침·필터를 누르면 맨 위로 튀던 것)
+    if ('tab' in patch || 'conn' in patch) router.push(url, { scroll: false })
+    else router.replace(url, { scroll: false })
   }, [pathname, router])
 
   // Une periode longue gardee dans l'URL est ramenee a `live` hors Enterprise, une fois la licence connue.

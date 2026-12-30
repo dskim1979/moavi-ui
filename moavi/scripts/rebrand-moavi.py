@@ -9412,6 +9412,21 @@ patch(FE / "src/@menu/menuData.test.ts", [
   })""", "keeps the four security pages separate"),
 ], flags=re.S)
 
+# Ceph 한 페이지 화면: 펼침·필터·탭이 주소를 바꿀 때 Next.js 가 맨 위로 스크롤하던 것 (2026-12-30 사용자 지적)
+n7("src/components/ceph/cockpit/hooks/useCockpitUrlState.ts", [
+    ("    if ('tab' in patch || 'conn' in patch) router.push(url)\n    else router.replace(url)\n",
+     "    // MOAVI: 한 페이지 화면 — 주소만 바꾸고 스크롤은 그대로 (펼침·필터를 누르면 맨 위로 튀던 것)\n    if ('tab' in patch || 'conn' in patch) router.push(url, { scroll: false })\n    else router.replace(url, { scroll: false })\n",
+     "router.replace(url, { scroll: false })"),
+])
+# 같은 변경의 시험: 주소 기대값마다 { scroll: false } 를 함께 기대
+for _t in ("src/components/ceph/cockpit/hooks/useCockpitUrlState.test.tsx", "src/components/ceph/cockpit/hooks/licenseDowngrade.test.tsx", "src/components/ceph/cockpit/CephCockpit.test.tsx"):
+    _p = fe_path(FE / _t)
+    if _p.exists():
+        _s = _p.read_text(encoding="utf-8")
+        _n = re.sub(r"(Called(?:Nth)?With\((?:\d+, )?'/storage/ceph[^']*')\)", r"\1, { scroll: false })", _s)
+        if _n != _s:
+            _p.write_text(_n, encoding="utf-8")
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

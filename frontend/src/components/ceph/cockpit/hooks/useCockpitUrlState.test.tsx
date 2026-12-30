@@ -44,7 +44,7 @@ describe('useCockpitUrlState', () => {
     const { result } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ tab: 'pools' })
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=pools')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=pools', { scroll: false })
     expect(replace).not.toHaveBeenCalled()
   })
 
@@ -52,11 +52,11 @@ describe('useCockpitUrlState', () => {
     const { result } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ conn: 'c2' })
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c2')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c2', { scroll: false })
     result.current.set({ filter: 'out', item: { kind: 'pool', name: 'rbd' } })
-    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c2&item=pool%3Arbd&filter=out')
+    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c2&item=pool%3Arbd&filter=out', { scroll: false })
     result.current.set({ item: null })
-    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c2&filter=out')
+    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c2&filter=out', { scroll: false })
   })
 
   it('coerces range to live when not enterprise', () => {
@@ -64,7 +64,7 @@ describe('useCockpitUrlState', () => {
     license = { enterprise: false, resolved: true }
     renderHook(() => useCockpitUrlState())
 
-    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&range=live')
+    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&range=live', { scroll: false })
   })
 
   it('keeps the range while the license is unresolved or Enterprise', () => {
@@ -88,7 +88,7 @@ describe('useCockpitUrlState', () => {
     const { result } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ conn: 'c2' })
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c2&tab=osd')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c2&tab=osd', { scroll: false })
   })
 
   it('builds the next URL from the query of the latest render, and chains two calls before the router answers', () => {
@@ -99,8 +99,8 @@ describe('useCockpitUrlState', () => {
     rerender()
     result.current.set({ filter: 'down' })
     result.current.set({ range: '7d' })
-    expect(replace).toHaveBeenNthCalledWith(1, '/storage/ceph?conn=c1&tab=osd&filter=down')
-    expect(replace).toHaveBeenNthCalledWith(2, '/storage/ceph?conn=c1&tab=osd&filter=down&range=7d')
+    expect(replace).toHaveBeenNthCalledWith(1, '/storage/ceph?conn=c1&tab=osd&filter=down', { scroll: false })
+    expect(replace).toHaveBeenNthCalledWith(2, '/storage/ceph?conn=c1&tab=osd&filter=down&range=7d', { scroll: false })
   })
 
   it('after an abandoned navigation (same search on the next render), the next set starts again from the real URL', () => {
@@ -108,10 +108,10 @@ describe('useCockpitUrlState', () => {
     const { result, rerender } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ filter: 'down' })
-    expect(replace).toHaveBeenNthCalledWith(1, '/storage/ceph?conn=c1&tab=osd&filter=down')
+    expect(replace).toHaveBeenNthCalledWith(1, '/storage/ceph?conn=c1&tab=osd&filter=down', { scroll: false })
     rerender()
     result.current.set({ range: '7d' })
-    expect(replace).toHaveBeenNthCalledWith(2, '/storage/ceph?conn=c1&tab=osd&range=7d')
+    expect(replace).toHaveBeenNthCalledWith(2, '/storage/ceph?conn=c1&tab=osd&range=7d', { scroll: false })
   })
 
   it('re-selecting the same cluster keeps item and filter', () => {
@@ -119,7 +119,7 @@ describe('useCockpitUrlState', () => {
     const { result } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ conn: 'c1' })
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&filter=down&item=osd.3')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&filter=down&item=osd.3', { scroll: false })
   })
 
   it('carries the problem hosts view in hosts=problem', () => {
@@ -128,9 +128,9 @@ describe('useCockpitUrlState', () => {
 
     expect(result.current.hosts).toBe('problem')
     result.current.set({ hosts: 'all' })
-    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1')
+    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1', { scroll: false })
     result.current.set({ hosts: 'problem' })
-    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c1&hosts=problem')
+    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c1&hosts=problem', { scroll: false })
   })
 
   it('an unknown hosts value falls back to all', () => {
@@ -154,11 +154,11 @@ describe('useCockpitUrlState', () => {
     const { result } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ map: 'dense' })
-    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c1&tab=overview&map=dense')
+    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c1&tab=overview&map=dense', { scroll: false })
     search = 'conn=c1&tab=overview&map=dense'
     const again = renderHook(() => useCockpitUrlState()).result
     again.current.set({ map: null })
-    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c1&tab=overview')
+    expect(replace).toHaveBeenLastCalledWith('/storage/ceph?conn=c1&tab=overview', { scroll: false })
     expect(push).not.toHaveBeenCalled()
   })
 
@@ -167,6 +167,6 @@ describe('useCockpitUrlState', () => {
     const { result } = renderHook(() => useCockpitUrlState())
 
     result.current.set({ conn: 'c2' })
-    expect(push).toHaveBeenLastCalledWith('/storage/ceph?conn=c2&tab=overview')
+    expect(push).toHaveBeenLastCalledWith('/storage/ceph?conn=c2&tab=overview', { scroll: false })
   })
 })

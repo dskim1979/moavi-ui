@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Box } from '@mui/material'
 import { useTranslations } from 'next-intl'
 import { hostGroups } from '@/lib/ceph/hostMap'
@@ -70,7 +70,13 @@ export default function CephOverview(props: CockpitTabProps & { onFlags: () => v
   useEffect(() => {
     if (initialMap) document.getElementById('ceph-hosts')?.scrollIntoView?.({ block: 'start' })
   }, [initialMap])
+  // MOAVI: 카드 머리를 눌러 펼친 것은 그 자리에서 펼침 — 카드를 맨 위로 끌어올리지 않음 (다른 곳에서 온 이동만 스크롤)
+  const inPlace = useRef(false)
   useEffect(() => {
+    if (inPlace.current) {
+      inPlace.current = false
+      return
+    }
     if (target !== 'overview') reveal(target)
   }, [target, reveal])
   const navigate = useCallback(
@@ -151,6 +157,7 @@ export default function CephOverview(props: CockpitTabProps & { onFlags: () => v
     const opening = !open[id]
     setOpen(old => ({ ...old, [id]: opening }))
     if (id === 'rbd' || id === 'cephfs') return
+    if (opening && target !== id) inPlace.current = true
     if (opening) url.set({ tab: id, item: null, filter: undefined })
     else if (target === id) url.set({ tab: 'overview', item: null, filter: undefined })
   }

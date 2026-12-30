@@ -48,7 +48,7 @@ describe('licence Enterprise -> Community while the page is open', () => {
     rerender()
     // meme avant que l'URL soit corrigee, l'historique Enterprise n'est plus servi
     expect(result.current.hist.history).toBeNull()
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&range=live'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&range=live', { scroll: false }))
     rerender()
     expect(result.current.url.range).toBe('live')
     expect(result.current.hist.history).toBeNull()

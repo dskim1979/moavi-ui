@@ -269,7 +269,7 @@ describe('CephCockpit', () => {
 
     expect(within(group).getAllByRole('button')).toHaveLength(5)
     fireEvent.click(within(group).getByRole('button', { name: en.cephCockpit.range['24h'] }))
-    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&range=24h')
+    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&range=24h', { scroll: false })
   })
 
   it('stale shows last read banner and keeps data', () => {
@@ -332,7 +332,7 @@ describe('CephCockpit', () => {
     expect(picker.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(header).getByRole('button', { name: en.cephCockpit.glance.flags })).toBeInTheDocument()
     fireEvent.click(within(header).getByRole('button', { name: en.cephCockpit.tabs.logs }))
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=logs')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=logs', { scroll: false })
   })
 
   it('keeps the picker reachable above the body when there are no tabs', () => {
@@ -391,7 +391,7 @@ describe('CephCockpit', () => {
     search = 'conn=c1&tab=osd&item=osd.3&filter=down'
     renderCockpit()
     fireEvent.click(fold('pools'))
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=pools')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=pools', { scroll: false })
     expect(fold('osd')).toHaveAttribute('aria-expanded', 'true')
     expect(fold('pools')).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(fold('pools'))
@@ -484,7 +484,7 @@ describe('CephCockpit', () => {
     const map = screen.getByTestId('host-map')
     expect(within(map).getByText('node2')).toBeInTheDocument()
     fireEvent.click(within(map).getByRole('checkbox'))
-    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&hosts=problem')
+    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&hosts=problem', { scroll: false })
     search = 'conn=c1&hosts=problem'
     view.rerender(cockpitTree())
     expect(within(map).getByText('node1')).toBeInTheDocument()
@@ -551,7 +551,7 @@ describe('CephCockpit', () => {
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: en.cephCockpit.header.cluster }))
     fireEvent.click(screen.getByRole('option', { name: 'PVE-DR' }))
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c2')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c2', { scroll: false })
   })
 
   it('opens the flags editor from the rail and pulses the foot on a flags link', () => {
@@ -568,7 +568,7 @@ describe('CephCockpit', () => {
 
     unfoldRail()
     fireEvent.click(within(screen.getByTestId('rail-check')).getByTestId('rail-link'))
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=overview')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=overview', { scroll: false })
     fireEvent.click(screen.getByRole('button', { name: en.cephCockpit.rail.editFlags }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
@@ -587,7 +587,7 @@ describe('CephCockpit', () => {
 
     unfoldRail()
     fireEvent.click(within(screen.getByTestId('rail-check')).getByTestId('rail-link'))
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=perf')
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=perf', { scroll: false })
   })
 
   it.each([
