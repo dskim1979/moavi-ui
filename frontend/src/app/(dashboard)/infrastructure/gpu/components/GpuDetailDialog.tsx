@@ -173,7 +173,7 @@ export default function GpuDetailDialog({
           <Box sx={{ flex: 1 }} />
           {lastAt && (
             <Typography variant='caption' color='text.secondary' noWrap sx={{ flexShrink: 0 }}>
-              {t('load.lastReading', { time: lastAt.toLocaleTimeString(locale) })}
+              {t('load.lastReading', { time: lastAt.toLocaleTimeString(locale, locale==='ko-KR'?{hourCycle:'h23'}:undefined) })}
             </Typography>
           )}
         </Box>
@@ -186,8 +186,6 @@ export default function GpuDetailDialog({
               border: 1,
               borderColor: 'divider',
               borderRadius: 2,
-              maxHeight: 216,
-              overflowY: 'auto',
               '& > div + div': { borderTop: 1, borderColor: 'divider' }
             }}
           >

@@ -1,20 +1,18 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { useLocale, useTranslations } from 'next-intl'
 import { Alert, Box, Button, Chip, LinearProgress, Typography } from '@mui/material'
 
-import { useGpuLatest, useGpuSeries } from '@/components/gpu/useGpuMetrics'
+import { useGpuLatest, GpuReadings } from '@/components/gpu/useGpuMetrics'
 import type { FleetScope } from '@/lib/gpu/fleet'
 import { getDateLocale } from '@/lib/i18n/date'
 import { readingPerDevice } from '@/lib/gpu/metricsShared'
-import { fleetLoad, fleetTrend } from '@/lib/gpu/pressure'
 import type { GpuReport, GpuReportDevice } from '@/lib/gpu/report'
 
 import GpuDetailDialog from './GpuDetailDialog'
-import GpuTileMap from './GpuTileMap'
-import LoadKpis from './LoadKpis'
+import { GpuFleet } from './GpuFleet'
 
 const inScope = (scope: FleetScope, connId: string, node: string) =>
   (!scope.connId || connId === scope.connId) && (!scope.node || node === scope.node)
@@ -28,94 +26,42 @@ const inScope = (scope: FleetScope, connId: string, node: string) =>
 export default function LoadDashboard({
   report,
   scope = {},
-  onConfigure
+  onConfigure, ...props
 }: {
+  target?:string | null; review?:(id:string)=>void
+  attention?:ReactNode; details?:ReactNode; children?:ReactNode; search?:string; onSearch?:(value:string)=>void
   report: GpuReport
   scope?: FleetScope
   onConfigure?: () => void
 }) {
   const t = useTranslations('gpu.load')
-  const tTiles = useTranslations('gpu.tiles')
   const locale = getDateLocale(useLocale())
   const latest = useGpuLatest()
   const l = latest.data
   const [selected, setSelected] = useState<GpuReportDevice | null>(null)
 
   const gpus = useMemo(() => (l?.gpus ?? []).filter(g => inScope(scope, g.connection_id, g.node)), [l, scope])
-  // The last six hours behind the figures: one read of the orchestrator's
-  // history per minute, nothing asked of Proxmox.
-  const history = useGpuSeries('6h', !!l?.configured && !!l?.enabled)
-  const trend = useMemo(() => {
-    const h = history.data
-    if (!h) return []
-    return fleetTrend(h.series.filter(s => inScope(scope, s.connectionId, s.node)), h.from, h.to, h.stepSeconds)
-  }, [history.data, scope])
-
-  if (latest.error === 'orchestrator_unavailable') {
-    return <Alert severity='warning'>{t('orchestratorUnavailable')}</Alert>
-  }
-  if (!l)
-    return latest.loading ? <LinearProgress /> : latest.error ? <Alert severity='error'>{t('loadError')}</Alert> : null
-
-  if (!l.configured || !l.enabled) {
-    return (
-      <Alert
-        severity='info'
-        icon={<i className='ri-pulse-line' />}
-        action={
-          onConfigure && (
-            <Button size='small' onClick={onConfigure}>
-              {t('configure')}
-            </Button>
-          )
-        }
-        data-testid='gpu-load-unconfigured'
-      >
+  const lastAt = l?.at && !l.at.startsWith('0001') ? new Date(l.at) : null
+  const failing = l?.probes.filter(p => p.status !== 'ok' && p.status !== 'not_running' && inScope(scope, p.connection_id, p.node ?? '')).length
+  const notice = latest.error ? <Alert severity='warning'>{t(latest.error === 'orchestrator_unavailable' ? 'orchestratorUnavailable' : 'loadError')}</Alert>
+    : !l ? <LinearProgress />
+    : !l.configured || !l.enabled ? (
+      <Alert severity='info' data-testid='gpu-load-unconfigured'
+        action={onConfigure && <Button size='small' onClick={onConfigure}>{t('configure')}</Button>}>
         {!l.enabled ? t('disabled') : t('notConfigured')}
       </Alert>
-    )
-  }
-
-  // One reading per card: the host's for a card shared out as vGPUs.
-  const fleet = fleetLoad([...readingPerDevice(gpus).values(), ...gpus.filter(g => !g.deviceKey)], l.thresholds)
-  const failing = l.probes.filter(
-    p => p.status !== 'ok' && p.status !== 'not_running' && inScope(scope, p.connection_id, p.node ?? '')
-  ).length
-  const lastAt = l.at && !l.at.startsWith('0001') ? new Date(l.at) : null
-
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid='gpu-load'>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-        <Typography variant='subtitle1' sx={{ fontWeight: 700, flex: 1 }}>
-          {t('title')}
-        </Typography>
-        {failing > 0 && (
-          <Chip
-            size='small'
-            color='warning'
-            variant='outlined'
-            icon={<i className='ri-alert-line' />}
-            label={t('probesFailing', { count: failing })}
-            onClick={onConfigure}
-          />
-        )}
-        {lastAt && (
-          <Typography variant='caption' color='text.secondary'>
-            {t('lastReading', { time: lastAt.toLocaleTimeString(locale) })}
-          </Typography>
-        )}
+    ) : (lastAt || failing) ? (
+      <Box sx={{display:'flex',gap:2,alignItems:'center'}}>
+        {!!failing && <Chip size='small' color='warning' variant='outlined' label={t('probesFailing',{count:failing})} onClick={onConfigure}/>}
+        {lastAt && <Typography variant='caption' color='text.secondary'>{t('lastReading',{time:lastAt.toLocaleTimeString(locale,locale==='ko-KR'?{hourCycle:'h23'}:undefined)})}</Typography>}
       </Box>
-
-      <LoadKpis fleet={fleet} thresholds={l.thresholds} trend={trend} unit={tTiles('gib')} />
-
-      <GpuTileMap report={report} readings={gpus} thresholds={l.thresholds} onSelect={setSelected} />
-      <GpuDetailDialog
-        device={selected}
-        reading={selected ? (gpus.find(g => g.deviceKey === selected.key) ?? null) : null}
-        thresholds={l.thresholds}
-        catalog={l.vgpuTypes}
-        onClose={() => setSelected(null)}
-      />
-    </Box>
+    ) : null
+  if (!l && latest.loading) return <LinearProgress />
+  return (
+    <GpuReadings.Provider value={latest}>
+      <GpuFleet report={report} readings={gpus} latest={l} scope={scope} notice={notice} onSelect={setSelected} {...props}/>
+      <GpuDetailDialog device={selected} reading={selected && l?.enabled && l.configured ? readingPerDevice(gpus).get(selected.key) ?? null : null}
+        thresholds={l?.thresholds ?? {util_pct:90,memory_pct:90,temp_c:85}} catalog={l?.vgpuTypes} onClose={()=>setSelected(null)} />
+    </GpuReadings.Provider>
   )
 }
