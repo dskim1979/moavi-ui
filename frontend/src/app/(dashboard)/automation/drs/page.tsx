@@ -1286,6 +1286,7 @@ export default function DRSPage() {
   const isEnterprise = licensedEnterprise === true || hasFeature?.(Features.DRS) === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)
   const overview = useTranslations('drsOverview')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const openDrsSettings = useCallback(() => setSettingsOpen(true), [])
   const [collapsedClusters, setCollapsedClusters] = useState<Set<string>>(new Set())
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Why the last recommendation action did not go through, shown in a dialog.
@@ -1895,7 +1896,7 @@ return next
   const [mapClusterId, setMapClusterId] = useState('')
   const [mapMetric, setMapMetric] = useState<DrsMetric>('memory')
   const [modeSaving, setModeSaving] = useState(false)
-  const sections = useDrsSections(!metricsLoading)
+  const sections = useDrsSections(!metricsLoading, openDrsSettings)
   const ruleCluster = clusters.find(c => c.id === selectedCluster)
   const ruleCount = (id: string) => affinityRules.filter(r => r.connectionId === id).length
   const ruleLabel = (id: string, name: string) => overview('ruleCount', { cluster: name, n: ruleCount(id) })
@@ -1971,6 +1972,11 @@ return next
       {sections.location}
       <div id="drs-overview" tabIndex={-1} className="da-toolbar">
         <h1>DRS</h1>
+        <div className="da-seg da-view" role="group" aria-label="DRS">{/* MOAVI: 이동 기록은 탭으로 */}
+          <button type="button" aria-pressed={sections.view === 'now'} onClick={() => sections.setView('now')}>{DT.now}</button>
+          <button type="button" aria-pressed={sections.view === 'history'} onClick={() => sections.jump('history')}>{DT.history}
+            {Array.isArray(allMigrationsRaw) && historyMigrations.length > 0 && <>&nbsp;{historyMigrations.length}</>}</button>
+        </div>
         {mapCluster && <>
           <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({
             id: c.id, label: c.name + ' · ' + overview('count', { n: c.recommendations.length }),
@@ -2011,7 +2017,7 @@ return next
         </Stack>
       )}
 
-      {!metricsLoading && (!mapCluster ? (
+      {sections.view === 'now' && !metricsLoading && (!mapCluster ? (
             <EmptyState
               illustration={<DRSBalancingIllustration />}
               title={t('emptyState.noDrs')}
@@ -2099,6 +2105,7 @@ return next
             </>
       ))}
 
+      {sections.view === 'now' && <>
       <DrsFold {...sections.fold('rules')} hint={ruleCluster && affinityRulesRaw && ruleLabel(ruleCluster.id, ruleCluster.name)}>
           <AffinityRulesManager
             scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={setSelectedCluster}
@@ -2114,7 +2121,8 @@ return next
             loading={!affinityRulesRaw}
           />
       </DrsFold>
-      <DrsFold {...sections.fold('history')} hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>
+      </>}
+      {sections.view === 'history' && <DrsFold {...sections.fold('history')} expanded hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>
         <MigrationHistoryTab
           migrations={historyMigrations}
           connectionNames={connectionNames}
@@ -2122,20 +2130,8 @@ return next
           nodeStatus={historyNodeStatus}
           loading={historyLoading}
         />
-      </DrsFold>
-      <DrsFold {...sections.fold('settings')} hint={overview('settingsHint')}>
-        <DrsFoldTools>
-          <button className="da-btn" onClick={() => setSettingsOpen(true)}>
-            <i className="ri-settings-3-line" />{overview('openSettings')}
-          </button>
-        </DrsFoldTools>
-        <div className="da-inline">
-          {drsSettings?.mode && <>{overview('defaultMode')} <span className="da-chip blue">{overview(drsSettings.mode)}</span></>}
-          {drsSettings?.rebalance_schedule === 'daily'
-            ? overview('daily', { time: drsSettings.rebalance_time })
-            : drsSettings?.rebalance_interval && overview('interval', { interval: drsSettings.rebalance_interval })}
-        </div>
-      </DrsFold>
+      </DrsFold>}
+      {/* MOAVI: DRS 설정 칸은 뺌 — 머리줄 '설정' 단추와 겹침, 모드·주기는 위 요약에 있음 */}
       <DrsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={overview('settings')} icon="ri-settings-3-line" width={1060}>
         <div className="da-pad">
             <DRSSettingsPanel

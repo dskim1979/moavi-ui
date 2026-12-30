@@ -50,7 +50,7 @@ export default function InitialSetup({
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: '34% minmax(0,1fr)' }, minHeight: { md: 570 } }}>
         <Box sx={{ bgcolor: 'action.hover', borderRight: netBorder, display: 'grid', gap: 2, p: { xs: 3, md: 9 }, alignContent: 'center' }}>
           <Box sx={{ fontSize: 13, color: 'text.secondary', mb: 3 }}>
-            {t('setup')} · VM {decisions.known ? decisions.guests.length : '—'} · {t('rules')} {policy.flows.length}
+            {t('setup')} · VM {map.owner.size + map.unassigned.length} · {t('rules')} {policy.flows.length}
           </Box>
           {steps.map((key, i) => (
             <Box

@@ -10030,6 +10030,41 @@ n7("src/messages/zh-CN.json", [
      '    "removedPath": "草稿中待删除的允许规则",'),
 ])
 
+# DRS: 이동 기록을 탭으로 분리 — 지금 상태 화면이 세로로 너무 길어서 (2026-12-30 사용자)
+n7("src/app/(dashboard)/automation/drs/page.tsx", [
+    ('      <div id="drs-overview" tabIndex={-1} className="da-toolbar">\n        <h1>DRS</h1>\n',
+     '      <div id="drs-overview" tabIndex={-1} className="da-toolbar">\n        <h1>DRS</h1>\n        <div className="da-seg da-view" role="group" aria-label="DRS">{/* MOAVI: 이동 기록은 탭으로 */}\n          <button type="button" aria-pressed={sections.view === \'now\'} onClick={() => sections.setView(\'now\')}>{DT.now}</button>\n          <button type="button" aria-pressed={sections.view === \'history\'} onClick={() => sections.jump(\'history\')}>{DT.history}\n            {Array.isArray(allMigrationsRaw) && historyMigrations.length > 0 && <>&nbsp;{historyMigrations.length}</>}</button>\n        </div>\n',
+     'MOAVI: 이동 기록은 탭으로'),
+    ('      {!metricsLoading && (!mapCluster ? (\n',
+     "      {sections.view === 'now' && !metricsLoading && (!mapCluster ? (\n",
+     "{sections.view === 'now' && !metricsLoading"),
+    ("      <DrsFold {...sections.fold('rules')} hint=",
+     "      {sections.view === 'now' && <>\n      <DrsFold {...sections.fold('rules')} hint=",
+     "{sections.view === 'now' && <>\n      <DrsFold {...sections.fold('rules')}"),
+    ("      </DrsFold>\n      <DrsFold {...sections.fold('history')} hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>\n",
+     "      </DrsFold>\n      </>}\n      {sections.view === 'history' && <DrsFold {...sections.fold('history')} expanded hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>\n",
+     "{sections.view === 'history' && <DrsFold"),
+    ("          loading={historyLoading}\n        />\n      </DrsFold>\n      <DrsFold {...sections.fold('settings')}",
+     "          loading={historyLoading}\n        />\n      </DrsFold>}\n      {sections.view === 'now' && <DrsFold {...sections.fold('settings')}",
+     "{sections.view === 'now' && <DrsFold {...sections.fold('settings')}"),
+    ('        </div>\n      </DrsFold>\n      <DrsDialog open={settingsOpen}',
+     '        </div>\n      </DrsFold>}\n      <DrsDialog open={settingsOpen}',
+     '</DrsFold>}\n      <DrsDialog open={settingsOpen}'),
+])
+
+# DRS: 맨 아래 'DRS 설정' 칸 뺌 — 머리줄 설정 단추와 겹침 (2026-12-30 사용자)
+n7("src/app/(dashboard)/automation/drs/page.tsx", [
+    ('      {sections.view === \'now\' && <DrsFold {...sections.fold(\'settings\')} hint={overview(\'settingsHint\')}>\n        <DrsFoldTools>\n          <button className="da-btn" onClick={() => setSettingsOpen(true)}>\n            <i className="ri-settings-3-line" />{overview(\'openSettings\')}\n          </button>\n        </DrsFoldTools>\n        <div className="da-inline">\n          {drsSettings?.mode && <>{overview(\'defaultMode\')} <span className="da-chip blue">{overview(drsSettings.mode)}</span></>}\n          {drsSettings?.rebalance_schedule === \'daily\'\n            ? overview(\'daily\', { time: drsSettings.rebalance_time })\n            : drsSettings?.rebalance_interval && overview(\'interval\', { interval: drsSettings.rebalance_interval })}\n        </div>\n      </DrsFold>}\n',
+     "      {/* MOAVI: DRS 설정 칸은 뺌 — 머리줄 '설정' 단추와 겹침, 모드·주기는 위 요약에 있음 */}\n",
+     'DRS 설정 칸은 뺌'),
+    ('  const sections = useDrsSections(!metricsLoading)\n',
+     '  const sections = useDrsSections(!metricsLoading, openDrsSettings)\n',
+     'useDrsSections(!metricsLoading, openDrsSettings)'),
+    ('  const [settingsOpen, setSettingsOpen] = useState(false)\n',
+     '  const [settingsOpen, setSettingsOpen] = useState(false)\n  const openDrsSettings = useCallback(() => setSettingsOpen(true), [])\n',
+     'const openDrsSettings = useCallback'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

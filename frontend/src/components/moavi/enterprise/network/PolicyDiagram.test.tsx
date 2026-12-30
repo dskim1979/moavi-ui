@@ -33,7 +33,7 @@ describe('허용 경로 비교', () => {
     expect(priorityPath(repeated, r)).toBeNull()
   })
   it('이름 변경·이동·미배정과 적용본 조회 실패를 구분한다', () => {
-    const move = { type: 'qemu', vmid: 0, connection_id: 'c', node: 'n', zone_id: 'z2' }
+    const move = { id: 'm1', policy_id: 'p1', type: 'qemu' as const, vmid: 0, connection_id: 'c', node: 'n', zone_id: 'z2' }
     const start = { zone: 'z1', vm: guestId(guests[0]) }
     const mapped = policyMaps(
       { ...draft, zones: zones.map((z) => ({ ...z, name: 'new' + z.name })), pending_members: [move] },

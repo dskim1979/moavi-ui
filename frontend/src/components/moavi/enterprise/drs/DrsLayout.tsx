@@ -34,16 +34,21 @@ export function DrsLocation({ jump }: { jump: (target: DrsTarget) => void }) {
   return null
 }
 
-export function useDrsSections(ready: boolean) {
+export function useDrsSections(ready: boolean, openSettings?: () => void) {
   const [open, setOpen] = useState<Partial<Record<Fold, boolean>>>({})
   const [target, setTarget] = useState<DrsTarget | null>(null)
+  // MOAVI: 이동 기록은 따로 탭 — 지금 상태 화면이 세로로 너무 길어지지 않게
+  const [view, setView] = useState<'now' | 'history'>('now')
   const jump = useCallback((to: DrsTarget) => {
     const fold = to === 'map' || to === 'trend' || to === 'placement' ? 'details' : to
-    if (fold === 'history' || fold === 'rules' || fold === 'settings' || fold === 'details') {
+    // MOAVI: 설정은 머리줄 단추의 창 하나로 — 아래 칸(설정 열기 + 요약)은 겹쳐서 뺐다
+    if (fold === 'settings') { openSettings?.(); return }
+    setView(fold === 'history' ? 'history' : 'now')
+    if (fold === 'history' || fold === 'rules' || fold === 'details') {
       setOpen(prev => ({ ...prev, [fold]: true }))
     }
     setTarget(to)
-  }, [])
+  }, [openSettings])
 
   useEffect(() => {
     if (!ready || !target) return
@@ -61,7 +66,7 @@ export function useDrsSections(ready: boolean) {
     name, expanded: !!open[name],
     toggle: () => setOpen(prev => ({ ...prev, [name]: !prev[name] })),
   })
-  return { jump, fold, location: <Suspense fallback={null}><DrsLocation jump={jump} /></Suspense> }
+  return { jump, view, setView, fold, location: <Suspense fallback={null}><DrsLocation jump={jump} /></Suspense> }
 }
 
 export function DrsRulesButton({ count, onClick }: { count?: number; onClick: () => void }) {

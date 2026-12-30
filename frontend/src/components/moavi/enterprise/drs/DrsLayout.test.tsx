@@ -16,8 +16,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
+const openSettings = vi.fn()
 function Page({ ready = true }: { ready?: boolean }) {
-  const sections = useDrsSections(ready)
+  const sections = useDrsSections(ready, openSettings)
   return <NextIntlClientProvider locale="en" messages={en}>
     {sections.location}
     <DrsRulesButton count={ready ? 0 : undefined} onClick={() => sections.jump('rules')} />
@@ -26,7 +27,6 @@ function Page({ ready = true }: { ready?: boolean }) {
     <DrsFold {...sections.fold('details')}><section id="drs-map" tabIndex={-1} /></DrsFold>
     <DrsFold {...sections.fold('rules')}>Rule list</DrsFold>
     <DrsFold {...sections.fold('history')}>Timeline</DrsFold>
-    <DrsFold {...sections.fold('settings')}>Schedule</DrsFold>
   </NextIntlClientProvider>
 }
 
@@ -38,7 +38,14 @@ afterEach(() => {
 })
 
 describe('DRS single-page sections', () => {
-  it.each([['1','moves'], ['2','history'], ['3','rules'], ['4','settings'], ['configuration','settings'], ['affinity','rules'], ['rules','rules'], ['affinity-rules','rules']])(
+  it.each(['4', 'configuration', 'settings'])('opens the settings window for tab %s', async tab => {
+    openSettings.mockClear()
+    window.history.replaceState(null, '', '/?tab=' + tab)
+    render(<Page />)
+    await waitFor(() => expect(openSettings).toHaveBeenCalled())
+  })
+
+  it.each([['1','moves'], ['2','history'], ['3','rules'], ['affinity','rules'], ['rules','rules'], ['affinity-rules','rules']])(
     'opens tab %s and waits for the target before scrolling', async (tab, id) => {
       window.history.replaceState(null, '', '/?tab=' + tab)
       const { rerender } = render(<Page ready={false} />)
