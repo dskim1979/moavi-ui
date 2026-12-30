@@ -451,7 +451,7 @@ export function DrRowActions({ actions, failedOver, ko }: { actions: DrCardActio
                   // MOAVI: 못 누르는 단추도 글자는 읽히게 (다크에서 거의 안 보였음) — 점선 테두리로 구분
                   sx={{ whiteSpace: 'nowrap', textTransform: 'none', '&.Mui-disabled': { color: 'text.secondary', borderStyle: 'dashed', borderColor: 'divider', opacity: 0.85 } }}>
                   {title}
-                  <Box component='span' sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}> — {a.desc}</Box>
+                  <Box component='span' sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}> — {a.desc}</Box>
                 </Button>
               </span>
             </Tooltip>

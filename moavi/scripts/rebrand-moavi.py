@@ -10065,6 +10065,10 @@ n7("src/app/(dashboard)/automation/drs/page.tsx", [
      'const openDrsSettings = useCallback'),
 ])
 
+# 화면에 안 보이는 글자(표 머리 '세부 정보')가 가로로 넘쳐 페이지에 가로 스크롤 — MUI sx 의 width: 1 은 100% 라서 1px 로 (2026-12-30)
+n7("src/app/(dashboard)/automation/network/components/microseg/FlowTable.tsx", [("position: 'absolute', width: 1, height: 1, overflow: 'hidden'", "position: 'absolute', width: '1px', height: '1px', overflow: 'hidden'", "position: 'absolute', width: '1px', height: '1px', overflow: 'hidden'")])
+n7("src/app/(dashboard)/automation/network/components/microseg/ObservationTable.tsx", [("position: 'absolute', width: 1, height: 1, overflow: 'hidden'", "position: 'absolute', width: '1px', height: '1px', overflow: 'hidden'", "position: 'absolute', width: '1px', height: '1px', overflow: 'hidden'")])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

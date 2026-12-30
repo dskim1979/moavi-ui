@@ -11,7 +11,7 @@ import { destinationKey, groupByDestination, maxHits, type ObservationGroup } fr
 import ObservationRow, { destinationName, OBSERVATION_COLUMNS, type ObservationRowProps } from './ObservationRow'
 
 const HEAD_SX = { py: 0.75, px: 1, whiteSpace: 'nowrap', fontWeight: 600 } as const
-const VISUALLY_HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+const VISUALLY_HIDDEN = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
 type Props = {
   rows: MicrosegSuggestion[]

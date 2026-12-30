@@ -21,7 +21,7 @@ import TruncatedText from './TruncatedText'
 const COLUMNS = 5
 const STRUCK = { textDecoration: 'line-through', opacity: 0.7 }
 /** Read by a screen reader, not drawn. */
-const VISUALLY_HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+const VISUALLY_HIDDEN = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
 type Props = {
   flows: MicrosegFlow[]
