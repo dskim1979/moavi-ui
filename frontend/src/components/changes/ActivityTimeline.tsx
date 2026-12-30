@@ -50,6 +50,16 @@ interface ActivityTooltipProps {
   colors: Readonly<Record<Family, string>>
 }
 
+/** MOAVI: 세로축은 1·2·5 단위의 보기 좋은 눈금 (850·1700 같은 어중간한 값 대신) */
+function moaviTicks(max: number) {
+  if (max <= 0) return {}
+  const raw = max / 4
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 5, 10].map(m => m * mag).find(v => v >= raw) ?? 10 * mag
+  const top = Math.ceil(max / step) * step
+  return { domain: [0, top] as [number, number], ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) }
+}
+
 /** A slot's count per family, and what a click on it does */
 function ActivityTooltip({ active, payload, colors }: Readonly<ActivityTooltipProps>) {
   const t = useTranslations()
@@ -179,7 +189,8 @@ export default function ActivityTimeline({
             tickLine={false}
             minTickGap={28}
           />
-          <YAxis width={40} allowDecimals={false} tick={{ fontSize: 11, fill: ink }} axisLine={false} tickLine={false} />
+          <YAxis width={40} allowDecimals={false} tick={{ fontSize: 11, fill: ink }} axisLine={false} tickLine={false}
+            {...moaviTicks(Math.max(0, ...buckets.map(b => b.total)))} />
           <Tooltip
             cursor={{ fill: theme.palette.action.hover }}
             isAnimationActive={false}
@@ -209,8 +220,8 @@ export default function ActivityTimeline({
               variant={family === f ? 'filled' : 'outlined'}
               onClick={() => onFamily(f)}
               label={t(FAMILY_LABELS[f])}
-              avatar={<Box component='span' sx={{ width: '8px !important', height: '8px !important', borderRadius: '2px', bgcolor: colors[f], ml: '8px !important' }} />}
-              sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { px: 0.5 } }}
+              avatar={<Box component='span' sx={{ width: '8px !important', height: '8px !important', borderRadius: '2px', bgcolor: colors[f], ml: '8px !important', mr: '5px !important' }} />}
+              sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { pl: 0, pr: 1 } }} // MOAVI: 색 네모가 글자 첫 자를 덮던 것
             />
           ))}
         </Box>

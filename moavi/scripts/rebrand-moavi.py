@@ -9497,6 +9497,19 @@ n7("src/messages/zh-CN.json", [
     ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
 ])
 
+# 변경 추적 변경 활동: 범례 색 네모가 글자를 덮던 것, 세로축 눈금을 1·2·5 단위로 (2026-12-30 사용자 지적)
+n7("src/components/changes/ActivityTimeline.tsx", [
+    ('          <YAxis width={40} allowDecimals={false} tick={{ fontSize: 11, fill: ink }} axisLine={false} tickLine={false} />\n',
+     '          <YAxis width={40} allowDecimals={false} tick={{ fontSize: 11, fill: ink }} axisLine={false} tickLine={false}\n            {...moaviTicks(Math.max(0, ...buckets.map(b => b.total)))} />\n',
+     '{...moaviTicks('),
+    ("              avatar={<Box component='span' sx={{ width: '8px !important', height: '8px !important', borderRadius: '2px', bgcolor: colors[f], ml: '8px !important' }} />}\n              sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { px: 0.5 } }}\n",
+     "              avatar={<Box component='span' sx={{ width: '8px !important', height: '8px !important', borderRadius: '2px', bgcolor: colors[f], ml: '8px !important', mr: '5px !important' }} />}\n              sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { pl: 0, pr: 1 } }} // MOAVI: 색 네모가 글자 첫 자를 덮던 것\n",
+     '색 네모가 글자 첫 자를 덮던 것'),
+    ("/** A slot's count per family, and what a click on it does */\n",
+     "/** MOAVI: 세로축은 1·2·5 단위의 보기 좋은 눈금 (850·1700 같은 어중간한 값 대신) */\nfunction moaviTicks(max: number) {\n  if (max <= 0) return {}\n  const raw = max / 4\n  const mag = 10 ** Math.floor(Math.log10(raw))\n  const step = [1, 2, 5, 10].map(m => m * mag).find(v => v >= raw) ?? 10 * mag\n  const top = Math.ceil(max / step) * step\n  return { domain: [0, top] as [number, number], ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) }\n}\n\n/** A slot's count per family, and what a click on it does */\n",
+     'function moaviTicks(max: number)'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

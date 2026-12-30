@@ -217,7 +217,10 @@ function Daily({ days }) {
   const g = useTranslations('securityGlance')
   const locale = useLocale()
   if (!days || days.some(d => d.total == null)) return <div className='sg-empty'>{g('missing')}</div>
-  const max = Math.max(4, Math.ceil(Math.max(...days.map(d => d.total)) / 4) * 4)
+  // MOAVI: 눈금은 1·2·5 단위 (677·1354 같은 어중간한 값 대신)
+  const peak = Math.max(0, ...days.map(d => d.total)) / 4
+  const mag = 10 ** Math.floor(Math.log10(Math.max(1, peak)))
+  const max = 4 * Math.max(1, [1, 2, 5, 10].map(m => m * mag).find(v => v >= peak) ?? 10 * mag)
   const x = i => 64 + i * 70
   const y = n => 134 - (112 * n) / max
   const points = k => days.map((d, i) => x(i) + ',' + y(d[k])).join(' ')
