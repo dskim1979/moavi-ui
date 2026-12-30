@@ -123,16 +123,18 @@ export default function DeploymentProgress({ deploymentId, onComplete }: Deploym
 
   // Auto-scroll logs
   useEffect(() => {
-    if (autoScroll && logsEndRef.current) {
+    if (showLogs && autoScroll && logsEndRef.current) {
       logsEndRef.current.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [taskData?.logs?.length, autoScroll])
+  }, [taskData?.logs?.length, autoScroll, showLogs])
 
-  const handleScroll = () => {
-    if (!logsContainerRef.current) return
-    const { scrollTop, scrollHeight, clientHeight } = logsContainerRef.current
-    setAutoScroll(scrollHeight - scrollTop - clientHeight < 100)
-  }
+  useEffect(() => {
+    const body = logsContainerRef.current?.closest('.MuiDialogContent-root')
+    if (!body || !showLogs) return
+    const onScroll = () => setAutoScroll(body.scrollHeight - body.scrollTop - body.clientHeight < 100)
+    body.addEventListener('scroll', onScroll)
+    return () => body.removeEventListener('scroll', onScroll)
+  }, [showLogs])
 
   // `status` reads "failed", which is not one of STEPS, so anchoring the
   // stepper on it left -1 and no step to mark — the reason never reached the
@@ -317,10 +319,8 @@ export default function DeploymentProgress({ deploymentId, onComplete }: Deploym
                       <Collapse in={showLogs}>
                         <Box
                           ref={logsContainerRef}
-                          onScroll={handleScroll}
                           sx={{
-                            maxHeight: 200,
-                            overflow: 'auto',
+                            overflowWrap: 'anywhere',
                             bgcolor: '#0d1117',
                             borderRadius: 1,
                             fontFamily: 'monospace',

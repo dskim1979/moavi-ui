@@ -1,9 +1,11 @@
 'use client'
 
+import { createPortal } from 'react-dom'
+import { Panel } from '@/components/moavi/glance/Glance'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import {
-  Box,
+  Box, Alert, MenuItem, Select,
   Button,
   TextField,
   InputAdornment,
@@ -27,6 +29,9 @@ import { useToast } from '@/contexts/ToastContext'
 import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 
 interface ImageCatalogTabProps {
+  toolbar?:HTMLElement|null
+  revision?:number
+  onImages?:(images:(CloudImage & {isCustom?:boolean})[])=>void
   onDeploy?: (image: CloudImage) => void
 }
 
@@ -55,8 +60,11 @@ function compareVersionsDesc(a: CloudImage, b: CloudImage): number {
   return 0
 }
 
-export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
+export default function ImageCatalogTab({ onDeploy, toolbar, revision, onImages }: ImageCatalogTabProps) {
   const t = useTranslations()
+  const tr = useTranslations('templateGlance')
+  const [failed, setFailed] = useState(false)
+  const [source, setSource] = useState('all')
   const locale = useLocale()
   const rbac = useRBAC()
   const { showToast } = useToast()
@@ -87,18 +95,21 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
     fetch('/api/v1/templates/catalog')
       .then(r => r.json())
       .then(res => {
-        setImages(res.data?.images || [])
+        if (!Array.isArray(res.data?.images)) throw new Error()
+        setFailed(false)
+        setImages(res.data.images)
+        onImages?.(res.data.images)
         if (res.data?.vendors) setVendors(res.data.vendors)
         setMeta(res.data?.meta ?? null)
         setLoading(false)
       })
-      .catch(() => setLoading(false))
+      .catch(() => {setFailed(true);setLoading(false)})
   }
 
-  useEffect(() => { fetchCatalog() }, [])
+  useEffect(() => { fetchCatalog() }, [revision])
 
   const filtered = useMemo(() => {
-    let result = images
+    let result = source==='all'?images:images.filter(img=>!!img.isCustom===(source==='custom'))
     if (vendorFilter !== 'all') {
       result = result.filter(img => img.vendor === vendorFilter)
     }
@@ -111,13 +122,14 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
     if (search.trim()) {
       const q = search.toLowerCase()
       result = result.filter(img =>
+        String(img.version).toLowerCase().includes(q) ||
         img.name.toLowerCase().includes(q) ||
         img.vendor.toLowerCase().includes(q) ||
         img.tags.some(tag => tag.toLowerCase().includes(q))
       )
     }
     return result
-  }, [images, vendorFilter, formatFilter, search])
+  }, [images, vendorFilter, formatFilter, search, source])
 
   // One card per distribution rather than per image: the versions of a distro
   // collapse into a single card whose picker defaults to the newest, so an old
@@ -239,13 +251,13 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
 
   const formatCheckedAt = (iso: string) => {
     const d = new Date(iso)
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(locale)
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(locale, locale==='ko'?{hourCycle:'h23'}:undefined)
   }
 
   // "Catalog from <date>, checked <date>": shown as the tooltip of the
   // refresh button rather than inline, the toolbar row is crowded enough.
   const statusText = meta
-    ? `${t('templates.catalog.catalogFrom', { date: meta.catalogUpdatedAt })}, ${meta.lastCheckedAt
+    ? `${t('templates.catalog.catalogFrom', { date: new Date(meta.catalogUpdatedAt).toLocaleDateString(locale,{timeZone:'UTC'}) })}, ${meta.lastCheckedAt
       ? t('templates.catalog.lastChecked', { date: formatCheckedAt(meta.lastCheckedAt) })
       : t('templates.catalog.neverChecked')}`
     : ''
@@ -263,62 +275,9 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
     )
   }
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
-      {/* Filters */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-        <TextField
-          size="small"
-          placeholder={t('templates.catalog.search')}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <i className="ri-search-line" style={{ fontSize: 18, opacity: 0.5 }} />
-                </InputAdornment>
-              ),
-            },
-          }}
-          sx={{ minWidth: 240 }}
-        />
-        <ToggleButtonGroup
-          size="small"
-          value={vendorFilter}
-          exclusive
-          onChange={(_, v) => v && setVendorFilter(v)}
-        >
-          <ToggleButton value="all">
-            <Typography variant="caption">{t('common.all')}</Typography>
-          </ToggleButton>
-          {vendors.map(v => (
-            <ToggleButton key={v.id} value={v.id} sx={{ gap: 0.5 }}>
-              <VendorLogo vendor={v.id} size={18} />
-              <Typography variant="caption">{v.name}</Typography>
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-
-        <ToggleButtonGroup
-          size="small"
-          value={formatFilter}
-          exclusive
-          onChange={(_, v) => v && setFormatFilter(v)}
-        >
-          <ToggleButton value="all">
-            <Typography variant="caption">{t('common.all')}</Typography>
-          </ToggleButton>
-          <ToggleButton value="cloud" sx={{ gap: 0.5 }}>
-            <Box component="i" className="ri-cloud-line" sx={{ fontSize: 14 }} />
-            <Typography variant="caption">{t('templates.catalog.formatCloudChip')}</Typography>
-          </ToggleButton>
-          <ToggleButton value="iso" sx={{ gap: 0.5 }}>
-            <Box component="i" className="ri-disc-line" sx={{ fontSize: 14 }} />
-            <Typography variant="caption">{t('templates.catalog.formatIsoChip')}</Typography>
-          </ToggleButton>
-        </ToggleButtonGroup>
-        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+  const buttons = (
+    <>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
           {meta && meta.lastResult === 'error' && (() => {
             // Keyed on lastResult, not on the source: once a valid remote
             // catalog is stored it keeps being served after a failure, so
@@ -341,13 +300,6 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
               </Tooltip>
             )
           })()}
-          {meta && !canRefresh && (
-            // Without the refresh button there is no tooltip to carry the
-            // status, so it stays inline for read-only users.
-            <Typography variant="caption" color="text.secondary" component="span">
-              {statusText}
-            </Typography>
-          )}
           {canRefresh && (
             // describeChild keeps the button's accessible name on its label;
             // the span lets the tooltip open while the button is disabled.
@@ -374,12 +326,65 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
             {t('templates.catalog.addCustom')}
           </Button>
         </Box>
-      </Box>
-
+    </>
+  )
+  return (
+    <>
+      {toolbar ? createPortal(buttons, toolbar) : buttons}
+      <Panel id='catalog' title={t('templates.tabs.catalog')} icon='ri-cloud-line' count={groups.length} hint={tr('versions',{count:filtered.length})} actions={<>
+        <TextField
+          size="small"
+          type="search"
+          placeholder={t('templates.catalog.search')}
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <i className="ri-search-line" style={{ fontSize: 18, opacity: 0.5 }} />
+                </InputAdornment>
+              ),
+            },
+          }}
+          sx={{ width: 205, maxWidth: "100%" }}
+        />
+        <Select size='small' inputProps={{'aria-label':tr('vendor')}} value={vendorFilter} onChange={e=>setVendorFilter(e.target.value)} sx={{maxWidth:155}}>
+          <MenuItem value='all'>{tr('vendor')}</MenuItem>
+          {vendors.map(v=><MenuItem key={v.id} value={v.id}><VendorLogo vendor={v.id} size={18}/>{v.name}</MenuItem>)}
+        </Select>
+        <Select size='small' inputProps={{'aria-label':tr('source')}} value={source} onChange={e=>setSource(e.target.value)}>
+          <MenuItem value='all'>{tr('source')}</MenuItem>
+          <MenuItem value='builtin'>{tr('builtin')}</MenuItem>
+          <MenuItem value='custom'>{tr('custom')}</MenuItem>
+        </Select>
+        <ToggleButtonGroup
+          size="small"
+          sx={{'& button':{py:'5px',px:'9px',textTransform:'none'}}}
+          value={formatFilter}
+          exclusive
+          onChange={(_, v) => v && setFormatFilter(v)}
+        >
+          <ToggleButton value="all">
+            <Typography variant="caption">{t('common.all')}</Typography>
+          </ToggleButton>
+          <ToggleButton value="cloud" sx={{ gap: 0.5 }}>
+            <Box component="i" className="ri-cloud-line" sx={{ fontSize: 14 }} />
+            <Typography variant="caption">{t('templates.catalog.formatCloudChip')}</Typography>
+          </ToggleButton>
+          <ToggleButton value="iso" sx={{ gap: 0.5 }}>
+            <Box component="i" className="ri-disc-line" sx={{ fontSize: 14 }} />
+            <Typography variant="caption">{t('templates.catalog.formatIsoChip')}</Typography>
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </>}>
+      <Box sx={{p:'16px 18px'}}>
+      {failed && <Alert severity='error' action={<Button onClick={fetchCatalog}>{t('common.retry')}</Button>}>{tr('failedRead')}</Alert>}
       {/* Image grid */}
-      {filtered.length === 0 ? (
+      {failed && !images.length ? null : filtered.length === 0 ? (
         <EmptyState
           icon="ri-cloud-line"
+          action={{label:t('moaviGlance.reset'),onClick:()=>{setSearch('');setVendorFilter('all');setFormatFilter('all');setSource('all')},icon:'ri-refresh-line'}}
           title={t('templates.catalog.noImages')}
           description={t('templates.catalog.noImagesDesc')}
           size="medium"
@@ -388,8 +393,8 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: 2,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(330px,100%), 1fr))',
+            gap: '13px',
           }}
         >
           {groups.map(group => {
@@ -425,6 +430,9 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
         </Box>
       )}
 
+      </Box>
+      </Panel>
+      {(toolbar || !canRefresh) && meta && <Typography variant='caption' color='text.secondary'>{statusText} · {tr('specs')}</Typography>}
       <CustomImageDialog
         open={dialogOpen}
         onClose={handleDialogClose}
@@ -439,6 +447,6 @@ export default function ImageCatalogTab({ onDeploy }: ImageCatalogTabProps) {
         onConfirm={confirmDelete}
         onClose={() => setToDelete(null)}
       />
-    </Box>
+    </>
   )
 }

@@ -1,16 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import {
-  Box,
+  Box, Alert,
   Button,
   Chip,
   IconButton,
   Tooltip,
   Typography,
 } from '@mui/material'
-import { DataGrid, GridColDef } from '@mui/x-data-grid'
+import type { GridColDef } from '@mui/x-data-grid'
+import TemplateGrid from './TemplateGrid'
 
 import { useToast } from '@/contexts/ToastContext'
 import { useRBAC } from '@/contexts/RBACContext'
@@ -40,11 +41,16 @@ interface Blueprint {
 }
 
 interface BlueprintsTabProps {
+  revision?:number
+  onCount?:(count:number)=>void
+  createRequest?:number
   onDeploy?: (blueprint: Blueprint) => void
 }
 
-export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
+export default function BlueprintsTab({ onDeploy, revision, onCount, createRequest }: BlueprintsTabProps) {
   const t = useTranslations()
+  const locale = useLocale()
+  const [failed,setFailed] = useState(false)
   const { showToast } = useToast()
   const { hasPermission } = useRBAC()
   const { isProvider } = useTenant()
@@ -63,13 +69,16 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
     fetch('/api/v1/templates/blueprints')
       .then(r => r.json())
       .then(res => {
-        setBlueprints(res.data || [])
+        if(!Array.isArray(res.data)) throw new Error()
+        setFailed(false)
+        setBlueprints(res.data)
+        onCount?.(res.data.length)
         setLoading(false)
       })
-      .catch(() => setLoading(false))
-  }, [])
+      .catch(() => {setLoading(false);setFailed(true)})
+  }, [onCount])
 
-  useEffect(() => { fetchBlueprints() }, [fetchBlueprints])
+  useEffect(() => { fetchBlueprints() }, [fetchBlueprints,revision])
 
   const handleDelete = useCallback((bp: Blueprint) => {
     setDeleteError(null)
@@ -102,6 +111,10 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
     setDialogOpen(true)
   }, [])
 
+  useEffect(() => {
+    if(createRequest && canManage) handleCreate()
+  }, [createRequest, canManage, handleCreate])
+
   const handleDialogClose = useCallback((saved?: boolean) => {
     setDialogOpen(false)
     setEditingBlueprint(null)
@@ -113,7 +126,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
       field: 'name',
       headerName: t('common.name'),
       flex: 1,
-      minWidth: 180,
+      minWidth: 100,
       renderCell: (p) => (
         <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', py: 0.5 }}>
           <Typography variant="body2" sx={{ fontWeight: 500 }}>{p.value}</Typography>
@@ -128,7 +141,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
     {
       field: 'imageSlug',
       headerName: t('templates.blueprints.image'),
-      width: 160,
+      flex: 1, minWidth: 88,
       renderCell: (p) => (
         <Chip label={p.value} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
       ),
@@ -136,7 +149,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
     {
       field: 'hardware',
       headerName: t('templates.deploy.hardware.title'),
-      width: 200,
+      flex: 1, minWidth: 88,
       renderCell: (p) => {
         try {
           // The API returns hardware as a parsed object (JSONB); older cached
@@ -156,7 +169,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
     {
       field: 'tags',
       headerName: t('common.tags'),
-      width: 160,
+      flex: 1, minWidth: 88,
       renderCell: (p) => {
         if (!p.value) return null
         return (
@@ -173,7 +186,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
       // summary, a tenant sees which rows come from the provider.
       field: 'visibility',
       headerName: t('templates.catalog.visibilityLabel'),
-      width: 170,
+      flex: 1, minWidth: 88,
       sortable: false,
       renderCell: (p) => {
         const badge = isProvider
@@ -186,17 +199,17 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
     {
       field: 'createdAt',
       headerName: t('common.created'),
-      width: 140,
+      flex: 1, minWidth: 88,
       renderCell: (p) => (
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {new Date(p.value).toLocaleDateString()}
+          {new Date(p.value).toLocaleDateString(locale)}
         </Typography>
       ),
     },
     {
       field: 'actions',
       headerName: t('common.actions'),
-      width: 140,
+      width: 158,
       sortable: false,
       renderCell: (p) => (
         <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -224,18 +237,19 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
         </Box>
       ),
     },
-  ], [t, onDeploy, handleEdit, handleDelete, canManage, isProvider])
+  ], [t, onDeploy, handleEdit, handleDelete, canManage, isProvider, locale])
 
+  const error = failed && <Alert severity='error' action={<Button onClick={fetchBlueprints}>{t('common.retry')}</Button>}>{t('templateGlance.failedRead')}</Alert>
   if (!loading && blueprints.length === 0) {
     return (
       <Box sx={{ p: 2 }}>
-        <EmptyState
+        {error || <EmptyState
           icon="ri-draft-line"
           title={t('templates.blueprints.noBlueprints')}
           description={t('templates.blueprints.noBlueprintsDesc')}
           action={canManage ? { label: t('templates.blueprints.create'), onClick: handleCreate, icon: 'ri-add-line' } : undefined}
           size="medium"
-        />
+        />}
         <CreateBlueprintDialog
           open={dialogOpen}
           onClose={handleDialogClose}
@@ -246,8 +260,9 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 2, height: '100%' }}>
-      {canManage && (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 1 }}>
+      {error}
+      {canManage && createRequest===undefined && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button
             variant="contained"
@@ -261,7 +276,7 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
       )}
 
       <Box sx={{ flex: 1, minHeight: 0 }}>
-        <DataGrid
+        <TemplateGrid autoHeight
           rows={blueprints}
           columns={columns}
           loading={loading}
@@ -273,6 +288,9 @@ export default function BlueprintsTab({ onDeploy }: BlueprintsTabProps) {
           disableColumnMenu
           sx={{
             border: 'none',
+          '& .MuiDataGrid-cell .MuiTypography-root':{whiteSpace:'normal',overflowWrap:'anywhere'},
+          '& .MuiChip-root':{maxWidth:'100%'},
+          '& .MuiDataGrid-row':{minHeight:'50px !important'},
             '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center', py: 0.5 },
             '& .MuiDataGrid-columnHeaders': {
               borderBottom: '1px solid',

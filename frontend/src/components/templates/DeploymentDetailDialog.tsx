@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import {
   Alert,
   Box,
@@ -94,6 +94,7 @@ function formatDuration(start: string | null, end: string | null, status: string
 
 export default function DeploymentDetailDialog({ open, deployment, onClose }: DeploymentDetailDialogProps) {
   const t = useTranslations()
+  const locale = useLocale()
   const [logFilter, setLogFilter] = useState('all')
   const [autoScroll, setAutoScroll] = useState(true)
   const [snackbar, setSnackbar] = useState({ open: false, message: '' })
@@ -152,7 +153,7 @@ export default function DeploymentDetailDialog({ open, deployment, onClose }: De
     ? deployment.currentStep
     : deployment.status
   const currentStepIndex = STEPS.indexOf(stepAnchor as any)
-  const progress = taskData?.progress ?? 0
+  const progress = taskData?.progress
   const logs = taskData?.logs || []
 
   const filteredLogs = logs.filter((log: any) => {
@@ -223,7 +224,7 @@ export default function DeploymentDetailDialog({ open, deployment, onClose }: De
           </IconButton>
         </DialogTitle>
 
-        <DialogContent sx={{ p: 0 }}>
+        <DialogContent ref={logsContainerRef} onScroll={handleScroll} sx={{ p: 0 }}>
           {/* Info bar */}
           <Box sx={{
             display: 'flex',
@@ -265,7 +266,7 @@ export default function DeploymentDetailDialog({ open, deployment, onClose }: De
                 {t('templates.deployments.started')}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                {deployment.startedAt ? new Date(deployment.startedAt).toLocaleString() : '—'}
+                {deployment.startedAt ? new Date(deployment.startedAt).toLocaleString(locale,locale==='ko'?{hourCycle:'h23'}:undefined) : '—'}
               </Typography>
             </Box>
             <Box>
@@ -358,7 +359,7 @@ export default function DeploymentDetailDialog({ open, deployment, onClose }: De
           </Box>
 
           {/* PVE task progress */}
-          {hasTask && (isRunning || progress > 0) && (
+          {hasTask && (isRunning || (progress ?? 0) > 0) && (
             <Box sx={{ px: 3, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                 <Typography variant="body2" sx={{ fontWeight: 500 }}>
@@ -378,13 +379,13 @@ export default function DeploymentDetailDialog({ open, deployment, onClose }: De
                     </Typography>
                   )}
                   <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 45, textAlign: 'right' }}>
-                    {Math.round(progress)}%
+                    {progress==null?'—':Math.round(progress)+'%'}
                   </Typography>
                 </Box>
               </Box>
               <LinearProgress
-                variant={isRunning && progress === 0 ? 'indeterminate' : 'determinate'}
-                value={progress}
+                variant={isRunning && !progress ? 'indeterminate' : 'determinate'}
+                value={progress ?? undefined}
                 sx={{
                   height: 8,
                   borderRadius: 1,
@@ -452,11 +453,8 @@ export default function DeploymentDetailDialog({ open, deployment, onClose }: De
 
               {/* Logs */}
               <Box
-                ref={logsContainerRef}
-                onScroll={handleScroll}
                 sx={{
-                  height: 260,
-                  overflow: 'auto',
+                  overflowWrap: 'anywhere',
                   bgcolor: '#0d1117',
                   fontFamily: 'monospace',
                   fontSize: 12,
