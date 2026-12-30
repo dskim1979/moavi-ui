@@ -1,4 +1,11 @@
 {
+  "settingsConnections": {
+    "detail": "连接详细设置",
+    "all": "全部",
+    "product": "产品",
+    "tasks": "操作",
+    "none": "没有可用的连接。"
+  },
   "settingsHub": {
     "infra": "基础设施连接",
     "security": "登录和安全",

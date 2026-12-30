@@ -40,14 +40,14 @@ import {
   useTheme
 } from '@mui/material'
 
-import { DataGrid } from '@mui/x-data-grid'
+import SettingsConnections from '@/components/moavi/SettingsConnections'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useLicense, Features } from '@/contexts/LicenseContext'
 import { isSettingsTabVisible } from '@/lib/settings/tabGating'
 import { useRBAC } from '@/contexts/RBACContext'
-import EmptyState from '@/components/EmptyState'
+import { ProductLogo } from '@/components/moavi/ConnectionProduct'
 import { CountryFlag } from '@/components/ui/CountryFlag'
 import { interpretConnectionStatusResponse } from '@/components/settings/connectionStatusResult'
 import DeleteConnectionDialog, { usageConflictOf } from '@/components/settings/DeleteConnectionDialog'
@@ -411,7 +411,7 @@ function BridgeTypes({ connection }) {
 
 /* ==================== ConnectionsTab Component ==================== */
 
-function ConnectionsTab() {
+function ConnectionsTab({ jump }) {
   const t = useTranslations()
   const toast = useToast()
   const theme = useTheme()
@@ -420,7 +420,7 @@ function ConnectionsTab() {
   const isOnboarding = searchParams.get('onboarding') === 'true'
   const { hasFeature } = useLicense()
   const migrationAvailable = hasFeature(Features.VMWARE_MIGRATION)
-  const [connTab, setConnTab] = useState(0)
+  const logCollection = hasFeature(Features.MICROSEGMENTATION)
 
   // Hook for data fetching
   const {
@@ -498,8 +498,10 @@ function ConnectionsTab() {
   const [diagOpen, setDiagOpen] = useState(false)
   const [diagConnectionId, setDiagConnectionId] = useState(null)
   const [diagConnectionName, setDiagConnectionName] = useState('')
+  const [diagType, setDiagType] = useState('pve')
 
-  const openDiagnostic = (id, name) => {
+  const openDiagnostic = (id, name, type) => {
+    setDiagType(type)
     setDiagConnectionId(id)
     setDiagConnectionName(name)
     setDiagOpen(true)
@@ -551,6 +553,8 @@ function ConnectionsTab() {
     linkOpened.current = linkedConnection
     openEditDialog(connection, linkedTab || undefined)
   }, [linkedConnection, linkedTab, pveConnections])
+
+  // MOAVI: 기존 편집 창과 같은 저장 단위를 유지한다.
 
   const handleSaveConnection = async (formData) => {
     const isExtHypervisor = addConnType === 'vmware' || addConnType === 'xcpng' || addConnType === 'nutanix' || addConnType === 'hyperv'
@@ -805,7 +809,7 @@ function ConnectionsTab() {
         >
           <IconButton
             size='small'
-            onClick={(e) => { e.stopPropagation(); openDiagnostic(params.row.id, params.row.name) }}
+            onClick={(e) => { e.stopPropagation(); openDiagnostic(params.row.id, params.row.name, params.row.type) }}
             sx={{ width: 28, height: 28 }}
           >
             <i className='ri-heart-pulse-line' style={{ fontSize: 16 }} />
@@ -860,7 +864,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt='' width={18} height={18} style={{ opacity: 0.8 }} />
+            <ProductLogo type='pve' />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -1080,7 +1084,7 @@ function ConnectionsTab() {
         )
       }
     ],
-    [t, loadPveConnections, theme, tenantNameMap, vdcsByConnection]
+    [t, loadPveConnections, theme, tenantNameMap, vdcsByConnection, detectingCephId]
   )
 
   // PBS Columns
@@ -1093,7 +1097,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt='' width={18} height={18} style={{ opacity: 0.8 }} />
+            <ProductLogo type='pbs' />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -1195,7 +1199,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <img src='/images/esxi-logo.svg' alt='' width={18} height={18} style={{ opacity: 0.8 }} />
+            <ProductLogo type='vmware' />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -1271,7 +1275,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <img src='/images/xcpng-logo.svg' alt='' width={18} height={18} style={{ opacity: 0.8 }} />
+            <ProductLogo type='xcpng' />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -1381,7 +1385,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <img src='/images/nutanix-logo.svg' alt='' width={18} height={18} style={{ opacity: 0.8 }} />
+            <ProductLogo type='nutanix' />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -1443,7 +1447,7 @@ function ConnectionsTab() {
         minWidth: 180,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '100%' }}>
-            <i className='ri-microsoft-line' style={{ fontSize: 18, color: 'var(--mui-palette-primary-main)', opacity: 0.8 }} />
+            <ProductLogo type='hyperv' />
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.value}</Typography>
           </Box>
         )
@@ -1497,356 +1501,18 @@ function ConnectionsTab() {
 
   return (
     <>
-      {/* Sub-tabs PVE / PBS / VMware */}
-      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Tabs
-          value={connTab}
-          onChange={(_, v) => setConnTab(v)}
-          variant="scrollable"
-          scrollButtons="auto"
-          allowScrollButtonsMobile
-          sx={{ '& .MuiTab-root': { minHeight: 48 } }}
-        >
-          <Tab
-            label={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt='' width={18} height={18} />
-                <span>{t('settings.proxmoxVe')}</span>
-                <Chip size='small' label={pveConnections.length} color='primary' sx={{ height: 18, fontSize: 10, ml: 0.5 }} />
-              </Box>
-            }
-          />
-          <Tab
-            label={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <img src={theme.palette.mode === 'dark' ? '/images/proxmox-logo-dark.svg' : '/images/proxmox-logo.svg'} alt='' width={18} height={18} />
-                <span>{t('settings.proxmoxBackupServer')}</span>
-                <Chip size='small' label={pbsConnections.length} color='secondary' sx={{ height: 18, fontSize: 10, ml: 0.5 }} />
-              </Box>
-            }
-          />
-          <Tab
-            disabled={!migrationAvailable}
-            label={
-              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
-                  <img src='/images/esxi-logo.svg' alt='' width={18} height={18} />
-                  <span>VMware ESXi</span>
-                  {migrationAvailable ? (
-                    <Chip size='small' label={vmwareConnections.length} sx={{ height: 18, fontSize: 10, ml: 0.5, bgcolor: '#638C1C', color: '#fff' }} />
-                  ) : (
-                    <i className='ri-lock-line' style={{ fontSize: 14, opacity: 0.5 }} />
-                  )}
-                </Box>
-              </Tooltip>
-            }
-          />
-          <Tab
-            disabled={!migrationAvailable}
-            label={
-              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
-                  <img src='/images/xcpng-logo.svg' alt='' width={18} height={18} />
-                  <span>Citrix XenServer</span>
-                  {migrationAvailable ? (
-                    <Chip size='small' label={xcpngConnections.length} sx={{ height: 18, fontSize: 10, ml: 0.5, bgcolor: '#00ADB5', color: '#fff' }} />
-                  ) : (
-                    <i className='ri-lock-line' style={{ fontSize: 14, opacity: 0.5 }} />
-                  )}
-                </Box>
-              </Tooltip>
-            }
-          />
-          <Tab
-            disabled={!migrationAvailable}
-            label={
-              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
-                  <img src='/images/nutanix-logo.svg' alt='' width={18} height={18} />
-                  <span>Nutanix</span>
-                  {migrationAvailable ? (
-                    <Chip size='small' label={nutanixConnections.length} sx={{ height: 18, fontSize: 10, ml: 0.5, bgcolor: '#24B47E', color: '#fff' }} />
-                  ) : (
-                    <i className='ri-lock-line' style={{ fontSize: 14, opacity: 0.5 }} />
-                  )}
-                </Box>
-              </Tooltip>
-            }
-          />
-          <Tab
-            disabled={!migrationAvailable}
-            label={
-              <Tooltip title={!migrationAvailable ? 'Standard / Enterprise' : ''} placement='top'>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: migrationAvailable ? 1 : 0.4 }}>
-                  <img src='/images/hyperv-logo.svg' alt='' width={18} height={18} />
-                  <span>Hyper-V</span>
-                  {migrationAvailable ? (
-                    <Chip size='small' label={hypervConnections.length} sx={{ height: 18, fontSize: 10, ml: 0.5, bgcolor: '#0078d4', color: '#fff' }} />
-                  ) : (
-                    <i className='ri-lock-line' style={{ fontSize: 14, opacity: 0.5 }} />
-                  )}
-                </Box>
-              </Tooltip>
-            }
-          />
-        </Tabs>
-      </Box>
-
-      {/* PVE Tab */}
-      <SubTabPanel value={connTab} index={0}>
-        {pveError && <Alert severity='error' sx={{ mb: 2 }}>{t('common.error')}: {pveError}</Alert>}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {t('settings.pveServers')}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant='outlined' size='small' onClick={loadPveConnections} disabled={pveLoading} startIcon={<i className='ri-refresh-line' />}>
-              {t('common.refresh')}
-            </Button>
-            <Button variant='contained' size='small' onClick={() => openAddDialog('pve')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} PVE
-            </Button>
-          </Box>
-        </Box>
-
-        <Box sx={{ height: 'calc(100vh - 380px)', minHeight: 300 }}>
-          {!pveLoading && pveConnections.length === 0 ? (
-            <EmptyState
-              icon="ri-server-line"
-              title={t('emptyState.noConnections')}
-              description={t('emptyState.noConnectionsDesc')}
-              action={{ label: `${t('common.add')} PVE`, onClick: () => openAddDialog('pve'), icon: 'ri-add-line' }}
-              size="large"
-            />
-          ) : (
-            <DataGrid
-              rows={pveConnections}
-              columns={pveColumns}
-              loading={pveLoading}
-              getRowId={r => r.id}
-              getRowHeight={() => 'auto'}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              sx={{
-                '& .MuiDataGrid-row:hover': { backgroundColor: 'action.hover' },
-                '& .MuiDataGrid-cell': { py: 1 },
-              }}
-            />
-          )}
-        </Box>
-      </SubTabPanel>
-
-      {/* PBS Tab */}
-      <SubTabPanel value={connTab} index={1}>
-        {pbsError && <Alert severity='error' sx={{ mb: 2 }}>{t('common.error')}: {pbsError}</Alert>}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {t('settings.pbsServers')}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant='outlined' size='small' onClick={loadPbsConnections} disabled={pbsLoading} startIcon={<i className='ri-refresh-line' />}>
-              {t('common.refresh')}
-            </Button>
-            <Button variant='contained' size='small' color='secondary' onClick={() => openAddDialog('pbs')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} PBS
-            </Button>
-          </Box>
-        </Box>
-
-        <Box sx={{ height: 'calc(100vh - 380px)', minHeight: 300 }}>
-          {!pbsLoading && pbsConnections.length === 0 ? (
-            <EmptyState
-              icon="ri-hard-drive-2-line"
-              title={t('emptyState.noConnections')}
-              description={t('emptyState.noConnectionsDesc')}
-              action={{ label: `${t('common.add')} PBS`, onClick: () => openAddDialog('pbs'), icon: 'ri-add-line' }}
-              size="large"
-            />
-          ) : (
-            <DataGrid
-              rows={pbsConnections}
-              columns={pbsColumns}
-              loading={pbsLoading}
-              getRowId={r => r.id}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              sx={{ '& .MuiDataGrid-row:hover': { backgroundColor: 'action.hover' } }}
-            />
-          )}
-        </Box>
-      </SubTabPanel>
-
-      {/* VMware ESXi Tab */}
-      <SubTabPanel value={connTab} index={2}>
-        {vmwareError && <Alert severity='error' sx={{ mb: 2 }}>{t('common.error')}: {vmwareError}</Alert>}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {t('settings.vmwareServers')}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant='outlined' size='small' onClick={loadVmwareConnections} disabled={vmwareLoading} startIcon={<i className='ri-refresh-line' />}>
-              {t('common.refresh')}
-            </Button>
-            <Button variant='contained' size='small' sx={{ bgcolor: '#638C1C', '&:hover': { bgcolor: '#4a6915' } }} onClick={() => openAddDialog('vmware')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} ESXi
-            </Button>
-          </Box>
-        </Box>
-
-        <Box sx={{ height: 'calc(100vh - 380px)', minHeight: 300 }}>
-          {!vmwareLoading && vmwareConnections.length === 0 ? (
-            <EmptyState
-              icon="ri-cloud-line"
-              title={t('settings.noVmwareConnections')}
-              description={t('settings.noVmwareConnectionsDesc')}
-              action={{ label: `${t('common.add')} ESXi`, onClick: () => openAddDialog('vmware'), icon: 'ri-add-line' }}
-              size="large"
-            />
-          ) : (
-            <DataGrid
-              rows={vmwareConnections}
-              columns={vmwareColumns}
-              loading={vmwareLoading}
-              getRowId={r => r.id}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              sx={{ '& .MuiDataGrid-row:hover': { backgroundColor: 'action.hover' } }}
-            />
-          )}
-        </Box>
-      </SubTabPanel>
-
-      {/* XCP-ng Tab */}
-      <SubTabPanel value={connTab} index={3}>
-        {xcpngError && <Alert severity='error' sx={{ mb: 2 }}>{t('common.error')}: {xcpngError}</Alert>}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {t('settings.xcpngServers')}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant='outlined' size='small' onClick={loadXcpngConnections} disabled={xcpngLoading} startIcon={<i className='ri-refresh-line' />}>
-              {t('common.refresh')}
-            </Button>
-            <Button variant='contained' size='small' sx={{ bgcolor: '#00ADB5', '&:hover': { bgcolor: '#008B92' } }} onClick={() => openAddDialog('xcpng')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} XenServer
-            </Button>
-          </Box>
-        </Box>
-
-        <Box sx={{ height: 'calc(100vh - 380px)', minHeight: 300 }}>
-          {!xcpngLoading && xcpngConnections.length === 0 ? (
-            <EmptyState
-              icon="ri-server-line"
-              title={t('settings.noXcpngConnections')}
-              description={t('settings.noXcpngConnectionsDesc')}
-              action={{ label: `${t('common.add')} XenServer`, onClick: () => openAddDialog('xcpng'), icon: 'ri-add-line' }}
-              size="large"
-            />
-          ) : (
-            <DataGrid
-              rows={xcpngConnections}
-              columns={xcpngColumns}
-              loading={xcpngLoading}
-              getRowId={r => r.id}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              sx={{ '& .MuiDataGrid-row:hover': { backgroundColor: 'action.hover' } }}
-            />
-          )}
-        </Box>
-      </SubTabPanel>
-
-      {/* Nutanix Tab */}
-      <SubTabPanel value={connTab} index={4}>
-        {nutanixError && <Alert severity='error' sx={{ mb: 2 }}>{t('common.error')}: {nutanixError}</Alert>}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            <MT>Nutanix Prism Central Connections</MT>
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant='outlined' size='small' onClick={loadNutanixConnections} disabled={nutanixLoading} startIcon={<i className='ri-refresh-line' />}>
-              {t('common.refresh')}
-            </Button>
-            <Button variant='contained' size='small' sx={{ bgcolor: '#24B47E', '&:hover': { bgcolor: '#1a8f63' } }} onClick={() => openAddDialog('nutanix')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} Nutanix
-            </Button>
-          </Box>
-        </Box>
-
-        <Box sx={{ height: 'calc(100vh - 380px)', minHeight: 300 }}>
-          {!nutanixLoading && nutanixConnections.length === 0 ? (
-            <EmptyState
-              icon="ri-database-2-line"
-              title={mt('No Nutanix connections')}
-              description="Add a Nutanix Prism Central connection to migrate VMs to Proxmox VE."
-              action={{ label: `${t('common.add')} Nutanix`, onClick: () => openAddDialog('nutanix'), icon: 'ri-add-line' }}
-              size="large"
-            />
-          ) : (
-            <DataGrid
-              rows={nutanixConnections}
-              columns={nutanixColumns}
-              loading={nutanixLoading}
-              getRowId={r => r.id}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              sx={{ '& .MuiDataGrid-row:hover': { backgroundColor: 'action.hover' } }}
-            />
-          )}
-        </Box>
-      </SubTabPanel>
-
-      {/* Hyper-V Tab */}
-      <SubTabPanel value={connTab} index={5}>
-        {hypervError && <Alert severity='error' sx={{ mb: 2 }}>{t('common.error')}: {hypervError}</Alert>}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            <MT>Hyper-V Servers</MT>
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant='outlined' size='small' onClick={loadHypervConnections} disabled={hypervLoading} startIcon={<i className='ri-refresh-line' />}>
-              {t('common.refresh')}
-            </Button>
-            <Button variant='contained' size='small' sx={{ bgcolor: '#0078d4', '&:hover': { bgcolor: '#005a9e' } }} onClick={() => openAddDialog('hyperv')} startIcon={<i className='ri-add-line' />}>
-              {t('common.add')} Hyper-V
-            </Button>
-          </Box>
-        </Box>
-
-        <Box sx={{ height: 'calc(100vh - 380px)', minHeight: 300 }}>
-          {!hypervLoading && hypervConnections.length === 0 ? (
-            <EmptyState
-              icon="ri-microsoft-line"
-              title={mt('No Hyper-V connections')}
-              description="Add a Hyper-V server to start migrating VMs to Proxmox."
-              action={{ label: `${t('common.add')} Hyper-V`, onClick: () => openAddDialog('hyperv'), icon: 'ri-add-line' }}
-              size="large"
-            />
-          ) : (
-            <DataGrid
-              rows={hypervConnections}
-              columns={hypervColumns}
-              loading={hypervLoading}
-              getRowId={r => r.id}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              sx={{ '& .MuiDataGrid-row:hover': { backgroundColor: 'action.hover' } }}
-            />
-          )}
-        </Box>
-      </SubTabPanel>
+      <SettingsConnections
+        data={{
+          pve: { type: 'pve', rows: pveConnections, columns: pveColumns, loading: pveLoading, error: pveError, refresh: loadPveConnections },
+          pbs: { type: 'pbs', rows: pbsConnections, columns: pbsColumns, loading: pbsLoading, error: pbsError, refresh: loadPbsConnections },
+          vmware: { type: 'vmware', rows: vmwareConnections, columns: vmwareColumns, loading: vmwareLoading, error: vmwareError, refresh: loadVmwareConnections },
+          nutanix: { type: 'nutanix', rows: nutanixConnections, columns: nutanixColumns, loading: nutanixLoading, error: nutanixError, refresh: loadNutanixConnections },
+          hyperv: { type: 'hyperv', rows: hypervConnections, columns: hypervColumns, loading: hypervLoading, error: hypervError, refresh: loadHypervConnections },
+          xcpng: { type: 'xcpng', rows: xcpngConnections, columns: xcpngColumns, loading: xcpngLoading, error: xcpngError, refresh: loadXcpngConnections },
+        }}
+        migration={migrationAvailable} sources={migrationSourcesConfigured} logs={logCollection}
+        add={openAddDialog} edit={openEditDialog} jump={jump} linkedId={linkedConnection}
+      />
 
       {/* Dialog Ajouter/Modifier Connexion */}
       <ConnectionDialog
@@ -1866,6 +1532,8 @@ function ConnectionsTab() {
 
       {/* Diagnostic modal */}
       <DiagnosticModal
+        key={diagConnectionId}
+        productType={diagType}
         open={diagOpen}
         connectionId={diagConnectionId}
         connectionName={diagConnectionName}

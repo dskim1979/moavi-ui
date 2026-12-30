@@ -1,4 +1,11 @@
 {
+  "settingsConnections": {
+    "detail": "Détails de connexion",
+    "all": "Toutes",
+    "product": "Produit",
+    "tasks": "Actions",
+    "none": "Aucune connexion compatible."
+  },
   "settingsHub": {
     "infra": "Connexions d’infrastructure",
     "security": "Connexion et sécurité",

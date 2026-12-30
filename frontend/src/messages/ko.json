@@ -1,4 +1,11 @@
 {
+  "settingsConnections": {
+    "detail": "연결 세부 설정",
+    "all": "전체",
+    "product": "제품",
+    "tasks": "작업",
+    "none": "이 항목을 설정할 수 있는 연결이 없습니다."
+  },
   "settingsHub": {
     "infra": "인프라 연결",
     "security": "로그인과 보안",

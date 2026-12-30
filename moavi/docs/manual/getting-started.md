@@ -57,7 +57,7 @@ pveum aclmod / -user moavi@pve -role MOAVI
   <figcaption>설정 > 인프라 연결 > 연결 관리 — 등록한 Proxmox VE·PBS·다른 하이퍼바이저 연결 목록</figcaption>
 </figure>
 
-1. **설정 > 인프라 연결 > 연결 관리**로 가서 **연결 추가**를 누릅니다.
+1. **설정 > 인프라 연결 > 연결 관리**로 가서 **연결 추가**를 누르고 **Proxmox VE**를 선택합니다.
 2. **기본 URL**에 `https://<Proxmox 노드 IP>:8006` 을 넣습니다.
 3. **토큰 ID**에 `moavi@pve!moavi-token`, **토큰 시크릿**에 앞에서 적어 둔 값을 넣습니다.
 4. 온도 센서, vGPU 호스트 준비처럼 노드에 직접 들어가야 하는 기능을 쓰려면 **SSH** 탭에서 SSH 접속을 켭니다.
