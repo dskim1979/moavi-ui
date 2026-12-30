@@ -1,5 +1,7 @@
 'use client'
 
+import { useFlowTime } from '@/components/moavi/enterprise/network/flowTime'
+
 import { NetPanel, NetMetrics, NetSelect, netSplit, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Typography } from '@mui/material'
@@ -109,6 +111,7 @@ function Running({ run, error }: { run: MicrosegRun; error: unknown }) {
 function Outcome({ check, connectionId, onOpenDrifts }: { check: MicrosegCheck; connectionId: string; onOpenDrifts: () => void }) {
   const t = useTranslations('microsegPilot.check')
   const { guests } = useZoneGuests(connectionId)
+  const { clock } = useFlowTime()
   const run = check.run as MicrosegRun
   const failed = run.status === 'failed'
   const tr = useNetText()
@@ -126,7 +129,7 @@ function Outcome({ check, connectionId, onOpenDrifts }: { check: MicrosegCheck; 
         { label: tr('설정 불일치', 'Detected drifts'), value: run.result?.drifts ?? '—', color: 'warning.main', icon: 'alert-line' },
         { label: tr('수집한 기록', 'Log events'), value: log?.result?.events ?? '—', icon: 'file-list-line' },
         { label: tr('실행 단계', 'Logged steps'), value: steps.length, icon: 'list-check' },
-        { label: tr('점검 시작', 'Check started'), value: new Date(run.started_at).toLocaleTimeString(), icon: 'time-line' },
+        { label: tr('점검 시작', 'Check started'), value: clock(new Date(run.started_at)), icon: 'time-line' },
       ]} />
       <Box sx={{ ...netSplit, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0, 3fr) minmax(0, 2fr)' } }}>
         <NetPanel title={tr('최근 점검', 'Latest check')} icon="shield-check-line" action={<NetSelect label={tr('결과', 'Result')} value={status} onChange={setStatus}

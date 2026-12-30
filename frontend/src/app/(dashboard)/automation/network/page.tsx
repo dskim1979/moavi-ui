@@ -60,6 +60,7 @@ export default function NetworkAutomationPage() {
   // Set by a line of the Dashboard's "To do" list, for the tab it opens; dropped on any other tab change.
   const [guestFilter, setGuestFilter] = useState<GuestFilter | null>(null)
   const [microsegSubTab, setMicrosegSubTab] = useState<MicrosegSubTab | null>(link.sub)
+  const [initialDriftsZone, setInitialDriftsZone] = useState<string | null>(null)
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(null)
   // MOAVI: 묶음 틀이 그리는 하위 탭 — 마이크로세그(마지막에 본 것 기억)·흐름
   const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
@@ -70,6 +71,7 @@ export default function NetworkAutomationPage() {
     setGuestFilter(null)
     setMicrosegSubTab(null)
     setObservationFocus(null)
+    setInitialDriftsZone(null)
   }
 
   // ── Connections ──
@@ -206,7 +208,12 @@ export default function NetworkAutomationPage() {
               connectionName={connections.find(c => c.id === selectedConnection)?.name}
               initialSubTab={microsegSubTab ?? undefined}
               subTab={activeTab === TAB.dashboard ? 'overview' : activeTab === TAB.microseg ? msSub : 'policy'}
-              onSubTabChange={sub => onShellChange(msValue(sub))}
+              onSubTabChange={(sub, zoneId) => {
+                onShellChange(msValue(sub))
+                setObservationFocus(sub === 'observation' && zoneId ? { zoneId } : null)
+                setInitialDriftsZone(sub === 'drifts' && zoneId ? zoneId : null)
+              }}
+              initialDriftsZone={initialDriftsZone}
               initialObservation={observationFocus}
               targetVm={linkedVm}
               connections={connections}

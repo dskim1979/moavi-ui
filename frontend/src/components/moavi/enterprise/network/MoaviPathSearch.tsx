@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 
 import { NetPanel, netBorder, useNetText } from './NetPanels'
 import NetObserved from './NetObserved'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, Button, Dialog, DialogContent, IconButton, MenuItem, TextField, Typography, alpha, useTheme } from '@mui/material'
 
@@ -123,6 +123,7 @@ export default function MoaviPathSearch({
   onResult
 }: PathSearchProps) {
   const theme = useTheme()
+  const admin = useTranslations('networkAdmin')
   const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [srcSel, setSrcSel] = useState(zones[0]?.id ?? ADDR)
   const [dstSel, setDstSel] = useState(zones[1]?.id ?? zones[0]?.id ?? ADDR)
@@ -249,7 +250,7 @@ export default function MoaviPathSearch({
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 2, pb: 1.5, borderBottom: netBorder }}>
         <i className="ri-route-line" style={{ fontSize: 18, color: theme.palette.primary.main }} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography id="path-search-title" sx={{ fontWeight: 700, fontSize: 16 }}>{L.title}</Typography>
+          <Typography id="path-search-title" sx={{ fontWeight: 700, fontSize: 16 }}>{admin('path')}</Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.sub}</Typography>
         </Box>
         <IconButton size="small" aria-label={L.close} onClick={onClose}>

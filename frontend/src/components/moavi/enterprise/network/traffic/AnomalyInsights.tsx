@@ -1,5 +1,7 @@
 'use client'
 
+import { useFlowTime } from '../flowTime'
+
 import { NetMetrics, NetPanel, netDialog, netCard } from '@/components/moavi/enterprise/network/NetPanels'
 
 // MOAVI 이상 트래픽 — 탐지마다 '막을지' 권고(anomalyAdvice) 목록 · 탐지 기준과 알림 설정 창
@@ -128,6 +130,7 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
 export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSaved }: {
   open: boolean; onClose: () => void; settings: NetSettings | null; canEdit: boolean; onSaved: (s: NetSettings) => void
 }) {
+  const { dateTime } = useFlowTime()
   const ko = useLocale() !== 'en'
   const L = T[ko ? 'ko' : 'en']
   const [th, setTh] = useState<Thresholds>(DEFAULT_THRESHOLDS)
@@ -278,7 +281,7 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
             </TextField>
           </Box>
           <FormControlLabel control={<Switch checked={al.mail} disabled={!canEdit || !al.enabled} onChange={e => setAl(v => ({ ...v, mail: e.target.checked }))} />} label={L.mail} />
-          {settings?.updatedAt && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', new Date(settings.updatedAt).toLocaleString(ko ? 'ko-KR' : 'en-GB'))}</Typography>}
+          {settings?.updatedAt && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', dateTime(settings.updatedAt))}</Typography>}
         </Box>
         </NetPanel></Box>
         {msg && <Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)} sx={{ py: 0 }}>{msg.text}</Alert>}

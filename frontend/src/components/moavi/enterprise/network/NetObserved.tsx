@@ -1,5 +1,7 @@
 'use client'
 
+import { useFlowTime } from './flowTime'
+
 import { useState } from 'react'
 import { Box, Pagination, Table, TableHead, TableBody, TableRow, TableCell } from '@mui/material'
 import { useLocale } from 'next-intl'
@@ -10,6 +12,7 @@ import { pulseService } from './flowPulse'
 export default function NetObserved({ rows, name }: { rows: MicrosegSuggestion[]; name: (id: string) => string }) {
   const tr = useNetText()
   const locale = useLocale()
+  const { dateTime } = useFlowTime()
   const [page, setPage] = useState(1)
   const pages = Math.ceil(rows.length / 4)
   const end = Math.min(page, pages) * 4
@@ -42,7 +45,7 @@ export default function NetObserved({ rows, name }: { rows: MicrosegSuggestion[]
               </TableCell>
               <TableCell>{s.hits.toLocaleString(locale)}</TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                {Number.isFinite(Date.parse(s.last_seen)) ? new Date(s.last_seen).toLocaleString(locale) : '—'}
+                {dateTime(s.last_seen)}
               </TableCell>
             </TableRow>
           ))}

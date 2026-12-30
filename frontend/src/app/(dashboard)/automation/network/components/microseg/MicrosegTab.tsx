@@ -75,7 +75,8 @@ type Props = {
   initialSubTab?: MicrosegSubTab
   /** MOAVI: 하위 탭을 페이지 틀(묶음 탭)이 그릴 때 — 고른 하위 탭과 바꿀 때 알림. 주면 안쪽 탭 줄은 그리지 않음 */
   subTab?: MicrosegSubTab
-  onSubTabChange?: (tab: MicrosegSubTab) => void
+  onSubTabChange?: (tab: MicrosegSubTab, zoneId?: string) => void
+  initialDriftsZone?: string | null
   /** What the Observation sub-tab opens filtered on, from a figure of the Dashboard. */
   initialObservation?: ObservationFocus | null
   /** The VMID of a `?vm=` link: the Overview targets that guest (the page also opens the Overview for it). */
@@ -92,7 +93,7 @@ const NO_CONNECTIONS: NamedConnection[] = []
 const NOT_GROUPED: string[] = []
 
 /** The Micro-segmentation tab of /automation/network: banner, first run guide and the five sub-tabs. */
-export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
+export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialDriftsZone = null, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
   const t = useTranslations('microsegPilot')
   const { data: policy, loading, error, reload } = useMicrosegPolicy(connectionId || null)
   // The clusters sharing the policy of the selected connection (the connection alone until the backend answers).
@@ -136,7 +137,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const onOpenPreflight = useCallback(() => setPreflightOpen(true), [])
   const [wizardOpen, setWizardOpen] = useState(false)
   // The zone a zone panel opened the Drifts sub-tab on (cleared by any other way to a sub-tab).
-  const [driftsZone, setDriftsZone] = useState<string | null>(null)
+  const [driftsZone, setDriftsZone] = useState<string | null>(initialDriftsZone)
   const [observationZone, setObservationZone] = useState<string | null>(null)
   // What the Dashboard opened the Observation sub-tab on (cleared by any other way to a sub-tab).
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(initialObservation)
@@ -189,7 +190,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   const goToSubTab = (tab: MicrosegSubTab, options?: { zoneId?: string }) => {
     setSubTab(tab)
     storeSubTab(tab)
-    onSubTabChange?.(tab)
+    if (options?.zoneId) onSubTabChange?.(tab, options.zoneId)
+    else onSubTabChange?.(tab)
     setDriftsZone(tab === 'drifts' ? options?.zoneId ?? null : null)
     setObservationZone(tab === 'observation' ? options?.zoneId ?? null : null)
     setObservationFocus(null)

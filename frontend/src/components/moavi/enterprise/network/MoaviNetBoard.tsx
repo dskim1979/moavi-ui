@@ -1,6 +1,8 @@
 'use client'
 
-import { useContext, useEffect, useRef, useMemo, useState, type ReactNode } from 'react'
+import { useFlowTime } from './flowTime'
+
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { createPortal } from 'react-dom'
 import { TAB } from '@/app/(dashboard)/automation/network/networkLink'
@@ -228,17 +230,6 @@ export type NetBoardProps = {
   timeline?: ReactNode
 }
 
-/** 시각 — 오늘이면 시:분:초, 아니면 월-일 시:분 */
-function stamp(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  const p = (n: number) => String(n).padStart(2, '0')
-  const today = new Date().toDateString() === d.toDateString()
-  return today
-    ? `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
-    : `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
-}
-
 function Panel({ icon, title, sub, action, children, testid }: {
   icon: string; title: ReactNode; sub?: ReactNode; action?: ReactNode; children: ReactNode; testid?: string
 }) {
@@ -391,6 +382,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const dashboard = useDashboardStyle()
   const dark = theme.palette.mode === 'dark'
   const en = useLocale() !== 'ko'
+  const { dateTime: stamp } = useFlowTime()
   const nt = useTranslations('networkLayout')
   const view = useContext(NetworkView)
   const stats = view?.value === STATS
@@ -409,13 +401,11 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const [distBy, setDistBy] = useState<'zone' | 'cat'>('zone')
   const [tab, setTab] = useState<Tab>(view?.value === VMS ? 'vm' : view?.value === DECISIONS ? 'history' : 'live')
   const [filters, setFilters] = useState<Filters>({})
-  const work = useRef<HTMLDivElement>(null)
-  const change = (next: Tab, values: Filters = {}, scroll = false, row?: string) => {
+  const change = (next: Tab, values: Filters = {}, row?: string) => {
     setList(true)
     setSelection(row)
     setTab(next)
     setFilters(values)
-    if (scroll) window.requestAnimationFrame?.(() => work.current?.scrollIntoView?.({ block: 'start' }))
   }
   useEffect(() => {
     setList(false)
@@ -659,7 +649,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           ...(zoneById.has(s.src_zone_id)
             ? [field(t('출발 영역 나가기', 'Source outbound'), stateName(zoneEgress(zoneById.get(s.src_zone_id)!)))]
             : []),
-          ...(s.first_seen ? [field(t('첫 관찰', 'First observed'), new Date(s.first_seen).toLocaleString())] : []),
+          ...(s.first_seen ? [field(t('첫 관찰', 'First observed'), stamp(s.first_seen))] : []),
           ...(s.pairs ?? []).map((pair) => field(L.colPair, pair.src_ip + ' → ' + pair.dst_ip + ' · ' + L.times(pair.hits))),
         ],
         hint:
@@ -913,7 +903,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     </Box>
   )
   const task = (
-    <Box data-testid='board-tabs' ref={work} sx={{ ...cardStyle, scrollMarginTop: 90 }}>
+    <Box data-testid='board-tabs' sx={cardStyle}>
       <Box sx={{ ...headingStyle, pl: '2px', pr: '8px', fontWeight: 500 }}>
         <Box role='tablist' sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mr: 'auto' }}>
           {(['live', 'anomaly', 'status', 'history', 'pending', 'vm'] as const).map((k) =>
@@ -1248,7 +1238,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           {p.unavailable ? empty(L.unknown) : (
             <MoaviNetWatch mapOnly hours={p.range && hours[p.range]} zones={p.zones} flows={p.flows} suggestions={pending} loading={p.loading}
               onOpenObservation={p.onOpenObservation} onOpenMap={p.onOpenMap ?? p.onOpenPolicy}
-              onZone={zone => change('live', { zone }, true)} />
+              onZone={zone => change('live', { zone })} />
           )}
           {p.onOpenMap && <Button size='small' data-testid='net-watch-map' sx={{ alignSelf: 'end', mr: 1 }} onClick={p.onOpenMap}>{nt('expand')} ›</Button>}
         </Panel>
@@ -1263,9 +1253,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             b.events.slice(0, 5).map(e => preview(e.id, e.blocked ? L.isBlocked : L.isWould,
               zname(e.srcZone, e.src) + ' → ' + zname(e.dstZone, e.dst), e.service, L.times(e.hits),
               e.blocked ? (dark ? theme.palette.error.light : theme.palette.error.dark) : (dark ? theme.palette.warning.light : theme.palette.warning.dark),
-              () => change('live', {}, false, e.id)))}
+              () => change('live', {}, e.id)))}
           <Box sx={{ display: 'flex', justifyContent: 'space-between', px: 1, borderTop: border }}>
-            <Button size='small' onClick={() => change('live', {}, true)}>{nt('showList')}</Button>
+            <Button size='small' onClick={() => change('live', {})}>{nt('showList')}</Button>
             <Button size='small' onClick={() => view ? view.navigate(DECISIONS) : change('history')}>{labels.history} ›</Button>
           </Box>
         </Panel>
@@ -1300,7 +1290,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           ) :
             anomalyList.slice(0, 3).map(a => preview(a.id, L.kinds[a.kind], a.who, a.target ?? '', a.service ?? a.count?.toLocaleString() ?? '',
               a.level === 'danger' ? red : a.level === 'warn' ? (dark ? theme.palette.warning.light : theme.palette.warning.dark) : blue,
-              () => change('anomaly', {}, false, a.id)))}
+              () => change('anomaly', {}, a.id)))}
         </Panel>
       </Box>
       <Box sx={pair}>
@@ -1330,8 +1320,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             <Box data-testid={rankBy === 'pair' ? 'board-rank-pairs' : 'board-rank-services'} sx={{ py: 1 }}>
               {rankBy === 'pair' ? b.pairs.map((r, i) => bar(r.ids[0],
                 <>{zname(r.srcZone, r.src)} → {zname(r.dstZone, r.dst)} · {r.service}</>, r.hits, rmax, i,
-                () => change('live', { ids: r.ids }, true), decide(r.ids))) :
-                b.services.map((r, i) => bar(r.key, r.label, r.hits, smax, i, () => change('live', { svc: r.label }, true)))}
+                () => change('live', { ids: r.ids }), decide(r.ids))) :
+                b.services.map((r, i) => bar(r.key, r.label, r.hits, smax, i, () => change('live', { svc: r.label })))}
             </Box>
           ) : rankBy === 'pair' ? (
             b.pairs.length === 0 ? (
@@ -1350,7 +1340,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 </thead>
                 <tbody>
                   {b.pairs.map((r, i) => (
-                    <tr key={r.ids[0]} tabIndex={0} onKeyDown={activateRow} onClick={() => change('live', { ids: r.ids }, true)}>
+                    <tr key={r.ids[0]} tabIndex={0} onKeyDown={activateRow} onClick={() => change('live', { ids: r.ids })}>
                       <td>{i + 1}</td>
                       <td>
                         {zdot(r.srcZone)}
@@ -1380,7 +1370,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               </thead>
               <tbody>
                 {b.services.map((r, i) => (
-                  <tr key={r.key} tabIndex={0} onKeyDown={activateRow} onClick={() => change('live', { svc: r.label }, true)}>
+                  <tr key={r.key} tabIndex={0} onKeyDown={activateRow} onClick={() => change('live', { svc: r.label })}>
                     <td>{i + 1}</td>
                     <td style={{ fontWeight: 600 }}>{r.label}</td>
                     <td>{meter(r.hits, smax)}</td>
@@ -1419,12 +1409,12 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             <Box sx={{ py: 1 }}>
               {distribution.map((item, i) => bar(item.key, distBy === 'zone' ? item.label || L.other : L.cat[item.key as PortCat],
                 item.value, distributionTotal, i, item.key === '__rest' ? undefined :
-                  () => change('live', distBy === 'zone' ? { zone: item.key } : { cat: item.key as PortCat }, true),
+                  () => change('live', distBy === 'zone' ? { zone: item.key } : { cat: item.key as PortCat }),
                 undefined, ((item.value / distributionTotal) * 100).toFixed(1) + '%'))}
             </Box>
           ) : distBy === 'zone' ? (
             <Donut
-              onPick={(s) => change('live', { zone: s.key }, true)}
+              onPick={(s) => change('live', { zone: s.key })}
               slices={b.byZone}
               colorOf={(s, i) => s.color || SLICE_FALLBACK[i % SLICE_FALLBACK.length]}
               labelOf={(s) => s.label || L.other}
@@ -1432,7 +1422,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             />
           ) : (
             <Donut
-              onPick={(s) => change('live', { cat: s.key as PortCat }, true)}
+              onPick={(s) => change('live', { cat: s.key as PortCat })}
               slices={b.byCat}
               colorOf={(s) => CAT_COLORS[s.key] ?? '#94a3b8'}
               labelOf={(s) => L.cat[s.key as PortCat] ?? L.other}
@@ -1466,7 +1456,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
                 <ButtonBase
                   key={z.id}
                   data-testid={`board-zone-${z.id}`}
-                  onClick={() => change('live', { zone: z.id }, true)}
+                  onClick={() => change('live', { zone: z.id })}
                   title={`${z.name} · ${L.allowFlows} ${z.flows} · ${L.blockedKinds} ${z.blocked}`}
                   sx={{
                     width: '100%',

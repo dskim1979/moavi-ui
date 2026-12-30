@@ -4,7 +4,6 @@ import { paletteAlpha } from './paletteAlpha'
 import { useContext, useId, useState } from 'react'
 import { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'
 import { countAxis } from '@/components/moavi/enterprise/network/OverviewTrend'
-import { useDashboardClock } from '@/components/moavi/enterprise/DashboardParts'
 import { alpha, Box, Chip, FormControl, Link, MenuItem, Select, Skeleton, Tab, Tabs, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme } from '@mui/material'
 import { useFormatter, useTranslations } from 'next-intl'
 
@@ -143,10 +142,13 @@ function Areas({ timeline, below = null, measured, unit, height = TIMELINE_HEIGH
   const overview = useContext(OverviewTitle)
   const { max, steps } = overview && unit === 'events' && !below
     ? countAxis(timeline.max, GRID_STEPS) : { max: timeline.max, steps: GRID_STEPS }
-  const boardClock = useDashboardClock()
+  const boardClock = (at: number, showDate: boolean) => format.dateTime(at, {
+    ...(showDate ? { month: '2-digit', day: '2-digit' } as const : {}),
+    hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+  })
   const first = buckets[0]?.start
   const last = buckets[buckets.length - 1]?.start
-  const dates = overview && new Date(first).toDateString() !== new Date(last).toDateString()
+  const dates = overview && buckets.length > 1 && format.dateTime(first, { dateStyle: 'short' }) !== format.dateTime(last, { dateStyle: 'short' })
   const left = overview ? (unit === 'bytes' ? 81 : 60) : unit === 'bytes' ? LEFT_BYTES : LEFT + 8
   const box = { left, width: Math.max(40, width - left - (overview ? 20 : RIGHT)), top: TOP, height: height - TOP - (overview ? 30 : BOTTOM) }
   const half = below ? box.height / 2 : box.height

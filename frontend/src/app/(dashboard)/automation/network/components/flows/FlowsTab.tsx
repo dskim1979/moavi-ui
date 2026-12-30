@@ -1,5 +1,7 @@
 'use client'
 
+import { useFlowTime } from '@/components/moavi/enterprise/network/flowTime'
+
 import { NetMetrics, NetPanel, NetSearch, NetSelect, netDialog, netHead, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
@@ -183,6 +185,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   subTab?: number
   onSubTabChange?: (tab: number) => void
 }> = {}) {
+  const { clock, dateTime } = useFlowTime()
   const t = useTranslations()
   const theme = useTheme()
   const [ownSubTab, setSubTab] = useState(0)
@@ -866,7 +869,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                   const lastSeen = verdict?.last_seen ?? sflowAgent?.last_seen
                                   const elapsed = formatElapsed(verdict?.seconds_since_seen)
                                   const neverLabel = agent.sflowConfigured && verdict ? t('networkFlows.neverReceived') : '—'
-                                  const lastReceived = lastSeen ? new Date(lastSeen).toLocaleTimeString() : neverLabel
+                                  const lastReceived = lastSeen ? clock(new Date(lastSeen)) : neverLabel
                                   // Counter datagrams are reception too: a DR node
                                   // with every guest off shows 0 samples and keeps
                                   // receiving, so the datagram count is shown next
@@ -935,7 +938,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <NetPanel title={tr('수신 진단','Reception diagnostics')} icon="pulse-line">
                       <Box sx={{ p: 1.5, fontSize: 13 }}>
                         {tr('경보','Alerts')} · {health?.alerts_enabled == null ? '—' : health.alerts_enabled ? tr('켜짐','On') : tr('꺼짐','Off')}
-                        {health?.evaluated_at && <div>{tr('확인 시각', 'Checked')} · {new Date(health.evaluated_at).toLocaleString()}</div>}
+                        {health?.evaluated_at && <div>{tr('확인 시각', 'Checked')} · {dateTime(health.evaluated_at)}</div>}
                         {nodeAgents.filter(a => ['missing','awaiting','identity_unknown'].includes(agentChip(a).kind)).map(a =>
                           <Box key={agentKey(a)} sx={{ mt: 1 }}>{a.node} · {t('networkFlows.' + agentChip(a).labelKey)}</Box>)}
                       </Box>
@@ -1223,10 +1226,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <ChartContainer>
                       <AreaChart data={vmTimeSeries.map(p => ({ time: p.time * 1000, in: p.bytes_in || 0, out: p.bytes_out || 0 }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} tick={{ fontSize: 10 }} />
+                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(new Date(v), false)} tick={{ fontSize: 10 }} />
                         <YAxis tickFormatter={(v) => `${formatBytes(v)}/s`} tick={{ fontSize: 10 }} width={70} />
                         <RechartsTooltip
-                          labelFormatter={(v) => new Date(v as number).toLocaleTimeString()}
+                          labelFormatter={(v) => clock(new Date(v as number))}
                           formatter={(value: number, name: string) => [`${formatBytes(value)}/s`, name === 'in' ? `↓ ${t('networkFlows.received')}` : `↑ ${t('networkFlows.sent')}`]}
                           contentStyle={{ fontSize: 11, borderRadius: 8, backgroundColor: theme.palette.background.paper, borderColor: theme.palette.divider, color: theme.palette.text.primary }}
                         />
@@ -1315,10 +1318,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <ChartContainer>
                       <AreaChart data={pairTimeSeries.map(p => ({ time: p.time * 1000, bytes: p.bytes_in || 0 }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} tick={{ fontSize: 10 }} />
+                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(new Date(v), false)} tick={{ fontSize: 10 }} />
                         <YAxis tickFormatter={(v) => formatBytes(v)} tick={{ fontSize: 10 }} width={60} />
                         <RechartsTooltip
-                          labelFormatter={(v) => new Date(v as number).toLocaleTimeString()}
+                          labelFormatter={(v) => clock(new Date(v as number))}
                           formatter={(value: number) => [formatBytes(value), 'Traffic']}
                           contentStyle={{ fontSize: 11, borderRadius: 8, backgroundColor: theme.palette.background.paper, borderColor: theme.palette.divider, color: theme.palette.text.primary }}
                         />

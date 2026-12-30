@@ -1,5 +1,7 @@
 'use client'
 
+import { useFlowTime } from '../flowTime'
+
 import { useMemo } from 'react'
 import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { Box } from '@mui/material'
@@ -23,7 +25,8 @@ export default function TrafficTrend({ ids, samples }: { ids: number[]; samples:
       }
     return [...buckets.values()].sort((a, b) => a.time - b.time)
   }, [ids, samples])
-  const clock = (v: number) => new Date(v * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = useFlowTime()
+  const clock = (v: number) => time.clock(v * 1000, false)
   const rate = (v: number) => formatBytes(v) + '/s'
   return (
     <NetPanel title={tr('상위 VM 대역폭 추이', 'Top VM bandwidth')} icon="pulse-line">

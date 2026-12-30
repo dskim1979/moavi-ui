@@ -7,7 +7,7 @@
 
 import { paletteAlpha } from './paletteAlpha'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useFormatter, useNow, useTranslations } from 'next-intl'
 
 import {
   Box, Button, Chip, CircularProgress, IconButton, InputAdornment, LinearProgress, MenuItem, Table, TableBody, TableCell,
@@ -125,7 +125,8 @@ export default function MicrosegEventsView({ connectionId, zones, guests, filter
   const t = useTranslations('firewallLog.microseg')
   const tLog = useTranslations('firewallLog')
   const tCommon = useTranslations('common')
-  const locale = useLocale()
+  const format = useFormatter()
+  const now = useNow({ updateInterval: 60000 })
   const dotBorder = theme.palette.background.paper
 
   const [search, setSearch] = useState('')
@@ -193,9 +194,9 @@ export default function MicrosegEventsView({ connectionId, zones, guests, filter
 
     if (Number.isNaN(d.getTime())) return iso
 
-    const today = d.toDateString() === new Date().toDateString()
+    const today = format.dateTime(d, { dateStyle: 'short' }) === format.dateTime(now, { dateStyle: 'short' })
 
-    return d.toLocaleString(locale, {
+    return format.dateTime(d, {
       ...(today ? {} : { day: '2-digit', month: '2-digit' }),
       hour: '2-digit', minute: '2-digit', second: '2-digit',
     })
