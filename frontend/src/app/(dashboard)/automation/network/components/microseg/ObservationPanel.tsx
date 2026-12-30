@@ -272,7 +272,7 @@ export default function ObservationPanel({ connectionId, policy, reloadPolicy, s
 
       {/* One row: the legend, the bulk actions of a selection, the pager. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', minHeight: 40 }}>
-        <ObservationLegend onOpenSettings={onOpenSettings} />
+        <ObservationLegend onOpenSettings={onOpenSettings} kinds={lockKind ? [lockKind] : undefined} />
         {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}
         <Box sx={{ flex: 1 }} />
         {/* MOAVI: 그림으로 · 표로 는 따로 줄을 두지 않고 쪽 넘김 옆에 */}

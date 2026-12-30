@@ -12202,7 +12202,7 @@
     "sourceRank": "{n} orígenes según la clasificación acumulada y otros",
     "sourceAbsent": "Sin datos del primer origen en este período",
     "insideCount": "Internos {n}",
-    "policyCounts": "Permitidos {allowed} · Bloqueados {blocked}",
+    "policyCounts": "Reglas de permiso {allowed} · Registros bloqueados {blocked}",
     "omitted": "{n} más",
     "flowBasis": "Los enlaces incluyen sFlow. Los flujos se cuentan por sentido y decisión, incluidos los internos. Los totales incluyen registros sin asignar.",
     "agentNode": "Nodo",

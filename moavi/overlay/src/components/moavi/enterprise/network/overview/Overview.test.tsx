@@ -159,6 +159,9 @@ describe('현황 한 페이지', () => {
     expect(within(screen.getByTestId('board-summary')).getAllByRole('button')).toHaveLength(6)
     fireEvent.click(screen.getByTestId('finding-db'))
     expect(screen.getByTestId('finding-db')).toHaveAttribute('aria-pressed', 'true')
+    // MOAVI: 카드를 누르면 요약(어느 통신 · 판단 이유 · 정상으로 표시)이 펼쳐짐
+    expect(screen.getByTestId('anomaly-summary-db')).toHaveTextContent('Mark as normal')
+    expect(screen.getByTestId('finding-db')).toHaveAttribute('aria-expanded', 'true')
     expect(document.querySelector('.responses')).toHaveTextContent('db-01')
     fireEvent.click(screen.getByRole('button', { name: 'VMs' }))
     expect(localStorage.getItem('moavi.network.view')).toBe('vm')

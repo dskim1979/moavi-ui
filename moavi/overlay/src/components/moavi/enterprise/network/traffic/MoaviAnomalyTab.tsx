@@ -16,6 +16,7 @@ import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions
 import { addVMRule } from '@/lib/api/firewall'
 import { useRBAC } from '@/contexts/RBACContext'
 import { AnomalyAdviceList, AnomalyCriteriaDialog, useAnomalyText, type NetSettings } from './AnomalyInsights'
+import { AckedList, AnomalyAckDialog, ackRowsOf } from './AnomalyAck'
 import { MoaviDialogHead } from '../../MoaviDialogParts'
 
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
@@ -175,7 +176,7 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
     const ackList = asList<AckRow>(acks.data)
     const acked = new Map(ackList.map(a => [a.id, a]))
     const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName, thresholds, rules })
-    return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: found.filter(a => !acked.has(a.id)), ackedAnomalies: found.filter(a => acked.has(a.id)), acked }
+    return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: found.filter(a => !acked.has(a.id)), ackedAnomalies: found.filter(a => acked.has(a.id)), acked, ackList }
   }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS, thresholds, rules])
   const error = tNow.error || tWeek.error || pNow.error || pWeek.error
   return {
@@ -250,18 +251,9 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
   const [critOpen, setCritOpen] = useState(false)
   const nodeOf = useMemo(() => new Map((data?.talkersWeek ?? []).concat(data?.talkersNow ?? []).map(t => [t.vmid, { node: t.node || '', conn: t.connection_id || connectionId || '' }])), [data, connectionId])
   const [ackBusy, setAckBusy] = useState(false)
-  const ack = async (a: Anomaly) => {
-    setAckBusy(true)
-    try {
-      const r = await fetch('/api/v1/moavi/sflow-acks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, connection_id: connectionId || '', days: 7 }) })
-      if (r.ok) await reloadAcks()
-      else setNotice({ ok: false, text: L.ackFail(await failReason(r)) })
-    } catch {
-      setNotice({ ok: false, text: L.ackFail('') })
-    } finally {
-      setAckBusy(false)
-    }
-  }
+  // MOAVI: 바로 저장하지 않고, 무엇을 정상으로 두는지 확인 창부터
+  const [asking, setAsking] = useState<Anomaly | null>(null)
+  const ack = async (a: Anomaly) => { setNotice(null); setAsking(a) }
   const unack = async (id: string) => {
     setAckBusy(true)
     try {
@@ -400,11 +392,19 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
           canBlock={a => !!blockRuleOf(a) && !!nodeOf.get(blockRuleOf(a)!.vmid)?.node}
           onBlock={a => setBlocking(a)}
           onAck={a => void ack(a)}
+          ackBusy={ackBusy}
           onPick={vmid => { setPicked(vmid); setFocusTarget({ id: '', vmid }) }}
           onFirewall={onOpenFirewall}
           onIsolate={onOpenMicroseg}
         />
       )}
+      {/* MOAVI: 권고 목록에서 누른 결과도 보이게 (VM 을 고르지 않아도) */}
+      <AnomalyAckDialog anomaly={asking} title={asking ? L.kinds[asking.kind] : ''} text={asking ? L.kindText(asking) : ''}
+        rows={asking && data ? ackRowsOf(asking, data.pairsNow, names) : []} connectionId={connectionId || ''}
+        onClose={() => setAsking(null)} onDone={async () => { await reloadAcks(); setNotice({ ok: true, text: L.acked(1) }) }} />
+      {notice && !selected && <Alert severity={notice.ok ? 'success' : 'error'} onClose={() => setNotice(null)} sx={{ py: 0 }}>{notice.text}</Alert>}
+      {/* MOAVI: 정상으로 표시한 목록 — 무엇을 · 누가 · 언제까지 */}
+      <AckedList rows={data?.ackList ?? []} kindName={id => L.kinds[id.split(':')[0] as AnomalyKind] ?? id.split(':')[0]} onUndo={id => void unack(id)} busy={ackBusy} />
 
       {/* VM 별 표 */}
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
@@ -521,7 +521,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
                       <Typography sx={{ fontSize: '0.76rem', fontWeight: 600, color: a.level === 'danger' ? danger : 'text.primary' }}>{L.kinds[a.kind]} — {L.kindText(a)}</Typography>
                       <Box sx={{ display: 'flex', gap: 0.75, mt: 0.5 }}>
                         {blockRuleOf(a) && <Button size='small' variant='contained' disableElevation color='error' onClick={() => setBlocking(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.blockBtn}</Button>}
-                        <Button size='small' disabled={ackBusy} onClick={() => void ack(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25, bgcolor: 'action.hover', color: 'text.secondary' }}>{L.ackBtn}</Button>
+                        <Button size='small' disabled={ackBusy} onClick={() => void ack(a)} variant='outlined' color='success' startIcon={<i className='ri-checkbox-circle-line' />} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.ackBtn}</Button>
                       </Box>
                     </Box>
                   ))}

@@ -12162,7 +12162,7 @@
     "sourceRank": "{n} Quellen nach Gesamtrang + sonstige",
     "sourceAbsent": "Keine Daten für die führende Quelle im Zeitraum",
     "insideCount": "Intern {n}",
-    "policyCounts": "Erlaubt {allowed} · Blockiert {blocked}",
+    "policyCounts": "Freigaberegeln {allowed} · Blockierte Einträge {blocked}",
     "omitted": "{n} weitere",
     "flowBasis": "Verbindungen enthalten sFlow. Flüsse zählen pro Richtung und Entscheidung, auch innerhalb der Zonen. Summen enthalten nicht zugeordnete Einträge.",
     "agentNode": "Knoten",

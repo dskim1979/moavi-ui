@@ -12935,6 +12935,54 @@ n7("src/components/dashboard/widgets/StoragePoolsWidget.jsx", [
      "      {storages.map((storage, idx) => {\n"),
 ])
 
+# MOAVI: 통신 흐름 요약의 허용·차단은 흐름 수와 단위가 다름 — 허용 규칙 수·막힌 기록 수로 이름 표시
+n7('src/messages/ko.json', [('    "policyCounts": "허용 {allowed} · 차단 {blocked}",\n', '    "policyCounts": "허용 규칙 {allowed} · 막힌 기록 {blocked}",\n', '"policyCounts": "허용 규칙 {allowed} · 막힌 기록 {blocked}",')])
+n7('src/messages/en.json', [('    "policyCounts": "Allowed {allowed} · Blocked {blocked}",\n', '    "policyCounts": "Allow rules {allowed} · Blocked records {blocked}",\n', '"policyCounts": "Allow rules {allowed} · Blocked records {blocked}",')])
+n7('src/messages/de.json', [('    "policyCounts": "Erlaubt {allowed} · Blockiert {blocked}",\n', '    "policyCounts": "Freigaberegeln {allowed} · Blockierte Einträge {blocked}",\n', '"policyCounts": "Freigaberegeln {allowed} · Blockierte Einträge {blocked}",')])
+n7('src/messages/es.json', [('    "policyCounts": "Permitidos {allowed} · Bloqueados {blocked}",\n', '    "policyCounts": "Reglas de permiso {allowed} · Registros bloqueados {blocked}",\n', '"policyCounts": "Reglas de permiso {allowed} · Registros bloqueados {blocked}",')])
+n7('src/messages/fr.json', [('    "policyCounts": "Autorisés {allowed} · Bloqués {blocked}",\n', '    "policyCounts": "Règles d\'autorisation {allowed} · Enregistrements bloqués {blocked}",\n', '"policyCounts": "Règles d\'autorisation {allowed} · Enregistrements bloqués {blocked}",')])
+n7('src/messages/zh-CN.json', [('    "policyCounts": "允许 {allowed} · 拦截 {blocked}",\n', '    "policyCounts": "放行规则 {allowed} · 拦截记录 {blocked}",\n', '"policyCounts": "放行规则 {allowed} · 拦截记录 {blocked}",')])
+
+
+# 위젯 스파크라인 0~100 고정 · 막힌 통신 범례는 그 종류만 (2026-12-30)
+n7('src/components/dashboard/widgets/NodesGaugesWidget.jsx', [
+    ("import { Box, Checkbox, Chip, IconButton, ListItemText, Menu, MenuItem, Tooltip, Typography, useTheme } from '@mui/material'\nimport { AreaChart, Area, Tooltip as RTooltip } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n",
+     "import { Box, Checkbox, Chip, IconButton, ListItemText, Menu, MenuItem, Tooltip, Typography, useTheme } from '@mui/material'\nimport { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n",
+     "import { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'"),
+    ('                    <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: \'transparent\', zIndex: 10 }} cursor={{ stroke: \'#1668E3\', strokeWidth: 1, strokeDasharray: \'3 3\' }} />\n                    <Area type="monotone" dataKey="cpu" stroke="#1668E3" fill="#1668E3" fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />\n',
+     '                    <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: \'transparent\', zIndex: 10 }} cursor={{ stroke: \'#1668E3\', strokeWidth: 1, strokeDasharray: \'3 3\' }} />\n                    <YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}\n                    <Area type="monotone" dataKey="cpu" stroke="#1668E3" fill="#1668E3" fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />\n',
+     '<YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}'),
+])
+n7('src/components/dashboard/widgets/ClustersGaugesWidget.jsx', [
+    ("import { Box, Checkbox, Chip, IconButton, ListItemText, Menu, MenuItem, Tooltip, Typography, useTheme } from '@mui/material'\nimport { AreaChart, Area, Tooltip as RTooltip } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n",
+     "import { Box, Checkbox, Chip, IconButton, ListItemText, Menu, MenuItem, Tooltip, Typography, useTheme } from '@mui/material'\nimport { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n",
+     "import { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'"),
+    ('                <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: \'transparent\', zIndex: 10 }} cursor={{ stroke: \'#1668E3\', strokeWidth: 1, strokeDasharray: \'3 3\' }} />\n                <Area type="monotone" dataKey="cpu" stroke={theme.palette.warning.main} fill={theme.palette.warning.main} fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />\n',
+     '                <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: \'transparent\', zIndex: 10 }} cursor={{ stroke: \'#1668E3\', strokeWidth: 1, strokeDasharray: \'3 3\' }} />\n                <YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}\n                <Area type="monotone" dataKey="cpu" stroke={theme.palette.warning.main} fill={theme.palette.warning.main} fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />\n',
+     '<YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}'),
+])
+n7('src/components/dashboard/widgets/DrsStatusWidget.jsx', [
+    ("import { Box, CircularProgress, Typography, useTheme } from '@mui/material'\nimport { AreaChart, Area, Tooltip as RTooltip } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n",
+     "import { Box, CircularProgress, Typography, useTheme } from '@mui/material'\nimport { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'\nimport ChartContainer from '@/components/ChartContainer'\n",
+     "import { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'"),
+    ('                <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: \'transparent\', zIndex: 10 }} cursor={{ stroke: \'#1668E3\', strokeWidth: 1, strokeDasharray: \'3 3\' }} />\n                <Area type="monotone" dataKey="cpu" stroke="#1668E3" fill="#1668E3" fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />\n',
+     '                <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: \'transparent\', zIndex: 10 }} cursor={{ stroke: \'#1668E3\', strokeWidth: 1, strokeDasharray: \'3 3\' }} />\n                <YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}\n                <Area type="monotone" dataKey="cpu" stroke="#1668E3" fill="#1668E3" fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />\n',
+     '<YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}'),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/ObservationActions.tsx', [
+    (" */\nexport function ObservationLegend({ onOpenSettings }: { onOpenSettings?: () => void }) {\n  const t = useTranslations('microsegPilot.observation')\n",
+     " */\nexport function ObservationLegend({ onOpenSettings, kinds = KINDS }: { onOpenSettings?: () => void; kinds?: SuggestionKind[] }) {\n  const t = useTranslations('microsegPilot.observation')\n",
+     'export function ObservationLegend({ onOpenSettings, kinds = KINDS }: { onOpenSettings?: () => void; kinds?: SuggestionKind[] }) {'),
+    ("      <Box component='ul' aria-label={t('legend.title')} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3.5, rowGap: 1, m: 0, p: 0, listStyle: 'none', minWidth: 0 }}>\n        {KINDS.map(kind => <LegendItem key={kind} mark={<ObservedKindGlyph kind={kind} />} text={t(`legend.${kind}`)} />)}\n        <LegendItem mark={<Dot color='primary.main' />} text={t('legend.zoneDot')} />\n",
+     "      <Box component='ul' aria-label={t('legend.title')} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3.5, rowGap: 1, m: 0, p: 0, listStyle: 'none', minWidth: 0 }}>\n        {kinds.map(kind => <LegendItem key={kind} mark={<ObservedKindGlyph kind={kind} />} text={t(`legend.${kind}`)} />)}\n        <LegendItem mark={<Dot color='primary.main' />} text={t('legend.zoneDot')} />\n",
+     '{kinds.map(kind => <LegendItem key={kind} mark={<ObservedKindGlyph kind={kind} />} text={t(`legend.${kind}`)} />)}'),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/ObservationPanel.tsx', [
+    ("      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', minHeight: 40 }}>\n        <ObservationLegend onOpenSettings={onOpenSettings} />\n        {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}\n",
+     "      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', minHeight: 40 }}>\n        <ObservationLegend onOpenSettings={onOpenSettings} kinds={lockKind ? [lockKind] : undefined} />\n        {data && chosen.length > 0 && <BulkBar count={chosen.length} busy={busy} noZone={noZoneAmongChosen} noIp={noIpAmongChosen} outbound={outboundAmongChosen} aggregate={aggregateAmongChosen} outboundZone={outboundZoneAmongChosen} onResolve={bulk} />}\n",
+     '<ObservationLegend onOpenSettings={onOpenSettings} kinds={lockKind ? [lockKind] : undefined} />'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

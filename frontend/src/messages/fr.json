@@ -12202,7 +12202,7 @@
     "sourceRank": "{n} sources prioritaires selon le classement cumulé + autres",
     "sourceAbsent": "Aucune donnée sur cette période pour la première source",
     "insideCount": "Internes {n}",
-    "policyCounts": "Autorisés {allowed} · Bloqués {blocked}",
+    "policyCounts": "Règles d'autorisation {allowed} · Enregistrements bloqués {blocked}",
     "omitted": "{n} de plus",
     "flowBasis": "Les liens incluent sFlow. Les flux sont comptés par sens et décision, y compris dans une zone. Les totaux incluent les entrées hors carte.",
     "agentNode": "Nœud",

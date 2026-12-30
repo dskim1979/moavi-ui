@@ -12336,7 +12336,7 @@
     "sourceRank": "누적 순위 출발 영역 우선 {n}개 + 기타",
     "sourceAbsent": "1위 출발지의 표시 구간 자료 없음",
     "insideCount": "내부 {n}",
-    "policyCounts": "허용 {allowed} · 차단 {blocked}",
+    "policyCounts": "허용 규칙 {allowed} · 막힌 기록 {blocked}",
     "omitted": "{n}개 더 있음",
     "flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 영역 내부까지 방향과 판정별로 셉니다. 허용과 차단 합계에는 지도에 표시하지 못한 기록도 포함합니다.",
     "agentNode": "노드",

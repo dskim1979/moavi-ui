@@ -12317,7 +12317,7 @@
     "sourceRank": "Top {n} sources, prioritizing cumulative ranks, plus others",
     "sourceAbsent": "No data for the top-ranked source in this period",
     "insideCount": "Internal {n}",
-    "policyCounts": "Allowed {allowed} · Blocked {blocked}",
+    "policyCounts": "Allow rules {allowed} · Blocked records {blocked}",
     "omitted": "{n} more",
     "flowBasis": "Links include sFlow. Flows count each direction and verdict, including within zones. Rule and observation totals include unmapped records.",
     "agentNode": "Node",
