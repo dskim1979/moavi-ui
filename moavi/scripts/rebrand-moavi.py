@@ -9427,6 +9427,13 @@ for _t in ("src/components/ceph/cockpit/hooks/useCockpitUrlState.test.tsx", "src
         if _n != _s:
             _p.write_text(_n, encoding="utf-8")
 
+# 네트워크 구성: 휠은 페이지 스크롤 — 구성도가 휠에 줄고 움직이던 것 (2026-12-30 사용자 지적). 확대는 Ctrl/⌘ + 휠·두 손가락, 이동은 끌기
+n7(_TOPO + "components/TopologyCanvas.tsx", [
+    ("      maxZoom={2}\n      proOptions={{ hideAttribution: true }}\n",
+     "      maxZoom={2}\n      zoomOnScroll={false} // MOAVI: 휠은 페이지 스크롤, 확대는 Ctrl/⌘ + 휠\n      preventScrolling={false}\n      proOptions={{ hideAttribution: true }}\n",
+     "zoomOnScroll={false} // MOAVI"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

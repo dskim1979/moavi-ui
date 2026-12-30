@@ -139,6 +139,8 @@ export default function TopologyCanvas({ nodes, edges, isLoading, onNodeSelect }
       fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
       minZoom={0.05}
       maxZoom={2}
+      zoomOnScroll={false} // MOAVI: 휠은 페이지 스크롤, 확대는 Ctrl/⌘ + 휠
+      preventScrolling={false}
       proOptions={{ hideAttribution: true }}
     >
       <Background gap={20} size={0} />
