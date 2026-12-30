@@ -99,7 +99,7 @@ export { isAtTail } from '@/hooks/useFollowTail'
  * paste a whole run into an issue or a mail, and a truncated log is worse than
  * none.
  */
-export function logsAsText(entries, locale) {
+export function logsAsText(entries, locale = undefined) {
   return entries
     .map(normalizeLog)
     .map(log => {

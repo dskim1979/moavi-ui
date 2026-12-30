@@ -229,8 +229,8 @@ return matchQ && matchLevel && matchCategory && matchConnection
 
   const filtered = slot ? base.filter(e => Date.parse(e.ts) >= slot.from && Date.parse(e.ts) < slot.to) : base
 
-  // Handle double-click on row
-  const handleRowDoubleClick = (params) => {
+  // Shared by the row, detail button and review shortcuts.
+  const openTask = (params) => {
     const event = params.row
 
 
@@ -254,7 +254,7 @@ return matchQ && matchLevel && matchCategory && matchConnection
     () => [
       {
         field: 'ts',
-        headerName: t('eventsPage.columnDate'),
+        headerName: tr('shortTime'),
         flex: 0.88, minWidth: 73,
         renderCell: params => (
           <Tooltip title={new Date(params.row.ts).toLocaleString(locale, clockOptions(locale))}>
@@ -266,7 +266,7 @@ return matchQ && matchLevel && matchCategory && matchConnection
       },
       {
         field: 'level',
-        headerName: t('eventsPage.columnLevel'),
+        headerName: tr('levelLabel'),
         flex: 0.74, minWidth: 61,
         renderCell: params => <LevelChip level={params.row.level} t={t} />
       },
@@ -322,7 +322,7 @@ return matchQ && matchLevel && matchCategory && matchConnection
             <Typography variant='body2' sx={{ color: 'text.secondary' }}>
               {params.row.duration}
             </Typography>
-          ) : null
+          ) : '—'
       },
       {
         field: 'user',
@@ -367,10 +367,10 @@ return matchQ && matchLevel && matchCategory && matchConnection
         )
       }
     ],
-    [t, locale]
+    [t, locale, tr]
   )
 
-  const levels = { all: t('eventsPage.allLevels'), error: t('eventsPage.levelError'), warning: t('eventsPage.levelWarning'), info: t('eventsPage.levelInfo') }
+  const levels = { all: tr('levels'), error: t('eventsPage.levelError'), warning: t('eventsPage.levelWarning'), info: t('eventsPage.levelInfo') }
   const categories = { all: t('eventsPage.allTypes'), task: t('eventsPage.tasks'), log: t('eventsPage.logs') }
   const chooseLevel = value => {
     setRunning(value === 'running')
@@ -406,7 +406,7 @@ return matchQ && matchLevel && matchCategory && matchConnection
     tone: row.level === 'error' ? 'red' : row.level === 'warning' ? 'amber' : 'blue',
     icon: row.status === 'running' ? 'ri-swap-line' : 'ri-error-warning-line',
     label: row.category === 'task' ? (row.status === 'running' ? tr('progress') : t('tasks.viewLog')) : tr('only', { level: levels[row.level] }),
-    onClick: () => row.category === 'task' ? handleRowDoubleClick({ row }) : show(row.level)
+    onClick: () => row.category === 'task' ? openTask({ row }) : show(row.level)
   }))
   const ready = Array.isArray(eventsResponse?.data) && !error
   const archive = view === 'archive'
@@ -429,13 +429,17 @@ return matchQ && matchLevel && matchCategory && matchConnection
             {slot && <Chip size='small' label={[slot.from,slot.to].map(ms => new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })).join(' – ')} onDelete={() => setSlot(null)} />}
             <small>{tr('eventHint')}</small>
           </>}>
-            <OperationsGrid rows={filtered} columns={columns} openRow={handleRowDoubleClick} isDetail={row => row.category === 'task'}
+            <OperationsGrid rows={filtered} columns={columns} openRow={openTask} isDetail={row => row.category === 'task'}
               sizes={[25, 50, 100]} search={{ value: q, set: setQ, label: tr('eventSearch') }}
               filtersKey={JSON.stringify([q, levelFilter, running, categoryFilter, connectionFilter, slot])}
               groupOptions={{ level: tr('level'), connectionName: tr('connection'), node: tr('node'), category: tr('type') }}
               groupLabel={(row, key) => key === 'level' ? levels[row.level] : key === 'category' ? categories[row.category] : row[key]}
               reset={() => { setQ(''); chooseLevel('all'); setCategoryFilter('all'); setConnectionFilter('all'); setSlot(null) }}
-              rowClass={({ row }) => 'row-' + row.level}>
+              rowClass={({ row }) => {
+                const failed = row.status && row.status !== 'running' && row.status !== 'OK' && !row.status.includes('WARNINGS')
+                const tone = failed ? 'error' : row.status?.includes('WARNINGS') ? 'warning' : row.level
+                return 'row-' + tone + (row.category === 'task' ? '' : ' row-log')
+              }}>
               <Choice label={t('eventsPage.columnLevel')} value={running ? 'running' : levelFilter} set={chooseLevel} options={{ ...levels, running: t('eventsPage.statusRunning') }} />
               <Choice label={t('eventsPage.columnType')} value={categoryFilter} set={setCategoryFilter} options={categories} />
               <Choice label={t('eventsPage.allConnections')} value={connectionFilter} set={setConnectionFilter}

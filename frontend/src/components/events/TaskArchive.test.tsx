@@ -160,18 +160,20 @@ describe('TaskArchive', () => {
   it('picks task types from the selector, All toggling every type', () => {
     render(<TaskArchive refreshedAt={0} />)
 
-    fireEvent.click(within(openSelect('eventsPage.archive.families')).getByText('eventsPage.archive.familyAll'))
+    fireEvent.click(screen.getByRole('button', { name: 'eventsPage.archive.families' }))
+    const familyDialog = within(screen.getByRole('dialog'))
+    fireEvent.click(familyDialog.getByText('eventsPage.archive.familyAll'))
     expect(lastQuery()).toBeNull()
     expect(screen.getByText('eventsPage.archive.noMatch')).toBeInTheDocument()
 
-    fireEvent.click(within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyMigration'))
+    fireEvent.click(familyDialog.getByText('eventsPage.archive.familyMigration'))
     expect(lastQuery()!.get('families')).toBe('migration')
 
-    fireEvent.click(within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyHa'))
+    fireEvent.click(familyDialog.getByText('eventsPage.archive.familyHa'))
     expect(lastQuery()!.get('families')).toBe('migration,ha')
     expect(screen.getByText(/eventsPage\.archive\.familiesCount/)).toHaveTextContent('"count":2')
 
-    fireEvent.click(within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyAll'))
+    fireEvent.click(familyDialog.getByText('eventsPage.archive.familyAll'))
     expect(lastQuery()!.get('families')).toBe('power,migration,ha,backup,snapshot,other')
   })
 

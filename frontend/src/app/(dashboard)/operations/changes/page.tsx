@@ -169,13 +169,15 @@ export default function ChangesPage() {
 
   return (
     <Overview>
-      {error && <Alert severity='error'>{t('common.error')}</Alert>}
+      {error && <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>
+        {t('common.error')}
+      </Alert>}
       {response?.truncated && (
         <Alert severity='info'>{t('changes.truncated', { shown: CHANGES_MAX_RECORDS, total: response.total })}</Alert>
       )}
 
       {changes.length === 0 && toolbar([])}
-      {changes.length === 0 ? (
+      {changes.length === 0 ? !error && (
         <EmptyState
           icon='ri-git-commit-line'
           title={t('changes.emptyTitle')}
@@ -195,7 +197,7 @@ export default function ChangesPage() {
             {tr('scope')}
           </Typography>
           <Typography sx={{ mt: 2, fontWeight: 600 }} color='error'>
-            {t('changes.purgeDescription', { count: totalRecords })}
+            {tr('confirmCount', { count: totalRecords })}
           </Typography>
         </DialogContent>
         <DialogActions>
@@ -219,20 +221,15 @@ export default function ChangesPage() {
             {t('changes.retentionDays')}: <strong>{retentionDays}</strong> {t('changes.days')}
           </Typography>
           <Slider
+            aria-label={t('changes.retentionDays')}
             value={retentionDays}
             onChange={(_, v) => setRetentionDays(v as number)}
             min={1}
             max={365}
             step={1}
-            marks={[
-              { value: 7, label: '7d' },
-              { value: 30, label: '30d' },
-              { value: 90, label: '90d' },
-              { value: 180, label: '180d' },
-              { value: 365, label: '365d' }
-            ]}
+            marks={[7, 30, 90, 180, 365].map(value => ({ value, label: tr('dayCount', { days: value }) }))}
             valueLabelDisplay='auto'
-            valueLabelFormat={v => `${v}d`}
+            valueLabelFormat={v => tr('dayCount', { days: v })}
           />
         </DialogContent>
         <DialogActions>

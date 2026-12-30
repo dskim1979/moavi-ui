@@ -204,7 +204,18 @@ export default function ChangeJournal({
     ? '190px minmax(150px, 240px) minmax(0, 1fr) minmax(90px, 150px) minmax(120px, 200px) 110px 24px'
     : '190px minmax(0, 1fr) minmax(90px, 150px) minmax(120px, 200px) 110px 24px'
 
-  const headers = [
+  const resourceLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      ct: tr('ct'), node: t('common.node'), pool: tr('pool'), firewall: t('changes.familyFirewall'),
+      access: t('changes.familyAccess'), network: t('changes.familyNetwork'), storage: t('navigation.storage')
+    }
+
+    return labels[type] || RESOURCE_LABELS[type] || type
+  }
+
+  const headers = timeline ? [
+    tr('action'), t('changes.colResource'), tr('detail'), tr('author'), t('changes.colLocation'), tr('shortTime'), ''
+  ] : [
     t('changes.colAction'),
     ...(showResource ? [t('changes.colResource')] : []),
     t('changes.colDetail'),
@@ -232,7 +243,7 @@ export default function ChangeJournal({
             : <GuestGlyph type={type === 'ct' ? 'lxc' : 'qemu'} status={guestStatus[String(c.connectionId) + ':' + c.resourceId]} dotBorder={dotBorder} />}
           <Box sx={{ minWidth: 0 }}>
             <Typography noWrap title={name} sx={{ fontWeight: 600, fontSize: 13 }}>{name}</Typography>
-            <small>{RESOURCE_LABELS[type] || type} {['vm', 'ct'].includes(type) && c.resourceId}</small>
+            <small>{resourceLabel(type)} {['vm', 'ct'].includes(type) && c.resourceId}</small>
           </Box>
         </Box>
       )
@@ -606,7 +617,7 @@ export default function ChangeJournal({
     hint: tr('only', { level: tr(key) }), onClick: () => selectConfidence(key)
   }))
 
-  const review = [
+  const review = !timeline ? [] : [
     filtered.find(c => c.action === 'login_failed' && hasDetails(c)),
     filtered.find(c => c.resourceType === 'firewall' && hasDetails(c)),
     filtered.find(c => c.action === 'backup' && backupSummary(c).state === 'failed')
@@ -666,15 +677,15 @@ export default function ChangeJournal({
           <small>{tr('journalHint')}</small>
         </>} />
         <Filters reset={reset}>
-          <Search value={search} set={filterSearch} label={t('changes.search')} />
+          <Search value={search} set={filterSearch} label={tr('journalSearch')} />
           <Choice value={group} label={tr('group')} set={onFilter(setGroup)}
             options={{ burst: tr('burst'), none: tr('none'), resource: tr('resource') }} />
           <Choice value={family} label={t('changes.colAction')} set={f => filterFamily(f as Family | '')}
-            options={{ '': t('changes.familyAll'), ...Object.fromEntries(FAMILIES.map(f => [f, t(FAMILY_LABELS[f])])) }} />
+            options={{ '': tr('actionAll'), ...Object.fromEntries(FAMILIES.map(f => [f, t(FAMILY_LABELS[f])])) }} />
           <Choice value={resourceType} label={t('changes.colResource')} set={filterResourceType}
-            options={{ '': t('changes.allTypes'), ...Object.fromEntries(resourceTypes.map(rt => [rt, RESOURCE_LABELS[rt] || rt])) }} />
+            options={{ '': tr('resourceAll'), ...Object.fromEntries(resourceTypes.map(rt => [rt, resourceLabel(rt)])) }} />
           <Choice value={user} label={t('changes.colAuthor')} set={filterUser}
-            options={{ '': t('changes.authorAll'), ...Object.fromEntries(users.map(u => [u, u])) }} />
+            options={{ '': tr('authorAll'), ...Object.fromEntries(users.map(u => [u, u])) }} />
         </Filters>
       </> : <>
 
@@ -786,7 +797,7 @@ export default function ChangeJournal({
                   ) : day !== prev && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: timeline ? 0.75 : i > 0 ? 1.25 : 0.25, pb: timeline ? 0.75 : 0.25, px: timeline ? 2 : 0.5, bgcolor: timeline ? 'var(--wash)' : undefined }}>
                       <Typography variant='caption' sx={{ fontWeight: 700, letterSpacing: 0.2 }}>{dayLabel(day)}</Typography>
-                      <Typography variant='caption' sx={{ color: 'text.secondary' }}>{perDay.get(day)}</Typography>
+                      <Typography variant='caption' sx={{ color: 'text.secondary' }}>{timeline ? tr('groupRows', { count: perDay.get(day) || 0 }) : perDay.get(day)}</Typography>
                       <Box sx={{ flex: 1, borderBottom: '1px solid', borderColor: 'divider' }} />
                     </Box>
                   )}

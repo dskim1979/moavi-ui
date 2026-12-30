@@ -7702,6 +7702,24 @@ patch(FE / "src/components/login/LoginAuthTabs.tsx", [
 import json as _ops_json
 for _ops_locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
     _ops_strings = {
+        'confirmCount': ('저장된 변경 기록 {count, number}건을 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', 'All {count, number} saved changes will be permanently deleted. This cannot be undone.'),
+        'dayCount': ('{days}일', '{days}d'),
+        'groupRows': ('{count, number}행', '{count, number} rows'),
+        'shortTime': ('시각', 'Time'),
+        'levelLabel': ('수준', 'Level'),
+        'levels': ('모든 수준', 'All levels'),
+        'activity': ('변경 활동', 'Change activity'),
+        'author': ('작업자', 'Author'),
+        'action': ('동작', 'Action'),
+        'detail': ('변경 내용', 'Changes'),
+        'actionAll': ('모든 동작', 'All actions'),
+        'resourceAll': ('모든 리소스', 'All resources'),
+        'authorAll': ('모든 작업자', 'All authors'),
+        'journalSearch': ('리소스, 노드, 작업자 검색', 'Search resource, node or author'),
+        'ct': ('컨테이너', 'Container'),
+        'pool': ('풀', 'Pool'),
+        'shorten': ('보존 기간을 줄이면 새 기간보다 오래된 기록이 삭제됩니다.', 'Shortening the retention period deletes older records.'),
+        'invalidRange': ('종료 시각을 시작 시각보다 늦게 지정하세요.', 'The end must be later than the start.'),
         'missing': ('데이터 없음', 'No data'),
         'unit': ('건', ''),
         'objects': ('개', ''),
@@ -7772,9 +7790,21 @@ for _ops_locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
     _ops_text = _ops_json.dumps({"opsOverview": {k: v[0 if _ops_locale == "ko" else 1] for k,v in _ops_strings.items()}}, ensure_ascii=False, indent=2)[2:-2]
     patch(FE / "src/messages" / (_ops_locale + ".json"), [(r"^\{\n", "{\n" + _ops_text + ",\n", '"opsOverview":')])
 
+# MOAVI 한눈에 — 같은 화면의 패치는 앞의 변경에 이어 적용한다.
+# upstream 쪽에서 파일을 옮기거나 지운 경우도 기존 patch()의 경고를 남긴다.
+def _ops_screen(rel, edits):
+    target = fe_path(FE / "src" / rel)
+    if not target.is_file():
+        patch(target, [])
+        return
+    for marker, pairs in edits:
+        if marker not in target.read_text(encoding="utf-8"):
+            patch(target, pairs)
+
+
 # MOAVI app/(dashboard)/operations/events/page.jsx — 한눈에
-if 'EventTrend' not in fe_path(FE / "src/app/(dashboard)/operations/events/page.jsx").read_text(encoding="utf-8"):
-    patch(FE / "src/app/(dashboard)/operations/events/page.jsx", [
+_ops_screen("app/(dashboard)/operations/events/page.jsx", [
+    ('EventTrend', [
         (re.escape('import { useTranslations }'), 'import { useLocale, useTranslations }', None),
         (re.escape('  Card,\n  CardContent,\n  Chip,\n  FormControl,\n  InputAdornment,\n  MenuItem,\n  Select,\n  Stack,\n  TextField,\n  ToggleButton,\n  ToggleButtonGroup,\n  Tooltip,\n  Typography,\n  alpha,\n  useTheme\n'), """  Chip,
   Tooltip,
@@ -7938,11 +7968,33 @@ import OperationsGrid from '@/components/moavi/operations/OperationsGrid'""", No
         (re.escape('    </Box>\n  )\n}'), """    </Overview>
   )
 }""", None),
-    ])
+    ]),
+    ("tr('shortTime')", [
+        (re.escape("headerName: t('eventsPage.columnDate')"), "headerName: tr('shortTime')", None),
+        (re.escape("headerName: t('eventsPage.columnLevel')"), "headerName: tr('levelLabel')", None),
+        (re.escape("const levels = { all: t('eventsPage.allLevels')"), "const levels = { all: tr('levels')", None),
+        (re.escape('    [t, locale]'), '    [t, locale, tr]', None),
+        (re.escape("          ) : null\n      },\n      {\n        field: 'user',"), """          ) : '—'
+      },
+      {
+        field: 'user',""", None),
+    ]),
+    ('row-log', [
+        (re.escape("rowClass={({ row }) => 'row-' + row.level}"), """rowClass={({ row }) => {
+                const failed = row.status && row.status !== 'running' && row.status !== 'OK' && !row.status.includes('WARNINGS')
+                const tone = failed ? 'error' : row.status?.includes('WARNINGS') ? 'warning' : row.level
+                return 'row-' + tone + (row.category === 'task' ? '' : ' row-log')
+              }}""", None),
+        (re.escape('const handleRowDoubleClick ='), 'const openTask =', None),
+        (re.escape('handleRowDoubleClick({ row })'), 'openTask({ row })', None),
+        (re.escape('openRow={handleRowDoubleClick}'), 'openRow={openTask}', None),
+        (re.escape('  // Handle double-click on row'), '  // Shared by the row, detail button and review shortcuts.', None),
+    ]),
+])
 
 # MOAVI components/events/TaskArchive.tsx — 한눈에
-if 'clockOptions' not in fe_path(FE / "src/components/events/TaskArchive.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/events/TaskArchive.tsx", [
+_ops_screen("components/events/TaskArchive.tsx", [
+    ('clockOptions', [
         (re.escape("import { DonutStatCard, DonutTotalCard } from '@/components/charts/DonutStatCards'"), "import { clockOptions } from '@/components/moavi/operations/Overview'", None),
         (re.escape('const summary = meta?.summary ?? { total: 0, ok: 0, warning: 0, error: 0, running: 0 }'), 'const summary = meta?.summary', None),
         (re.escape("      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' ") + r"[\s\S]*?" + re.escape("('eventsPage.archive.statusError')} value={summary.error} total={summary.total} color={theme.palette.error.main} />\n      </Box>\n\n") + r"(?=" + re.escape("      <Card variant='outlined' sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow") + ")", """      <Stack direction='row' spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', px: 2, pt: 1.5 }}>
@@ -7973,19 +8025,58 @@ if 'clockOptions' not in fe_path(FE / "src/components/events/TaskArchive.tsx").r
         (re.escape('{statusGlyph(row)}'), """{statusGlyph(row)}
                             <i className='ri-arrow-right-s-line' />""", None),
         (re.escape("{ hour: '2-digit', minute: '2-digit' }"), "{ ...clockOptions(locale), hour: '2-digit', minute: '2-digit' }", None),
-    ])
+    ]),
+    ('familyOpen', [
+        (re.escape("import ListItemText from '@mui/material/ListItemText'"), "import { Button, Dialog, DialogTitle, DialogContent, DialogActions, FormControlLabel } from '@mui/material'", None),
+        (re.escape('  const [families, setFamilies]'), """  const [familyOpen, setFamilyOpen] = useState(false)
+  const [families, setFamilies]""", None),
+        (re.escape("            <TextField\n              select\n              size='small'\n              label={t('eventsPage.archive.families')}") + r"[\s\S]*?" + re.escape('{t(`eventsPage.archive.${FAMILY_LABEL_KEYS[family]}`)} />\n                </MenuItem>\n              ))}\n            </TextField>\n\n') + r"(?=" + re.escape("            <TextField\n              size='small'\n              label={t('eventsPage.archive.vmid')}\n         ") + ")", """            <Button variant='outlined' size='small' aria-haspopup='dialog' aria-label={t('eventsPage.archive.families')}
+              sx={{ height: 36, maxWidth: 210, gap: 1 }} onClick={() => setFamilyOpen(true)}>
+              {t('eventsPage.archive.families')} · {renderFamilies()}
+            </Button>
+            <Dialog open={familyOpen} onClose={() => setFamilyOpen(false)} fullWidth maxWidth='xs'>
+              <DialogTitle>{t('eventsPage.archive.families')}</DialogTitle>
+              <DialogContent sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                <FormControlLabel label={t('eventsPage.archive.familyAll')} sx={{ gridColumn: '1 / -1' }}
+                  control={<Checkbox checked={allFamilies} indeterminate={!allFamilies && families.length > 0}
+                    onChange={() => setFamilies(allFamilies ? [] : [...TASK_FAMILIES])} />} />
+                {TASK_FAMILIES.map(family => (
+                  <FormControlLabel key={family} label={t('eventsPage.archive.' + FAMILY_LABEL_KEYS[family])}
+                    control={<Checkbox checked={families.includes(family)} onChange={(_, checked) =>
+                      setFamilies(TASK_FAMILIES.filter(f => f === family ? checked : families.includes(f)))} />} />
+                ))}
+              </DialogContent>
+              <DialogActions><Button variant='contained' onClick={() => setFamilyOpen(false)}>{t('common.close')}</Button></DialogActions>
+            </Dialog>
+
+""", None),
+        (re.escape('          {(unavailable.length'), """          {!rangeValid && <Typography color='error' variant='body2'>{t('opsOverview.invalidRange')}</Typography>}
+          {(unavailable.length""", None),
+        (re.escape('        {families.map(f => ('), '        {families.slice(0, 2).map(f => (', None),
+        (re.escape("    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>"), "    <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>", None),
+    ]),
+])
 
 # MOAVI components/events/TaskArchive.test.tsx — 한눈에
-if 'eventsPage.archive.total 45' not in fe_path(FE / "src/components/events/TaskArchive.test.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/events/TaskArchive.test.tsx", [
+_ops_screen("components/events/TaskArchive.test.tsx", [
+    ('eventsPage.archive.total 45', [
         (re.escape("vi.mock('@/components/charts/DonutStatCards', () => ({\n  DonutTotalCard: ({ title, value }: any) => <div data-testid='donut-total'>{`${title}:${value}`}</div>,\n  DonutStatCard: ({ title, value }: any) => <div data-testid='donut'>{`${title}:${value}`}</div>,\n}))\n"), '', None),
         (re.escape("expect(screen.getByTestId('donut-total')).toHaveTextContent('eventsPage.archive.total:45')"), """expect(screen.getByText('eventsPage.archive.total 45')).toBeInTheDocument()
     expect(screen.getByText('eventsPage.statusRunning 1')).toBeInTheDocument()""", None),
-    ])
+    ]),
+    ('familyDialog', [
+        (re.escape("    fireEvent.click(within(openSelect('eventsPage.archive.families')).getByText('eventsPage.archive.familyAll'))"), """    fireEvent.click(screen.getByRole('button', { name: 'eventsPage.archive.families' }))
+    const familyDialog = within(screen.getByRole('dialog'))
+    fireEvent.click(familyDialog.getByText('eventsPage.archive.familyAll'))""", None),
+        (re.escape("within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyMigration')"), "familyDialog.getByText('eventsPage.archive.familyMigration')", None),
+        (re.escape("within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyHa')"), "familyDialog.getByText('eventsPage.archive.familyHa')", None),
+        (re.escape("within(screen.getByRole('listbox')).getByText('eventsPage.archive.familyAll')"), "familyDialog.getByText('eventsPage.archive.familyAll')", None),
+    ]),
+])
 
 # MOAVI app/(dashboard)/operations/changes/page.tsx — 한눈에
-if "tr('purge')" not in fe_path(FE / "src/app/(dashboard)/operations/changes/page.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/app/(dashboard)/operations/changes/page.tsx", [
+_ops_screen("app/(dashboard)/operations/changes/page.tsx", [
+    ("tr('purge')", [
         (re.escape('  IconButton,'), '', None),
         (re.escape('import ChangeJournal'), """import { Header, Overview } from '@/components/moavi/operations/Overview'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
@@ -8030,11 +8121,27 @@ import ChangeJournal""", None),
         (re.escape('    </Box>\n  )'), """    </Overview>
   )""", None),
         (re.escape('  Box,\n'), '', None),
-    ])
+    ]),
+    ("tr('confirmCount'", [
+        (re.escape("{t('changes.purgeDescription', { count: totalRecords })}"), "{tr('confirmCount', { count: totalRecords })}", None),
+        (re.escape("{error && <Alert severity='error'>{t('common.error')}</Alert>}"), """{error && <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>
+        {t('common.error')}
+      </Alert>}""", None),
+        (re.escape('{changes.length === 0 ? (\n        <EmptyState'), """{changes.length === 0 ? !error && (
+        <EmptyState""", None),
+        (re.escape('          <Slider\n            value={retentionDays}'), """          <Slider
+            aria-label={t('changes.retentionDays')}
+            value={retentionDays}""", None),
+        (re.escape("            marks={[\n              { value: 7, label: '7d' },\n              { value: 30, label: '30d' },\n              { value: 90, label: '90d' },\n              { value: 180, label: '180d' },\n              { value: 365, label: '365d' }\n            ]}\n            valueLabelDisplay='auto'\n            valueLabelFormat={v => `${v}d`}\n"), """            marks={[7, 30, 90, 180, 365].map(value => ({ value, label: tr('dayCount', { days: value }) }))}
+            valueLabelDisplay='auto'
+            valueLabelFormat={v => tr('dayCount', { days: v })}
+""", None),
+    ]),
+])
 
 # MOAVI app/(dashboard)/operations/changes/page.test.tsx — 한눈에
-if 'Clear history' not in fe_path(FE / "src/app/(dashboard)/operations/changes/page.test.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/app/(dashboard)/operations/changes/page.test.tsx", [
+_ops_screen("app/(dashboard)/operations/changes/page.test.tsx", [
+    ('Clear history', [
         (re.escape("vi.mock('@/hooks/useChanges'"), """vi.mock('@/hooks/useRefreshInterval', () => ({ useRefreshInterval: () => 30000 }))
 vi.mock('@/hooks/useChanges'""", None),
         (re.escape("  await userEvent.click(screen.getByRole('button', { name: 'Purge all changes' }))"), "  await userEvent.click(screen.getByRole('button', { name: 'Clear history' }))", None),
@@ -8054,11 +8161,12 @@ vi.mock('@/hooks/useChanges'""", None),
         (re.escape('    expect(dialog.getByText(/7,?321/))'), """    expect(dialog.getByText(/all tenants/)).toBeVisible()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(dialog.getByText(/7,?321/))""", None),
-    ])
+    ]),
+])
 
 # MOAVI components/changes/ActivityTimeline.tsx — 한눈에
-if 'ops-segments' not in fe_path(FE / "src/components/changes/ActivityTimeline.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/changes/ActivityTimeline.tsx", [
+_ops_screen("components/changes/ActivityTimeline.tsx", [
+    ('ops-segments', [
         (re.escape('import { useLocale'), """import { useId } from 'react'
 import { CardHeading, clockOptions } from '@/components/moavi/operations/Overview'
 import { useLocale""", None),
@@ -8095,11 +8203,15 @@ import { useLocale""", None),
         (re.escape('              fill={colors[f]}'), "              fill={'url(#' + gradient + f + ')'}", None),
         (re.escape('gap: 0.5, mt: 0.5'), "gap: 0.25, mt: 0.5, justifyContent: 'center', pb: 1", None),
         (re.escape("sx={{ height: 22, fontSize: '0.75rem', borderColor: 'divider' }}"), "sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { px: 0.5 } }}", None),
-    ])
+    ]),
+    ('opsOverview.activity', [
+        (re.escape("title={t('changes.activity')}"), "title={t('opsOverview.activity')}", None),
+    ]),
+])
 
 # MOAVI components/changes/AuthorCell.tsx — 한눈에
-if 'stacked?: boolean' not in fe_path(FE / "src/components/changes/AuthorCell.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/changes/AuthorCell.tsx", [
+_ops_screen("components/changes/AuthorCell.tsx", [
+    ('stacked?: boolean', [
         (re.escape('import TaskLogButton'), """import { clockOptions } from '@/components/moavi/operations/Overview'
 import TaskLogButton""", None),
         (re.escape('function AuthorCell({ changes }: Readonly<{ changes: readonly JournalChange[] }>)'), 'function AuthorCell({ changes, stacked }: Readonly<{ changes: readonly JournalChange[]; stacked?: boolean }>)', None),
@@ -8112,11 +8224,12 @@ import TaskLogButton""", None),
           <AttributionIcon level={level} />{t(meta.label)}
         </Box>}""", None),
         (re.escape('toLocaleTimeString(locale, { hour:'), 'toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
-    ])
+    ]),
+])
 
 # MOAVI components/changes/ChangeJournal.tsx — 한눈에
-if 'journal-list' not in fe_path(FE / "src/components/changes/ChangeJournal.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/changes/ChangeJournal.tsx", [
+_ops_screen("components/changes/ChangeJournal.tsx", [
+    ('journal-list', [
         (re.escape('import ActivityTimeline from'), """import { CardHeading, Choice, Filters, Highlights, Search, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
 import ActivityTimeline, { bucketLabel } from""", None),
         (re.escape('toolbar?: (filtered: JournalChange[])'), 'toolbar?: (filtered: JournalChange[], period?: Period)', None),
@@ -8289,11 +8402,36 @@ const DAY =""", None),
         (re.escape('    </Card>\n  )'), """    </Card>
     </>
   )""", None),
-    ])
+    ]),
+    ("tr('journalSearch')", [
+        (re.escape('  const headers = ['), """  const resourceLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      ct: tr('ct'), node: t('common.node'), pool: tr('pool'), firewall: t('changes.familyFirewall'),
+      access: t('changes.familyAccess'), network: t('changes.familyNetwork'), storage: t('navigation.storage')
+    }
+
+    return labels[type] || RESOURCE_LABELS[type] || type
+  }
+
+  const headers = timeline ? [
+    tr('action'), t('changes.colResource'), tr('detail'), tr('author'), t('changes.colLocation'), tr('shortTime'), ''
+  ] : [""", None),
+        (re.escape("RESOURCE_LABELS[type] || type} {['vm'"), "resourceLabel(type)} {['vm'", None),
+        (re.escape("<Search value={search} set={filterSearch} label={t('changes.search')}"), "<Search value={search} set={filterSearch} label={tr('journalSearch')}", None),
+        (re.escape("options={{ '': t('changes.familyAll')"), "options={{ '': tr('actionAll')", None),
+        (re.escape("options={{ '': t('changes.allTypes')"), "options={{ '': tr('resourceAll')", None),
+        (re.escape("options={{ '': t('changes.authorAll')"), "options={{ '': tr('authorAll')", None),
+        (re.escape('rt => [rt, RESOURCE_LABELS[rt] || rt]'), 'rt => [rt, resourceLabel(rt)]', None),
+    ]),
+    ("tr('groupRows'", [
+        (re.escape('{perDay.get(day)}</Typography>'), "{timeline ? tr('groupRows', { count: perDay.get(day) || 0 }) : perDay.get(day)}</Typography>", None),
+        (re.escape('  const review = ['), '  const review = !timeline ? [] : [', None),
+    ]),
+])
 
 # MOAVI components/changes/ChangeJournal.test.tsx — 한눈에
-if 'keeps CSV on raw records' not in fe_path(FE / "src/components/changes/ChangeJournal.test.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/changes/ChangeJournal.test.tsx", [
+_ops_screen("components/changes/ChangeJournal.test.tsx", [
+    ('keeps CSV on raw records', [
         (re.escape("  it('reads each row"), """  it('keeps CSV on raw records and opens a review item on its page', () => {
     const many = Array.from({ length: 21 }, (_, i) => ({
       ...base, id: 900 + i, timestamp: ago((i + 1) * MIN), resourceId: '600',
@@ -8314,11 +8452,12 @@ if 'keeps CSV on raw records' not in fe_path(FE / "src/components/changes/Change
   })
 
   it('reads each row""", None),
-    ])
+    ]),
+])
 
 # MOAVI app/(dashboard)/operations/task-center/page.jsx — 한눈에
-if 'ops-bars' not in fe_path(FE / "src/app/(dashboard)/operations/task-center/page.jsx").read_text(encoding="utf-8"):
-    patch(FE / "src/app/(dashboard)/operations/task-center/page.jsx", [
+_ops_screen("app/(dashboard)/operations/task-center/page.jsx", [
+    ('ops-bars', [
         (re.escape('  Box,\n  Button,\n  Card,\n  CardContent,\n  Chip,\n  CircularProgress,\n  FormControl,\n  IconButton,\n  InputAdornment,\n  LinearProgress,\n  MenuItem,\n  Select,\n  Snackbar,\n  TextField,\n'), """  Alert,
   Box,
   Button,
@@ -8474,11 +8613,15 @@ const awaitingApproval = job => job.type === 'rolling_update' && job.status === 
 """, None),
         (re.escape('      </Box>\n    </EnterpriseGuard>'), """      </Overview>
     </EnterpriseGuard>""", None),
-    ])
+    ]),
+    ('aria-label={typeNames[key]', [
+        (re.escape("<button key={key} type='button' data-tone={typeTones[i]}"), "<button key={key} type='button' aria-label={typeNames[key] + ' ' + tr('count', { count: counts[i] })} data-tone={typeTones[i]}", None),
+    ]),
+])
 
 # MOAVI components/tasks/JobDetailDialog.jsx — 한눈에
-if 'clockOptions' not in fe_path(FE / "src/components/tasks/JobDetailDialog.jsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/tasks/JobDetailDialog.jsx", [
+_ops_screen("components/tasks/JobDetailDialog.jsx", [
+    ('clockOptions', [
         (re.escape('import { paletteColor }'), """import { useLocale } from 'next-intl'
 import { clockOptions } from '@/components/moavi/operations/Overview'
 import { paletteColor }""", None),
@@ -8490,31 +8633,44 @@ import { paletteColor }""", None),
         (re.escape('new Date(job.endedAt).toLocaleString()'), 'new Date(job.endedAt).toLocaleString(locale, clockOptions(locale))', None),
         (re.escape('logsAsText(logs)'), 'logsAsText(logs, locale)', None),
         (re.escape('new Date(log.timestamp).toLocaleTimeString()'), 'new Date(log.timestamp).toLocaleTimeString(locale, clockOptions(locale))', None),
-    ])
+    ]),
+    ("timeStyle: 'medium'", [
+        (re.escape("toLocaleTimeString(locale, clockOptions(locale || ''))"), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale || '') })", None),
+        (re.escape('toLocaleTimeString(locale, clockOptions(locale))'), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale) })", None),
+    ]),
+    ('entries, locale = undefined', [
+        (re.escape('function logsAsText(entries, locale)'), 'function logsAsText(entries, locale = undefined)', None),
+    ]),
+])
 
 # MOAVI components/tasks/JobDetailDialog.test.tsx — 한눈에
-if 'Korean log copies' not in fe_path(FE / "src/components/tasks/JobDetailDialog.test.tsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/tasks/JobDetailDialog.test.tsx", [
+_ops_screen("components/tasks/JobDetailDialog.test.tsx", [
+    ('Korean log copies', [
         (re.escape('useTranslations: () => (key: string) => key'), 'useLocale: () => "en", useTranslations: () => (key: string) => key', None),
         (re.escape('  it("carries the node'), """  it("uses a 24-hour clock for Korean log copies", () => {
     expect(logsAsText([{ ts: new Date(2026, 7, 24, 16, 58, 41).toISOString(), msg: "OK" }], "ko")).toBe("[16:58:41] OK")
   })
 
   it("carries the node""", None),
-    ])
+    ]),
+])
 
-# MOAVI app/(dashboard)/operations/task-center/page.jsx — 한눈에
-if 'aria-label={typeNames[key]' not in fe_path(FE / "src/app/(dashboard)/operations/task-center/page.jsx").read_text(encoding="utf-8"):
-    patch(FE / "src/app/(dashboard)/operations/task-center/page.jsx", [
-        (re.escape("<button key={key} type='button' data-tone={typeTones[i]}"), "<button key={key} type='button' aria-label={typeNames[key] + ' ' + tr('count', { count: counts[i] })} data-tone={typeTones[i]}", None),
-    ])
-
-# MOAVI components/tasks/JobDetailDialog.jsx — 한눈에
-if "timeStyle: 'medium'" not in fe_path(FE / "src/components/tasks/JobDetailDialog.jsx").read_text(encoding="utf-8"):
-    patch(FE / "src/components/tasks/JobDetailDialog.jsx", [
-        (re.escape("toLocaleTimeString(locale, clockOptions(locale || ''))"), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale || '') })", None),
-        (re.escape('toLocaleTimeString(locale, clockOptions(locale))'), "toLocaleTimeString(locale, { timeStyle: 'medium', ...clockOptions(locale) })", None),
-    ])
+# MOAVI components/events/TaskHistoryRetention.tsx — 한눈에
+_ops_screen("components/events/TaskHistoryRetention.tsx", [
+    ('opsOverview.shorten', [
+        (re.escape("import IconButton from '@mui/material/IconButton'\n"), '', None),
+        (re.escape('        <IconButton\n'), """        <Button variant='outlined' startIcon={<i className='ri-settings-3-line' />}
+""", None),
+        (re.escape("          <i className='ri-settings-3-line' style={{ fontSize: 18 }} />\n        </IconButton>"), """          {t('opsOverview.retention')}
+        </Button>""", None),
+        (re.escape('          {error && ('), """          {days < current && <Alert severity='warning'>{t('opsOverview.shorten')}</Alert>}
+          {error && (""", None),
+    ]),
+    ('opsOverview.dayCount', [
+        (re.escape('marks={MARKS.filter(m => m.value <= max)}'), "marks={MARKS.filter(m => m.value <= max).map(({ value }) => ({ value, label: t('opsOverview.dayCount', { days: value }) }))}", None),
+        (re.escape('valueLabelFormat={v => `${v}d`}'), "valueLabelFormat={v => t('opsOverview.dayCount', { days: v })}", None),
+    ]),
+])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

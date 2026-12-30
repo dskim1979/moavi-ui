@@ -8,7 +8,6 @@ import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import IconButton from '@mui/material/IconButton'
 import Slider from '@mui/material/Slider'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
@@ -77,7 +76,7 @@ export default function TaskHistoryRetention() {
   return (
     <>
       <Tooltip title={t('eventsPage.archive.retentionInfo', { days: current })}>
-        <IconButton
+        <Button variant='outlined' startIcon={<i className='ri-settings-3-line' />}
           size='small'
           aria-label={t('eventsPage.archive.retentionTitle')}
           onClick={() => {
@@ -86,8 +85,8 @@ export default function TaskHistoryRetention() {
             setOpen(true)
           }}
         >
-          <i className='ri-settings-3-line' style={{ fontSize: 18 }} />
-        </IconButton>
+          {t('opsOverview.retention')}
+        </Button>
       </Tooltip>
 
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth='xs' fullWidth>
@@ -109,10 +108,11 @@ export default function TaskHistoryRetention() {
             min={1}
             max={max}
             step={1}
-            marks={MARKS.filter(m => m.value <= max)}
+            marks={MARKS.filter(m => m.value <= max).map(({ value }) => ({ value, label: t('opsOverview.dayCount', { days: value }) }))}
             valueLabelDisplay='auto'
-            valueLabelFormat={v => `${v}d`}
+            valueLabelFormat={v => t('opsOverview.dayCount', { days: v })}
           />
+          {days < current && <Alert severity='warning'>{t('opsOverview.shorten')}</Alert>}
           {error && (
             <Alert severity='error' sx={{ mt: 2 }}>
               {error}

@@ -141,7 +141,7 @@ export default function ActivityTimeline({
 
   return (
     <Box className='ops-card'>
-      <CardHeading title={t('changes.activity')} icon='ri-bar-chart-2-line' extra={<>
+      <CardHeading title={t('opsOverview.activity')} icon='ri-bar-chart-2-line' extra={<>
         <small style={{ marginLeft: 0 }}>{t('changes.activitySummary', summary)}</small>
         <div className='ops-segments'>
           {PERIODS.map(p => <button type='button' key={p} aria-pressed={period === p} onClick={() => onPeriod(p)}>{t('changes.period.' + p)}</button>)}

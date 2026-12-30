@@ -9,7 +9,7 @@ import Checkbox from '@mui/material/Checkbox'
 import CircularProgress from '@mui/material/CircularProgress'
 import InputAdornment from '@mui/material/InputAdornment'
 import LinearProgress from '@mui/material/LinearProgress'
-import ListItemText from '@mui/material/ListItemText'
+import { Button, Dialog, DialogTitle, DialogContent, DialogActions, FormControlLabel } from '@mui/material'
 import MenuItem from '@mui/material/MenuItem'
 import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
@@ -134,6 +134,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
   const [anchor, setAnchor] = useState(() => Math.floor(Date.now() / 1000))
   const [customFrom, setCustomFrom] = useState(() => toLocalInput(Math.floor(Date.now() / 1000) - 86400))
   const [customTo, setCustomTo] = useState(() => toLocalInput(Math.floor(Date.now() / 1000)))
+  const [familyOpen, setFamilyOpen] = useState(false)
   const [families, setFamilies] = useState<TaskFamily[]>([...TASK_FAMILIES])
   const [status, setStatus] = useState<ArchiveStatus>('all')
   const [connectionId, setConnectionId] = useState(ALL)
@@ -235,7 +236,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
 
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-        {families.map(f => (
+        {families.slice(0, 2).map(f => (
           <i key={f} className={FAMILY_ICONS[f]} style={{ fontSize: 15, opacity: 0.75, flexShrink: 0 }} />
         ))}
         <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -306,7 +307,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
   const unavailable = meta?.unavailable ?? []
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <Stack direction='row' spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', px: 2, pt: 1.5 }}>
         {summary ? <>
           <strong>{t('eventsPage.archive.total')} {summary.total}</strong>
@@ -421,32 +422,24 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
               <MenuItem value='running'>{t('eventsPage.statusRunning')}</MenuItem>
             </TextField>
 
-            <TextField
-              select
-              size='small'
-              label={t('eventsPage.archive.families')}
-              value={families}
-              onChange={e => {
-                const picked = e.target.value as unknown as string[]
-
-                if (picked.includes(ALL)) setFamilies(allFamilies ? [] : [...TASK_FAMILIES])
-                else setFamilies(TASK_FAMILIES.filter(f => picked.includes(f)))
-              }}
-              sx={{ minWidth: 200, maxWidth: 260, ...SMALL_SELECT_SX }}
-              slotProps={{ select: { multiple: true, renderValue: renderFamilies } }}
-            >
-              <MenuItem value={ALL} dense>
-                <Checkbox size='small' checked={allFamilies} indeterminate={!allFamilies && families.length > 0} sx={{ p: 0.5, mr: 1 }} />
-                <ListItemText primary={t('eventsPage.archive.familyAll')} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
-              </MenuItem>
-              {TASK_FAMILIES.map(family => (
-                <MenuItem key={family} value={family} dense>
-                  <Checkbox size='small' checked={families.includes(family)} sx={{ p: 0.5, mr: 1 }} />
-                  <i className={FAMILY_ICONS[family]} style={{ fontSize: 16, opacity: 0.7, marginRight: 8 }} />
-                  <ListItemText primary={t(`eventsPage.archive.${FAMILY_LABEL_KEYS[family]}`)} />
-                </MenuItem>
-              ))}
-            </TextField>
+            <Button variant='outlined' size='small' aria-haspopup='dialog' aria-label={t('eventsPage.archive.families')}
+              sx={{ height: 36, maxWidth: 210, gap: 1 }} onClick={() => setFamilyOpen(true)}>
+              {t('eventsPage.archive.families')} · {renderFamilies()}
+            </Button>
+            <Dialog open={familyOpen} onClose={() => setFamilyOpen(false)} fullWidth maxWidth='xs'>
+              <DialogTitle>{t('eventsPage.archive.families')}</DialogTitle>
+              <DialogContent sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                <FormControlLabel label={t('eventsPage.archive.familyAll')} sx={{ gridColumn: '1 / -1' }}
+                  control={<Checkbox checked={allFamilies} indeterminate={!allFamilies && families.length > 0}
+                    onChange={() => setFamilies(allFamilies ? [] : [...TASK_FAMILIES])} />} />
+                {TASK_FAMILIES.map(family => (
+                  <FormControlLabel key={family} label={t('eventsPage.archive.' + FAMILY_LABEL_KEYS[family])}
+                    control={<Checkbox checked={families.includes(family)} onChange={(_, checked) =>
+                      setFamilies(TASK_FAMILIES.filter(f => f === family ? checked : families.includes(f)))} />} />
+                ))}
+              </DialogContent>
+              <DialogActions><Button variant='contained' onClick={() => setFamilyOpen(false)}>{t('common.close')}</Button></DialogActions>
+            </Dialog>
 
             <TextField
               size='small'
@@ -477,6 +470,7 @@ export default function TaskArchive({ refreshedAt }: Readonly<{ refreshedAt: num
 
           </Box>
 
+          {!rangeValid && <Typography color='error' variant='body2'>{t('opsOverview.invalidRange')}</Typography>}
           {(unavailable.length > 0 || meta?.truncated) && (
             <Stack spacing={0.5} sx={{ mt: 1 }}>
               {unavailable.length > 0 && (
