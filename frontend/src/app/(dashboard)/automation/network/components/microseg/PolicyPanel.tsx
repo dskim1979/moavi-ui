@@ -27,10 +27,13 @@ import { zoneGateOf } from './zoneGate'
 import type { ZoneFormValues } from './zoneForm'
 import ZoneList from './ZoneList'
 import MoaviZoneRail, { ALL_ZONES, flowTouches } from '@/components/moavi/enterprise/network/rules/MoaviZoneRail'
+import { AdminContext, ZONES_TAB } from '@/components/moavi/enterprise/network/NetworkShell'
+import ZoneMembers from '@/components/moavi/enterprise/network/rules/ZoneMembers'
+import RuleList from '@/components/moavi/enterprise/network/rules/RuleList'
 import MoaviZoneFocus from '@/components/moavi/enterprise/network/rules/MoaviZoneFocus'
 import MoaviPolicyKpis from '@/components/moavi/enterprise/network/rules/MoaviPolicyKpis'
 import { zoneMembers } from './zoneModel'
-import { ZoneStateConfirm, useEgressChange, useFlowEditor } from './ZonePanelActions'
+import { linkedRuleWarning, ZoneStateConfirm, useEgressChange, useFlowEditor } from './ZonePanelActions'
 import { useZoneUncovered } from './useZoneUncovered'
 import { usePendingChanges } from './usePendingChanges'
 import { useZoneEdits, type ExceptionCreated } from './useZoneEdits'
@@ -54,6 +57,9 @@ const bareId = (id: string) => id
  */
 export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, onOpenSettings, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
   const t = useTranslations('microsegPilot.policy')
+  const admin = useContext(AdminContext)
+  const [memberZone, setMemberZone] = useState<string | null>(null)
+  const [inspect, setInspect] = useState<string | null>(null)
   const inSlot = useContext(MicrosegActionsSlot) !== null
   // The guests of every cluster sharing the policy (the connection alone until the group is known).
   const groupIds = clusterIds ?? [connectionId]
@@ -72,6 +78,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   // Every state change goes through a dialog: it is applied at once, with the whole draft (UA30).
   const [changing, setChanging] = useState<{ zone: MicrosegZone; state: ZoneState } | null>(null)
   const [assigning, setAssigning] = useState<MicrosegZone | null>(null)
+  const warn = useTranslations('networkAdmin')
   const nt = useTranslations('networkLayout')
   const [zonesOpen, setZonesOpen] = useState(false)
   // 영역 선택은 중앙 창에서 한다. 기존의 첫 영역과 전체 보기 선택을 유지한다.
@@ -137,7 +144,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       {guestsStatus === 'ready' && <GroupGuestsUnread errors={guestErrors} clusterName={clusterName} />}
 
       {/* MOAVI: 영역이 있으면 위에 숫자 칸 네 개, 없으면 이 화면이 무엇인지 한 줄로 — 허용 흐름만 지나가고, 막는 규칙은 따로 없음 */}
-      {moaviView && policy.zones.length > 0 && (() => {
+      {!admin && moaviView && policy.zones.length > 0 && (() => {
         const inZones = guestsStatus === 'ready' ? new Set(policy.zones.flatMap(z => zoneMembers(z, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => `${m.connectionId}/${m.ref.type}/${m.ref.vmid}`))).size : null
         return (
           <MoaviPolicyKpis
@@ -153,7 +160,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
           />
         )
       })()}
-      {moaviView && policy.zones.length === 0 && (
+      {!admin && moaviView && policy.zones.length === 0 && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1.5, flexWrap: 'wrap' }}>
           <Box data-testid='moavi-policy-intro' sx={{ flex: 1, minWidth: 260, fontSize: 13, color: 'text.secondary' }}>
             {ko
@@ -165,7 +172,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       {(() => {
       // MOAVI: 영역 선택과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로
       const rail = !!moaviView && policy.zones.length > 0
-      const picked = !rail ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
+      const picked = !rail || (admin && admin.value !== ZONES_TAB) ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
       const shownZones = picked === ALL_ZONES ? (rail ? [] : policy.zones) : policy.zones.filter(z => z.id === picked)
       const shownFlows = picked === ALL_ZONES ? policy.flows : policy.flows.filter(f => flowTouches(f, picked))
       const right = <>
@@ -206,6 +213,13 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         onDelete={flowEditor.remove}
       />
       </>
+      if (admin?.value === ZONES_TAB && !inspect) return <ZoneMembers
+        edits={edits} guests={guests} known={guestsStatus === 'ready'} selected={memberZone} select={setMemberZone}
+        add={() => setZoneDialog({item:null})} assign={setAssigning} change={onSetState}
+        inspect={zone => { setRailPick(zone.id); setInspect(zone.id) }} />
+      if (admin && admin.value !== ZONES_TAB) return (
+        <RuleList edits={edits} editor={flowEditor} diff={diff} grouped={right} />
+      )
       if (!rail) return right
       const focusZone = picked === ALL_ZONES ? null : policy.zones.find(z => z.id === picked) ?? null
       const focus = focusZone && (
@@ -256,6 +270,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
       )
       return (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>
+          {admin && <Button sx={{justifySelf:'start'}} onClick={()=>setInspect(null)}>‹ {nt('zones')}</Button>}
           <Box sx={{ ...netCard, ...netHead }}>
             <i className='ri-shield-check-line' /><strong>{nt('allowed')}</strong>
             <Button data-testid='policy-zones' size='small' variant='outlined' onClick={() => setZonesOpen(true)} aria-haspopup='dialog'
@@ -307,6 +322,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         open={deleting !== null}
         title={deleting ? t('delete.zoneTitle', { name: deleting.name }) : ''}
         body={deleting ? zoneDeleteBody(t, deleting.id, policy.exceptions) : ''}
+        infoLines={deleting ? linkedRuleWarning(deleting.id, policy.flows, warn) : []}
         confirmLabel={t('delete.confirm')}
         color='error'
         busy={removal.busy}

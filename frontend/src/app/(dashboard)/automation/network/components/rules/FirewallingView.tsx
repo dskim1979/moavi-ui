@@ -2,7 +2,7 @@
 
 import { NetMetrics, NetSelect, NetPanel, netHead, netSplit, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
-import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { Alert, Box, IconButton, LinearProgress, Link, Menu, MenuItem, Paper, Table, TableBody, TableContainer, Tooltip, Typography, useTheme } from '@mui/material'
@@ -288,8 +288,6 @@ export default function FirewallingView(p: FirewallingViewProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmCount, setConfirmCount] = useState(0)
   // The scroll to a zone section asked by a guest's Edit zone: cancelled when the tab goes away first.
-  const scrollFrame = useRef<number | null>(null)
-  useEffect(() => () => { if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current) }, [])
   const [refreshing, setRefreshing] = useState(false)
   const pager = usePagesFor(p.listFilter ?? null)
 
@@ -589,16 +587,11 @@ export default function FirewallingView(p: FirewallingViewProps) {
       </IconButton>
     )
   }
-  /** The zone section of a guest's zone group: opened, shown, scrolled to. */
+  /** The zone section of a guest's zone group: opened in place. */
   const openZone = (group: string) => {
     const key = `zone:${group}`
     if (!showsCluster(scope)) setScope('all')
     setOpen(prev => new Set(prev).add(key))
-    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current)
-    scrollFrame.current = requestAnimationFrame(() => {
-      scrollFrame.current = null
-      document.querySelector(`[data-testid="dfw-section-${key}"]`)?.scrollIntoView?.({ block: 'center' })
-    })
   }
 
   const renderSection = (s: Section, indent = 0) => (

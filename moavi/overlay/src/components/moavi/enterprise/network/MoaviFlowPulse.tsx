@@ -112,6 +112,7 @@ export type PulseText = Text
 type Props = {
   input: MapInput
   noc?: NocContext
+  onExitMonitor?: () => void
   volume?: MicrosegVolume | null
   headerAction?: ReactNode
   emptyMessage?: string
@@ -195,7 +196,7 @@ function pulseColors(dark: boolean) {
   return { C, tone }
 }
 
-function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
+function ZonePulse({ input, volume, noc, onExitMonitor, filters: stored, onFilters, period: savedPeriod, onPeriod, now, activeZone, targetKey,
   targetZone, emptyMessage, headerAction, lead, hideSide, onClearPanel, onSelectZone, onSelectVm, onOpenObservation, onPickLink }: Props) {
   const tr = useNetText()
   const theme = useTheme()
@@ -222,10 +223,8 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [panel, setPanel] = useState<'flows' | 'rules' | 'matrix' | 'scan' | 'ungroup'>('flows')
   const [query, setQuery] = useState('')
-  const mode = useNocMode(!!noc)
+  const mode = useNocMode(!!noc, onExitMonitor)
   const [limit, setLimit] = useState(pageSize)
-  const inspector = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLDivElement>(null)
   const { guests, byKey } = useMemo(() => {
     const guests = [...(input.members?.values() ?? [])].flat().concat(input.unzoned ?? [])
     return { guests, byKey: new Map(guests.map(g => [g.key, g])) }
@@ -278,14 +277,8 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
     setFocus(null)
     const link = model.links.find(l => l.id === id)
     if (link) onPickLink?.(link)
-    if (window.matchMedia?.('(max-width: 1199px)').matches) {
-      requestAnimationFrame(() => inspector.current?.scrollIntoView?.({ block: 'nearest' }))
-    }
   }, [onClearPanel, selLink, model, onPickLink])
-  const choose = useCallback((id: string) => {
-    pick(id)
-    requestAnimationFrame(() => inspector.current?.scrollIntoView?.({ block: 'nearest' }))
-  }, [pick])
+  const choose = pick
   const side = !hideSide && (!!selLink || showTop)
   const switchKind = (kind: PulseKind | null) => { setOnly(kind); setSelected(null) }
   const more = (count: number) => count > limit && (
@@ -325,7 +318,6 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
     setQuery('')
     setLimit(pageSize)
     setPanel(tab)
-    requestAnimationFrame(() => list.current?.scrollIntoView?.({ block: 'nearest' }))
   }
   const legend = <Box data-testid='pulse-legend' sx={{ ...netRow, gap: 1.5, color: 'text.secondary' }}>
     <strong><i className='ri-pulse-line' /> {L.lines(shownLinks.length)}</strong>
@@ -431,7 +423,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
             </Box>}
           </Box>
           {side && (
-            <Box ref={inspector} sx={{ ...netCard, borderRadius: 0, overflowY: 'auto', maxHeight: 'clamp(400px, 58vh, 690px)' }} data-testid='pulse-side'>
+            <Box sx={{ ...netCard, borderRadius: 0, overflowY: 'auto', maxHeight: 'clamp(400px, 58vh, 690px)' }} data-testid='pulse-side'>
               {!selLink && <>
                 <Box sx={netHead}>{tr('관찰 횟수 상위 흐름', 'Most observed flows')}
                   <IconButton sx={{ ml: 'auto' }} size='small' aria-label={L.close} onClick={() => setShowTop(false)}><i className='ri-close-line'/></IconButton>
@@ -504,7 +496,7 @@ function ZonePulse({ input, volume, noc, filters: stored, onFilters, period: sav
             </Box>)}
         </Box>
       </Box>
-      {!hideSide && (<Box ref={list} sx={{ ...netCard, mt: 1.5 }}>
+      {!hideSide && (<Box sx={{ ...netCard, mt: 1.5 }}>
         <Box sx={netHead}>
           <Tabs value={panel} onChange={(_e, v) => { setPanel(v); setLimit(pageSize) }} variant='scrollable' sx={{ maxWidth: '100%', minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600, minWidth: 0 } }}>
             <Tab value='flows' label={`${L.flowList} ${model.links.length}`} />

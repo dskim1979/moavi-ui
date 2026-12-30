@@ -237,7 +237,11 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  * was read, without another read; a conversation with a member of another cluster names its zone and its cluster.
  */
 
-export default function DashboardTab({
+export default function DashboardTab({ overview, ...props }: DashboardTabProps & { overview?: React.ReactNode }) {
+  return overview ?? <DashboardAnalysis {...props} />
+}
+
+function DashboardAnalysis({
   selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
 }: DashboardTabProps) {
   const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')

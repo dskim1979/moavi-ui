@@ -133,10 +133,16 @@ export function useEgressChange(edits: ZoneEdits) {
 
 type ZoneDialogOpen = { kind: 'edit' } | { kind: 'delete' } | { kind: 'state'; state: ZoneState } | null
 
+export function linkedRuleWarning(id: string, flows: MicrosegFlow[], t: ReturnType<typeof useTranslations<'networkAdmin'>>) {
+  const count = flows.filter(f => f.src_zone_id === id || f.dst_zone_id === id).length
+  return count ? [{icon:'ri-alert-line',text:t('linkedRules',{count})}] : []
+}
+
 /** Edit, state, delete and assign of the zone of the panel, one row of icons, with their dialogs. */
 export function ZoneHeaderActions({ zone, edits, onAssign, onDeleted, spread = false }: { zone: MicrosegZone; edits: ZoneEdits; onAssign: () => void; onDeleted: () => void; spread?: boolean }) {
   const t = useTranslations('microsegPilot.overview.zonePanel')
   const tp = useTranslations('microsegPilot.policy')
+  const warn = useTranslations('networkAdmin')
   const [open, setOpen] = useState<ZoneDialogOpen>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const removal = useDialogAction()
@@ -174,6 +180,7 @@ export function ZoneHeaderActions({ zone, edits, onAssign, onDeleted, spread = f
         open={open?.kind === 'delete'}
         title={tp('delete.zoneTitle', { name: zone.name })}
         body={zoneDeleteBody(tp, zone.id, edits.policy.exceptions)}
+        infoLines={linkedRuleWarning(zone.id, edits.flows, warn)}
         confirmLabel={tp('delete.confirm')}
         color='error'
         busy={removal.busy}
@@ -260,7 +267,7 @@ export function ExpandAddButton({ label, allowed, onClick }: { label: string; al
   )
 }
 
-type FlowInitial = Partial<Pick<FlowSaveValues, 'src_zone_id' | 'dst_zone_id'>>
+type FlowInitial = Partial<Omit<FlowSaveValues, 'origin'>>
 type FlowEditing = { flow: MicrosegFlow | null; initial?: FlowInitial } | null
 
 type FlowEditor = {
@@ -289,7 +296,7 @@ export function useFlowEditor(edits: ZoneEdits): FlowEditor {
 
   const dialogs = (
     <>
-      {editing && <FlowDialog flow={editing.flow} zones={edits.zones} initial={editing.initial} clusterIds={clusterIds} onSave={save} onClose={() => setEditing(null)} connectionId={edits.connectionId} flows={edits.flows} />}
+      {editing && <FlowDialog edits={edits} flow={editing.flow} zones={edits.zones} initial={editing.initial} clusterIds={clusterIds} onSave={save} onClose={() => setEditing(null)} connectionId={edits.connectionId} flows={edits.flows} />}
       <MicrosegConfirmDialog
         open={deleting !== null}
         title={tp('delete.flowTitle')}

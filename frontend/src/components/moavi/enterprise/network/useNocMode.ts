@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const isNocLink = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'noc'
 
-export function useNocMode(enabled: boolean) {
-  const [open, setOpen] = useState(() => enabled && isNocLink())
+export function useNocMode(enabled: boolean, onExit?: () => void) {
+  const [open, setOpen] = useState(() => enabled && (!!onExit || isNocLink()))
   const [fullscreen, setFullscreen] = useState(false)
   const [denied, setDenied] = useState(false)
   const owns = useRef(false)
@@ -21,7 +21,8 @@ export function useNocMode(enabled: boolean) {
       url.searchParams.delete('view')
       window.history.replaceState(window.history.state, '', url)
     }
-  }, [])
+    onExit?.()
+  }, [onExit])
 
   const enter = useCallback(async () => {
     setOpen(true)

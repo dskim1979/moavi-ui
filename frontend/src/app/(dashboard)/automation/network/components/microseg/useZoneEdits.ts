@@ -180,7 +180,19 @@ export function useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onO
 
   const deleteZone = (zone: MicrosegZone) => write(() => api.deleteZone(zone.id, version))
 
+  const saveFlows = (inputs: FlowSaveValues[]) => write(async () => {
+    let next = version
+    for (const values of inputs) next = (await api.saveFlow({ version: next, ...values })).version
+  })
+
   const saveFlow = (flow: MicrosegFlow | null, values: FlowSaveValues) => write(() => api.saveFlow({ id: flow?.id, version, ...values }))
+
+  // Each draft operation consumes the version returned by the previous write.
+  // Always refresh, including when only the first rows succeeded.
+  const deleteFlows = (flows: MicrosegFlow[]) => write(async () => {
+    let next = version
+    for (const f of flows) next = (await api.deleteFlow(f.id, next)).version
+  })
 
   const deleteFlow = (flow: MicrosegFlow) => write(() => api.deleteFlow(flow.id, version))
 
@@ -241,7 +253,9 @@ export function useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onO
     saveZone,
     deleteZone,
     saveFlow,
+    saveFlows,
     deleteFlow,
+    deleteFlows,
     saveException,
     deleteException,
     setZoneState,

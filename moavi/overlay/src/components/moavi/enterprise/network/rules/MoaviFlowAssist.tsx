@@ -8,7 +8,7 @@ import { NetPanel } from '@/components/moavi/enterprise/network/NetPanels'
 
 import { useMemo } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useFormatter, useLocale } from 'next-intl'
 
 import { Box, ButtonBase, Typography, alpha } from '@mui/material'
 
@@ -29,7 +29,7 @@ const TEXT = {
     blocked: '막힘', wouldBlock: '적용하면 막힘', times: (n: number) => `${n.toLocaleString('ko-KR')}회`,
     existing: '이미 있는 흐름', same: '똑같은 허용 흐름이 이미 있습니다', covering: (s: string) => `이미 허용됨 — ${s} 에 들어 있습니다`,
     others: (n: number) => `같은 출발 · 목적의 다른 허용 흐름 ${n}개`, noOverlap: '겹치는 허용 흐름 없음',
-    impact: '적용하면', unblocks: (n: number, hits: string) => `관찰된 통신 ${n}종류(${hits})가 지나갑니다`, nothing: '관찰된 통신 중 이 흐름으로 풀리는 것은 없습니다',
+    impact: '일치하는 서비스', unblocks: (n: number, hits: string) => `관찰된 통신 ${n}종류(${hits})가 일치합니다`, nothing: '관찰된 통신 중 이 흐름으로 풀리는 것은 없습니다',
     pick: '출발지와 목적지를 영역으로 고르면 실제로 오간 통신을 보여 줍니다',
   },
   en: {
@@ -38,7 +38,7 @@ const TEXT = {
     blocked: 'blocked', wouldBlock: 'would block', times: (n: number) => `${n.toLocaleString('en-US')} hits`,
     existing: 'Existing flows', same: 'The same allowed flow already exists', covering: (s: string) => `Already allowed by ${s}`,
     others: (n: number) => `${n} other allowed flow(s) between these ends`, noOverlap: 'No overlapping allowed flow',
-    impact: 'Once applied', unblocks: (n: number, hits: string) => `${n} observed service(s) (${hits}) will pass`, nothing: 'No observed traffic is opened by this flow',
+    impact: 'Matching services', unblocks: (n: number, hits: string) => `${n} observed service(s) (${hits}) match`, nothing: 'No observed traffic is opened by this flow',
     pick: 'Pick zones on both sides to see the traffic actually seen',
   },
 }
@@ -53,7 +53,8 @@ export default function MoaviFlowAssist({ connectionId, flows, zones, values, ed
   editingId?: string
   onPick: (proto: string, dport: string) => void
 }) {
-  const ko = useLocale() !== 'en'
+  const format = useFormatter()
+  const ko = useLocale() === 'ko'
   const L = TEXT[ko ? 'ko' : 'en']
   const bothZones = !!values.src_zone_id && !!values.dst_zone_id
   const pending = useMicrosegSuggestions(connectionId, PENDING_OBSERVED)
@@ -86,7 +87,7 @@ export default function MoaviFlowAssist({ connectionId, flows, zones, values, ed
                             <Box component='span' sx={{ color: 'error.main' }}>{L.times(o.hits)} · {o.blocked ? L.blocked : L.wouldBlock}</Box>
                             {Number.isFinite(lastSeen) && (
                               <Box component="time" dateTime={o.lastSeen} sx={{ fontSize: 12, color: 'text.secondary' }}>
-                                {ko ? '최근 통신' : 'Last seen'} · {new Date(lastSeen).toLocaleString(ko ? 'ko-KR' : 'en-US')}
+                                {ko ? '최근 통신' : 'Last seen'} · {format.dateTime(lastSeen, {dateStyle:'medium', timeStyle:'short'})}
                               </Box>
                             )}
                           </ButtonBase>

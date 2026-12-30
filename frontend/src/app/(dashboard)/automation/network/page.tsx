@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Card, FormControl, IconButton, MenuItem, Select
+  Alert, Box, Card, FormControl, MenuItem, Select
 } from '@mui/material'
 
 import { usePageTitle } from "@/contexts/PageTitleContext"
@@ -35,7 +35,7 @@ import ClusterGroupProbe from './components/microseg/ClusterGroupProbe'
 import { entryOf, selectionAfterDissociation, selectorEntries, sharedConnections, visible } from './components/microseg/clusterModel'
 import { ConnectionKindsContext, ConnectionsLabel, useConnectionKinds } from './components/microseg/ConnectionGlyph'
 import { MicrosegWriteContext, useCanManageMicroseg } from './components/microseg/microsegAccess'
-import MoaviZoneTable from '@/components/moavi/enterprise/network/rules/MoaviZoneTable'
+import { TOOLS } from '@/components/moavi/enterprise/network/NetworkShell'
 import { connectionOfVm, parseNetworkLink, pickConnection, readStoredConnection, storeConnection, TAB } from './networkLink'
 
 export default function NetworkAutomationPage() {
@@ -60,6 +60,7 @@ export default function NetworkAutomationPage() {
   // Set by a line of the Dashboard's "To do" list, for the tab it opens; dropped on any other tab change.
   const [guestFilter, setGuestFilter] = useState<GuestFilter | null>(null)
   const [microsegSubTab, setMicrosegSubTab] = useState<MicrosegSubTab | null>(link.sub)
+  const [initialDriftsZone, setInitialDriftsZone] = useState<string | null>(null)
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(null)
   // MOAVI: 묶음 틀이 그리는 하위 탭 — 마이크로세그(마지막에 본 것 기억)·흐름
   const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
@@ -70,6 +71,7 @@ export default function NetworkAutomationPage() {
     setGuestFilter(null)
     setMicrosegSubTab(null)
     setObservationFocus(null)
+    setInitialDriftsZone(null)
   }
 
   // ── Connections ──
@@ -96,7 +98,7 @@ export default function NetworkAutomationPage() {
   const reportGroup = useCallback((id: string, ids: string[]) => {
     setGroups(prev => (prev[id]?.join() === ids.join() ? prev : { ...prev, [id]: ids }))
   }, [])
-  const groupsShown = (activeTab === TAB.microseg || dashboardView) && connections.length > 1
+  const groupsShown = ([TAB.microseg, ZONES_TAB, TOOLS].includes(activeTab) || dashboardView) && connections.length > 1
   const selectorItems = useMemo(
     () => (groupsShown ? selectorEntries(connections, groups) : connections.map(c => ({ value: c.id, label: c.name, ids: [c.id] }))),
     [groupsShown, connections, groups],
@@ -199,6 +201,28 @@ export default function NetworkAutomationPage() {
     changeTab(v)
   }
 
+  const microsegContent = (
+            <MicrosegTab
+              key={selectedConnection}
+              connectionId={selectedConnection}
+              connectionName={connections.find(c => c.id === selectedConnection)?.name}
+              initialSubTab={microsegSubTab ?? undefined}
+              subTab={activeTab === TAB.dashboard ? 'overview' : activeTab === TAB.microseg ? msSub : 'policy'}
+              onSubTabChange={(sub, zoneId) => {
+                onShellChange(msValue(sub))
+                setObservationFocus(sub === 'observation' && zoneId ? { zoneId } : null)
+                setInitialDriftsZone(sub === 'drifts' && zoneId ? zoneId : null)
+              }}
+              initialDriftsZone={initialDriftsZone}
+              initialObservation={observationFocus}
+              targetVm={linkedVm}
+              connections={connections}
+              groupedConnections={groupedConnections}
+              onDissociated={followGroup}
+              firewall={{ clusterOptions, clusterRules, nodesList, nodeStatus, firewallMode, onComplete: loadFirewallData }}
+            />
+  )
+
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>
@@ -214,7 +238,12 @@ export default function NetworkAutomationPage() {
         <ConnectionKindsContext.Provider value={connectionKinds}>
         <MicrosegWriteContext.Provider value={canWriteFirewall}>
         <NetworkShell
+          key={selectedConnection}
+          connectionId={selectedConnection}
+          ipsets={loading ? [] : ipsets}
           title={t('network.title')}
+          refresh={loadFirewallData}
+          loading={loading}
           status={netStatus}
           flowsLicensed={flowsLicensed}
           value={shellValue}
@@ -244,9 +273,6 @@ export default function NetworkAutomationPage() {
                 </Select>
               </FormControl>
               {groupsShown && connections.map(c => <ClusterGroupProbe key={c.id} connectionId={c.id} onGroup={reportGroup} />)}
-              <IconButton aria-label={nt('refresh')} title={nt('refresh')} sx={{ border: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: '8px', width: 37, height: 37 }} onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
-                <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} />
-              </IconButton>
             </>
           }
         >
@@ -255,6 +281,7 @@ export default function NetworkAutomationPage() {
           {/* Tab: Dashboard */}
           {dashboardView && (
             <DashboardTab
+              overview={activeTab === TAB.dashboard ? microsegContent : undefined}
               securityGroups={securityGroups}
               clusterOptions={clusterOptions}
               clusterRules={clusterRules}
@@ -315,11 +342,6 @@ export default function NetworkAutomationPage() {
             <ObjectsTab {...objectsProps} view="aliases" />
           )}
 
-          {/* MOAVI: 정책 > 영역 — 영역마다 무엇을 막는지 한 줄 (고치기는 정책에서) */}
-          {activeTab === ZONES_TAB && (
-            <MoaviZoneTable connectionId={enterpriseConnection} onOpenZone={() => onShellChange(msValue('policy'))} />
-          )}
-
           {/* Tab: IP Sets */}
           {activeTab === TAB.ipsets && (
             <ObjectsTab {...objectsProps} view="ipsets" />
@@ -378,21 +400,8 @@ export default function NetworkAutomationPage() {
           )}
 
           {/* Tab: Micro-segmentation (keyed: another connection starts from no state) */}
-          {activeTab === TAB.microseg && (
-            <MicrosegTab
-              key={selectedConnection}
-              connectionId={selectedConnection}
-              connectionName={connections.find(c => c.id === selectedConnection)?.name}
-              initialSubTab={microsegSubTab ?? undefined}
-              subTab={msSub}
-              onSubTabChange={setMsSub}
-              initialObservation={observationFocus}
-              targetVm={linkedVm}
-              connections={connections}
-              groupedConnections={groupedConnections}
-              onDissociated={followGroup}
-              firewall={{ clusterOptions, clusterRules, nodesList, nodeStatus, firewallMode, onComplete: loadFirewallData }}
-            />
+          {[TAB.microseg, TOOLS, ZONES_TAB].includes(activeTab) && (
+            microsegContent
           )}
 
         </Card>

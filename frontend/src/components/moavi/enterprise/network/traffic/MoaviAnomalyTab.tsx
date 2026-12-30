@@ -10,7 +10,7 @@ import { NetSearch, NetSelect, netHead, netCard, netSplit, useNetText } from '@/
 
 import { useMemo, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useFormatter, useLocale } from 'next-intl'
 import useSWR from 'swr'
 
 import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogContent, Skeleton, ToggleButton, ToggleButtonGroup, Typography, alpha, useTheme } from '@mui/material'
@@ -196,6 +196,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
 }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const format = useFormatter()
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [range, setRange] = useState<Range>('1h')
   const [dir, setDir] = useState<Direction>('out')
@@ -471,7 +472,7 @@ export default function MoaviAnomalyTab({ connectionId, onOpenFirewall, onOpenMa
                     return (
                       <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.6 }}>
                         <i className='ri-checkbox-circle-line' style={{ color: GREEN }} />
-                        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', flex: 1 }}>{L.kinds[a.kind]} · {L.ackDone(row.acked_by, new Date(row.expires_at).toLocaleDateString())}</Typography>
+                        <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', flex: 1 }}>{L.kinds[a.kind]} · {L.ackDone(row.acked_by, format.dateTime(new Date(row.expires_at), { dateStyle: 'short' }))}</Typography>
                         <Button size='small' disabled={ackBusy} onClick={() => void unack(a.id)} sx={{ textTransform: 'none', minWidth: 0 }}>{L.undo}</Button>
                       </Box>
                     )

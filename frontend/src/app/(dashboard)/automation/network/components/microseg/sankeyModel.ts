@@ -103,7 +103,7 @@ export type SankeyVolume = { rows: readonly MicrosegVolumeBucket[]; zoneName: (z
  * The ribbons of every cell the checkboxes leave something in: unprotected, blocked, allowed. Their volume is told as
  * on the map, each measured byte on one ribbon: the allowed one when it covers an observed flow of the same pair.
  */
-function draftRibbons(model: MatrixModel, filters: FlowFilters, volume: SankeyVolume | null): Draft[] {
+function draftRibbons(model: MatrixModel, filters: FlowFilters, volume: SankeyVolume | null, byService: boolean): Draft[] {
   const unmeasured = { bytes: null, volume: null, volumeShared: false }
   const out: Draft[] = []
   for (const cell of model.cells.values()) {
@@ -121,10 +121,23 @@ function draftRibbons(model: MatrixModel, filters: FlowFilters, volume: SankeyVo
       out.push({ ...base, id: `${kind}:${cell.id}`, kind, hits: 0, count: view.flows.length, ...unmeasured, flows: view.flows, observed: [], services: view.services })
     }
   }
-  if (!volume) return out
+  // In the overlay each ribbon must have one service to colour only matching observations.
+  const drafts = byService ? out.flatMap(r => {
+    const groups = new Map<string, Draft>()
+    for (const f of [...r.observed, ...r.flows]) {
+      const key = flowService(f)
+      const d: Draft = groups.get(key) ?? { ...r, id: JSON.stringify([r.id,key]), services: [key], flows: [], observed: [], hits: 0, count: 0 }
+      if ('hits' in f) { d.observed.push(f); d.hits += f.hits }
+      else d.flows.push(f)
+      d.count++
+      groups.set(key, d)
+    }
+    return [...groups.values()]
+  }) : out
+  if (!volume) return drafts
   // Every ribbon runs between two zones (or boxes): told by its flows alone, whatever its ends are named.
-  const told = edgeVolumes(out.map(r => ({ id: r.id, source: EXTERNAL_ID, target: EXTERNAL_ID, data: { kind: r.kind, flows: r.flows, observed: r.observed } })), volume.rows, volume.zoneName, undefined, volume.since)
-  return out.map(r => {
+  const told = edgeVolumes(drafts.map(r => ({ id: r.id, source: EXTERNAL_ID, target: EXTERNAL_ID, data: { kind: r.kind, flows: r.flows, observed: r.observed } })), volume.rows, volume.zoneName, undefined, volume.since)
+  return drafts.map(r => {
     const mine = told.get(r.id)
     return mine ? { ...r, bytes: mine.figure.bytes, volume: mine.figure, volumeShared: mine.shared } : r
   })
@@ -227,11 +240,15 @@ function placeEnds(nodes: SankeyNode[], ribbons: Ribbon[], end: 'source' | 'targ
  * FILL_MIN_WIDTH wide), it fills it: the bars at LEFT_AT and RIGHT_AT of the width, the ribbons widened (up to
  * MAX_FILL_W) so the tallest column uses the height under the headings, the columns spread over it. Pure and deterministic.
  */
-export function buildSankey(model: MatrixModel, filters: FlowFilters, size?: SankeySize | null, volume: SankeyVolume | null = null): SankeyLayout {
-  const fill = !!size && size.width >= FILL_MIN_WIDTH
+export function buildSankey(model: MatrixModel, filters: FlowFilters, size?: SankeySize | null, volume: SankeyVolume | null = null, measuredOnly = false): SankeyLayout {
+  const fill = !!size && size.width >= (measuredOnly ? 270 : FILL_MIN_WIDTH)
   const width = fill ? size.width : COMPACT_W
-  const geometry = fill ? { width, ...columnsAt(width), fill } : { width, leftX: LABEL_W, rightX: COMPACT_W - LABEL_W - BAR_W, fill }
-  const drafts = draftRibbons(model, filters, volume)
+  const labelSpace = Math.floor(width * 0.29)
+  const geometry = fill && width < FILL_MIN_WIDTH
+    ? { width, leftX: labelSpace, rightX: width - labelSpace - BAR_W, fill }
+    : fill ? { width, ...columnsAt(width), fill } : { width, leftX: LABEL_W, rightX: COMPACT_W - LABEL_W - BAR_W, fill }
+  // 운영 지도에서는 관찰이나 수집량이 없는 허용 규칙에 띠를 만들지 않는다.
+  const drafts = draftRibbons(model, filters, volume, measuredOnly).filter(d => !measuredOnly || d.hits > 0 || (d.bytes ?? 0) > 0)
   if (!drafts.length) return { sources: [], targets: [], ribbons: [], height: 0, byBytes: false, ...geometry }
   // Measured by sFlow, every ribbon is as wide as its bytes; else an observed one as its hits.
   const byBytes = drafts.some(d => (d.bytes ?? 0) > 0)

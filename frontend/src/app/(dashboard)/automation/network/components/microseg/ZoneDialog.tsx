@@ -337,7 +337,7 @@ function ExceptionsRow({ values, guests, members, zoneState, guestsKnown, cluste
 }
 
 /**
- * Create or edit a zone: name (fixed once created), label, color from a small palette, isolation; for an existing zone
+ * Create or edit a zone: name, label, color from a small palette, isolation; for an existing zone
  * also its inbound and outbound states, applied at once with the whole draft after the zone is written (confirmed first,
  * refused while the draft had pending changes), and what its outbound filter covers. Its exceptions are summed up on
  * one row and edited in their own table dialog; they are written with the zone: the save gets the list and the ids of
@@ -436,7 +436,7 @@ export default function ZoneDialog({ zone, connectionId, readyAfterHours, onSave
               value={values.name}
               onChange={e => set('name', e.target.value)}
               onBlur={() => setTouched(true)}
-              disabled={editing || busy}
+              disabled={busy}
               error={!!nameError}
               helperText={nameError ? t(nameError) : t('microsegPilot.policy.zoneDialog.nameHint')}
               slotProps={{ htmlInput: { maxLength: 14 }, formHelperText: { sx: HELPER_SX } }}
