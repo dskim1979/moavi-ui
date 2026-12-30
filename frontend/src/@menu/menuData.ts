@@ -207,6 +207,7 @@ const upstreamMenuData = (t: (key: string) => string = key => key): MenuDataItem
         permissions: ['admin.audit']
       },
       {
+        // MOAVI: 컴플라이언스 메뉴 제외 대상은 해외 프레임워크 점검이다. 이 항목은 증빙 조회 전용이다.
         label: t('securityGlance.compliance'),
         icon: 'ri-shield-check-line',
         href: '/security/compliance',

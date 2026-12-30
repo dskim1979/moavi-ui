@@ -7711,8 +7711,34 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
     _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _security_labels.items()}
     _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n  ")
     _before = _file.read_text(encoding="utf-8")
-    _after = re.sub(r'^\{\n(?:  "securityGlance": \{\n.*?^  \},\n)?',
-                    lambda m: '{\n  "securityGlance": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    # 다른 화면이 파일 첫 줄에 둔 블록을 밀지 않도록 navigation 앞에만 넣는다.
+    _after = re.sub(r'^  "securityGlance": \{\n.*?^  \},\n', '', _before, flags=re.M | re.S)
+    _after = _after.replace('  "navigation": {\n', '  "securityGlance": ' + _block + ',\n  "navigation": {\n', 1)
+    if _lang not in ("ko", "en"):
+        # 검색에서도 사용하는 기존 감사 작업 이름과 관리 창에 빠진 문구만 영문으로 채운다.
+        _en_security = _json.loads((FE / "src/messages/en.json").read_text(encoding="utf-8"))
+        _translated = _json.loads(_after)
+        for _section, _keys in (
+            ("sessions", ["adminRevokeChoose"]),
+            ("rbacPage", ["alreadyAssigned", "duplicateGlobalAssignment"]),
+            ("common", ["color", "deleteConfirmation", "saving", "view"]),
+            ("vdc", ["tenant"]),
+            ("usersPage", [k for k in _en_security["usersPage"] if k.startswith("tenants")]),
+            ("audit", ["actions"]),
+        ):
+            _source = _en_security[_section]
+            _dest = _translated[_section]
+            _anchor = f'\n  "{_section}": {{\n'
+            _indent = '    '
+            if _section == "audit":
+                _source, _dest = _source["actions"], _dest["actions"]
+                _keys = list(_source)
+                _anchor = '\n    "actions": {\n'
+                _indent = '      '
+            _pos = _after.index(_anchor, _after.index(f'\n  "{_section}": {{\n')) + len(_anchor)
+            _extra = ''.join(f'{_indent}"{k}": {_json.dumps(_source[k], ensure_ascii=False)},\n'
+                             for k in _keys if k not in _dest)
+            _after = _after[:_pos] + _extra + _after[_pos:]
     if _json.loads(_after)["securityGlance"] != _labels:
         sys.exit(f"{_file} 보안 화면 문구 위치를 확인하세요.")
     if _after != _before:
@@ -7725,6 +7751,7 @@ patch(FE / "src/@menu/menuData.ts", [
     (r"label: t\('navigation.auditLogs'\),", "label: t('securityGlance.audit'),", "label: t('securityGlance.audit')"),
     (r"\} // MOAVI: 컴플라이언스 메뉴 제외", """},
       {
+        // MOAVI: 컴플라이언스 메뉴 제외 대상은 해외 프레임워크 점검이다. 이 항목은 증빙 조회 전용이다.
         label: t('securityGlance.compliance'),
         icon: 'ri-shield-check-line',
         href: '/security/compliance',
