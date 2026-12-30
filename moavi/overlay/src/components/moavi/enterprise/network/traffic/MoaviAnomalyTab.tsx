@@ -132,6 +132,24 @@ export function blockRuleOf(a: Anomaly): { vmid: number; type: 'in' | 'out'; sou
   return null
 }
 
+export async function applyAnomalyBlock(rule: NonNullable<ReturnType<typeof blockRuleOf>>, where: { conn: string; node: string }, kindName: AnomalyKind) {
+  const body = { type: rule.type, action: 'DROP', enable: 1, proto: rule.proto, dport: rule.dport || undefined, ...(rule.dest ? { dest: rule.dest } : {}), ...(rule.source ? { source: rule.source } : {}), comment: `MOAVI 이상 트래픽 (${kindName})` }
+  let ok = false
+  let why = ''
+  // qemu 로 넣어 보고, 그 VM 이 qemu 가 아닐 때(찾을 수 없음)만 lxc 로 — 다른 실패는 그 이유를 그대로 보여 줌
+  for (const kind of ['qemu', 'lxc']) {
+    try { await addVMRule(where.conn, where.node, kind, rule.vmid, body); ok = true; break } catch (e: any) {
+      why = String(e?.message || '')
+      if (!isNotFound(why)) break
+    }
+  }
+  return { ok, why }
+}
+
+export function useAnomalySettings(enabled = true) {
+  return useSWR<any>(enabled ? '/api/v1/moavi/net-anomaly' : null, json, { refreshInterval: 60_000, revalidateOnFocus: false })
+}
+
 /** 이상 트래픽 데이터 — 흐름 지도(이상 경로 강조)도 같은 훅을 씀 */
 export function useAnomalies(connectionId: string | undefined, windowS: number, enabled = true) {
   const conn = connectionId ? { connection_id: connectionId } : {}
@@ -144,7 +162,7 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   // 팀이 "정상으로 표시"한 것 (엔진에 저장, 기간이 지나면 다시 알림)
   const acks = useSWR<unknown>(enabled ? `/api/v1/moavi/sflow-acks?${new URLSearchParams({ connection_id: connectionId || '' })}` : null, json, opts)
   // MOAVI: 탐지 기준 — 서버 알림과 같은 값 (설정이 없거나 읽지 못하면 기본값)
-  const settings = useSWR<any>(enabled ? '/api/v1/moavi/net-anomaly' : null, json, { revalidateOnFocus: false })
+  const settings = useAnomalySettings(enabled)
   const thresholds: Thresholds = settings.data?.data?.settings?.thresholds ?? DEFAULT_THRESHOLDS
   const rules: Rules = settings.data?.data?.settings?.rules ?? DEFAULT_RULES
   const data = useMemo(() => {
@@ -159,6 +177,8 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   const error = tNow.error || tWeek.error || pNow.error || pWeek.error
   return {
     data, loading: !data && !error, error, reloadAcks: () => acks.mutate(),
+    alerts: (settings.data?.data?.alerts ?? []) as {connectionId: string; anomalyId: string; lastSeen: string; status: string}[],
+    settingsError: settings.error, ackError: acks.error,
     thresholds, rules, settings: (settings.data?.data?.settings ?? null) as NetSettings | null, reloadSettings: () => settings.mutate(),
   }
 }
@@ -250,16 +270,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
     const where = rule ? nodeOf.get(rule.vmid) : null
     if (!rule || !where?.node) return
     setBlockBusy(true)
-    const body = { type: rule.type, action: 'DROP', enable: 1, proto: rule.proto, dport: rule.dport || undefined, ...(rule.dest ? { dest: rule.dest } : {}), ...(rule.source ? { source: rule.source } : {}), comment: `MOAVI 이상 트래픽 (${blocking!.kind})` }
-    let ok = false
-    let why = ''
-    // qemu 로 넣어 보고, 그 VM 이 qemu 가 아닐 때(찾을 수 없음)만 lxc 로 — 다른 실패는 그 이유를 그대로 보여 줌
-    for (const kind of ['qemu', 'lxc']) {
-      try { await addVMRule(where.conn, where.node, kind, rule.vmid, body); ok = true; break } catch (e: any) {
-        why = String(e?.message || '')
-        if (!isNotFound(why)) break
-      }
-    }
+    const { ok, why } = await applyAnomalyBlock(rule, where, blocking!.kind)
     setBlockBusy(false)
     setBlocking(null)
     setNotice({ ok, text: ok ? L.blocked : isNotFound(why) ? L.blockNoGuest : `${L.blockFail}${why ? ` (${why})` : ''}` })

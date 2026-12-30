@@ -16,10 +16,8 @@ type Props = {
   onOpenDrifts: () => void
 }
 
-/** 현황 세 보기에서 같은 정책을 공유하는 클러스터의 미해결 불일치를 표시한다. */
-export default function MoaviDriftNotice({ connectionId, connections, onOpenDrifts }: Props) {
-  const t = useTranslations('networkDrift')
-  const dark = useTheme().palette.mode === 'dark'
+/** 현황과 확장 지도에서 같은 정책을 공유하는 클러스터의 미해결 불일치를 표시한다. */
+export function useDriftCount(connectionId: string, connections: Props['connections']) {
   const group = useMicrosegGroup(connections.length > 1 ? connectionId : '')
   const { readIds } = policyScope(group.clusters, connectionId, connections)
   const { byCluster, errors } = useMergedClusters(readIds, useClusterDrifts)
@@ -35,6 +33,14 @@ export default function MoaviDriftNotice({ connectionId, connections, onOpenDrif
     }
   }
   const failed = !!group.error || Object.keys(errors).length > 0
+  const known = !failed && !group.loading && readIds.every(id => byCluster[id]?.computed)
+  return { count, failed, known }
+}
+
+export default function MoaviDriftNotice({ connectionId, connections, onOpenDrifts }: Props) {
+  const t = useTranslations('networkDrift')
+  const dark = useTheme().palette.mode === 'dark'
+  const { count, failed } = useDriftCount(connectionId, connections)
   if (!count && !failed) return null
 
   return (
