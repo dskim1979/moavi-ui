@@ -1,36 +1,37 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-
+import { Alert, Button, Chip, CircularProgress } from '@mui/material'
 import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  FormControl,
-  InputAdornment,
-  InputLabel,
-  MenuItem,
-  Select,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material'
-import { DataGrid } from '@mui/x-data-grid'
-import { PieChart, Pie, Cell } from 'recharts'
-import ChartContainer from '@/components/ChartContainer'
-
+  Action,
+  Columns,
+  Grid,
+  Header,
+  Panel,
+  Pick,
+  Popup,
+  Review,
+  Search,
+  Summary,
+  Tag,
+  Tool,
+  stamp,
+  useCards
+} from '@/components/moavi/security/Glance'
+import AuditRecord, { preview } from '@/components/moavi/security/AuditRecord'
+import { auditSummary } from './summary'
 import { getDateLocale } from '@/lib/i18n/date'
 import { usePageTitle } from '@/contexts/PageTitleContext'
-import AuditActorCell, { auditActorText, auditActorValueGetter } from '@/components/security/AuditActorCell'
+import AuditActorCell, { auditActorText } from '@/components/security/AuditActorCell'
 
 import { toCsv } from './csv'
 import { dateStamp, downloadCsv } from '@/lib/export/download'
-import MoaviAuditFilters, { MOAVI_AUDIT_EMPTY, moaviActionCodes, moaviAuditParams } from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2
+import MoaviAuditFilters, {
+  MOAVI_AUDIT_EMPTY,
+  moaviActionCodes,
+  moaviAuditParams
+} from '@/components/moavi/MoaviAuditFilters' // MOAVI: 국가용 7.2.2
 
 /* --------------------------------
    Constants
@@ -59,25 +60,25 @@ const CATEGORIES = {
   migration: { labelKey: 'audit.categories.migration', icon: 'ri-swap-box-line', color: 'info' },
   admin: { labelKey: 'audit.categories.admin', icon: 'ri-admin-line', color: 'primary' },
   sdn: { labelKey: 'audit.categories.sdn', icon: 'ri-node-tree', color: 'info' },
-  api_tokens: { labelKey: 'audit.categories.apiTokens', icon: 'ri-key-2-line', color: 'warning' },
+  api_tokens: { labelKey: 'audit.categories.apiTokens', icon: 'ri-key-2-line', color: 'warning' }
 }
 
 const ACTION_KEYS = {
   // MOAVI: 기록에는 있는데 화면 이름이 없어 영어 코드(rbac_role_created 등)로 보이던 작업
-  'sessions_revoked': 'audit.actions.mvSessionsRevoked',
-  'session_revoked_single': 'audit.actions.mvSessionRevokedSingle',
-  'sessions_revoked_all': 'audit.actions.mvSessionsRevokedAll',
-  'rbac_role_created': 'audit.actions.mvRbacRoleCreated',
-  'rbac_role_updated': 'audit.actions.mvRbacRoleUpdated',
-  'rbac_role_publication_changed': 'audit.actions.mvRbacRolePublication',
-  'rbac_role_ceiling_refused': 'audit.actions.mvRbacRoleCeilingRefused',
-  'rbac_service_desk_assigned': 'audit.actions.mvRbacServiceDeskAssigned',
-  'rbac_service_desk_updated': 'audit.actions.mvRbacServiceDeskUpdated',
-  'rbac_service_desk_revoked': 'audit.actions.mvRbacServiceDeskRevoked',
-  'rbac_role_deleted': 'audit.actions.mvRbacRoleDeleted',
-  'rbac_role_assigned': 'audit.actions.mvRbacRoleAssigned',
-  'rbac_role_revoked': 'audit.actions.mvRbacRoleRevoked',
-  'rbac_assignment_updated': 'audit.actions.mvRbacAssignmentUpdated',
+  sessions_revoked: 'audit.actions.mvSessionsRevoked',
+  session_revoked_single: 'audit.actions.mvSessionRevokedSingle',
+  sessions_revoked_all: 'audit.actions.mvSessionsRevokedAll',
+  rbac_role_created: 'audit.actions.mvRbacRoleCreated',
+  rbac_role_updated: 'audit.actions.mvRbacRoleUpdated',
+  rbac_role_publication_changed: 'audit.actions.mvRbacRolePublication',
+  rbac_role_ceiling_refused: 'audit.actions.mvRbacRoleCeilingRefused',
+  rbac_service_desk_assigned: 'audit.actions.mvRbacServiceDeskAssigned',
+  rbac_service_desk_updated: 'audit.actions.mvRbacServiceDeskUpdated',
+  rbac_service_desk_revoked: 'audit.actions.mvRbacServiceDeskRevoked',
+  rbac_role_deleted: 'audit.actions.mvRbacRoleDeleted',
+  rbac_role_assigned: 'audit.actions.mvRbacRoleAssigned',
+  rbac_role_revoked: 'audit.actions.mvRbacRoleRevoked',
+  rbac_assignment_updated: 'audit.actions.mvRbacAssignmentUpdated',
   '2fa_enrolled': 'audit.actions.mv2faEnrolled',
   '2fa_disabled': 'audit.actions.mv2faDisabled',
   '2fa_login_failed': 'audit.actions.mv2faLoginFailed',
@@ -86,17 +87,17 @@ const ACTION_KEYS = {
   '2fa_recovery_regenerated': 'audit.actions.mv2faRecoveryRegenerated',
   '2fa_required_for_user': 'audit.actions.mv2faRequiredForUser',
   '2fa_requirement_cleared': 'audit.actions.mv2faRequirementCleared',
-  'ceph_noout': 'audit.actions.mvCephNoout',
-  'ceph_service': 'audit.actions.mvCephService',
-  'ceph_osd': 'audit.actions.mvCephOsd',
-  'ceph_create': 'audit.actions.mvCephCreate',
-  'ceph_pool_create': 'audit.actions.mvCephPoolCreate',
-  'ceph_pool_update': 'audit.actions.mvCephPoolUpdate',
-  'ceph_pool_delete': 'audit.actions.mvCephPoolDelete',
-  'ceph_osd_create': 'audit.actions.mvCephOsdCreate',
-  'ceph_osd_destroy': 'audit.actions.mvCephOsdDestroy',
-  'ceph_install': 'audit.actions.mvCephInstall',
-  'ceph_init': 'audit.actions.mvCephInit',
+  ceph_noout: 'audit.actions.mvCephNoout',
+  ceph_service: 'audit.actions.mvCephService',
+  ceph_osd: 'audit.actions.mvCephOsd',
+  ceph_create: 'audit.actions.mvCephCreate',
+  ceph_pool_create: 'audit.actions.mvCephPoolCreate',
+  ceph_pool_update: 'audit.actions.mvCephPoolUpdate',
+  ceph_pool_delete: 'audit.actions.mvCephPoolDelete',
+  ceph_osd_create: 'audit.actions.mvCephOsdCreate',
+  ceph_osd_destroy: 'audit.actions.mvCephOsdDestroy',
+  ceph_install: 'audit.actions.mvCephInstall',
+  ceph_init: 'audit.actions.mvCephInit',
   'microseg.suggestions.resolve': 'audit.actions.mvMicrosegSuggestionsResolve',
   'microseg.zone.create': 'audit.actions.mvMicrosegZoneCreate',
   'microseg.zone.delete': 'audit.actions.mvMicrosegZoneDelete',
@@ -198,7 +199,7 @@ const ACTION_KEYS = {
   'drill.run': 'audit.actions.drillRun',
 
   // Approved assistant actions (roadmap#188)
-  'ai.action': 'audit.actions.aiAction',
+  'ai.action': 'audit.actions.aiAction'
 }
 
 /* --------------------------------
@@ -211,190 +212,66 @@ const EXPORT_MAX = 50_000
 
 const STATUS_KEYS = { success: 'common.success', failure: 'common.error', warning: 'common.warning' }
 
-function formatDate(dateStr, locale) {
-  if (!dateStr) return '—'
-  const date = new Date(dateStr)
-
-
-return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-}
-
-function timeAgo(dateStr, t, locale) {
-  if (!dateStr) return '—'
-  const now = new Date()
-  const date = new Date(dateStr)
-  const diff = Math.floor((now - date) / 1000)
-
-  if (diff < 60) return t('time.secondsAgo')
-  if (diff < 3600) return t('time.minutesAgo', { count: Math.floor(diff / 60) })
-  if (diff < 86400) return t('time.hoursAgo', { count: Math.floor(diff / 3600) })
-  if (diff < 604800) return t('time.daysAgo', { count: Math.floor(diff / 86400) })
-
-return formatDate(dateStr, locale)
-}
-
-/* --------------------------------
-   Components
--------------------------------- */
-
-function CategoryChip({ category, t }) {
-  const cfg = CATEGORIES[category] || { labelKey: null, icon: 'ri-question-line', color: 'default' }
-  const label = cfg.labelKey ? t(cfg.labelKey) : category
-
-
-return (
-    <Chip
-      size='small'
-      label={label}
-      color={cfg.color}
-      variant='outlined'
-      icon={<i className={cfg.icon} style={{ fontSize: 14 }} />}
-    />
-  )
-}
-
-function StatusChip({ status, t }) {
-  const config = {
-    success: { label: t('common.success'), color: 'success' },
-    failure: { label: t('common.error'), color: 'error' },
-    warning: { label: t('common.warning'), color: 'warning' },
-  }
-
-  const cfg = config[status] || { label: status, color: 'default' }
-
-
-return <Chip size='small' label={cfg.label} color={cfg.color} />
-}
-
-function DetailsCell({ details, errorMessage }) {
-  if (errorMessage) {
-    return (
-      <Tooltip title={errorMessage}>
-        <Typography variant='body2' sx={{ color: 'error.main', cursor: 'help' }}>
-          {errorMessage.substring(0, 50)}{errorMessage.length > 50 ? '...' : ''}
-        </Typography>
-      </Tooltip>
-    )
-  }
-  
-  if (!details) return <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
-  
-  try {
-    const parsed = typeof details === 'string' ? JSON.parse(details) : details
-
-    // nested values (e.g. query: {…}) as compact JSON, not "[object Object]"
-    const show = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v))
-
-    const preview = Object.entries(parsed)
-      .filter(([, v]) => !(v !== null && typeof v === 'object' && Object.keys(v).length === 0))
-      .slice(0, 2)
-      .map(([k, v]) => `${k}: ${show(v)}`)
-      .join(', ')
-    
-    return (
-      <Tooltip title={<pre style={{ margin: 0 }}>{JSON.stringify(parsed, null, 2)}</pre>}>
-        <Typography variant='body2' sx={{ color: 'text.secondary', cursor: 'help' }}>
-          {preview.substring(0, 40)}{preview.length > 40 ? '...' : ''}
-        </Typography>
-      </Tooltip>
-    )
-  } catch {
-    return <Typography variant='body2' sx={{ color: 'text.secondary' }}>{String(details).substring(0, 40)}</Typography>
-  }
-}
-
-/* --------------------------------
-   Stats Cards
--------------------------------- */
-
-// MOAVI: 요약 카드는 지금 쪽이 아니라 지금 조건에 맞는 전체 기록을 셈 (TTA-26-03298 3차 결함 3) — 서버의 건수(meta.total)로
-function StatsCards({ counts, t }) {
-  const stats = counts || { total: 0, today: 0, failures: 0, auth: 0 }
-
-  const DonutCard = ({ title, value, total, color }) => {
-    const remainder = Math.max(0, total - value)
-
-    return (
-      <Card variant='outlined'>
-        <CardContent sx={{ py: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box sx={{ width: 52, height: 52, flexShrink: 0 }}>
-            <ChartContainer>
-              <PieChart>
-                <Pie
-                  data={[{ value: value || 0 }, { value: remainder || 1 }]}
-                  dataKey='value'
-                  cx='50%' cy='50%'
-                  innerRadius={14} outerRadius={24}
-                  strokeWidth={0}
-                  startAngle={90} endAngle={-270}
-                >
-                  <Cell fill={color} />
-                  <Cell fill='rgba(255,255,255,0.08)' />
-                </Pie>
-              </PieChart>
-            </ChartContainer>
-          </Box>
-          <Box>
-            <Typography variant='caption' sx={{ color: 'text.secondary' }}>{title}</Typography>
-            <Typography variant='h5' sx={{ fontWeight: 700 }}>{value}</Typography>
-          </Box>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const totalSegments = [
-    { value: stats.today, color: '#2196f3' },
-    { value: stats.failures, color: '#f44336' },
-    { value: stats.auth, color: '#7c3aed' },
-    { value: Math.max(0, stats.total - stats.today - stats.failures - stats.auth), color: '#4caf50' },
-  ].filter(s => s.value > 0)
-
-  if (totalSegments.length === 0) totalSegments.push({ value: 1, color: 'rgba(255,255,255,0.08)' })
-
+function Daily({ days }) {
+  const g = useTranslations('securityGlance')
+  const locale = useLocale()
+  if (!days || days.some(d => d.total == null)) return <div className='sg-empty'>{g('missing')}</div>
+  const max = Math.max(4, Math.ceil(Math.max(...days.map(d => d.total)) / 4) * 4)
+  const x = i => 64 + i * 70
+  const y = n => 134 - (112 * n) / max
+  const points = k => days.map((d, i) => x(i) + ',' + y(d[k])).join(' ')
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2 }}>
-      <Card variant='outlined'>
-        <CardContent sx={{ py: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box sx={{ width: 52, height: 52, flexShrink: 0 }}>
-            <ChartContainer>
-              <PieChart>
-                <Pie
-                  data={totalSegments}
-                  dataKey='value'
-                  cx='50%' cy='50%'
-                  innerRadius={14} outerRadius={24}
-                  strokeWidth={0}
-                  startAngle={90} endAngle={-270}
-                >
-                  {totalSegments.map((s, i) => <Cell key={i} fill={s.color} />)}
-                </Pie>
-              </PieChart>
-            </ChartContainer>
-          </Box>
-          <Box>
-            <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('audit.totalEvents')}</Typography>
-            <Typography variant='h5' sx={{ fontWeight: 700 }}>{stats.total}</Typography>
-          </Box>
-        </CardContent>
-      </Card>
-      <DonutCard title={t('audit.today')} value={stats.today} total={stats.total} color='#2196f3' />
-      <DonutCard title={t('common.error')} value={stats.failures} total={stats.total} color='#f44336' />
-      <DonutCard title={t('audit.categories.authentication')} value={stats.auth} total={stats.total} color='#7c3aed' />
-    </Box>
+    <svg
+      viewBox='0 0 528 166'
+      style={{ width: '100%', maxHeight: 174, margin: 'auto', fontSize: 12 }}
+      role='img'
+      aria-label={g('daily')}
+    >
+      <defs>
+        <linearGradient id='sgArea' x2='0' y2='1'>
+          <stop stopColor='#227aff' stopOpacity='.32' />
+          <stop offset='1' stopColor='#227aff' stopOpacity='.02' />
+        </linearGradient>
+      </defs>
+      {[0, 1, 2, 3, 4].map(i => (
+        <g key={i}>
+          <text textAnchor='end' x='51' y={y((i * max) / 4) + 4} fill='var(--sg-grey)'>
+            {(i * max) / 4}
+          </text>
+          <line
+            x1='60'
+            x2='491'
+            y1={y((i * max) / 4)}
+            y2={y((i * max) / 4)}
+            stroke='var(--line)'
+            strokeDasharray='4 3'
+          />
+        </g>
+      ))}
+      <polygon points={'64,134 ' + points('total') + ' 484,134'} fill='url(#sgArea)' />
+      {['total', 'failure'].map(
+        k =>
+          days.every(d => d[k] != null) && (
+            <g key={k} stroke={k === 'total' ? 'var(--sg-blue)' : 'var(--sg-red)'} strokeWidth='2'>
+              <polyline points={points(k)} fill='none' />
+              {days.map((d, i) => (
+                <circle key={i} cx={x(i)} cy={y(d[k])} r='3.5' fill='var(--paper)'>
+                  <title>
+                    {stamp(d.start, locale, 'date')} · {g(k)} {d[k]}
+                  </title>
+                </circle>
+              ))}
+            </g>
+          )
+      )}
+      {days.map((d, i) => (
+        <text key={i} x={x(i)} y='157' textAnchor='middle' fill='var(--sg-grey)'>
+          {stamp(d.start, locale, 'day')}
+        </text>
+      ))}
+    </svg>
   )
 }
-
-/* --------------------------------
-   Main Page
--------------------------------- */
 
 export default function AuditPage() {
   const t = useTranslations()
@@ -402,7 +279,18 @@ export default function AuditPage() {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [total, setTotal] = useState(0)
+  const [total, setTotal] = useState(null)
+  const [updated, mark] = useState(null)
+  const [revision, refresh] = useState(0)
+  const cards = useCards('logs,daily')
+  const g = useTranslations('securityGlance')
+  const [hidden, setHidden] = useState([])
+  const [group, setGroup] = useState('')
+  const [draft, setDraft] = useState(null)
+  const [record, selectRecord] = useState(null)
+  const [confirm, setConfirm] = useState(false)
+  const [input, setInput] = useState('')
+  const [loginOnly, setLoginOnly] = useState(false)
   const [retention, setRetention] = useState(null)
 
   const { setPageInfo } = usePageTitle()
@@ -410,7 +298,7 @@ export default function AuditPage() {
   useEffect(() => {
     setPageInfo(t('audit.title'), t('navigation.auditLogs'), 'ri-file-search-line')
 
-return () => setPageInfo('', '', '')
+    return () => setPageInfo('', '', '')
   }, [setPageInfo, t])
 
   // Whether the retention sweeper trims this journal, read from a route the
@@ -422,12 +310,14 @@ return () => setPageInfo('', '', '')
     void fetch('/api/v1/audit/retention')
       .then(res => (res.ok ? res.json() : null))
       .then(json => {
-        if (!cancelled && json?.data?.autoCleanup) setRetention(json.data)
+        if (!cancelled) setRetention(json?.data?.autoCleanup ? json.data : null)
       })
       .catch(() => {})
 
-    return () => { cancelled = true }
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [revision])
 
   // Filters
   const [search, setSearch] = useState('')
@@ -440,7 +330,7 @@ return () => setPageInfo('', '', '')
   const [exporting, setExporting] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const actionCodesOf = useCallback(term => moaviActionCodes(term, t, ACTION_KEYS), [t])
+  const actionCodesOf = term => moaviActionCodes(term, t, ACTION_KEYS)
 
   // 지금 화면의 조건 그대로 (표와 CSV 내보내기가 같이 씀)
   const buildParams = (limit, offset) => {
@@ -452,6 +342,7 @@ return () => setPageInfo('', '', '')
       const codes = actionCodesOf(search)
       if (codes.length) params.set('searchActions', codes.join(','))
     }
+    if (loginOnly) params.set('action', 'login_failed')
     if (category !== 'all') params.set('category', category)
     if (status !== 'all') params.set('status', status)
     moaviAuditParams(params, moaviF, sortModel, actionCodesOf)
@@ -462,93 +353,81 @@ return () => setPageInfo('', '', '')
   // MOAVI: 알려진 오류는 화면 말로
   const errorText = data => (data?.code === 'E_AUDIT_DATE' ? t('audit.invalidDate') : data?.error || t('common.error'))
 
-  // MOAVI: 요약 카드 — 같은 조건에 오늘 · 오류 · 인증을 더해 건수만 읽음 (limit 1, 기록 1건씩만 옴)
   const [counts, setCounts] = useState(null)
-  const loadCounts = async total => {
-    const countOf = async patch => {
-      const params = buildParams(1, 0)
-      patch(params)
-      const res = await fetch(`/api/v1/audit?${params}`)
-      const data = await res.json().catch(() => ({}))
-      return res.ok ? data.meta?.total || 0 : 0
-    }
-    const midnight = new Date()
-    midnight.setHours(0, 0, 0, 0)
-    try {
-      const [today, failures, auth] = await Promise.all([
-        countOf(p => { const from = p.get('startDate'); if (!from || new Date(from) < midnight) p.set('startDate', midnight.toISOString()) }),
-        // 다른 상태 · 분류로 거르고 있으면 0
-        status !== 'all' && status !== 'failure' ? Promise.resolve(0) : countOf(p => p.set('status', 'failure')),
-        category !== 'all' && category !== 'auth' ? Promise.resolve(0) : countOf(p => p.set('category', 'auth')),
-      ])
-      setCounts({ total, today, failures, auth })
-    } catch {
-      setCounts({ total, today: 0, failures: 0, auth: 0 })
-    }
-  }
-
-  const loadLogs = async () => {
-    try {
+  const first = () => setPaginationModel(prev => ({ ...prev, page: 0 }))
+  useEffect(() => {
+    if (input === search) return
+    const timer = setTimeout(() => {
+      setSearch(input)
+      first()
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [input, search])
+  const filters = buildParams(1, 0)
+  filters.delete('order')
+  filters.delete('sort')
+  const key = filters.toString()
+  // A new page or sort with the same filters and total reuses the same summary.
+  const [source, setSource] = useState(null)
+  const request = buildParams(paginationModel.pageSize, paginationModel.page * paginationModel.pageSize).toString()
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function read() {
       setLoading(true)
       setError('')
-
-      const params = buildParams(paginationModel.pageSize, paginationModel.page * paginationModel.pageSize)
-
-      const res = await fetch(`/api/v1/audit?${params}`)
-      const data = await res.json().catch(() => ({}))
-
-      if (!res.ok) {
-        setError(errorText(data))
-
-return
+      setTotal(null)
+      setLogs([])
+      try {
+        const res = await fetch('/api/v1/audit?' + request, { signal })
+        const data = await res.json()
+        if (signal.aborted) return
+        if (!res.ok) {
+          setError(errorText(data))
+          return
+        }
+        if (!Number.isFinite(data.meta?.total) || !Array.isArray(data.data)) throw Error()
+        setSource(prev => prev && prev.key === key && prev.total === data.meta.total && prev.revision === revision
+          ? prev : { key, total: data.meta.total, rows: data.data, revision })
+        setTotal(data.meta.total)
+        setLogs(data.data)
+        mark(Date.now())
+      } catch {
+        if (!signal.aborted) setError(t('errors.loadingError'))
+      } finally {
+        if (!signal.aborted) setLoading(false)
       }
-
-      setLogs(data.data || [])
-      setTotal(data.meta?.total || 0)
-      void loadCounts(data.meta?.total || 0)
-    } catch (e) {
-      setError(t('errors.loadingError'))
-    } finally {
-      setLoading(false)
     }
-  }
-
+    read()
+    return () => controller.abort()
+  }, [request, revision])
   useEffect(() => {
-    loadLogs()
-  }, [paginationModel, category, status, sortModel]) // MOAVI: 정렬 바꾸면 다시 읽음
-
-  // MOAVI: 글자 조건은 입력이 멈추면(0.4초) 첫 쪽부터 다시 읽음
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (paginationModel.page === 0) loadLogs()
-      else setPaginationModel(prev => ({ ...prev, page: 0 }))
-    }, 400)
-    return () => clearTimeout(timer)
-  }, [moaviF])
-
-  // Recherche avec debounce
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (paginationModel.page === 0) {
-        loadLogs()
-      } else {
-        setPaginationModel(prev => ({ ...prev, page: 0 }))
-      }
-    }, 300)
-
-    
-return () => clearTimeout(timer)
-  }, [search])
-
-  const handleReset = () => {
+    if (!source) return
+    setCounts(null)
+    const controller = new AbortController()
+    auditSummary(source.key, source.rows, source.total, controller.signal).then(stats => {
+      if (!controller.signal.aborted) setCounts(stats)
+    })
+    return () => controller.abort()
+  }, [source])
+  function reset() {
+    setInput('')
     setSearch('')
-    setCategory('all')
     setStatus('all')
+    setCategory('all')
+    setHidden([])
+    setGroup('')
+    setLoginOnly(false)
     setMoaviF(MOAVI_AUDIT_EMPTY)
     setSortModel([{ field: 'timestamp', sort: 'desc' }])
     setPaginationModel({ page: 0, pageSize: 25 })
   }
-
+  function narrow(status, login = false) {
+    setStatus(status)
+    setLoginOnly(login)
+    first()
+    cards.go('logs')
+  }
   // MOAVI: 지금 조건에 맞는 기록 전체를 내보냄 (보이는 쪽만이 아니라) — 내보내기 자체도 감사 기록에 남기고, 그 뒤에 내려받음
   const handleExport = async () => {
     if (exporting) return
@@ -587,7 +466,7 @@ return () => clearTimeout(timer)
       const rec = await fetch('/api/v1/audit/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rows: all.length, total: matched, filters }),
+        body: JSON.stringify({ rows: all.length, total: matched, filters })
       })
 
       if (!rec.ok) {
@@ -596,16 +475,24 @@ return () => clearTimeout(timer)
         return
       }
 
-      const headers = [t('audit.csvDate'), t('audit.csvUser'), t('audit.csvAction'), t('audit.csvCategory'), t('audit.csvResource'), t('audit.csvStatus'), t('audit.csvIp')]
+      const headers = [
+        t('audit.csvDate'),
+        t('audit.csvUser'),
+        t('audit.csvAction'),
+        t('audit.csvCategory'),
+        t('audit.csvResource'),
+        t('audit.csvStatus'),
+        t('audit.csvIp')
+      ]
 
       const rows = all.map(l => [
-        formatDate(l.timestamp, dateLocale),
+        stamp(l.timestamp, dateLocale),
         auditActorText(l, { deletedToken: t('settings.apiTokens.deletedToken'), system: '—' }),
         ACTION_KEYS[l.action] ? t(ACTION_KEYS[l.action]) : l.action,
         CATEGORIES[l.category]?.labelKey ? t(CATEGORIES[l.category].labelKey) : l.category,
         l.resource_name || l.resource_id || '—',
         STATUS_KEYS[l.status] ? t(STATUS_KEYS[l.status]) : l.status,
-        l.ip_address || '—',
+        l.ip_address || '—'
       ])
 
       // Every cell quoted and formula-safe: the actor column carries what a
@@ -620,239 +507,395 @@ return () => clearTimeout(timer)
     }
   }
 
-  const columns = useMemo(
-    () => [
-      {
-        field: 'timestamp',
-        headerName: t('common.date'),
-        width: 160,
-        renderCell: params => (
-          <Tooltip title={formatDate(params.row.timestamp, dateLocale)}>
-            <Typography variant='body2' sx={{ cursor: 'help' }}>
-              {timeAgo(params.row.timestamp, t, dateLocale)}
-            </Typography>
-          </Tooltip>
-        ),
-      },
-      {
-        field: 'user_email',
-        headerName: t('navigation.users'),
-        width: 250,
-        // A token-written row names the token (key icon, name and prefix);
-        // sorting and filtering read that same text.
-        valueGetter: auditActorValueGetter({
-          deletedToken: t('settings.apiTokens.deletedToken'),
-          system: t('audit.categories.system'),
-        }),
-        renderCell: params => <AuditActorCell row={params.row} />,
-      },
-      {
-        field: 'action',
-        headerName: t('common.actions'),
-        width: 140,
-        renderCell: params => (
-          <Typography variant='body2' sx={{ fontWeight: 500 }}>
-            {ACTION_KEYS[params.row.action] ? t(ACTION_KEYS[params.row.action]) : params.row.action}
-          </Typography>
-        ),
-      },
-      {
-        field: 'category',
-        headerName: t('audit.category'),
-        width: 150,
-        renderCell: params => <CategoryChip category={params.row.category} t={t} />,
-      },
-      {
-        field: 'resource',
-        headerName: t('navigation.resources'),
-        flex: 1,
-        minWidth: 180,
-        renderCell: params => {
-          const resourceType = params.row.resource_type
-          const resourceName = params.row.resource_name
-          const resourceId = params.row.resource_id
-
-          if (!resourceType && !resourceName && !resourceId) {
-            return <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
-          }
-
-          return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <Typography variant='body2' sx={{ lineHeight: 1.2 }}>
-                {resourceName || resourceId || '—'}
-              </Typography>
-              {resourceType && (
-                <Typography variant='caption' sx={{ color: 'text.secondary', lineHeight: 1.2 }}>
-                  {resourceType}
-                </Typography>
-              )}
-            </Box>
-          )
-        },
-      },
-      {
-        field: 'status',
-        headerName: t('common.status'),
-        width: 100,
-        renderCell: params => <StatusChip status={params.row.status} t={t} />,
-      },
-      {
-        field: 'details',
-        headerName: t('common.details'),
-        width: 180,
-        renderCell: params => (
-          <DetailsCell details={params.row.details} errorMessage={params.row.error_message} />
-        ),
-      },
-      {
-        field: 'ip_address',
-        headerName: 'IP',
-        width: 130,
-        renderCell: params => (
-          <Typography variant='body2' sx={{ color: 'text.secondary', fontFamily: 'monospace', fontSize: 12 }}>
-            {params.row.ip_address || '—'}
-          </Typography>
-        ),
-      },
-    ],
-    [t, dateLocale]
-  )
-
+  const actor = row =>
+    auditActorText(row, { deletedToken: t('settings.apiTokens.deletedToken'), system: t('audit.categories.system') })
+  const labels = { success: t('common.success'), failure: g('failure'), warning: g('warning') }
+  const categories = Object.fromEntries(Object.entries(CATEGORIES).map(([k, c]) => [k, t(c.labelKey)]))
+  const categoryLabel = row => categories[row.category] || row.category
+  const statusLabel = row => labels[row.status] || row.status
+  const action = row => (ACTION_KEYS[row.action] ? t(ACTION_KEYS[row.action]) : row.action)
+  const columns = [
+    {
+      field: 'timestamp',
+      width: '12%',
+      headerName: g('time'),
+      renderCell: ({ row }) => (
+        <span title={stamp(row.timestamp, dateLocale)}>{stamp(row.timestamp, dateLocale, 'short')}</span>
+      )
+    },
+    {
+      field: 'user_email',
+      width: '18%',
+      headerName: g('user'),
+      renderCell: ({ row }) => (
+        <span title={actor(row)}>
+          <AuditActorCell row={row} />
+        </span>
+      )
+    },
+    {
+      field: 'action',
+      headerName: g('action'),
+      renderCell: ({ row }) => <strong title={row.action}>{action(row)}</strong>
+    },
+    {
+      field: 'category',
+      width: '11%',
+      headerName: g('category'),
+      renderCell: ({ row }) => (
+        <Tag tone={row.category === 'auth' ? 'purple' : row.category === 'security' ? 'amber' : 'blue'}>
+          {categoryLabel(row)}
+        </Tag>
+      )
+    },
+    {
+      field: 'resource',
+      width: '14%',
+      headerName: g('target'),
+      renderCell: ({ row }) => (
+        <span title={[row.resource_type, row.resource_id].filter(Boolean).join(' · ')}>
+          {row.resource_name || row.resource_id || row.resource_type || '—'}
+        </span>
+      )
+    },
+    {
+      field: 'status',
+      width: '8%',
+      headerName: g('result'),
+      renderCell: ({ row }) => (
+        <Tag tone={{ failure: 'red', warning: 'amber', success: 'green' }[row.status]}>{statusLabel(row)}</Tag>
+      )
+    },
+    {
+      field: 'details',
+      width: '16%',
+      headerName: g('details'),
+      sortable: false,
+      renderCell: ({ row }) => {
+        const text = preview(row)
+        return (
+          <button
+            className='sg-link'
+            title={text}
+            style={{ maxWidth: '100%', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}
+            onClick={() => selectRecord(row)}
+          >
+            {text ? text.slice(0, row.error_message ? 50 : 40) : g('details')} ›
+          </button>
+        )
+      }
+    },
+    { field: 'ip_address', headerName: 'IP' }
+  ]
+  const groups = { actor, category: categoryLabel, status: statusLabel }
+  const failure = counts?.failure,
+    warning = counts?.warning,
+    login = counts?.login
+  const split =
+    failure != null && warning != null && failure + warning <= total
+      ? [
+          [total - failure - warning, 'green'],
+          [warning, 'amber'],
+          [failure, 'red']
+        ]
+      : []
+  const ratio = n => (n != null && total ? g('percent', { n: Math.round((n * 100) / total) }) : '')
+  const active = Object.entries(moaviF).filter(([k, v]) => v && v !== MOAVI_AUDIT_EMPTY[k])
+  const condition = ([k, v]) => g(k) + ' · ' + (['from', 'to'].includes(k) ? stamp(v, dateLocale) : v)
+  const headers = columns.filter(c => c.field !== 'details').map(c => c.headerName)
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
-      {/* Header Actions */}
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-        {retention && (
-          <Typography variant='caption' sx={{ mr: 'auto', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <i className='ri-time-line' />
-            {t('audit.retentionNotice', { days: retention.retentionDays })}
-          </Typography>
-        )}
-        <Button
-          variant='outlined'
-          size='small'
-          startIcon={<i className='ri-refresh-line' />}
-          onClick={loadLogs}
-        >
-          {t('common.refresh')}
-        </Button>
-        <Button
-          variant='outlined'
-          size='small'
-          startIcon={<i className='ri-download-line' />}
-          onClick={handleExport}
-          disabled={logs.length === 0 || exporting}
-        >
-          {t('common.export')} CSV
-        </Button>
-      </Box>
-
-      {/* Stats */}
-      <StatsCards counts={counts} t={t} />
-
-      {/* Filters + Table */}
-      <Card variant='outlined' sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        <CardContent sx={{ pb: 0, flexShrink: 0 }}>
-          <Stack direction='row' spacing={1.5} sx={{ flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-            <TextField
-              size='small'
-              placeholder={t('common.search')}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              sx={{ minWidth: 220 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position='start'>
-                    <i className='ri-search-line' />
-                  </InputAdornment>
-                ),
-              }}
+    <div className='sg'>
+      <Header
+        title={g('audit')}
+        updated={updated}
+        badge={total == null ? null : g('eventCount', { n: total })}
+        onRefresh={() => refresh(n => n + 1)}
+      >
+        {retention && <small>{t('audit.retentionNotice', { days: retention.retentionDays })}</small>}
+        <Action
+          icon='download'
+          label={g('exportCsv')}
+          disabled={!total || loading || exporting || input !== search}
+          primary
+          onClick={() => setConfirm(true)}
+        />
+      </Header>
+      {error && <Alert severity='error'>{error}</Alert>}
+      {notice && (
+        <Alert severity='info' onClose={() => setNotice('')}>
+          {notice}
+        </Alert>
+      )}
+      {total != null && (
+        <>
+          <Summary
+            segments={split}
+            items={[
+              {
+                icon: 'file-list-3',
+                title: g('total'),
+                value: total,
+                unit: 'events',
+                hint: g('based'),
+                onClick: () => cards.go('logs')
+              },
+              {
+                icon: 'calendar',
+                title: g('today'),
+                tone: 'teal',
+                value: counts?.today,
+                unit: 'events',
+                hint: g('midnight'),
+                onClick: () => {
+                  const d = new Date()
+                  d.setHours(0, 0, 0, 0)
+                  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+                  setMoaviF({ ...moaviF, from: moaviF.from > local ? moaviF.from : local })
+                  first()
+                  cards.go('logs')
+                }
+              },
+              {
+                icon: 'error-warning',
+                title: g('failure'),
+                tone: 'red',
+                value: failure,
+                unit: 'events',
+                hint: login != null ? g('loginCount', { n: login }) : '',
+                onClick: () => narrow('failure')
+              },
+              {
+                icon: 'alert',
+                title: g('warning'),
+                tone: 'amber',
+                value: warning,
+                unit: 'events',
+                hint: ratio(warning),
+                onClick: () => narrow('warning')
+              },
+              {
+                icon: 'shield-keyhole',
+                title: g('auth'),
+                tone: 'purple',
+                value: counts?.auth,
+                unit: 'events',
+                hint: ratio(counts?.auth),
+                onClick: () => {
+                  setCategory('auth')
+                  first()
+                  cards.go('logs')
+                }
+              }
+            ]}
+          />
+          <Review
+            tasks={[
+              {
+                icon: 'lock',
+                tone: 'red',
+                title: g('loginCount', { n: login ?? 0 }),
+                value: login,
+                hint: g('loginHint'),
+                action: g('showLogin'),
+                onClick: () => narrow('failure', true)
+              },
+              {
+                icon: 'alert',
+                tone: 'amber',
+                title: g('warnCount', { n: warning ?? 0 }),
+                value: warning,
+                hint: g('warnHint'),
+                action: g('showWarnings'),
+                onClick: () => narrow('warning')
+              },
+              {
+                icon: 'file-search',
+                tone: 'purple',
+                title: g('failureCount', { n: failure ?? 0 }),
+                value: failure,
+                hint: g('failureHint'),
+                action: g('showFailures'),
+                onClick: () => narrow('failure')
+              }
+            ]}
+          >
+            <Panel
+              icon='line-chart'
+              title={g('daily')}
+              tools={
+                <small>
+                  {g('lastWeek')} <span style={{ color: 'var(--sg-blue)' }}>● {g('total')}</span>{' '}
+                  <span style={{ color: 'var(--sg-red)' }}>● {g('failure')}</span>
+                </small>
+              }
+            >
+              {counts ? <Daily days={counts.days} /> : <CircularProgress size={22} sx={{ m: 'auto' }} />}
+            </Panel>
+          </Review>
+        </>
+      )}
+      <Panel
+        title={g('logs')}
+        id='logs'
+        icon='file-search'
+        count={total}
+        tools={
+          <>
+            <Search label={g('findAudit')} value={input} set={setInput} />
+            <Pick
+              label={g('group')}
+              value={group}
+              set={setGroup}
+              options={{ '': g('none'), actor: g('user'), category: g('category'), status: g('result') }}
             />
-
-            <FormControl size='small' sx={{ minWidth: 150 }}>
-              <InputLabel>{t('audit.category')}</InputLabel>
-              <Select
-                value={category}
-                label={t('audit.category')}
-                onChange={e => setCategory(e.target.value)}
-              >
-                <MenuItem value='all'>{t('common.all')}</MenuItem>
-                {Object.entries(CATEGORIES).map(([key, cfg]) => (
-                  <MenuItem key={key} value={key}>{t(cfg.labelKey)}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <FormControl size='small' sx={{ minWidth: 120 }}>
-              <InputLabel>{t('common.status')}</InputLabel>
-              <Select
-                value={status}
-                label={t('common.status')}
-                onChange={e => setStatus(e.target.value)}
-              >
-                <MenuItem value='all'>{t('common.all')}</MenuItem>
-                <MenuItem value='success'>{t('common.success')}</MenuItem>
-                <MenuItem value='failure'>{t('common.error')}</MenuItem>
-                <MenuItem value='warning'>{t('common.warning')}</MenuItem>
-              </Select>
-            </FormControl>
-
-            <MoaviAuditFilters value={moaviF} onChange={setMoaviF} />
-
-
-            <Button variant='outlined' size='small' onClick={handleReset}>
-              {t('common.reset')}
-            </Button>
-
-            <Typography variant='body2' sx={{ ml: 'auto', color: 'text.secondary' }}>
-              {total} {t('navigation.events').toLowerCase()}
-            </Typography>
-          </Stack>
-        </CardContent>
-
-        {error && (
-          <Alert severity='error' sx={{ mx: 2, mb: 2 }}>{error}</Alert>
+            <Pick
+              label={g('category')}
+              value={category}
+              set={v => {
+                setCategory(v)
+                first()
+              }}
+              options={{ all: g('allCategories'), ...categories }}
+            />
+            <Pick
+              label={g('result')}
+              value={status}
+              set={v => {
+                setStatus(v)
+                setLoginOnly(false)
+                first()
+              }}
+              options={{ all: g('allResults'), ...labels }}
+            />
+            <Action icon='filter' label={g('advanced')} onClick={() => setDraft(moaviF)} />
+            <Columns columns={columns} hidden={hidden} set={setHidden} />
+            <Tool icon='arrow-go-back' label={g('reset')} onClick={reset} />
+          </>
+        }
+      >
+        {(loginOnly || !!active.length) && (
+          <div style={{ padding: 10 }}>
+            {loginOnly && (
+              <Chip
+                label={g('failedLogin')}
+                onDelete={() => {
+                  setLoginOnly(false)
+                  first()
+                }}
+              />
+            )}
+            {active.map(([k, v]) => (
+              <Chip
+                key={k}
+                label={condition([k, v])}
+                onDelete={() => {
+                  setMoaviF({ ...moaviF, [k]: MOAVI_AUDIT_EMPTY[k] })
+                  first()
+                }}
+              />
+            ))}
+          </div>
         )}
-        {notice && (
-          <Alert severity='info' sx={{ mx: 2, mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>
-        )}
-
-        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-            <DataGrid
-              rows={logs}
+        {loading ? (
+          <CircularProgress size={22} sx={{ m: 4 }} />
+        ) : (
+          total != null && (
+            <Grid
+              compact
               columns={columns}
-              loading={loading}
-              paginationModel={paginationModel}
-              onPaginationModelChange={setPaginationModel}
-              pageSizeOptions={[25, 50, 100]}
-              paginationMode='server'
-              sortingMode='server' // MOAVI: 서버 정렬 (국가용 7.2.2)
-              sortModel={sortModel}
-              onSortModelChange={m => setSortModel(m.length ? m : [{ field: 'timestamp', sort: 'desc' }])}
-              rowCount={total}
-              disableRowSelectionOnClick
-              density='compact'
-              sx={{
-                border: 'none',
-                '& .MuiDataGrid-row': {
-                  minHeight: '36px !important',
-                  maxHeight: '36px !important',
+              rows={logs}
+              hidden={hidden}
+              group={groups[group]}
+              sizes={[25, 50, 100]}
+              server={{
+                paging: paginationModel,
+                setPaging: setPaginationModel,
+                sort: sortModel[0],
+                setSort: v => {
+                  setSortModel([v])
+                  first()
                 },
-                '& .MuiDataGrid-cell': {
-                  display: 'flex',
-                  alignItems: 'center',
-                  py: 0.5,
-                },
-                '& .MuiDataGrid-columnHeaders': {
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                },
+                total
               }}
             />
-          </Box>
-        </Box>
-      </Card>
-    </Box>
+          )
+        )}
+      </Panel>
+      <Panel {...cards.fold('daily')} icon='calendar' title={g('dailyTable')}>
+        <table className='sg-table sg-compact'>
+          <thead>
+            <tr>
+              <th>{t('common.date')}</th>
+              <th>{g('total')}</th>
+              <th>{g('failure')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {counts?.days.map(d => (
+              <tr key={d.start.toISOString()}>
+                <td>{stamp(d.start, dateLocale, 'date')}</td>
+                <td>{d.total ?? g('missing')}</td>
+                <td>{d.failure ?? g('missing')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+      {draft && (
+        <Popup
+          title={g('advanced')}
+          onClose={() => setDraft(null)}
+          actions={
+            <>
+              <Button onClick={() => setDraft(MOAVI_AUDIT_EMPTY)}>{g('reset')}</Button>
+              <Button
+                variant='contained'
+                onClick={() => {
+                  setMoaviF(draft)
+                  setDraft(null)
+                  first()
+                }}
+              >
+                {g('apply')}
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', paddingBlock: 10 }}>
+            <MoaviAuditFilters value={draft} onChange={setDraft} />
+          </div>
+        </Popup>
+      )}
+      {record && (
+        <Popup title={action(record)} onClose={() => selectRecord(null)}>
+          <AuditRecord row={record} />
+        </Popup>
+      )}
+      {confirm && (
+        <Popup
+          title={g('exportCsv')}
+          onClose={() => setConfirm(false)}
+          actions={
+            <Button
+              variant='contained'
+              onClick={() => {
+                setConfirm(false)
+                handleExport()
+              }}
+            >
+              {g('download')}
+            </Button>
+          }
+        >
+          <p>{g('exportInfo', { n: total, max: EXPORT_MAX })}</p>
+          <p>
+            {[search, categories[category], labels[status], loginOnly && g('failedLogin'), ...active.map(condition)]
+              .filter(Boolean)
+              .join(' · ') || g('allResults')}
+          </p>
+          <p>{headers.join(' · ')}</p>
+        </Popup>
+      )}
+    </div>
   )
 }

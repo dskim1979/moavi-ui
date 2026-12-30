@@ -61,7 +61,7 @@ export function moaviAuditParams(params, f, sortModel, actionCodesOf) {
 }
 
 export default function MoaviAuditFilters({ value, onChange }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value })
   const L = (ko, e) => (en ? e : ko)
   const text = (k, label, width = 140) => (
