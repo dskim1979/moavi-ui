@@ -5,9 +5,9 @@ import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 import { useSession } from 'next-auth/react'
-import useSWR, { useSWRConfig } from 'swr'
+import { useSWRConfig } from 'swr'
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 
 import {
   Alert,
@@ -45,18 +45,19 @@ import { Features, useLicense } from '@/contexts/LicenseContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useOrchestratorAlerts, useAlertRules } from '@/hooks/useAlerts'
 import { useConnections } from '@/hooks/useConnections'
-import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보
+import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보
 import { resolveSelectedRowIds } from '@/utils/gridSelection'
 import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
 import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
 
-import { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)
-import { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
-import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
+import { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)
+import { isReplicaAlertId } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
+import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
 import { useTheme } from '@mui/material/styles'
 import { useAlertDisplay } from '@/components/moavi/enterprise/alerts/useAlertDisplay'
 import AlertIncidentLink from '@/components/moavi/enterprise/alerts/AlertIncidentLink'
 import '@/components/moavi/enterprise/alerts/alerts.css'
+import { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'
 import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
 import MoaviAlertInbox from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
 import MoaviAlertRuleCards from '@/components/moavi/enterprise/alerts/MoaviAlertRuleCards'
@@ -239,7 +240,6 @@ export default function AlertsPage() {
   }, [isVdcTenant, t])
   const [mounted, setMounted] = useState(false)
   const [tab, setTab] = useState(0)
-  const moaviLocale = useLocale()
   const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로
   const [ruleView, setRuleView] = useMoaviView('alerts.rules.view')
   const router = useRouter()
@@ -352,24 +352,15 @@ return () => setPageInfo('', '', '')
   }, [connectionsResp])
 
   // Derive state from SWR data
-  const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에
-  const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보
-  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])
-  const moaviVmwRows = useMemo(() => moaviVmwAll.filter(r => !r._moaviDeleted), [moaviVmwAll])
-  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])
-  const moaviRepRows = useReplicaAlertRows(moaviLocale === 'ko') // MOAVI: Proxmox 복제
-  const moaviNet = useNetAnomalyAlertRows(moaviLocale === 'ko') // MOAVI: 이상 트래픽
-  // 두 어댑터는 행만 반환하므로 같은 SWR 캐시에서 로딩과 오류만 구독한다.
-  const replicaFeed = useSWR('/api/v1/moavi/replicas', null)
-  const trafficFeed = useSWR('/api/v1/moavi/net-anomaly', null)
-  const extraRows = [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows]
+  const {
+    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,
+    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,
+  } = useInboxSummary(isEnterprise, currentTenant?.id === 'default')
   const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>
     uniqueAlerts([...(Array.isArray(data?.data) ? data.data : []), ...extraRows])
   const alerts = mergeRows(alertsData)
   const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')
-  const extraError = !!(moaviBmc.error || moaviVmw.error || moaviVmw.conns.some(c => c.error || c.ok === false) ||
-    replicaFeed.error || trafficFeed.error)
-  const extraLoading = !!(moaviBmc.isLoading || moaviVmw.loading || replicaFeed.isLoading || trafficFeed.isLoading)
+  const missing = Math.max(0, (alertsData?.total ?? 0) - (alertsData?.data?.length ?? 0))
   const loading = alertsLoading || extraLoading
   const pendingLoading = (statusFilter === 'active' ? alertsLoading : pendingQuery.isLoading) || extraLoading
   const unavailable = extraError || !!(alertsError || alertsData?.error) || (!loading && !Array.isArray(alertsData?.data))
@@ -385,9 +376,10 @@ return () => setPageInfo('', '', '')
   const revalidateAll = useCallback(() => {
     void refreshBmcAlerts() // MOAVI: BMC 목록도
     void mutateAlerts()
+    void refreshSummary()
     if (statusFilter !== 'active') void pendingQuery.mutate()
     void mutateRules()
-  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules])
+  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules, refreshSummary])
 
   // The grid's page decides which alerts are asked about; sorting changes it, so it is read from the grid.
   const gridApiRef = useGridApiRef()
@@ -1025,8 +1017,9 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
         </button>}
       </div>
       {tab === 0 && (<>
-        {(unavailable || pendingError) && <Alert severity="warning">{tx('partial')}</Alert>}
-        <MoaviAlertsSummary alerts={pending} display={display} kind={kind} loading={pendingLoading} unavailable={pendingError}
+        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx('partial')}</Alert>}
+        {statusFilter !== 'active' && missing > 0 && <Alert severity="info">{t('alertRange.listLimited', { n: alertsData.data.length, total: alertsData.total })}</Alert>}
+        <MoaviAlertsSummary alerts={pending} counts={counts} display={display} kind={kind} loading={pendingLoading || summaryLoading} unavailable={pendingError || summaryError}
           onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />
         <MoaviAlertInbox
           display={display} alerts={filteredAlerts} loading={loading} unavailable={unavailable}

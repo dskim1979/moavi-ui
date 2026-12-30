@@ -1,4 +1,13 @@
 {
+  "alertRange": {
+    "recent": "最近 {n} 条 · 共 {total} 条",
+    "all": "+{n} · 查看全部",
+    "open": "打开告警菜单",
+    "other": "其他通知 {n} 条",
+    "local": "仪表板检查",
+    "listLimited": "管理服务器告警已加载 {n} 条，共 {total} 条",
+    "limited": "列表及资源统计基于已查询的 {n} 条，共 {total} 条"
+  },
   "jobRange": {
     "pbs": "{names} · 每台服务器仅查询最近 {n} 条 PBS 任务。",
     "more": "+{n} · 查看备份任务",

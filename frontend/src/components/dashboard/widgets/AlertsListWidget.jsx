@@ -4,13 +4,14 @@ import React, { useState } from 'react'
 
 import { useRouter } from 'next/navigation'
 
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, IconButton, Table, TableBody, TableCell, TableRow, Typography, useTheme
 } from '@mui/material'
 
 import { widgetColors } from './themeColors'
+import { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { moaviText } from '@/lib/moavi/theme/readableColor'
 
@@ -52,12 +53,13 @@ function NodeLabel({ name, online, isDark }) {
 }
 
 function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t, nodeStatusMap, isDark }) {
+  const fmt = useFormatter()
   if (!alert) return null
 
   const severityConfig = {
-    crit: { label: t('alerts.critical'), color: 'error' },
-    warn: { label: t('alerts.warning'), color: 'warning' },
-    info: { label: t('alerts.infoLevel'), color: 'info' },
+    crit: { label: t('alerts.inboxA.critical'), color: 'error' },
+    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },
+    info: { label: t('alerts.inboxA.info'), color: 'info' },
   }
 
   const cfg = severityConfig[alert.severity] || severityConfig.info
@@ -101,7 +103,7 @@ return null
     alert.metric && { label: t('alerts.detail.metric'), value: alert.metric },
     alert.currentValue != null && { label: t('alerts.detail.currentValue'), value: formatAlertValue(alert.currentValue, alert.unit) },
     alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },
-    alert.time && { label: t('alerts.detail.time'), value: new Date(alert.time).toLocaleString() },
+    alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },
   ].filter(Boolean)
 
   return (
@@ -148,7 +150,7 @@ function AlertsListWidget({ data, loading }) {
   const c = widgetColors(isDark)
   const [selectedAlert, setSelectedAlert] = useState(null)
 
-  const alerts = (data?.alerts || []).slice(0, 20)
+  const { alerts, total, remaining, partial } = dashboardPreview(data)
 
   // Build node name -> online status map
   const nodeStatusMap = {}
@@ -165,8 +167,9 @@ return null
   }
 
   function timeAgo(date) {
-    const now = new Date()
-    const past = new Date(date)
+    if (!date) return '—'
+    const now = Date.now()
+    const past = new Date(date).getTime()
     const diff = Math.floor((now - past) / 1000)
 
     if (diff < 60) return t('time.justNow')
@@ -195,8 +198,9 @@ return '#14B8A6'
     return (
       <Box sx={{ height: '100%', ...darkCard, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.65 }}>
-          <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />
-          <Typography sx={{ fontSize: '0.8571rem' }}>{t('alerts.noActiveAlerts')}</Typography>
+          {!partial && total === 0 && !data?.readingAlerts && <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />}
+          <Typography sx={{ fontSize: '0.8571rem' }}>{partial || total ? t('alerts.inboxA.partial') : total == null || data?.readingAlerts ? t('common.loading') : t('alerts.noActiveAlerts')}</Typography>
+          {!!total && <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>}
         </Box>
       </Box>
     )
@@ -205,9 +209,17 @@ return '#14B8A6'
   return (
     <>
       <Box sx={{ height: '100%', ...darkCard, overflow: 'auto' }}>
+        {(remaining > 0 || partial) && (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.5, borderBottom: 1, borderColor: 'divider' }}>
+            <Typography variant='caption'>{partial ? t('alerts.inboxA.partial') : t('alertRange.recent', { n: alerts.length, total })}</Typography>
+            <Button size='small' href='/operations/alerts' onMouseDown={e => e.stopPropagation()}>
+              {remaining > 0 ? t('alertRange.all', { n: remaining }) : t('alertRange.open')}
+            </Button>
+          </Box>
+        )}
         {alerts.map((alert, idx) => {
           const sevColor = getSeverityColor(alert.severity)
-          const sevLabel = t(alert.severity === 'crit' ? 'alerts.critical' : alert.severity === 'warn' ? 'alerts.warning' : 'alerts.infoLevel')
+          const sevLabel = t(alert.severity === 'crit' ? 'alerts.inboxA.critical' : alert.severity === 'warn' ? 'alerts.inboxA.warning' : 'alerts.inboxA.info')
 
           return (
             <Box

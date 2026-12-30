@@ -18,8 +18,8 @@ import { ackBmcAlerts, BMC_ALERTS_PAGE_URL, deleteBmcAlerts, isBmcAlertId, refre
 
 export { isBmcAlertId, ackBmcAlerts, deleteBmcAlerts, refreshBmcAlerts }
 
-export function useMoaviBmcAlertRows() {
-  const { data, mutate, error, isLoading } = useSWRFetch<any>(BMC_ALERTS_PAGE_URL, { refreshInterval: 60_000 })
+export function useMoaviBmcAlertRows(enabled = true) {
+  const { data, mutate, error, isLoading } = useSWRFetch<any>(enabled ? BMC_ALERTS_PAGE_URL : null, { refreshInterval: 60_000 })
   const rows = (Array.isArray(data?.data) ? data.data : []).map((a: any) => {
     const original = a.ack ? 'acknowledged' : 'active'
     return {

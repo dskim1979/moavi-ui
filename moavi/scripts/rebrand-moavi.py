@@ -12291,6 +12291,237 @@ for _lang, _labels in _jobRange.items():
         ("{\n", "{" + _block + ",\n", '"jobRange": {'),
     ])
 
+# MOAVI — 확인 대기 알림 집계를 상단 종과 대시보드에서도 공유
+_alertRange = {
+    "ko": {
+        "recent": "최근 {n} · 전체 {total}",
+        "all": "+{n} · 전체 보기",
+        "open": "알림 메뉴에서 보기",
+        "other": "기타 공지 {n}",
+        "local": "대시보드 자체 점검",
+        "listLimited": "관리 서버 알림 {n}건 조회 · 전체 {total}건",
+        "limited": "목록·자원별 집계는 조회한 {n}건 기준 · 전체 {total}건"
+    },
+    "en": {
+        "recent": "Latest {n} · {total} total",
+        "all": "+{n} · View all",
+        "open": "Open Alerts",
+        "other": "{n} other notices",
+        "local": "Dashboard checks",
+        "listLimited": "Management server alerts: {n} of {total} loaded",
+        "limited": "List and resource counts cover {n} of {total} records"
+    },
+    "de": {
+        "recent": "Letzte {n} · {total} insgesamt",
+        "all": "+{n} · Alle anzeigen",
+        "open": "Alarme öffnen",
+        "other": "{n} weitere Hinweise",
+        "local": "Dashboard-Prüfungen",
+        "listLimited": "Alarme des Verwaltungsservers: {n} von {total} geladen",
+        "limited": "Liste und Ressourcenzahlen für {n} von {total} Einträgen"
+    },
+    "es": {
+        "recent": "Últimas {n} · {total} en total",
+        "all": "+{n} · Ver todo",
+        "open": "Abrir alertas",
+        "other": "Otros avisos {n}",
+        "local": "Comprobaciones del panel",
+        "listLimited": "Alertas del servidor de gestión: {n} de {total} cargadas",
+        "limited": "Lista y recuentos por recurso sobre {n} de {total} registros"
+    },
+    "fr": {
+        "recent": "{n} dernières · {total} au total",
+        "all": "+{n} · Tout afficher",
+        "open": "Ouvrir les alertes",
+        "other": "Autres avis {n}",
+        "local": "Contrôles du tableau de bord",
+        "listLimited": "Alertes du serveur de gestion : {n} sur {total} chargées",
+        "limited": "Liste et décompte par ressource sur {n} entrées sur {total}"
+    },
+    "zh-CN": {
+        "recent": "最近 {n} 条 · 共 {total} 条",
+        "all": "+{n} · 查看全部",
+        "open": "打开告警菜单",
+        "other": "其他通知 {n} 条",
+        "local": "仪表板检查",
+        "listLimited": "管理服务器告警已加载 {n} 条，共 {total} 条",
+        "limited": "列表及资源统计基于已查询的 {n} 条，共 {total} 条"
+    },
+}
+for _lang, _labels in _alertRange.items():
+    _block = _json.dumps({"alertRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ("{\n", "{" + _block + ",\n", '"alertRange": {'),
+    ])
+
+n7("src/app/(dashboard)/operations/alerts/moaviViews.test.tsx", [
+    ('  useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),\n  useAlertsSummary: () => ({ data: { total_active: 3, critical: 1, warning: 2, info: 0, acknowledged: 1, resolved_today: 0 }, mutate: state.mutate }),\n  useAlertRules: () => ({ data: state.rules, mutate: state.mutate }),\n',
+     "  useOrchestratorAlerts: () => ({ data: { data: state.alerts }, error: state.error, isLoading: false, mutate: state.mutate }),\n  useAlertsSummary: () => {\n    const active = state.alerts.filter(a => a.status === 'active')\n    const count = (level: string) => active.filter(a => a.severity === level).length\n    return { data: { total_active: active.length, critical: count('critical'), warning: count('warning'), info: count('info') }, mutate: state.mutate }\n  },\n  useAlertRules: () => ({ data: state.rules, mutate: state.mutate }),\n",
+     'useAlertsSummary: () => {'),
+])
+
+n7("src/app/(dashboard)/operations/alerts/page.tsx", [
+    ("import { useSession } from 'next-auth/react'\nimport useSWR, { useSWRConfig } from 'swr'\n\nimport { useLocale, useTranslations } from 'next-intl'\n\n",
+     "import { useSession } from 'next-auth/react'\nimport { useSWRConfig } from 'swr'\n\nimport { useTranslations } from 'next-intl'\n\n",
+     "import { useSWRConfig } from 'swr'"),
+    ("import { useConnections } from '@/hooks/useConnections'\nimport { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보\nimport { resolveSelectedRowIds } from '@/utils/gridSelection'\n",
+     "import { useConnections } from '@/hooks/useConnections'\nimport { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보\nimport { resolveSelectedRowIds } from '@/utils/gridSelection'\n",
+     "import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보"),
+    ("\nimport { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)\nimport { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연\nimport { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)\nimport { useTheme } from '@mui/material/styles'\n",
+     "\nimport { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)\nimport { isReplicaAlertId } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연\nimport { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)\nimport { useTheme } from '@mui/material/styles'\n",
+     "import { isReplicaAlertId } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연"),
+    ("import '@/components/moavi/enterprise/alerts/alerts.css'\nimport MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'\n",
+     "import '@/components/moavi/enterprise/alerts/alerts.css'\nimport { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'\nimport MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'\n",
+     "import { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'"),
+    ("  const [tab, setTab] = useState(0)\n  const moaviLocale = useLocale()\n  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로\n",
+     "  const [tab, setTab] = useState(0)\n  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로\n",
+     "  const [tab, setTab] = useState(0)\n  const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로\n"),
+    ("  // Derive state from SWR data\n  const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에\n  const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보\n  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])\n  const moaviVmwRows = useMemo(() => moaviVmwAll.filter(r => !r._moaviDeleted), [moaviVmwAll])\n  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])\n  const moaviRepRows = useReplicaAlertRows(moaviLocale === 'ko') // MOAVI: Proxmox 복제\n  const moaviNet = useNetAnomalyAlertRows(moaviLocale === 'ko') // MOAVI: 이상 트래픽\n  // 두 어댑터는 행만 반환하므로 같은 SWR 캐시에서 로딩과 오류만 구독한다.\n  const replicaFeed = useSWR('/api/v1/moavi/replicas', null)\n  const trafficFeed = useSWR('/api/v1/moavi/net-anomaly', null)\n  const extraRows = [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows]\n  const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>\n",
+     "  // Derive state from SWR data\n  const {\n    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,\n    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,\n  } = useInboxSummary(isEnterprise, currentTenant?.id === 'default')\n  const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>\n",
+     "} = useInboxSummary(isEnterprise, currentTenant?.id === 'default')"),
+    ("  const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')\n  const extraError = !!(moaviBmc.error || moaviVmw.error || moaviVmw.conns.some(c => c.error || c.ok === false) ||\n    replicaFeed.error || trafficFeed.error)\n  const extraLoading = !!(moaviBmc.isLoading || moaviVmw.loading || replicaFeed.isLoading || trafficFeed.isLoading)\n  const loading = alertsLoading || extraLoading\n",
+     "  const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')\n  const missing = Math.max(0, (alertsData?.total ?? 0) - (alertsData?.data?.length ?? 0))\n  const loading = alertsLoading || extraLoading\n",
+     'const missing = Math.max(0, (alertsData?.total ?? 0) - (alertsData?.data?.length ?? 0))'),
+    ("    void mutateAlerts()\n    if (statusFilter !== 'active') void pendingQuery.mutate()\n    void mutateRules()\n  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules])\n\n",
+     "    void mutateAlerts()\n    void refreshSummary()\n    if (statusFilter !== 'active') void pendingQuery.mutate()\n    void mutateRules()\n  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules, refreshSummary])\n\n",
+     'void refreshSummary()'),
+    ('      {tab === 0 && (<>\n        {(unavailable || pendingError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}\n        <MoaviAlertsSummary alerts={pending} display={display} kind={kind} loading={pendingLoading} unavailable={pendingError}\n          onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />\n',
+     '      {tab === 0 && (<>\n        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}\n        {statusFilter !== \'active\' && missing > 0 && <Alert severity="info">{t(\'alertRange.listLimited\', { n: alertsData.data.length, total: alertsData.total })}</Alert>}\n        <MoaviAlertsSummary alerts={pending} counts={counts} display={display} kind={kind} loading={pendingLoading || summaryLoading} unavailable={pendingError || summaryError}\n          onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />\n',
+     '{(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}'),
+])
+
+n7("src/app/api/v1/dashboard/route.ts", [
+    ('        },\n        alerts: filteredAlerts.slice(0, 20),\n',
+     '        },\n        alertsTotal: filteredAlerts.length,\n        alerts: filteredAlerts.slice(0, 20),\n',
+     'alertsTotal: filteredAlerts.length,'),
+])
+
+n7("src/components/dashboard/widgets/AlertWidgetsSeverity.test.tsx", [
+    ("    renderWithProviders(<KpiAlertsWidget data={{ alertsSummary: { crit: 2, warn: 1 }, alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('2 심각')).toBeInTheDocument()\n    expect(screen.getByText('2 심각 \\u2022 1 경고')).toBeInTheDocument()\n    cleanup()\n",
+     "    renderWithProviders(<KpiAlertsWidget data={{ alertsSummary: { crit: 2, warn: 1 }, alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('2 긴급')).toBeInTheDocument()\n    expect(screen.getByText('2 긴급 \\u2022 1 주의')).toBeInTheDocument()\n    cleanup()\n",
+     "expect(screen.getByText('2 긴급')).toBeInTheDocument()"),
+    ("    renderWithProviders(<AlertsListWidget data={{ alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('심각')).toBeInTheDocument()\n    expect(screen.getByText('경고')).toBeInTheDocument()\n    expect(screen.queryByText('CRIT')).not.toBeInTheDocument()\n",
+     "    renderWithProviders(<AlertsListWidget data={{ alerts }} loading={false} />, { locale: 'ko', messages: koMessages })\n    expect(screen.getByText('긴급')).toBeInTheDocument()\n    expect(screen.getByText('주의')).toBeInTheDocument()\n    expect(screen.queryByText('CRIT')).not.toBeInTheDocument()\n",
+     "expect(screen.getByText('긴급')).toBeInTheDocument()"),
+])
+
+n7("src/components/dashboard/widgets/AlertsListWidget.jsx", [
+    ("\nimport { useTranslations } from 'next-intl'\nimport {\n",
+     "\nimport { useFormatter, useTranslations } from 'next-intl'\nimport {\n",
+     "import { useFormatter, useTranslations } from 'next-intl'"),
+    ("import { widgetColors } from './themeColors'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\n",
+     "import { widgetColors } from './themeColors'\nimport { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\n",
+     "import { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'"),
+    ('function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t, nodeStatusMap, isDark }) {\n  if (!alert) return null\n',
+     'function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t, nodeStatusMap, isDark }) {\n  const fmt = useFormatter()\n  if (!alert) return null\n',
+     'const fmt = useFormatter()'),
+    ("  const severityConfig = {\n    crit: { label: t('alerts.critical'), color: 'error' },\n    warn: { label: t('alerts.warning'), color: 'warning' },\n    info: { label: t('alerts.infoLevel'), color: 'info' },\n  }\n",
+     "  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n",
+     "info: { label: t('alerts.inboxA.info'), color: 'info' },"),
+    ("    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: new Date(alert.time).toLocaleString() },\n  ].filter(Boolean)\n",
+     "    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },\n  ].filter(Boolean)\n",
+     "alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },"),
+    ('\n  const alerts = (data?.alerts || []).slice(0, 20)\n\n',
+     '\n  const { alerts, total, remaining, partial } = dashboardPreview(data)\n\n',
+     'const { alerts, total, remaining, partial } = dashboardPreview(data)'),
+    ('  function timeAgo(date) {\n    const now = new Date()\n    const past = new Date(date)\n    const diff = Math.floor((now - past) / 1000)\n',
+     "  function timeAgo(date) {\n    if (!date) return '—'\n    const now = Date.now()\n    const past = new Date(date).getTime()\n    const diff = Math.floor((now - past) / 1000)\n",
+     "if (!date) return '—'"),
+    ("        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.65 }}>\n          <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />\n          <Typography sx={{ fontSize: '0.8571rem' }}>{t('alerts.noActiveAlerts')}</Typography>\n        </Box>\n",
+     "        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.65 }}>\n          {!partial && total === 0 && !data?.readingAlerts && <i className='ri-checkbox-circle-line' style={{ fontSize: '1.2857rem', color: 'var(--mui-palette-success-main)' }} />}\n          <Typography sx={{ fontSize: '0.8571rem' }}>{partial || total ? t('alerts.inboxA.partial') : total == null || data?.readingAlerts ? t('common.loading') : t('alerts.noActiveAlerts')}</Typography>\n          {!!total && <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>}\n        </Box>\n",
+     "{!!total && <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>}"),
+    ("      <Box sx={{ height: '100%', ...darkCard, overflow: 'auto' }}>\n        {alerts.map((alert, idx) => {\n          const sevColor = getSeverityColor(alert.severity)\n          const sevLabel = t(alert.severity === 'crit' ? 'alerts.critical' : alert.severity === 'warn' ? 'alerts.warning' : 'alerts.infoLevel')\n\n",
+     "      <Box sx={{ height: '100%', ...darkCard, overflow: 'auto' }}>\n        {(remaining > 0 || partial) && (\n          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.5, borderBottom: 1, borderColor: 'divider' }}>\n            <Typography variant='caption'>{partial ? t('alerts.inboxA.partial') : t('alertRange.recent', { n: alerts.length, total })}</Typography>\n            <Button size='small' href='/operations/alerts' onMouseDown={e => e.stopPropagation()}>\n              {remaining > 0 ? t('alertRange.all', { n: remaining }) : t('alertRange.open')}\n            </Button>\n          </Box>\n        )}\n        {alerts.map((alert, idx) => {\n          const sevColor = getSeverityColor(alert.severity)\n          const sevLabel = t(alert.severity === 'crit' ? 'alerts.inboxA.critical' : alert.severity === 'warn' ? 'alerts.inboxA.warning' : 'alerts.inboxA.info')\n\n",
+     '{(remaining > 0 || partial) && ('),
+])
+
+n7("src/components/dashboard/widgets/KpiAlertsWidget.jsx", [
+    ("\nimport { useRouter } from 'next/navigation'\n\nimport { useLocale, useTranslations } from 'next-intl'\nimport {\n  Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle,\n  Divider, IconButton, List, ListItemButton, ListItemText, Typography, useTheme\n} from '@mui/material'\n\nimport { widgetColors } from './themeColors'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\nimport { moaviText } from '@/lib/moavi/theme/readableColor'\nimport { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서\n",
+     "\nimport { useRouter } from 'next/navigation'\n\nimport { useLocale, useFormatter, useTranslations } from 'next-intl'\nimport {\n  Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle,\n  Divider, IconButton, List, ListItemButton, ListItemText, Typography, useTheme\n} from '@mui/material'\n\nimport { widgetColors } from './themeColors'\nimport { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'\nimport { formatAlertValue } from '@/lib/alerts/formatAlertValue'\nimport { moaviText } from '@/lib/moavi/theme/readableColor'\nimport { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서\n",
+     "import { useLocale, useFormatter, useTranslations } from 'next-intl'"),
+    ("}\n\nfunction AlertDetailDialog({ alert, open, onClose, onNavigate, router, t }) {\n  if (!alert) return null\n\n  const severityConfig = {\n    crit: { label: t('alerts.critical'), color: 'error' },\n    warn: { label: t('alerts.warning'), color: 'warning' },\n    info: { label: t('alerts.infoLevel'), color: 'info' },\n  }\n\n  const cfg = severityConfig[alert.severity] || severityConfig.info\n",
+     "}\n\nfunction AlertDetailDialog({ alert, open, onClose, onNavigate, router, t }) {\n  const fmt = useFormatter()\n  if (!alert) return null\n\n  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n\n  const cfg = severityConfig[alert.severity] || severityConfig.info\n",
+     'const fmt = useFormatter()'),
+    ("    alert.metric && { label: t('alerts.detail.metric'), value: alert.metric },\n    alert.currentValue != null && { label: t('alerts.detail.currentValue'), value: formatAlertValue(alert.currentValue, alert.unit) },\n    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: new Date(alert.time).toLocaleString() },\n  ].filter(Boolean)\n\n  return (\n",
+     "    alert.metric && { label: t('alerts.detail.metric'), value: alert.metric },\n    alert.currentValue != null && { label: t('alerts.detail.currentValue'), value: formatAlertValue(alert.currentValue, alert.unit) },\n    alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },\n    alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },\n  ].filter(Boolean)\n\n  return (\n",
+     "alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },"),
+    ('  )\n}\n\nfunction AlertsListDialog({ alerts, open, onClose, t, router }) {\n  const [selectedAlert, setSelectedAlert] = useState(null)\n\n  function getAlertLink(alert) {\n',
+     '  )\n}\n\nfunction AlertsListDialog({ data, open, onClose, t, router }) {\n  const { alerts, total, remaining, partial } = dashboardPreview(data)\n  const [checks, setChecks] = useState(false)\n  const rows = checks ? data?.dashboardChecks ?? [] : alerts\n  const [selectedAlert, setSelectedAlert] = useState(null)\n\n  function getAlertLink(alert) {\n',
+     'const [checks, setChecks] = useState(false)'),
+    ("  }\n\n  function timeAgo(date) {\n    const now = new Date()\n    const past = new Date(date)\n    const diff = Math.floor((now - past) / 1000)\n\n    if (diff < 60) return t('time.justNow')\n",
+     "  }\n\n  function timeAgo(date) {\n    if (!date) return '—'\n    const now = Date.now()\n    const past = new Date(date).getTime()\n    const diff = Math.floor((now - past) / 1000)\n\n    if (diff < 60) return t('time.justNow')\n",
+     "if (!date) return '—'"),
+    ("  }\n\n  const severityConfig = {\n    crit: { label: t('alerts.critical'), color: 'error' },\n    warn: { label: t('alerts.warning'), color: 'warning' },\n    info: { label: t('alerts.infoLevel'), color: 'info' },\n  }\n\n  return (\n",
+     "  }\n\n  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n\n  return (\n",
+     "  }\n\n  const severityConfig = {\n    crit: { label: t('alerts.inboxA.critical'), color: 'error' },\n    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },\n    info: { label: t('alerts.inboxA.info'), color: 'info' },\n  }\n\n  return (\n"),
+    ("        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>\n          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>\n            <i className='ri-alarm-warning-line' style={{ fontSize: '1.4286rem' }} />\n            {t('alerts.title')} ({alerts.length})\n          </Box>\n          <IconButton size='small' onClick={onClose}>\n            <i className='ri-close-line' />\n          </IconButton>\n        </DialogTitle>\n        <Divider />\n        <DialogContent sx={{ p: 0 }}>\n          {alerts.length === 0 ? (\n            <Box sx={{ p: 3, textAlign: 'center' }}>\n              <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('alerts.noActiveAlerts')}</Typography>\n            </Box>\n          ) : (\n            <List dense disablePadding>\n              {alerts.map((alert, idx) => {\n                const cfg = severityConfig[alert.severity] || severityConfig.info\n\n                return (\n",
+     "        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>\n          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>\n            <i className='ri-alarm-warning-line' style={{ fontSize: '1.4286rem' }} />\n            {checks ? t('alertRange.local') : t('alerts.title')} ({checks ? rows.length : total ?? '—'})\n          </Box>\n          <IconButton size='small' onClick={onClose}>\n            <i className='ri-close-line' />\n          </IconButton>\n        </DialogTitle>\n        <Divider />\n        {!!data?.dashboardChecks?.length && <Button size='small' onClick={() => setChecks(!checks)}>\n          {checks ? t('alerts.inboxA.active') : t('alertRange.local') + ' (' + data.dashboardChecks.length + ')'}\n        </Button>}\n        {!checks && (remaining > 0 || partial) && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, py: 1, flexWrap: 'wrap' }}>\n          <Typography variant='body2'>{partial || !alerts.length ? t('alerts.inboxA.partial') : t('alertRange.recent', { n: alerts.length, total })}</Typography>\n          <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>\n        </Box>}\n        <DialogContent sx={{ p: 0 }}>\n          {rows.length === 0 ? (\n            <Box sx={{ p: 3, textAlign: 'center' }}>\n              <Typography variant='body2' sx={{ color: 'text.secondary' }}>{partial || total ? t('alerts.inboxA.partial') : total == null || data?.readingAlerts ? t('common.loading') : t('alerts.noActiveAlerts')}</Typography>\n            </Box>\n          ) : (\n            <List dense disablePadding>\n              {rows.map((alert, idx) => {\n                const cfg = severityConfig[alert.severity] || severityConfig.info\n\n                return (\n",
+     '</Button>}'),
+    ("  const ko = useLocale() !== 'en'\n  const readingText = useVmwareReading() ? (ko ? '그 외 읽는 중' : 'Other loading') : ''\n  const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts\n  const alerts = data?.alerts || []\n  const hasCrit = alertsSummary.crit > 0\n  const hasWarn = alertsSummary.warn > 0\n  const totalAlerts = (alertsSummary.crit || 0) + (alertsSummary.warn || 0)\n\n  const color = hasCrit ? '#DC2626' : hasWarn ? '#D97706' : '#16A34A'\n\n",
+     "  const ko = useLocale() !== 'en'\n  const readingText = useVmwareReading() ? (ko ? '그 외 읽는 중' : 'Other loading') : ''\n  const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts\n  const { total, partial } = dashboardPreview(data)\n  const hasCrit = alertsSummary.crit > 0\n  const hasWarn = alertsSummary.warn > 0\n  const unknown = data?.inbox && total == null\n  const hint = partial ? t('alerts.inboxA.partial') : data?.readingAlerts || unknown ? t('common.loading') : readingText\n  const breakdown = [\n    `${alertsSummary.crit || 0} ${t('alerts.inboxA.critical')}`,\n    `${alertsSummary.warn || 0} ${t('alerts.inboxA.warning')}`,\n    alertsSummary.info > 0 && `${alertsSummary.info} ${t('alerts.inboxA.info')}`,\n  ].filter(Boolean).join(' • ')\n\n  const color = hasCrit ? '#DC2626' : hasWarn ? '#D97706' : '#16A34A'\n\n",
+     'const breakdown = ['),
+    ("          </Box>\n          <Box sx={{ flex: 1, minWidth: 0 }}>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>\n              {t('dashboard.widgets.alerts')}\n            </Typography>\n            <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>\n              {hasCrit ? `${alertsSummary.crit} ${t('alerts.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.warning')}` : t('dashboard.widgets.alertsOk')}\n            </Typography>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>\n              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} ${t('alerts.critical')} \\u2022 ${alertsSummary.warn || 0} ${t('alerts.warning')}` : readingText ? '' : t('alerts.noActiveAlerts')}{readingText && `${hasCrit || hasWarn ? ' \\u2022 ' : ''}${readingText}`}\n            </Typography>\n          </Box>\n        </Box>\n      </ButtonBase>\n\n      <AlertsListDialog\n        alerts={alerts}\n        open={dialogOpen}\n        onClose={() => setDialogOpen(false)}\n        t={t}\n        router={router}\n      />\n    </>\n  )\n}\n",
+     "          </Box>\n          <Box sx={{ flex: 1, minWidth: 0 }}>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>\n              {data?.inbox ? t('alerts.title') + ' · ' + t('alerts.inboxA.active') : t('dashboard.widgets.alerts')}\n            </Typography>\n            <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>\n              {unknown ? '—' : data?.inbox && total ? total : partial && !total ? '—' : hasCrit ? `${alertsSummary.crit} ${t('alerts.inboxA.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.inboxA.warning')}` : t('dashboard.widgets.alertsOk')}\n            </Typography>\n            <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>\n              {[unknown ? '' : total ? breakdown : !hint && t('alerts.noActiveAlerts'), hint].filter(Boolean).join(' • ')}\n            </Typography>\n          </Box>\n        </Box>\n      </ButtonBase>\n\n      {dialogOpen && <AlertsListDialog\n        data={data}\n        open={dialogOpen}\n        onClose={() => setDialogOpen(false)}\n        t={t}\n        router={router}\n      />}\n    </>\n  )\n}\n",
+     'data={data}'),
+])
+
+n7("src/components/dashboard/widgets/KpiOtherHypervisors.test.tsx", [
+    ("    expect(screen.getByText('Proxmox 92/103 · Other loading')).toBeInTheDocument()\n    expect(screen.getByText(/2 crit .* Other loading/)).toBeInTheDocument()\n  })\n",
+     "    expect(screen.getByText('Proxmox 92/103 · Other loading')).toBeInTheDocument()\n    expect(screen.getByText(/2 Critical .* Other loading/)).toBeInTheDocument()\n  })\n",
+     'expect(screen.getByText(/2 Critical .* Other loading/)).toBeInTheDocument()'),
+])
+
+n7("src/components/dashboard/widgets/QuickStatsWidget.jsx", [
+    ("      label: t('dashboard.widgets.alerts'),\n      value: (alertsSummary.crit || 0) + (alertsSummary.warn || 0),\n      icon: 'ri-alarm-warning-line',\n",
+     "      label: t('dashboard.widgets.alerts'),\n      value: data?.inbox ? data.alertsTotal ?? '—' : (alertsSummary.crit || 0) + (alertsSummary.warn || 0),\n      icon: 'ri-alarm-warning-line',\n",
+     "value: data?.inbox ? data.alertsTotal ?? '—' : (alertsSummary.crit || 0) + (alertsSummary.warn || 0),"),
+])
+
+n7("src/components/layout/vertical/NavbarContent.jsx", [
+    ('  Avatar,\n  Badge,\n  Box,\n',
+     '  Avatar,\n  Box,\n',
+     '  Avatar,\n  Box,\n'),
+    ("import { ackBmcAlerts as ackMoaviBmcAlerts } from '@components/moavi/moaviBmcAck' // MOAVI: BMC 확인\nimport { getAlertIcon, severityLabelKey } from '@/lib/alerts/bellAlertStyle'\nimport { useDRSRecommendations, useDRSSettings } from '@/hooks/useDRS'\nimport { useAlertsSummary } from '@/hooks/useAlerts'\nimport { useHaConfig } from '@/components/settings/ha/useHaConfig'\n",
+     "import { ackBmcAlerts as ackMoaviBmcAlerts } from '@components/moavi/moaviBmcAck' // MOAVI: BMC 확인\nimport { getAlertIcon } from '@/lib/alerts/bellAlertStyle'\nimport { useDRSRecommendations, useDRSSettings } from '@/hooks/useDRS'\nimport PendingBell from '@/components/moavi/enterprise/alerts/PendingBell'\nimport { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'\nimport { useHaConfig } from '@/components/settings/ha/useHaConfig'\n",
+     "import { getAlertIcon } from '@/lib/alerts/bellAlertStyle'"),
+    ('  // summary the alerts page shows, so both always agree (#1086).\n  const { data: alertsSummary, mutate: mutateAlertsSummary } = useAlertsSummary(alertsOn && canViewAlerts)\n  const mutateAlerts = () => {\n',
+     '  // summary the alerts page shows, so both always agree (#1086).\n  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =\n    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)\n  const mutateAlerts = () => {\n',
+     'useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)'),
+    ("\n  const notifCount = alertsSummary?.total_active ?? notifications.length\n  const notifStats = useMemo(() => {\n    if (alertsSummary) return { crit: alertsSummary.critical || 0, warn: alertsSummary.warning || 0 }\n    const alerts = alertsResponse?.data || []\n    return {\n      crit: alerts.filter(a => a.severity === 'critical').length,\n      warn: alerts.filter(a => a.severity === 'warning').length\n    }\n  }, [alertsResponse, alertsSummary])\n\n",
+     "\n  const notifCount = alertsSummary?.total_active\n  const pendingLabel = alertsOn && canViewAlerts ? t('alerts.inboxA.active') + ' ' + (notifCount ?? '—') : t('navbar.notifications')\n\n",
+     "const pendingLabel = alertsOn && canViewAlerts ? t('alerts.inboxA.active') + ' ' + (notifCount ?? '—') : t('navbar.notifications')"),
+    ("\n  // Combined count\n  const drsCount = drsNotifications.length\n  const totalNotifCount = notifCount + reportNotifs.length + (licenseExpirationNotif ? 1 : 0) + (updateNotif ? 1 : 0) + (nodeLimitNotif ? 1 : 0) + (bindingNotif ? 1 : 0) + (connectionNotif ? 1 : 0) + (connectionClonedNotif ? 1 : 0) + (leaseNotif ? 1 : 0) + drsCount + bmcNotifications.length // MOAVI: BMC\n\n  // Combined stats\n  const totalNotifStats = {\n    crit: notifStats.crit + (licenseExpirationNotif?.severity === 'crit' ? 1 : 0) + (nodeLimitNotif ? 1 : 0) + (bindingNotif ? 1 : 0) + (connectionClonedNotif ? 1 : 0) + (leaseNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'crit').length + bmcNotifications.filter(b => b.severity === 'crit').length,\n    warn: notifStats.warn + (licenseExpirationNotif?.severity === 'warn' ? 1 : 0) + (connectionNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'warn').length + reportNotifs.filter(r => r.severity === 'warn').length + bmcNotifications.filter(b => b.severity === 'warn').length,\n    info: (updateNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'info').length + reportNotifs.filter(r => r.severity === 'info').length,\n    drs: drsCount\n  }\n\n",
+     '\n  // 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.\n  const notices = allNotifications.length - notifications.length - (alertsOn ? bmcNotifications.length : 0)\n\n  const shownPending = notifications.length + bmcNotifications.filter(b => !b.ack).length\n  const morePending = Math.max(0, (notifCount ?? 0) - shownPending)\n\n',
+     '// 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.'),
+    ("          {/* Notifications */}\n          <Tooltip title={t('navbar.notifications')}>\n            <IconButton size='small' onClick={handleOpenNotif}>\n              <Badge\n                badgeContent={totalNotifCount}\n                color={totalNotifStats.crit > 0 ? 'error' : 'warning'}\n                invisible={totalNotifCount === 0}\n              >\n                <i className='ri-notification-3-line' />\n              </Badge>\n            </IconButton>\n          </Tooltip>\n\n",
+     '          {/* Notifications */}\n          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}\n            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />\n\n',
+     'loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />'),
+    ("        <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>\n          <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{t('navbar.notifications')}</Typography>\n          <Box sx={{ display: 'flex', gap: 0.5 }}>\n            {totalNotifStats.crit > 0 && (\n              <Chip\n                size='small'\n                label={`${totalNotifStats.crit} ${totalNotifStats.crit > 1 ? t('alerts.criticals') : t('alerts.critical')}`}\n                color='error'\n                sx={{ height: 20, fontSize: '0.6rem' }}\n              />\n            )}\n            {totalNotifStats.warn > 0 && (\n              <Chip\n                size='small'\n                label={`${totalNotifStats.warn} ${totalNotifStats.warn > 1 ? t('alerts.warnings') : t('alerts.warning')}`}\n                color='warning'\n                sx={{ height: 20, fontSize: '0.6rem' }}\n              />\n            )}\n            {totalNotifStats.drs > 0 && (\n              <Chip\n                size='small'\n                label={`${totalNotifStats.drs} DRS`}\n                color='primary'\n                sx={{ height: 20, fontSize: '0.6rem' }}\n              />\n            )}\n          </Box>\n",
+     "        <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>\n          <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{pendingLabel}</Typography>\n          <Box sx={{ display: 'flex', gap: 0.5 }}>\n            {['critical', 'warning', 'info'].map(key => alertsSummary?.[key] > 0 && (\n              <Chip key={key} size='small' label={`${t('alerts.inboxA.' + key)} ${alertsSummary[key]}`}\n                color={key === 'critical' ? 'error' : key} sx={{ height: 22, fontSize: '0.78rem' }} />\n            ))}\n          </Box>\n",
+     "{['critical', 'warning', 'info'].map(key => alertsSummary?.[key] > 0 && ("),
+    ("\n        {allNotifications.length === 0 ? (\n          <Box sx={{ py: 3, textAlign: 'center' }}>\n",
+     "\n        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>\n          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}\n        </Typography>}\n        {notices > 0 && <Typography variant='caption' sx={{ px: 2 }}>{t('alertRange.other', { n: notices })}</Typography>}\n        {allNotifications.length === 0 && !notifCount && !summaryError && !extraError && !extraLoading && !summaryLoading ? (\n          <Box sx={{ py: 3, textAlign: 'center' }}>\n",
+     "{extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}"),
+    ("                        size='small'\n                        label={t(severityLabelKey(notif.severity)).toUpperCase()}\n                        color={color}\n",
+     "                        size='small'\n                        label={t('alerts.inboxA.' + (notif.severity === 'crit' ? 'critical' : notif.severity === 'warn' ? 'warning' : 'info'))}\n                        color={color}\n",
+     "label={t('alerts.inboxA.' + (notif.severity === 'crit' ? 'critical' : notif.severity === 'warn' ? 'warning' : 'info'))}"),
+    ("          <Typography variant='body2' color='primary' sx={{ fontWeight: 600 }}>\n            {t('alerts.viewAll')}\n          </Typography>\n",
+     "          <Typography variant='body2' color='primary' sx={{ fontWeight: 600 }}>\n            {morePending ? t('alertRange.all', { n: morePending }) : t('alerts.viewAll')}\n          </Typography>\n",
+     "{morePending ? t('alertRange.all', { n: morePending }) : t('alerts.viewAll')}"),
+])
+
+n7("src/hooks/useAlerts.ts", [
+    ("// the proxy adds) need the unfiltered feed.\nconst SERVER_FILTERED_STATUSES = new Set(['active', 'acknowledged', 'resolved'])\n",
+     "// the proxy adds) need the unfiltered feed.\n// 목록에만 쓰는 조회 크기. 확인 대기 전체는 useAlertsSummary로 읽는다.\nconst ALERT_LIST_LIMIT = 1000\nconst SERVER_FILTERED_STATUSES = new Set(['active', 'acknowledged', 'resolved'])\n",
+     'const ALERT_LIST_LIMIT = 1000'),
+    ("  const refreshInterval = useRefreshInterval(30000)\n  // The status goes to the server so the list holds every alert the summary\n  // counts, instead of filtering a window of the newest rows (#1086).\n  const statusParam = status && SERVER_FILTERED_STATUSES.has(status) ? `&status=${status}` : ''\n",
+     "  const refreshInterval = useRefreshInterval(30000)\n  // Apply the status before the list limit (#1086).\n  const statusParam = status && SERVER_FILTERED_STATUSES.has(status) ? `&status=${status}` : ''\n",
+     '// Apply the status before the list limit (#1086).'),
+    ('  return useSWRFetch(\n    enabled ? `/api/v1/orchestrator/alerts?limit=1000${statusParam}` : null,\n    { refreshInterval }\n',
+     '  return useSWRFetch(\n    enabled ? `/api/v1/orchestrator/alerts?limit=${ALERT_LIST_LIMIT}${statusParam}` : null,\n    { refreshInterval }\n',
+     'enabled ? `/api/v1/orchestrator/alerts?limit=${ALERT_LIST_LIMIT}${statusParam}` : null,'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

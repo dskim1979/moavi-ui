@@ -1,4 +1,13 @@
 {
+  "alertRange": {
+    "recent": "Latest {n} · {total} total",
+    "all": "+{n} · View all",
+    "open": "Open Alerts",
+    "other": "{n} other notices",
+    "local": "Dashboard checks",
+    "listLimited": "Management server alerts: {n} of {total} loaded",
+    "limited": "List and resource counts cover {n} of {total} records"
+  },
   "jobRange": {
     "pbs": "{names} · Only the latest {n} PBS tasks per server were retrieved.",
     "more": "+{n} · View backup runs",

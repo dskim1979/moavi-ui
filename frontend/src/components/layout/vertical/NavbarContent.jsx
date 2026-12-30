@@ -13,7 +13,6 @@ import { federatedSignOut } from '@/lib/auth/federatedSignOut'
 import { useBranding } from '@/contexts/BrandingContext'
 import {
   Avatar,
-  Badge,
   Box,
   Chip,
   CircularProgress,
@@ -83,9 +82,10 @@ import { useActiveAlerts, useVersionCheck, useOrchestratorHealth, useHaClusterHe
 import { useMoaviBmcAlerts } from '@/hooks/useMoaviBmcAlerts' // MOAVI: 하드웨어(BMC) 감시
 import MoaviBmcNotifItem, { moaviBmcNotifications } from '@components/moavi/MoaviBmcNotifItem' // MOAVI
 import { ackBmcAlerts as ackMoaviBmcAlerts } from '@components/moavi/moaviBmcAck' // MOAVI: BMC 확인
-import { getAlertIcon, severityLabelKey } from '@/lib/alerts/bellAlertStyle'
+import { getAlertIcon } from '@/lib/alerts/bellAlertStyle'
 import { useDRSRecommendations, useDRSSettings } from '@/hooks/useDRS'
-import { useAlertsSummary } from '@/hooks/useAlerts'
+import PendingBell from '@/components/moavi/enterprise/alerts/PendingBell'
+import { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'
 import { useHaConfig } from '@/components/settings/ha/useHaConfig'
 import { useProxCenterTasks } from '@/contexts/ProxCenterTasksContext'
 import { reportBellItems } from '@/lib/compliance/report/reportBellItems'
@@ -238,7 +238,8 @@ const NavbarContent = ({ targetLayout } = {}) => {
   const { data: moaviBmcResp } = useMoaviBmcAlerts(isProviderTenant && canViewAlerts)
   // The bell lists the 10 newest active alerts but counts them all, from the
   // summary the alerts page shows, so both always agree (#1086).
-  const { data: alertsSummary, mutate: mutateAlertsSummary } = useAlertsSummary(alertsOn && canViewAlerts)
+  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =
+    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)
   const mutateAlerts = () => {
     mutateAlertRows()
     mutateAlertsSummary()
@@ -277,15 +278,8 @@ const NavbarContent = ({ targetLayout } = {}) => {
     }))
   }, [alertsResponse])
 
-  const notifCount = alertsSummary?.total_active ?? notifications.length
-  const notifStats = useMemo(() => {
-    if (alertsSummary) return { crit: alertsSummary.critical || 0, warn: alertsSummary.warning || 0 }
-    const alerts = alertsResponse?.data || []
-    return {
-      crit: alerts.filter(a => a.severity === 'critical').length,
-      warn: alerts.filter(a => a.severity === 'warning').length
-    }
-  }, [alertsResponse, alertsSummary])
+  const notifCount = alertsSummary?.total_active
+  const pendingLabel = alertsOn && canViewAlerts ? t('alerts.inboxA.active') + ' ' + (notifCount ?? '—') : t('navbar.notifications')
 
   const drsRecommendations = useMemo(() => {
     return Array.isArray(drsRecsResponse) ? drsRecsResponse : []
@@ -436,17 +430,11 @@ const NavbarContent = ({ targetLayout } = {}) => {
     ...notifications
   ]
 
-  // Combined count
-  const drsCount = drsNotifications.length
-  const totalNotifCount = notifCount + reportNotifs.length + (licenseExpirationNotif ? 1 : 0) + (updateNotif ? 1 : 0) + (nodeLimitNotif ? 1 : 0) + (bindingNotif ? 1 : 0) + (connectionNotif ? 1 : 0) + (connectionClonedNotif ? 1 : 0) + (leaseNotif ? 1 : 0) + drsCount + bmcNotifications.length // MOAVI: BMC
+  // 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.
+  const notices = allNotifications.length - notifications.length - (alertsOn ? bmcNotifications.length : 0)
 
-  // Combined stats
-  const totalNotifStats = {
-    crit: notifStats.crit + (licenseExpirationNotif?.severity === 'crit' ? 1 : 0) + (nodeLimitNotif ? 1 : 0) + (bindingNotif ? 1 : 0) + (connectionClonedNotif ? 1 : 0) + (leaseNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'crit').length + bmcNotifications.filter(b => b.severity === 'crit').length,
-    warn: notifStats.warn + (licenseExpirationNotif?.severity === 'warn' ? 1 : 0) + (connectionNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'warn').length + reportNotifs.filter(r => r.severity === 'warn').length + bmcNotifications.filter(b => b.severity === 'warn').length,
-    info: (updateNotif ? 1 : 0) + drsNotifications.filter(d => d.severity === 'info').length + reportNotifs.filter(r => r.severity === 'info').length,
-    drs: drsCount
-  }
+  const shownPending = notifications.length + bmcNotifications.filter(b => !b.ack).length
+  const morePending = Math.max(0, (notifCount ?? 0) - shownPending)
 
   const openLang = Boolean(langAnchor)
   const openNotif = Boolean(notifAnchor)
@@ -808,17 +796,8 @@ return () => window.removeEventListener('keydown', onKeyDown)
           <MoaviAlarm items={[...notifications, ...bmcNotifications]} />
 
           {/* Notifications */}
-          <Tooltip title={t('navbar.notifications')}>
-            <IconButton size='small' onClick={handleOpenNotif}>
-              <Badge
-                badgeContent={totalNotifCount}
-                color={totalNotifStats.crit > 0 ? 'error' : 'warning'}
-                invisible={totalNotifCount === 0}
-              >
-                <i className='ri-notification-3-line' />
-              </Badge>
-            </IconButton>
-          </Tooltip>
+          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}
+            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />
 
           {/* MOAVI: 레이아웃 전환(가로 메뉴) 버튼 제거 — 세로 레이아웃만 */}
 
@@ -882,37 +861,21 @@ return () => window.removeEventListener('keydown', onKeyDown)
         }}
       >
         <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{t('navbar.notifications')}</Typography>
+          <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{pendingLabel}</Typography>
           <Box sx={{ display: 'flex', gap: 0.5 }}>
-            {totalNotifStats.crit > 0 && (
-              <Chip
-                size='small'
-                label={`${totalNotifStats.crit} ${totalNotifStats.crit > 1 ? t('alerts.criticals') : t('alerts.critical')}`}
-                color='error'
-                sx={{ height: 20, fontSize: '0.6rem' }}
-              />
-            )}
-            {totalNotifStats.warn > 0 && (
-              <Chip
-                size='small'
-                label={`${totalNotifStats.warn} ${totalNotifStats.warn > 1 ? t('alerts.warnings') : t('alerts.warning')}`}
-                color='warning'
-                sx={{ height: 20, fontSize: '0.6rem' }}
-              />
-            )}
-            {totalNotifStats.drs > 0 && (
-              <Chip
-                size='small'
-                label={`${totalNotifStats.drs} DRS`}
-                color='primary'
-                sx={{ height: 20, fontSize: '0.6rem' }}
-              />
-            )}
+            {['critical', 'warning', 'info'].map(key => alertsSummary?.[key] > 0 && (
+              <Chip key={key} size='small' label={`${t('alerts.inboxA.' + key)} ${alertsSummary[key]}`}
+                color={key === 'critical' ? 'error' : key} sx={{ height: 22, fontSize: '0.78rem' }} />
+            ))}
           </Box>
         </Box>
         <Divider />
 
-        {allNotifications.length === 0 ? (
+        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>
+          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}
+        </Typography>}
+        {notices > 0 && <Typography variant='caption' sx={{ px: 2 }}>{t('alertRange.other', { n: notices })}</Typography>}
+        {allNotifications.length === 0 && !notifCount && !summaryError && !extraError && !extraLoading && !summaryLoading ? (
           <Box sx={{ py: 3, textAlign: 'center' }}>
             <i className='ri-checkbox-circle-line' style={{ fontSize: 32, color: 'var(--mui-palette-success-main)', opacity: 0.7 }} />
             <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary' }}>
@@ -1261,7 +1224,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
                       <Chip
                         size='small'
-                        label={t(severityLabelKey(notif.severity)).toUpperCase()}
+                        label={t('alerts.inboxA.' + (notif.severity === 'crit' ? 'critical' : notif.severity === 'warn' ? 'warning' : 'info'))}
                         color={color}
                         sx={{ height: 16, fontSize: '0.55rem', fontWeight: 700 }}
                       />
@@ -1348,7 +1311,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
           sx={{ justifyContent: 'center', py: 1.5 }}
         >
           <Typography variant='body2' color='primary' sx={{ fontWeight: 600 }}>
-            {t('alerts.viewAll')}
+            {morePending ? t('alertRange.all', { n: morePending }) : t('alerts.viewAll')}
           </Typography>
         </MenuItem>
       </Menu>

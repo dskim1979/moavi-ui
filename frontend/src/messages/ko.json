@@ -1,4 +1,13 @@
 {
+  "alertRange": {
+    "recent": "최근 {n} · 전체 {total}",
+    "all": "+{n} · 전체 보기",
+    "open": "알림 메뉴에서 보기",
+    "other": "기타 공지 {n}",
+    "local": "대시보드 자체 점검",
+    "listLimited": "관리 서버 알림 {n}건 조회 · 전체 {total}건",
+    "limited": "목록·자원별 집계는 조회한 {n}건 기준 · 전체 {total}건"
+  },
   "jobRange": {
     "pbs": "{names} · PBS 작업은 서버별 최근 {n}건까지만 조회했습니다.",
     "more": "+{n} · 백업 작업에서 보기",

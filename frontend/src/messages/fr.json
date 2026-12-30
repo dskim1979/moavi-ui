@@ -1,4 +1,13 @@
 {
+  "alertRange": {
+    "recent": "{n} dernières · {total} au total",
+    "all": "+{n} · Tout afficher",
+    "open": "Ouvrir les alertes",
+    "other": "Autres avis {n}",
+    "local": "Contrôles du tableau de bord",
+    "listLimited": "Alertes du serveur de gestion : {n} sur {total} chargées",
+    "limited": "Liste et décompte par ressource sur {n} entrées sur {total}"
+  },
   "jobRange": {
     "pbs": "{names} · Seules les {n} dernières tâches PBS par serveur ont été récupérées.",
     "more": "+{n} · Voir les sauvegardes",

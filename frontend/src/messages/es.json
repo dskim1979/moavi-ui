@@ -1,4 +1,13 @@
 {
+  "alertRange": {
+    "recent": "Últimas {n} · {total} en total",
+    "all": "+{n} · Ver todo",
+    "open": "Abrir alertas",
+    "other": "Otros avisos {n}",
+    "local": "Comprobaciones del panel",
+    "listLimited": "Alertas del servidor de gestión: {n} de {total} cargadas",
+    "limited": "Lista y recuentos por recurso sobre {n} de {total} registros"
+  },
   "jobRange": {
     "pbs": "{names} · Solo se consultaron las últimas {n} tareas de PBS por servidor.",
     "more": "+{n} · Ver ejecuciones de copia",

@@ -1,4 +1,13 @@
 {
+  "alertRange": {
+    "recent": "Letzte {n} · {total} insgesamt",
+    "all": "+{n} · Alle anzeigen",
+    "open": "Alarme öffnen",
+    "other": "{n} weitere Hinweise",
+    "local": "Dashboard-Prüfungen",
+    "listLimited": "Alarme des Verwaltungsservers: {n} von {total} geladen",
+    "limited": "Liste und Ressourcenzahlen für {n} von {total} Einträgen"
+  },
   "jobRange": {
     "pbs": "{names} · Nur die letzten {n} PBS-Aufgaben je Server wurden abgerufen.",
     "more": "+{n} · Sicherungsläufe anzeigen",

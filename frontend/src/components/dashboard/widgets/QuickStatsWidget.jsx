@@ -50,7 +50,7 @@ function QuickStatsWidget({ data, loading }) {
     },
     {
       label: t('dashboard.widgets.alerts'),
-      value: (alertsSummary.crit || 0) + (alertsSummary.warn || 0),
+      value: data?.inbox ? data.alertsTotal ?? '—' : (alertsSummary.crit || 0) + (alertsSummary.warn || 0),
       icon: 'ri-alarm-warning-line',
       color: alertsSummary.crit > 0 ? '#DC2626' : alertsSummary.warn > 0 ? '#D97706' : '#16A34A'
     },

@@ -36,8 +36,8 @@ const fetchJson = async (url: string) => {
   return r.json()
 }
 
-export function useNetAnomalyAlertRows(ko: boolean) {
-  const { data, mutate } = useSWR<any>(URL_, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
+export function useNetAnomalyAlertRows(ko: boolean, enabled = true) {
+  const { data, mutate } = useSWR<any>(enabled ? URL_ : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false })
   return { rows: data?.data?.licensed === false ? [] : netAnomalyAlertRows(data?.data?.alerts ?? [], ko), mutate }
 }
 
