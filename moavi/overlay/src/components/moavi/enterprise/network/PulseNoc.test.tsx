@@ -49,7 +49,7 @@ it('shows only read-only details, the ten newest blocked events and actual block
   mock.routes['GET /events*'] = () => reply(200, { events })
   mock.routes['GET /traffic*'] = () => reply(200, { from, to: '2026-12-30T02:00:00Z', step: 300,
     buckets: [{ ...events[0], at: from, hits: 47 }, { ...events[11], at: from, hits: 100 }] })
-  setup({ suggestions: [wouldBlock('s', { kind: 'blocked', hits: 980, dport: '22' })] })
+  setup({ suggestions: [wouldBlock('s', { kind: 'blocked', hits: 980, dport: '22', first_seen: from, last_seen: '2026-12-30T03:00:00Z' })] })
   const dialog = await screen.findByTestId('pulse-noc')
   const monitor = within(dialog)
   await monitor.findByText('47 hits')
@@ -60,7 +60,7 @@ it('shows only read-only details, the ten newest blocked events and actual block
   fireEvent.click(rows[0])
   expect(dialog).toHaveTextContent('10.1.2.3 → 10.2.3.4')
   fireEvent.click(monitor.getByTestId('pulse-link-0'))
-  expect(dialog).toHaveTextContent('Level 3')
+  expect(dialog).toHaveTextContent('Level 3 · 490 observations/hour · Total observations 980')
   expect(dialog).toHaveTextContent('SSH 22')
   fireEvent.click(monitor.getByTestId('pulse-zone-box-zw'))
   expect(dialog).toHaveTextContent('Read only')

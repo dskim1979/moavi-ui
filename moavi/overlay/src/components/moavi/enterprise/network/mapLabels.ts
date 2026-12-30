@@ -21,7 +21,7 @@ export const quadAt = (a: Pt, c: Pt, b: Pt, t: number): Pt => ({
   y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t ** 2 * b.y,
 })
 
-const TRIES = [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75]
+const TRIES = [0.5, 0.47, 0.53, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75, 0.18, 0.82]
 
 /** 선(at(t))을 따라 빈 자리 — 찾으면 그 상자를 taken 에 더하고 돌려줌, 못 찾으면 null */
 export function placeLabel(at: (t: number) => Pt, w: number, h: number, taken: Box[], pad = 3): Box | null {

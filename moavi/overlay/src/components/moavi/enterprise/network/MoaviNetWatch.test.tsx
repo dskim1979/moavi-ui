@@ -18,6 +18,21 @@ const seen = (id: string, dport: string, src = '10.0.0.1'): MicrosegSuggestion =
 })
 
 describe('MoaviNetWatch', () => {
+  it('uses the board range for the cumulative count of a two-way line', async () => {
+    renderWithProviders(<MoaviNetWatch mapOnly hours={6} zones={[zone('web'), zone('db')]} flows={[]}
+      suggestions={[{ ...seen('a', '22'), hits: 4500 }, { ...seen('b', '443'), src_zone_id: 'db', dst_zone_id: 'web', hits: 1500 }]}
+      onOpenMap={vi.fn()} onOpenObservation={vi.fn()} />)
+    const line = screen.getByTestId('pulse-link-0')
+    expect(line).toHaveAccessibleName(/1,000 observations\/hour · Total observations 6,000/)
+    expect(line.querySelector('path[vector-effect]')).toHaveAttribute('stroke-width', '8')
+    expect(line).toHaveAttribute('data-flows', '2')
+    expect(screen.queryByTestId('pulse-label')).toBeNull()
+    fireEvent.mouseOver(line)
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent('SSH 22')
+    expect(tooltip).toHaveTextContent('HTTPS 443')
+  })
+
   it('draws the small map without VM columns or the old recent/ports panels, and opens the map', () => {
     const onOpenMap = vi.fn()
     renderWithProviders(<MoaviNetWatch zones={[zone('web'), zone('db')]} flows={[]} suggestions={[seen('a', '22')]} onOpenMap={onOpenMap} onOpenObservation={() => {}} />)

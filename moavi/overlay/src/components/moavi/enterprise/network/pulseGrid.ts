@@ -145,7 +145,7 @@ export function pulseGrid(model: PulseModel, labelOf: LabelOf, expandable: Reado
   type Plan = { link: PulseLink; links: PulseLink[]; a: Box; b: Box; out: Side; in: Side; v1?: number; h?: number; v2?: number; vMid?: number }
   const plans: Plan[] = []
   for (const links of bundles.values()) {
-    const link = links.find(l => l.scan) ?? links[0]
+    const link = links[0]
     const a = boxOf(link.from), b = boxOf(link.to)
     if (!a || !b || a.key === b.key) continue
     const dx = b.col - a.col, dy = b.row - a.row
@@ -220,7 +220,7 @@ export function pulseGrid(model: PulseModel, labelOf: LabelOf, expandable: Reado
     pts.push(B)
     const clean = pts.filter((q, i) => i === 0 || Math.abs(q.x - pts[i - 1].x) + Math.abs(q.y - pts[i - 1].y) > 0.5)
     const text = pairLabel(p.links, labelOf)
-    const w = textWidth(text, 11.5) + (p.link.scan ? 30 : 24)
+    const w = textWidth(text, 11.5) + (p.links.some(l => l.scan) ? 30 : 24)
     const label = placeLabel(t => labelPoint(clean, t), w, 20, taken, 10)
       ?? placeLabel(t => alongPath(clean, t), w, 20, taken, 10)
     return { link: p.link, links: p.links, back: p.links.filter(l => ek(l.from) !== ek(p.link.from)), pts: clean, d: roundedPath(clean, 10), start: A, end: B, endSide: p.in, label, text }

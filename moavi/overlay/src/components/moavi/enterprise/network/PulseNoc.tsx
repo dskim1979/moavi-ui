@@ -131,7 +131,7 @@ export default function PulseNoc({ mode, context, input, model, layout, metric, 
   useEffect(() => { if (detail) cleared.current?.focus() }, [detail])
 
   const route = (l: PulseLink) => endText(l.from) + ' → ' + endText(l.to)
-  const summary = (l: PulseLink) => [route(l), L.kind[l.kind], l.services.map(s => s.text).join(', '), describe(l)].join(' · ')
+  const summary = (l: PulseLink) => [route(l), L.kind[l.kind], l.scan ? L.ports(l.services.length) : l.services.map(s => s.text).join(', '), describe(l)].join(' · ')
   const linkDetails = (id: string) => {
     const l = model.links.find(l => l.id === id)
     if (l) setDetail({ title: route(l), lines: [L.kind[l.kind], describe(l), l.services.map(s => s.text).join(', ')] })
