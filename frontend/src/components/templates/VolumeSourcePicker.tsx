@@ -131,7 +131,7 @@ export default function VolumeSourcePicker({ connections, value, onChange }: Vol
           <CircularProgress size={24} />
         </Box>
       ) : volumes.length > 0 ? (
-        <Box sx={{ maxHeight: 200, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
           {volumes.map((v: any) => (
             <Box
               key={v.volid}

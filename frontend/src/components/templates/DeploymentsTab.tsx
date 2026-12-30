@@ -1,10 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
-import { Alert, Box, Chip, IconButton, Tooltip, Typography } from '@mui/material'
-import { DataGrid, GridColDef } from '@mui/x-data-grid'
+import { useLocale, useTranslations } from 'next-intl'
+import { Alert, LinearProgress, Box, Button, MenuItem, Select, Chip, IconButton, Tooltip, Typography } from '@mui/material'
+import type { GridColDef } from '@mui/x-data-grid'
+import TemplateGrid from './TemplateGrid'
 
+import { Panel } from '@/components/moavi/glance/Glance'
 import { useToast } from '@/contexts/ToastContext'
 import DeleteConfirmDialog from '@/app/(dashboard)/operations/availability/components/DeleteConfirmDialog'
 import { errorMessage, fetchJsonResult } from '@/lib/api/fetchJsonSafe'
@@ -12,7 +14,7 @@ import EmptyState from '@/components/EmptyState'
 import DeploymentDetailDialog from './DeploymentDetailDialog'
 import { moaviGridText } from '@/lib/moavi/gridLocale' // MOAVI: 따로 넘긴 표 문구가 한국어 설정을 덮지 않게
 
-interface Deployment {
+export interface Deployment {
   id: string
   blueprintId: string | null
   blueprintName: string | null
@@ -44,12 +46,26 @@ const STATUS_COLORS: Record<string, 'success' | 'error' | 'warning' | 'info' | '
 // The list route returns the newest deployments first and at most this many.
 export const DEPLOYMENTS_LIST_LIMIT = 500
 
+export const deploymentGroup = (status:string) =>
+  ['pending','downloading','creating','configuring','starting'].includes(status) ? 'active' : status
+
 interface DeploymentsTabProps {
+  measurement?:{id:string;progress:number}
+  revision?:number
+  onRows?:(rows:Deployment[])=>void
+  status?:string
+  onStatus?:(status:string)=>void
+  onResume?:(id:string)=>void
   onRetry?: (deployment: Deployment) => void
 }
 
-export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
+export default function DeploymentsTab({ measurement, onRetry, revision, onRows, status, onStatus, onResume }: DeploymentsTabProps) {
   const t = useTranslations()
+  const locale=useLocale()
+  const tr=useTranslations('templateGlance')
+  const [filter,setFilter]=useState('all')
+  const [oldest,setOldest]=useState(false)
+  const activeFilter=status??filter
   const { showToast } = useToast()
   const [deployments, setDeployments] = useState<Deployment[]>([])
   const [loading, setLoading] = useState(true)
@@ -67,6 +83,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
       .then(result => {
         if (result.ok) {
           setDeployments(result.data || [])
+          onRows?.(result.data || [])
           setLoadError(null)
         } else {
           setLoadError(result.error || null)
@@ -74,9 +91,9 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
       })
       .catch((e: unknown) => setLoadError(errorMessage(e)))
       .finally(() => setLoading(false))
-  }, [])
+  }, [onRows])
 
-  useEffect(() => { fetchDeployments() }, [fetchDeployments])
+  useEffect(() => { fetchDeployments() }, [fetchDeployments,revision])
 
   // Auto-refresh if there are active deployments
   useEffect(() => {
@@ -125,10 +142,10 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
       field: 'vmName',
       headerName: t('templates.deployments.vm'),
       flex: 1,
-      minWidth: 150,
+      minWidth:100,
       renderCell: (p) => (
         <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', py: 0.5 }}>
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          <Typography component="button" onClick={()=>handleViewDetail(p.row)} variant="body2" sx={{border:0,p:0,cursor:'pointer',textAlign:'start',background:'none',color:'primary.main',fontWeight:600}}>
             {p.value || `VM ${p.row.vmid}`}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
@@ -140,7 +157,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
     {
       field: 'imageSlug',
       headerName: t('templates.deployments.image'),
-      width: 140,
+      flex: 1, minWidth: 88,
       renderCell: (p) =>
         p.value ? (
           <Chip label={p.value} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
@@ -151,12 +168,12 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
     {
       field: 'node',
       headerName: t('templates.deploy.target.node'),
-      width: 120,
+      flex: 1, minWidth: 88,
     },
     {
       field: 'status',
       headerName: t('common.status'),
-      width: 130,
+      flex: 1, minWidth: 88,
       renderCell: (p) => (
         <Chip
           label={t(`templates.deployments.status.${p.value}` as any) || p.value}
@@ -168,30 +185,35 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
     },
     {
       field: 'error',
-      headerName: t('templates.deployments.error'),
+      headerName: tr('result'),
       flex: 1,
-      minWidth: 200,
+      minWidth:100,
       renderCell: (p) =>
         p.value ? (
           <Typography variant="caption" color="error" sx={{ whiteSpace: 'normal', lineHeight: 1.3 }}>
             {p.value}
           </Typography>
-        ) : null,
+        ) : measurement && measurement.id===p.row.id && deploymentGroup(p.row.status)==='active' ? (
+          <Box sx={{display:'flex',gap:1,alignItems:'center',width:'100%'}}>
+            <LinearProgress sx={{flex:1,borderRadius:2,height:7}} variant='determinate' value={measurement.progress} />
+            {measurement.progress}%
+          </Box>
+        ) : <Typography variant='caption'>{t('templates.deployments.status.' + p.row.status)}</Typography>,
     },
     {
       field: 'startedAt',
       headerName: t('templates.deployments.started'),
-      width: 160,
+      flex: 1, minWidth: 88,
       renderCell: (p) => (
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {p.value ? new Date(p.value).toLocaleString() : '—'}
+          {p.value ? new Date(p.value).toLocaleString(locale,{dateStyle:'short',timeStyle:'short',...(locale==='ko'&&{hourCycle:'h23'})}) : '—'}
         </Typography>
       ),
     },
     {
       field: 'actions',
       headerName: t('common.actions'),
-      width: 130,
+      width: 158,
       sortable: false,
       renderCell: (p) => (
         <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -200,11 +222,12 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
               <i className="ri-eye-line" style={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
+          {deploymentGroup(p.row.status)==='active' && onResume && (
+            <Button size='small' variant='outlined' onClick={()=>onResume(p.row.id)}>{tr('resume')}</Button>
+          )}
           {p.row.status === 'failed' && onRetry && (
             <Tooltip title={t('templates.deployments.retry')}>
-              <IconButton size="small" color="primary" onClick={() => onRetry(p.row)}>
-                <i className="ri-restart-line" style={{ fontSize: 18 }} />
-              </IconButton>
+              <Button size='small' variant='outlined' onClick={()=>onRetry(p.row)}>{tr('retry')}</Button>
             </Tooltip>
           )}
           {['failed', 'completed'].includes(p.row.status) && (
@@ -217,7 +240,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
         </Box>
       ),
     },
-  ], [t, onRetry, handleDelete, handleViewDetail])
+  ], [t, tr, locale, measurement?.id, measurement?.progress, onResume, onRetry, handleDelete, handleViewDetail])
 
   const loadErrorBanner = loadError && (
     <Alert severity="error" sx={{ mb: 2 }} action={
@@ -227,33 +250,34 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
     </Alert>
   )
 
-  if (!loading && deployments.length === 0 && loadError) {
-    return <Box sx={{ p: 2 }}>{loadErrorBanner}</Box>
-  }
-
-  if (!loading && deployments.length === 0) {
-    return (
-      <Box sx={{ p: 2 }}>
-        <EmptyState
-          icon="ri-rocket-2-line"
-          title={t('templates.deployments.noDeployments')}
-          description={t('templates.deployments.noDeploymentsDesc')}
-          size="medium"
-        />
-      </Box>
-    )
-  }
+  const rows = useMemo(()=>{
+    const list=activeFilter==='all'?deployments:deployments.filter(d=>deploymentGroup(d.status)===activeFilter)
+    return oldest ? [...list].reverse() : list
+  },[activeFilter,deployments,oldest])
 
   return (
-    <Box sx={{ flex: 1, minHeight: 0, p: 2 }}>
+    <Panel id='deployments' title={tr('history')} count={rows.length} icon='ri-history-line' actions={<>
+      <Select size='small' value={oldest?'oldest':'latest'} inputProps={{'aria-label':tr('sort')}} onChange={e=>setOldest(e.target.value==='oldest')}>
+        {['latest','oldest'].map(v=><MenuItem key={v} value={v}>{tr(v)}</MenuItem>)}
+      </Select>
+      <Select size='small' value={activeFilter} inputProps={{'aria-label':tr('states')}} onChange={e=>(onStatus??setFilter)(e.target.value)}>
+        <MenuItem value='all'>{tr('states')}</MenuItem>
+        {['active','completed','failed'].map(v=><MenuItem key={v} value={v}>{tr(v)}</MenuItem>)}
+      </Select>
+      <IconButton aria-label={t('moaviGlance.refresh')} size='small' onClick={fetchDeployments}><i className='ri-refresh-line'/></IconButton>
+    </>}>
       {loadErrorBanner}
       {deployments.length >= DEPLOYMENTS_LIST_LIMIT && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {t('templates.deployments.latestOnly', { count: DEPLOYMENTS_LIST_LIMIT })}
         </Alert>
       )}
-      <DataGrid
-        rows={deployments}
+      {!loading && !deployments.length ? (!loadError &&
+        <EmptyState icon="ri-rocket-2-line" title={t('templates.deployments.noDeployments')}
+          description={t('templates.deployments.noDeploymentsDesc')} size="medium" />
+      ) : <TemplateGrid autoHeight
+        key={activeFilter+String(oldest)}
+        rows={rows}
         columns={columns}
         loading={loading}
         density="compact"
@@ -264,6 +288,9 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
         disableColumnMenu
         sx={{
           border: 'none',
+          '& .MuiDataGrid-cell .MuiTypography-root':{whiteSpace:'normal',overflowWrap:'anywhere'},
+          '& .MuiChip-root':{maxWidth:'100%'},
+          '& .MuiDataGrid-row':{minHeight:'50px !important'},
           '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center', py: 0.5 },
           '& .MuiDataGrid-columnHeaders': {
             borderBottom: '1px solid',
@@ -276,7 +303,7 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
           },
         }}
         localeText={moaviGridText({ noRowsLabel: t('common.noData') })}
-      />
+      />}
 
       <DeploymentDetailDialog
         open={detailOpen}
@@ -292,6 +319,6 @@ export default function DeploymentsTab({ onRetry }: DeploymentsTabProps) {
         onConfirm={confirmDelete}
         onClose={() => setToDelete(null)}
       />
-    </Box>
+    </Panel>
   )
 }

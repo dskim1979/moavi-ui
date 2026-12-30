@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { Box, Card } from '@mui/material'
+import { Box } from '@mui/material'
 import { useTranslations } from 'next-intl'
 import { ReactFlowProvider } from '@xyflow/react'
 
@@ -18,16 +18,17 @@ import { useTopologyNetworks } from './hooks/useTopologyNetworks'
 import TopologyCanvas from './components/TopologyCanvas'
 import TopologyToolbar from './components/TopologyToolbar'
 import TopologyDetailsSidebar from './components/TopologyDetailsSidebar'
-import TopologyGeoView from './components/TopologyGeoView'
+import NetworkCards from '@/components/moavi/ipmac/NetworkCards'
+import { Panel } from '@/components/moavi/glance/Glance'
 import { Suspense } from 'react' // MOAVI
-import MoaviTopologyTabs, { type MoaviTopoView } from '@/components/moavi/ipmac/MoaviTopologyTabs' // MOAVI: 글자 탭
+import type { IpMacHvConn } from '@/lib/moavi/ipmac/merge'
 import MoaviIpMacTab from '@/components/moavi/ipmac/MoaviIpMacTab' // MOAVI: IP·MAC 관리
 import { useMemo } from 'react' // MOAVI
 import { useLocale } from 'next-intl' // MOAVI
 import { moaviCompactTopology } from '@/lib/moavi/ipmac/compactTopo' // MOAVI: 한 화면에 들어오게 배치
 import { MOAVI_TOPO_SELECT } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI
 import { HV_NODE_TYPES, withHvTopology } from '@/lib/moavi/ipmac/topoHv' // MOAVI: 다른 하이퍼바이저
-import { useMoaviHvTopo, useMoaviPbsLinks } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI
+import { useMoaviPbsLinks } from '@/components/moavi/ipmac/useMoaviHvTopo' // MOAVI
 import MoaviHvTopoSidebar from '@/components/moavi/ipmac/MoaviHvTopoSidebar' // MOAVI
 
 export default function TopologyPage() {
@@ -50,27 +51,67 @@ export default function TopologyPage() {
     }
   }, [tenantLoading, rbacLoading, allowed, router])
 
-  const [filters, setFilters] = useState<TopologyFilters>({
-    vmThreshold: 8,
-    vmStatus: 'all',
-  })
+  // Page title
+  useEffect(() => {
+    setPageInfo(t('navigation.topology'), t('topology.title'), 'ri-mind-map')
 
-  const [selectedNode, setSelectedNode] = useState<SelectedNodeInfo | null>(null)
+    return () => setPageInfo('', '', '')
+  }, [setPageInfo, t])
 
-  // MOAVI: 위쪽 글자 탭 — 구성도·네트워크는 원래 보기(viewMode), IP·MAC 관리는 MOAVI 화면
-  const [moaviView, setMoaviView] = useState<MoaviTopoView>('infra')
-  const onMoaviView = useCallback((v: MoaviTopoView) => {
-    setMoaviView(v)
-    setSelectedNode(null) // 탭을 바꾸면 상세 창 닫기
-    if (v !== 'ipam') setFilters(f => (f.viewMode === v ? f : { ...f, viewMode: v, groupByVlan: false, groupByTag: false }))
-  }, [])
+  // Hold the render until the tenant + RBAC contexts have loaded and the
+  // redirect above has had a chance to fire. Avoids a one-frame flash of the
+  // graph for users who landed via direct URL without infra rights.
+  if (tenantLoading || rbacLoading || !allowed) {
+    return null
+  }
+
+  return <Suspense fallback={null}><NetworkOverview /></Suspense>
+}
+
+function NetworkOverview() {
+  const t = useTranslations('topologyGlance')
+  const [filters, setFilters] = useState<TopologyFilters>({ vmThreshold: 8, vmStatus: 'all' })
+  const pbs = useMoaviPbsLinks()
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
+
+  return (
+    <MoaviIpMacTab>
+      {(connectionId, hv, open, toggle) => (
+        <>
+          <Diagram filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
+          <Panel id='network' title={t('network')} icon='ri-node-tree' open={open} toggle={toggle}
+            hint='VLAN · VNet · SDN' actions={open && <Box ref={setActions} />}>
+            <Diagram network actions={actions} filters={filters} connectionId={connectionId} hv={hv} pbs={pbs} onChange={setFilters} />
+          </Panel>
+        </>
+      )}
+    </MoaviIpMacTab>
+  )
+}
+
+function Diagram({ network, actions, filters: shared, connectionId, hv: moaviHv, pbs: moaviPbs, onChange }: {
+  network?: boolean
+  actions?: HTMLElement | null
+  filters: TopologyFilters
+  connectionId: string
+  hv: IpMacHvConn[] | null
+  pbs: ReturnType<typeof useMoaviPbsLinks>
+  onChange: (filters: TopologyFilters) => void
+}) {
+  const t = useTranslations('topologyGlance')
+  const filters = useMemo<TopologyFilters>(() => ({
+    ...shared, connectionId: connectionId || undefined,
+    ...(network && { viewMode: 'network', groupByVlan: false, groupByTag: false })
+  }), [shared, network, connectionId])
+  const [selectedNode, setSelectedNode] = useState<null | SelectedNodeInfo>(null)
+  useEffect(() => { setSelectedNode(null) }, [connectionId])
 
   // First pass: get connections (without networkMap)
   const { connections, isLoading } = useTopologyData(filters)
 
   // Fetch network/VLAN data when groupByVlan is enabled or in network view
   const needsNetworkData = !!filters.groupByVlan || filters.viewMode === 'network'
-  const { networkMap } = useTopologyNetworks(connections, needsNetworkData)
+  const { networkMap, loading: networkLoading } = useTopologyNetworks(connections, needsNetworkData)
 
   // Second pass: build graph with networkMap when available
   const { nodes: pveNodes, edges: pveEdges } = useTopologyData(
@@ -79,9 +120,7 @@ export default function TopologyPage() {
   )
 
   // MOAVI: 다른 하이퍼바이저(VMware · Hyper-V · Nutanix · Citrix XenServer)를 같은 그림에 더하고 전체를 다시 배치
-  const moaviEn = useLocale() === 'en'
-  const moaviHv = useMoaviHvTopo(moaviView !== 'ipam')
-  const moaviPbs = useMoaviPbsLinks(moaviView !== 'ipam') // PBS 는 그 PBS 를 쓰는 Proxmox 클러스터 아래로
+  const moaviEn = useLocale() !== 'ko'
   const { nodes, edges } = useMemo(() => {
     const r = withHvTopology({ nodes: pveNodes, edges: pveEdges }, moaviHv, filters, moaviEn ? 'No network info' : '네트워크 확인 안 됨')
     const g = r.added ? r : { nodes: pveNodes, edges: pveEdges }
@@ -91,40 +130,18 @@ export default function TopologyPage() {
 
   // MOAVI: 호스트 상자 안 VM 줄을 누르면 그 VM 의 상세 창
   useEffect(() => {
+    if (network) return
     const on = (e: Event) => setSelectedNode((e as CustomEvent).detail as SelectedNodeInfo)
     window.addEventListener(MOAVI_TOPO_SELECT, on)
     return () => window.removeEventListener(MOAVI_TOPO_SELECT, on)
-  }, [])
-
-  // Page title
-  useEffect(() => {
-    setPageInfo(t('navigation.topology'), t('topology.title'), 'ri-mind-map')
-
-    return () => setPageInfo('', '', '')
-  }, [setPageInfo, t])
+  }, [network])
 
   const handleNodeSelect = useCallback((node: SelectedNodeInfo | null) => {
     setSelectedNode(node)
   }, [])
 
-  // Hold the render until the tenant + RBAC contexts have loaded and the
-  // redirect above has had a chance to fire. Avoids a one-frame flash of the
-  // graph for users who landed via direct URL without infra rights.
-  if (tenantLoading || rbacLoading || !allowed) {
-    return null
-  }
-
-  return (
-    <Box sx={{ height: 'calc(100vh - 130px)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Suspense fallback={null}><MoaviTopologyTabs view={moaviView} onChange={onMoaviView} /></Suspense>
-      {moaviView === 'ipam' ? <MoaviIpMacTab /> : (
-      <ReactFlowProvider>
-        <TopologyToolbar filters={filters} onChange={setFilters} connections={connections} moaviExtra={moaviHv ?? undefined} />
-
-        {filters.viewMode === 'geo' ? (
-          <TopologyGeoView connections={connections} isLoading={isLoading} />
-        ) : (
-          <Card sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+  const drawing = (
+    <Box id={network ? 'network-flow' : 'infra-flow'} sx={{ height: 'clamp(440px, 65vh, 840px)', position: 'relative', overflow: 'hidden', borderRadius: '0 0 14px 14px' }}>
             <TopologyCanvas
               nodes={nodes}
               edges={edges}
@@ -137,10 +154,22 @@ export default function TopologyPage() {
             ) : selectedNode && (
               <TopologyDetailsSidebar node={selectedNode} onClose={() => setSelectedNode(null)} connections={connections} />
             )}
-          </Card>
-        )}
-      </ReactFlowProvider>
-      )}
     </Box>
+  )
+  return (
+    <ReactFlowProvider>
+      {network ? (
+        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}
+          busy={isLoading || networkLoading || !moaviHv}
+          toolbar={<TopologyToolbar filters={filters} onChange={onChange} />}>
+          {drawing}
+        </NetworkCards>
+      ) : (
+        <Panel id='infra' icon='ri-organization-chart' title={t('map')}
+          actions={<TopologyToolbar filters={filters} onChange={onChange} />}>
+          {drawing}
+        </Panel>
+      )}
+    </ReactFlowProvider>
   )
 }

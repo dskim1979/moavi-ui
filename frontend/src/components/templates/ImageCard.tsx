@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Box, Card, CardContent, Chip, Typography, Button, Tooltip, IconButton, Menu, MenuItem } from '@mui/material'
+import { Dialog, DialogTitle, DialogContent, DialogActions, Box, Card, CardContent, Chip, Typography, Button, Tooltip, IconButton, Menu, MenuItem } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
 import type { CloudImage } from '@/lib/templates/cloudImages'
@@ -23,6 +23,7 @@ interface ImageCardProps {
 export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit, onDelete, badge }: ImageCardProps) {
   const t = useTranslations()
   const locale = useLocale()
+  const [details, setDetails] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [versionAnchor, setVersionAnchor] = useState<HTMLElement | null>(null)
 
@@ -34,7 +35,7 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
   // Every built-in card carries its version in the same slot, so a single
   // version distribution (Arch, which is a rolling release) reads like the
   // others instead of hiding its version in the title.
-  const showVersion = !isCustom
+  const showVersion = !isCustom || !!image.version
 
   // MUI's Select reserves a 32px well for its own arrow and fights any attempt
   // to tighten it, so the picker is a pill plus a menu: same chip vocabulary as
@@ -59,7 +60,7 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
     if (!image.buildDate) return null
     const d = new Date(image.buildDate)
 
-    return Number.isNaN(d.getTime()) ? image.buildDate : d.toLocaleDateString(locale)
+    return Number.isNaN(d.getTime()) ? image.buildDate : d.toLocaleDateString(locale, {timeZone:'UTC'})
   })()
 
   if (!image) return null
@@ -78,7 +79,8 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
     <Card
       variant="outlined"
       sx={{
-        height: '100%',
+        height: '100%', borderRadius:'11px',
+        backgroundImage:'linear-gradient(125deg, rgba(58,130,225,.045),transparent 50%)',
         display: 'flex',
         flexDirection: 'column',
         transition: 'border-color 0.2s, box-shadow 0.2s',
@@ -88,7 +90,7 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
         },
       }}
     >
-      <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
+      <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '11px', p: '14px', '&:last-child':{pb:'14px'} }}>
         {/* Header: icon + name + custom actions */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Box
@@ -102,10 +104,10 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
               flexShrink: 0,
             }}
           >
-            <VendorLogo vendor={image.vendor} size={36} />
+            <VendorLogo vendor={image.vendor} size={31} />
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.3 }} noWrap>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize:16, lineHeight: 1.3 }}>
               {showVersion ? (title ?? image.name) : image.name}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
@@ -118,7 +120,7 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
                     label={(image as any).sourceType === 'volume' ? t('templates.catalog.volume') : t('templates.catalog.customLabel')}
                     size="small"
                     color={(image as any).sourceType === 'volume' ? 'info' : 'secondary'}
-                    sx={{ height: 16, fontSize: '0.6rem', ml: 0.5 }}
+                    sx={{ height: 16, fontSize: '0.75rem', ml: 0.5 }}
                   />
                 </>
               )}
@@ -165,33 +167,39 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
               {image.version}
             </Box>
           ))}
-          {isCustom && (
-            <Box sx={{ display: 'flex', flexShrink: 0 }}>
-              {onEdit && (
-                <IconButton size="small" onClick={() => onEdit(image)} sx={{ opacity: 0.5, '&:hover': { opacity: 1 } }}>
-                  <i className="ri-edit-line" style={{ fontSize: 14 }} />
-                </IconButton>
-              )}
-              {onDelete && (
-                <IconButton size="small" onClick={() => onDelete(image)} sx={{ opacity: 0.5, '&:hover': { opacity: 1, color: 'error.main' } }}>
-                  <i className="ri-delete-bin-line" style={{ fontSize: 14 }} />
-                </IconButton>
-              )}
-            </Box>
-          )}
+          <IconButton size='small' aria-label={t('moaviGlance.view')} onClick={()=>setDetails(true)}>
+            <i className='ri-information-line' style={{fontSize:17}}/>
+          </IconButton>
         </Box>
 
+        {/* Specs */}
+        <Box sx={{ display: 'flex', justifyContent:'space-between', flexWrap:'wrap', gap: 1, mt: 'auto' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <i className="ri-cpu-line" style={{ fontSize: 12, marginRight: 4 }} />
+            {image.recommendedCores} {t('templates.catalog.cores')}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <i className="ri-ram-line" style={{ fontSize: 12, marginRight: 4 }} />
+            {image.recommendedMemory >= 1024
+              ? `${image.recommendedMemory / 1024} GiB`
+              : `${image.recommendedMemory} MiB`}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <i className="ri-hard-drive-3-line" style={{ fontSize: 12, marginRight: 4 }} />
+            {image.defaultDiskSize}
+          </Typography>
+        </Box>
         {/* Tags + format chip. The format chip is the primary signal —
             'Manual install' (ISO) vs 'Cloud-init' (qcow2/raw/…). It sits
             first so it's the eye's first stop in the chip row. */}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+        <Box sx={{ display: 'flex', alignItems:'center', flexWrap: 'wrap', gap: 1 }}>
           <Chip
             icon={<Box component="i" className={isIso ? 'ri-disc-line' : 'ri-cloud-line'} sx={{ fontSize: 12, ml: 0.5 }} />}
             label={isIso ? t('templates.catalog.formatIsoChip') : t('templates.catalog.formatCloudChip')}
             size="small"
             color={isIso ? 'warning' : 'info'}
             variant="outlined"
-            sx={{ height: 20, fontSize: '0.65rem', '& .MuiChip-icon': { color: 'inherit' } }}
+            sx={{ height: 20, fontSize: '0.72rem', '& .MuiChip-icon': { color: 'inherit' } }}
           />
           {badge && (
             <Chip
@@ -201,39 +209,52 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
               color={badge.color}
               variant="outlined"
               data-testid="catalog-visibility-badge"
-              sx={{ height: 20, fontSize: '0.65rem', '& .MuiChip-icon': { color: 'inherit' } }}
+              sx={{ height: 20, fontSize: '0.72rem', '& .MuiChip-icon': { color: 'inherit' } }}
             />
           )}
+          {!isCustom && <Typography variant='caption' color='text.secondary'>{t('templateGlance.builtin')}</Typography>}
+          <Box sx={{ml:'auto',display:'flex',alignItems:'center'}}>
+          {isCustom && (
+            <Box sx={{ display: 'flex', flexShrink: 0 }}>
+              {onEdit && (
+                <IconButton size="small" aria-label={t('common.edit')} onClick={() => onEdit(image)} sx={{ opacity: 0.8, '&:hover': { opacity: 1 } }}>
+                  <i className="ri-edit-line" style={{ fontSize: 14 }} />
+                </IconButton>
+              )}
+              {onDelete && (
+                <IconButton size="small" aria-label={t('common.delete')} onClick={() => onDelete(image)} sx={{ opacity: 0.8, '&:hover': { opacity: 1, color: 'error.main' } }}>
+                  <i className="ri-delete-bin-line" style={{ fontSize: 14 }} />
+                </IconButton>
+              )}
+            </Box>
+          )}
+        {/* Deploy button */}
+        {onDeploy && <Tooltip title={t('templates.catalog.deployTooltip')}>
+          <Button
+            variant="contained"
+            size="small"
+            onClick={() => onDeploy(image)}
+            startIcon={<i className="ri-rocket-2-line" style={{ fontSize: 16 }} />}
+            sx={{ ml: 1, fontWeight:650 }}
+          >
+            {t('templates.catalog.deploy')}
+          </Button>
+        </Tooltip>}
+          </Box>
+        </Box>
+        <Dialog open={details} onClose={()=>setDetails(false)} maxWidth='xs' fullWidth>
+          <DialogTitle>{image.name}</DialogTitle>
+          <DialogContent sx={{fontSize:14,color:'text.secondary'}}>
+          <Box sx={{display:'flex',gap:1,flexWrap:'wrap',py:1}}>
+            <span>{image.ostype} · {t('templateGlance.minimum')} {image.minCores} {t('templates.catalog.cores')} · {image.minMemory} MiB</span>
           {image.tags.map(tag => (
             <Chip
               key={tag}
               label={tag}
               size="small"
-              sx={{ height: 20, fontSize: '0.65rem' }}
+              sx={{ height: 20, fontSize: '0.72rem' }}
             />
           ))}
-        </Box>
-
-        {/* Specs */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.5, mt: 'auto' }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <i className="ri-cpu-line" style={{ fontSize: 12, marginRight: 4 }} />
-            {image.recommendedCores} {t('templates.catalog.cores')}
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <i className="ri-ram-line" style={{ fontSize: 12, marginRight: 4 }} />
-            {image.recommendedMemory >= 1024
-              ? `${image.recommendedMemory / 1024} GB`
-              : `${image.recommendedMemory} MB`}
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <i className="ri-hard-drive-3-line" style={{ fontSize: 12, marginRight: 4 }} />
-            {image.defaultDiskSize}
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <i className="ri-terminal-box-line" style={{ fontSize: 12, marginRight: 4 }} />
-            {image.ostype}
-          </Typography>
         </Box>
 
         {/* Source, and the build date of the file it points at */}
@@ -248,7 +269,7 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
                 rel: 'noopener noreferrer',
               } : {})}
               sx={{
-                fontSize: '0.6rem',
+                fontSize: '0.75rem',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 0.5,
@@ -275,7 +296,7 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
               <Typography
                 variant="caption"
                 sx={{
-                  fontSize: '0.6rem',
+                  fontSize: '0.75rem',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 0.5,
@@ -292,19 +313,9 @@ export default function ImageCard({ versions, title, onDeploy, isCustom, onEdit,
           )}
         </Box>
 
-        {/* Deploy button */}
-        {onDeploy && <Tooltip title={t('templates.catalog.deployTooltip')}>
-          <Button
-            variant="contained"
-            size="small"
-            fullWidth
-            onClick={() => onDeploy(image)}
-            startIcon={<i className="ri-rocket-2-line" style={{ fontSize: 16 }} />}
-            sx={{ mt: 1 }}
-          >
-            {t('templates.catalog.deploy')}
-          </Button>
-        </Tooltip>}
+          </DialogContent>
+          <DialogActions><Button onClick={()=>setDetails(false)}>{t('common.close')}</Button></DialogActions>
+        </Dialog>
       </CardContent>
     </Card>
   )

@@ -50,7 +50,7 @@ export function KpiHead({ icon, color, label, aside }: { icon: string; color: st
 }
 
 /** The last hours of one fleet measure, as a thin area in the tile's colour. */
-function Spark({ data, field, color, max }: { data: FleetTrendPoint[]; field: 'util' | 'memory' | 'power'; color: string; max?: number }) {
+export function Spark({ data, field, color, max }: { data: FleetTrendPoint[]; field: 'util' | 'memory' | 'power'; color: string; max?: number }) {
   const gradient = useId().replace(/:/g, '')
   const read = data.filter(p => p[field] !== null)
   if (read.length < 2) return <Box sx={{ height: 34 }} />

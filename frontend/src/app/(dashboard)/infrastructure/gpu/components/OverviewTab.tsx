@@ -1,14 +1,12 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 
 import { useTranslations } from 'next-intl'
-import { Box, Chip, Collapse, MenuItem, TextField, Typography } from '@mui/material'
+import { Box, Chip, Collapse, Typography } from '@mui/material'
 
-import { SMALL_SELECT_SX } from '@/components/backup/restoreDrills/DrillTargetPicker'
 import { deviceLabel } from '@/components/gpu/GpuInventoryPanel'
-import { attentionByKind, attentionItems, scopeReport, type GpuAttention } from '@/lib/gpu/fleet'
-import type { GpuReport } from '@/lib/gpu/report'
+import { attentionByKind, attentionItems, type GpuAttention } from '@/lib/gpu/fleet'
 
 import LoadDashboard from './LoadDashboard'
 
@@ -101,90 +99,24 @@ function AttentionChips({
   )
 }
 
-export default function OverviewTab({ report, onConfigure }: { report: GpuReport; onConfigure?: () => void }) {
-  const t = useTranslations('gpu')
-  const [connId, setConnId] = useState('')
-  const [node, setNode] = useState('')
-
-  const clusters = useMemo(
-    () =>
-      [...new Map(report.devices.filter(d => d.kind === 'gpu').map(d => [d.connId, d.connectionName])).entries()].sort(
-        (a, b) => a[1].localeCompare(b[1])
-      ),
-    [report]
-  )
-  const nodes = useMemo(
-    () =>
-      [
-        ...new Set(report.devices.filter(d => d.kind === 'gpu' && (!connId || d.connId === connId)).map(d => d.node))
-      ].sort((a, b) => a.localeCompare(b)),
-    [report, connId]
-  )
-  const scope = useMemo(() => ({ connId: connId || null, node: node || null }), [connId, node])
-  const scoped = useMemo(() => scopeReport(report, scope), [report, scope])
-  const attention = useMemo(() => attentionByKind(attentionItems(scoped)), [scoped])
+export default function OverviewTab({ report, ...props }: ComponentProps<typeof LoadDashboard>) {
+  const attention = useMemo(() => attentionByKind(attentionItems(report)), [report])
   const [openKind, setOpenKind] = useState<GpuAttention['kind'] | null>(null)
   const openGroup = attention.find(g => g.kind === openKind)
-  const hasGpu = report.devices.some(d => d.kind === 'gpu')
-
+  const chips = <AttentionChips groups={attention} open={openKind} onToggle={k => setOpenKind(o => (o === k ? null : k))} />
+  const details = (
+    <Collapse in={!!openGroup} unmountOnExit>
+      {openGroup?.items.map(item => <AttentionRow key={item.key} item={item} />)}
+    </Collapse>
+  )
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid='gpu-overview'>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }} data-testid='gpu-overview-bar'>
-        <AttentionChips groups={attention} open={openKind} onToggle={k => setOpenKind(o => (o === k ? null : k))} />
-        <Box sx={{ flex: 1 }} />
-        {clusters.length > 1 && (
-          <TextField
-            select
-            size='small'
-            label={t('page.filterCluster')}
-            value={connId}
-            onChange={e => {
-              setConnId(e.target.value)
-              setNode('')
-            }}
-            sx={{ minWidth: 170, ...SMALL_SELECT_SX }}
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-          >
-            <MenuItem value=''>{t('page.allClusters')}</MenuItem>
-            {clusters.map(([id, name]) => (
-              <MenuItem key={id} value={id}>
-                {name}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-        {nodes.length > 1 && (
-          <TextField
-            select
-            size='small'
-            label={t('colNode')}
-            value={node}
-            onChange={e => setNode(e.target.value)}
-            sx={{ minWidth: 150, ...SMALL_SELECT_SX }}
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-          >
-            <MenuItem value=''>{t('page.allNodes')}</MenuItem>
-            {nodes.map(n => (
-              <MenuItem key={n} value={n}>
-                {n}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-      </Box>
-      <Collapse in={!!openGroup} unmountOnExit>
-        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
-          {openGroup?.items.map(item => (
-            <AttentionRow key={item.key} item={item} />
-          ))}
-        </Box>
-      </Collapse>
-      {/* No GPU at all: say so and how they are found, rather than ask to configure a load to read. */}
-      {hasGpu ? (
-        <LoadDashboard report={scoped} scope={scope} onConfigure={onConfigure} />
-      ) : (
+    <Box data-testid='gpu-overview'>
+      {report.devices.some(d => d.kind === 'gpu') ? (
+        <LoadDashboard report={report} {...props} attention={chips} details={details} />
+      ) : <>
+        {chips}{details}
         <NoGpu consoles={report.devices.filter(d => d.kind === 'console').length} />
-      )}
+      </>}
     </Box>
   )
 }

@@ -5,8 +5,7 @@ import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import { Box, Tooltip, Typography, alpha, useTheme } from '@mui/material'
 
-import { GuestGlyph, NodeGlyph, Section, deviceLabel, deviceStatus } from '@/components/gpu/GpuInventoryPanel'
-import GpuGauge from '@/components/gpu/GpuGauge'
+import { GuestGlyph, NodeGlyph, deviceLabel, deviceStatus } from '@/components/gpu/GpuInventoryPanel'
 import GpuVendorLogo, { gpuVendor } from '@/components/gpu/GpuVendorLogo'
 import { readingPerDevice, type VisibleGpuReading } from '@/lib/gpu/metricsShared'
 import { memoryPct, pressureOf, type GpuPressure, type GpuThresholds } from '@/lib/gpu/pressure'
@@ -25,13 +24,13 @@ type Group = {
   tiles: Array<{ device: GpuReportDevice; reading: VisibleGpuReading | null }>
 }
 
-function groups(report: GpuReport, readings: VisibleGpuReading[]): Group[] {
+function groups(report: GpuReport, readings: VisibleGpuReading[], byModel: boolean): Group[] {
   const byDevice = readingPerDevice(readings)
   const online = new Map(report.nodes.map(n => [`${n.connId}|${n.node}`, n.online]))
   const out = new Map<string, Group>()
   for (const d of report.devices) {
     if (d.kind !== 'gpu') continue
-    const key = `${d.connId}|${d.node}`
+    const key = byModel ? shortModel(d) : `${d.connId}|${d.node}`
     const g = out.get(key) ?? {
       key,
       cluster: d.connectionName,
@@ -45,75 +44,27 @@ function groups(report: GpuReport, readings: VisibleGpuReading[]): Group[] {
   return [...out.values()].sort((a, b) => a.cluster.localeCompare(b.cluster) || a.node.localeCompare(b.node))
 }
 
-/**
- * The columns of a GPU line, shared by the header and every line so they align
- * across the servers: model, state, holder, load, VRAM, temperature, power, alerts.
- */
-const LINE_COLUMNS =
-  'minmax(170px, 1.1fr) 104px minmax(170px, 1.3fr) repeat(3, minmax(150px, 1fr)) 96px minmax(120px, auto)'
-const LINE_MIN_WIDTH = 1180
-
-/** Every GPU of the scope: one block per server, one line per GPU of that server. */
-export default function GpuTileMap({
-  report,
-  readings,
-  thresholds,
-  onSelect
-}: {
+export default function GpuTileMap({ report, readings, thresholds, onSelect, byModel=false }: {
   report: GpuReport
   readings: VisibleGpuReading[]
-  thresholds: GpuThresholds
+  thresholds?: GpuThresholds
+  byModel?: boolean
   onSelect?: (device: GpuReportDevice) => void
 }) {
-  const t = useTranslations('gpu')
-  const grouped = useMemo(() => groups(report, readings), [report, readings])
-  if (!grouped.length) return null
-
-  const head = (label: string, align: 'left' | 'right' = 'left') => (
-    <Typography variant='caption' color='text.secondary' sx={{ fontWeight: 600, textAlign: align }} noWrap>
-      {label}
-    </Typography>
-  )
-
+  const grouped = useMemo(() => groups(report, readings, byModel), [report, readings, byModel])
   return (
-    <Section title={t('tiles.title')} icon='ri-layout-grid-line'>
-      {/* A narrow screen scrolls the map sideways rather than squeezing the columns. */}
-      <Box sx={{ overflowX: 'auto' }}>
-        <Box
-          sx={{ px: 2, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: LINE_MIN_WIDTH }}
-          data-testid='gpu-card-map'
-        >
-          <Box sx={{ display: 'grid', gridTemplateColumns: LINE_COLUMNS, columnGap: 2, px: 1.5 }}>
-            {head(t('workloads.colGpu'))}
-            {head(t('workloads.colState'))}
-            {head(t('colVm'))}
-            {head(t('tiles.util'))}
-            {head(t('tiles.memory'))}
-            {head(t('tiles.temp'))}
-            {head(t('load.colPower'), 'right')}
-            <span />
-          </Box>
-          {grouped.map(g => (
-            <Box
-              key={g.key}
-              data-testid='gpu-server'
-              sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' /* MOAVI: 카드 바탕 통일 */ }}
-            >
-              <GroupTitle cluster={g.cluster} node={g.node} online={g.online} />
-              {g.tiles.map(({ device, reading }) => (
-                <GpuCard
-                  key={device.key}
-                  device={device}
-                  reading={reading}
-                  thresholds={thresholds}
-                  onSelect={onSelect}
-                />
-              ))}
-            </Box>
+    <Box data-testid='gpu-card-map' sx={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(320px,100%),1fr))',gap:'16px',p:'14px 18px'}}>
+      {grouped.map(g => (
+        <Box key={g.key} data-testid='gpu-server'
+          sx={{display:'flex',flexDirection:'column',gap:'9px',minWidth:0,bgcolor:'background.paper' /* MOAVI: 카드 바탕 통일 */}}>
+          {byModel ? <strong>{g.key}</strong> : <GroupTitle cluster={g.cluster} node={g.node} online={g.online} />}
+          {g.tiles.map(({ device, reading }) => (
+            <GpuCard key={device.key} device={device} reading={reading} byModel={byModel}
+              thresholds={thresholds ?? {util_pct:90, memory_pct:90, temp_c:85}} onSelect={onSelect} />
           ))}
         </Box>
-      </Box>
-    </Section>
+      ))}
+    </Box>
   )
 }
 
@@ -176,25 +127,17 @@ function Bar({
   level: Level
   testId: string
 }) {
+  const color = level === 'error' ? 'error.main' : level === 'warning' ? 'warning.main' :
+    testId.endsWith('temp') ? 'success.main' : testId.endsWith('memory') ? 'secondary.main' : 'primary.main'
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }} data-testid={testId}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <GpuGauge pct={pct} label={label} />
+    <Box data-testid={testId} sx={{minWidth:0}}>
+      <Box sx={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:1,flexWrap:'wrap',mb:1}}>
+        <Typography variant='caption' color='text.secondary'>{label}</Typography>
+        <Typography variant='body2' sx={{fontWeight:700,color}}>{text}</Typography>
       </Box>
-      <Typography
-        variant='caption'
-        color={level === 'error' ? 'error.main' : level === 'warning' ? 'warning.main' : 'text.primary'}
-        sx={{
-          width: 76,
-          textAlign: 'right',
-          fontWeight: 600,
-          fontVariantNumeric: 'tabular-nums',
-          whiteSpace: 'nowrap',
-          flexShrink: 0
-        }}
-      >
-        {text}
-      </Typography>
+      <Box sx={{height:6,borderRadius:3,bgcolor:'action.hover'}}>
+        <Box sx={{height:'100%',borderRadius:3,width:Math.min(100,Math.max(0,pct??0))+'%',bgcolor:color,backgroundImage:'linear-gradient(90deg,#ffffff55,transparent)'}}/>
+      </Box>
     </Box>
   )
 }
@@ -232,11 +175,13 @@ const pressable = (open: (() => void) | undefined) =>
     : {}
 
 function GpuCard({
+  byModel,
   device,
   reading,
   thresholds,
   onSelect
 }: {
+  byModel:boolean
   device: GpuReportDevice
   reading: VisibleGpuReading | null
   thresholds: GpuThresholds
@@ -244,6 +189,7 @@ function GpuCard({
 }) {
   const t = useTranslations('gpu')
   const theme = useTheme()
+  const tr = useTranslations('gpuGlance')
   const status = deviceStatus(device)
   // A card in vGPU mode is shared: it shows how many vGPUs run on it.
   const holder = holderText(device, count => t('tiles.vgpus', { count }))
@@ -288,50 +234,20 @@ function GpuCard({
       {...pressable(onSelect && (() => onSelect(device)))}
       sx={{
         cursor: onSelect ? 'pointer' : 'default',
-        position: 'relative',
-        display: 'grid',
-        gridTemplateColumns: LINE_COLUMNS,
-        columnGap: 2,
-        alignItems: 'center',
-        minHeight: 38,
-        px: 1.5,
-        borderTop: 1,
-        borderColor: 'divider',
-        transition: 'background-color .15s',
-        '&:hover, &:focus-visible': onSelect ? { bgcolor: 'action.hover', outline: 'none' } : {}
+        display: 'grid', gap: '9px', minWidth: 0, border:1, borderColor:level==='error'?accent:'divider',
+        bgcolor:alpha(accent,.025), p:'11px 13px',borderRadius:'10px',
+        '&:hover, &:focus-visible': { bgcolor: 'action.hover', outline: '2px solid', outlineColor: accent }
       }}
     >
-      {/* The worst state of the card, on its left edge. */}
-      <Box
-        sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, bgcolor: level ? accent : 'transparent' }}
-      />
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <Box sx={{display:'flex',alignItems:'center',gap:1,flexWrap:'wrap'}}>
         <GpuVendorLogo vendor={gpuVendor(device)} size={18} />
-        <Tooltip title={`${deviceLabel(device)} · ${device.id}`} arrow placement='top' disableInteractive>
-          <Typography variant='body2' noWrap sx={{ fontWeight: 700, minWidth: 0 }}>
-            {shortModel(device)}
-          </Typography>
-        </Tooltip>
+        <Tooltip title={deviceLabel(device)+' · '+device.id}><strong>{byModel ? device.node : shortModel(device)}</strong></Tooltip>
+        <Typography variant='caption' color='text.secondary'>{byModel ? device.connectionName : reading?.mem_total ? Math.round(reading.mem_total/1024)+' GiB' : ''} · {device.slot.replace(/^0000:/,'')}</Typography>
+        <Box sx={{ml:'auto',fontSize:12,fontWeight:650,color:dot,bgcolor:alpha(dot,.1),px:2,py:0.5,borderRadius:1}}>
+          {device.vgpu?.mode==='sriov'?'vGPU':status==='inUse'?tr('pass'):status==='allocated'&&device.vms.every(v=>v.vmStatus==='stopped')?tr('allocated'):t('status.'+status)}
+        </Box>
       </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
-        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: dot, flexShrink: 0 }} />
-        <Typography variant='caption' color='text.secondary' noWrap>
-          {t(`status.${status}`)}
-        </Typography>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-        {/* A VM with its state dot, as everywhere; a card in vGPU mode is held by several. */}
-        {holderVm(device) ? (
-          <GuestGlyph status={holderVm(device)!.vmStatus} dotBorder={theme.palette.background.paper} />
-        ) : (
-          <Box sx={{ width: 16, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
-            {device.vgpu && <i className='ri-stack-line' style={{ fontSize: '0.9286rem', opacity: 0.8 }} aria-hidden />}
-          </Box>
-        )}
-        <Typography variant='body2' noWrap color={holder ? 'text.primary' : 'text.secondary'} sx={{ minWidth: 0 }}>
-          {holder ?? t('tiles.noVm')}
-        </Typography>
-      </Box>
+      <Box sx={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:3}}>
       <Bar
         testId='gpu-card-util'
         label={t('tiles.util')}
@@ -341,13 +257,9 @@ function GpuCard({
       />
       <Bar
         testId='gpu-card-memory'
-        label={t('tiles.memory')}
+        label='VRAM'
         pct={mem}
-        text={
-          reading
-            ? `${(reading.mem_used / 1024).toFixed(1)}/${Math.round(reading.mem_total / 1024)} ${t('tiles.gib')}`
-            : '-'
-        }
+        text={mem===null || !reading?.mem_total ? '—' : Math.round(mem)+' %'}
         level={mem !== null ? barLevel(mem, thresholds.memory_pct) : 'normal'}
       />
       <Bar
@@ -357,15 +269,15 @@ function GpuCard({
         text={reading?.temp ? `${Math.round(reading.temp)} °C` : '-'}
         level={temp !== null ? barLevel(temp, tempThresholdPct) : 'normal'}
       />
-      <Typography
-        variant='caption'
-        color='text.secondary'
-        noWrap
-        sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
-      >
-        {reading ? `${Math.round(reading.power)} / ${Math.round(reading.power_limit)} W` : t('tiles.notMeasured')}
-      </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+      </Box>
+      <Box sx={{display:'flex',alignItems:'center',gap:1,flexWrap:'wrap'}}>
+        {holderVm(device) && <GuestGlyph status={holderVm(device)!.vmStatus} dotBorder={theme.palette.background.paper} />}
+        <Typography variant='caption' color='text.secondary'>{holder ?? (device.vms.length ? t('status.'+status) : t('tiles.noVm'))}</Typography>
+        <Typography variant='caption' color='text.secondary' sx={{ml:'auto'}}>
+          {reading?.power ? Math.round(reading.power)+' W' : t('tiles.notMeasured')}
+        </Typography>
+      </Box>
+      <Box sx={{ display: flags.length?'flex':'none', flexWrap:'wrap', gap: 0.75, minWidth: 0 }}>
         {flags.map(f => {
           const color =
             f.tone === 'error'

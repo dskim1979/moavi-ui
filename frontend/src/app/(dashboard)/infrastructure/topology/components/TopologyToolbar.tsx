@@ -3,25 +3,19 @@
 import {
   Box,
   Button,
-  FormControl,
-  FormControlLabel,
-  InputLabel,
   MenuItem,
   Select,
   Slider,
-  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
   IconButton,
   Typography,
 } from '@mui/material'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useReactFlow, getNodesBounds, getViewportForBounds } from '@xyflow/react'
 
-import type { TopologyFilters, InventoryCluster } from '../types'
-import { MoaviKindLogo } from '@/components/moavi/ipmac/MoaviHvTopoNodes' // MOAVI: 하이퍼바이저 로고
+import type { TopologyFilters } from '../types'
 import { useLocale as moaviUseLocale } from 'next-intl' // MOAVI
 import { drawLegendOnPng, topoLegend } from '@/lib/moavi/ipmac/topoLegend' // MOAVI: PNG 범례
 import { exportNetDocPng } from '@/lib/moavi/ipmac/netDoc' // MOAVI: 문서식 구성도
@@ -29,15 +23,13 @@ import { exportNetDocPng } from '@/lib/moavi/ipmac/netDoc' // MOAVI: 문서식 �
 interface TopologyToolbarProps {
   filters: TopologyFilters
   onChange: (filters: TopologyFilters) => void
-  connections: InventoryCluster[]
-  moaviExtra?: { id: string; name: string; type: string }[] // MOAVI: 다른 하이퍼바이저 연결
 }
 
-export default function TopologyToolbar({ filters, onChange, connections, moaviExtra }: TopologyToolbarProps) {
+export default function TopologyToolbar({ filters, onChange }: TopologyToolbarProps) {
+  const tr = useTranslations('topologyGlance')
   const t = useTranslations('topology')
-  const tNav = useTranslations('navigation')
   const { fitView, getNodes, getEdges } = useReactFlow()
-  const moaviEn = moaviUseLocale() === 'en' // MOAVI: PNG 범례 글자
+  const moaviEn = moaviUseLocale() !== 'ko' // MOAVI: PNG 범례 글자
 
   const isNetworkView = filters.viewMode === 'network'
   const isGeoView = filters.viewMode === 'geo'
@@ -82,7 +74,7 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
     const imageWidth = bounds.width + padding * 2
     const imageHeight = bounds.height + padding * 2
     const vp = getViewportForBounds(bounds, imageWidth, imageHeight, 0.5, 2, padding)
-    const flowEl = document.querySelector('.react-flow__viewport') as HTMLElement
+    const flowEl = document.getElementById(isNetworkView ? 'network-flow' : 'infra-flow')?.querySelector('.react-flow__viewport') as HTMLElement
     if (!flowEl) return null
     return { flowEl, imageWidth, imageHeight, vp }
   }
@@ -146,34 +138,7 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
         px: 1,
       }}
     >
-      {/* Connection filter — hidden in geo view */}
-      {!isGeoView && (
-      <FormControl size='small' sx={{ minWidth: 180 }}>
-        <InputLabel>{t('filterByConnection')}</InputLabel>
-        <Select
-          value={filters.connectionId || ''}
-          label={t('filterByConnection')}
-          onChange={(e) =>
-            onChange({ ...filters, connectionId: e.target.value || undefined })
-          }
-        >
-          <MenuItem value=''>{t('allConnections')}</MenuItem>
-          {connections.map((conn) => (
-            <MenuItem key={conn.id} value={conn.id}>
-              <MoaviKindLogo kind='pve' />{conn.name}
-            </MenuItem>
-          ))}
-          {(moaviExtra ?? []).map((conn) => ( // MOAVI: 다른 하이퍼바이저 연결
-            <MenuItem key={conn.id} value={conn.id}>
-              <MoaviKindLogo kind={conn.type} />{conn.name}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-      )}
-
-      {/* VM Status filter — hidden in geo view */}
-      {!isGeoView && (
+      {!isGeoView && !isNetworkView && (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
           {t('vmStatus')}:
@@ -205,11 +170,12 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
 
       {/* VM Threshold slider — hidden in network/geo view */}
       {!isNetworkView && !isGeoView && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 200 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 160 }}>
           <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
             {t('vmThreshold')}:
           </Typography>
           <Slider
+            aria-label={t('vmThreshold')}
             value={filters.vmThreshold}
             min={1}
             max={20}
@@ -225,61 +191,18 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
         </Box>
       )}
 
-      {/* Group by VLAN toggle — hidden in network/geo view */}
-      {!isNetworkView && !isGeoView && (
-        <FormControlLabel
-          control={
-            <Switch
-              size='small'
-              checked={filters.groupByVlan || false}
-              onChange={(e) => onChange({ ...filters, groupByVlan: e.target.checked, groupByTag: false })}
-            />
-          }
-          label={
-            <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
-              {t('groupByVlan')}
-            </Typography>
-          }
-          sx={{ ml: 0 }}
-        />
+      {!isNetworkView && (
+        <Select size='small' value={filters.groupByVlan ? 'vlan' : filters.groupByTag ? 'tag' : 'host'}
+          inputProps={{ 'aria-label': tr('vmGroup') }}
+          onChange={e => onChange({ ...filters, groupByVlan: e.target.value === 'vlan', groupByTag: e.target.value === 'tag' })}>
+          <MenuItem value='host'>{tr('vmGroup')}</MenuItem>
+          <MenuItem value='vlan'>{t('groupByVlan')}</MenuItem>
+          <MenuItem value='tag'>{t('groupByTag')}</MenuItem>
+        </Select>
       )}
-
-      {/* Group by Tag toggle — hidden in network/geo view */}
-      {!isNetworkView && !isGeoView && (
-        <FormControlLabel
-          control={
-            <Switch
-              size='small'
-              checked={filters.groupByTag || false}
-              onChange={(e) => onChange({ ...filters, groupByTag: e.target.checked, groupByVlan: false })}
-            />
-          }
-          label={
-            <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
-              {t('groupByTag')}
-            </Typography>
-          }
-          sx={{ ml: 0 }}
-        />
-      )}
-
-      {/* Right side: action buttons + view mode toggle */}
-      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
-        {/* Fit view + Export buttons — hidden in geo view */}
-        {!isGeoView && (
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            <Tooltip title={t('exportPng')}>
-              <IconButton
-                size='small'
-                onClick={handleExport}
-                sx={{
-                  bgcolor: 'action.hover',
-                  '&:hover': { bgcolor: 'action.selected' },
-                }}
-              >
-                <i className='ri-download-2-line' style={{ fontSize: 18 }} />
-              </IconButton>
-            </Tooltip>
+      <Button variant='outlined' size='small' startIcon={<i className='ri-download-2-line' />} onClick={handleExport}>
+        {t('exportPng')}
+      </Button>
             <Tooltip title={t('fitView')}>
               <IconButton
                 size='small'
@@ -292,14 +215,6 @@ export default function TopologyToolbar({ filters, onChange, connections, moaviE
                 <i className='ri-fullscreen-line' style={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
-          </Box>
-        )}
-
-        {/* MOAVI: 보기 전환은 화면 위 글자 탭 (MoaviTopologyTabs) — 지도는 관제 화면 */}
-      </Box>
-      <Button component={Link} href='/infrastructure/noc?from=topology' size='small' variant='outlined' startIcon={<i className='ri-dashboard-3-line' />}>
-        {tNav('moaviNoc')}
-      </Button>
     </Box>
   )
 }
