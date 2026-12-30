@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type ReactNode } from 'react'
+import { useId, useMemo, type ReactNode } from 'react'
 
 import { Box, ButtonBase, Link, Skeleton, Typography } from '@mui/material'
 import { useTheme, type Theme } from '@mui/material/styles'
@@ -32,7 +32,6 @@ type Translate = ReturnType<typeof useTranslations<'cephCockpit'>>
 
 const CHART_HEIGHT = 170
 const LINE_WIDTH = 2
-const WASH_OPACITY = 0.1
 const WRITE_DASH = '5 3'
 const WRITE_WIDTH = 1.5
 /** Width of the series key (legend and tooltip): long enough to show the dash pattern of the curve. */
@@ -40,8 +39,10 @@ const KEY_WIDTH = 18
 const LEFT_AXIS_MIN = 62
 const RIGHT_AXIS_MIN = 40
 
-interface ChartSeries {
-  key: Exclude<keyof PerfPoint, 't' | 'step'>
+type ChartRow = Pick<PerfRow, 't'> & Partial<PerfRow> & { average?: number | null; maximum?: number | null }
+
+export interface ChartSeries {
+  key: Exclude<keyof ChartRow, 't' | 'step'>
   label: string
   color: string
   axis: 'left' | 'right'
@@ -131,7 +132,7 @@ export function PerfTooltip({ active, label, payload, series, time }: TipProps) 
 }
 
 /** Time axis ticks: seconds on a few minutes, hours and minutes on a day or so, the date beyond. */
-function useTimeFormat(rows: PerfRow[]) {
+function useTimeFormat(rows: ChartRow[]) {
   const format = useFormatter()
   const span = rows.length > 1 ? rows[rows.length - 1].t - rows[0].t : 0
 
@@ -151,10 +152,11 @@ function useTimeFormat(rows: PerfRow[]) {
 }
 
 /** Area chart on a real time axis; a null row (collection gap) breaks the line. */
-export function PerfChart({ rows, series, left, right, label }: { rows: PerfRow[]; series: ChartSeries[]; left: AxisSpec; right?: AxisSpec; label: string }) {
+export function PerfChart({ rows, series, left, right, label }: { rows: ChartRow[]; series: ChartSeries[]; left: AxisSpec; right?: AxisSpec; label: string }) {
   const theme = useTheme()
   const c = chartColors(theme)
   const time = useTimeFormat(rows)
+  const gradient = 'ceph-area-' + useId().replace(/:/g, '')
   const axisOf = (spec: AxisSpec, side: 'left' | 'right') => niceAxis(
     Math.max(0, ...rows.flatMap(r => series.filter(s => s.axis === side).map(s => r[s.key] ?? 0))),
     spec.divisor,
@@ -182,8 +184,16 @@ export function PerfChart({ rows, series, left, right, label }: { rows: PerfRow[
     >
       <Box data-testid='perf-chart-plot' sx={theme => ({ width: '100%', height: '100%', [theme.breakpoints.up('lg')]: { position: 'absolute', inset: 0 } })}>
       <ResponsiveContainer width='100%' height='100%'>
-        <AreaChart data={rows} margin={{ top: 6, right: right ? 4 : 10, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} stroke={c.grid} strokeWidth={1} />
+        <AreaChart data={rows} margin={{ top: 12, right: right ? 10 : 40, bottom: 2, left: 6 }}>
+          <defs>
+            {series.map(s => (
+              <linearGradient key={s.key} id={gradient + s.key} x1='0' y1='0' x2='0' y2='1'>
+                <stop offset='0%' stopColor={s.color} stopOpacity={0.28} />
+                <stop offset='100%' stopColor={s.color} stopOpacity={0.02} />
+              </linearGradient>
+            ))}
+          </defs>
+          <CartesianGrid strokeDasharray='4 4' vertical={false} stroke={c.grid} strokeWidth={1} />
           <XAxis
             dataKey='t'
             type='number'
@@ -216,8 +226,8 @@ export function PerfChart({ rows, series, left, right, label }: { rows: PerfRow[
               strokeDasharray={s.dashed ? (s.dash ?? '4 3') : undefined}
               strokeLinecap='round'
               strokeLinejoin='round'
-              fill={s.color}
-              fillOpacity={s.bare ? 0 : WASH_OPACITY}
+              fill={s.bare ? 'none' : `url(#${gradient + s.key})`}
+              fillOpacity={1}
               connectNulls={false}
               dot={false}
               activeDot={{ r: 4, fill: s.color, stroke: c.surface, strokeWidth: 2 }}
@@ -278,7 +288,7 @@ function ChartCard({ icon, title, testId, source, series, idle, children, t }: {
   )
 }
 
-function SlowestCard({ source, history, osds, inventory, onOpen, onAll, t }: {
+export function SlowestCard({ source, history, osds, inventory, onOpen, onAll, t }: {
   source: Source
   history: CephHistory | null
   osds: CephOsd[]

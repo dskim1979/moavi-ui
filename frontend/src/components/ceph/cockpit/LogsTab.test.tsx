@@ -102,9 +102,9 @@ describe('LogsTab', () => {
     await waitFor(() => expect(rows()).toHaveLength(4))
     expect(lgStyle(screen.getByTestId('logs-tab'))).toMatchObject(FILL_COLUMN)
     expect(lgStyle(screen.getByTestId('logs-card'))).toMatchObject(FILL_COLUMN)
-    // Out of the flow: the lines never make the page taller, they scroll and page inside.
-    expect(screen.getByTestId('logs-grid-slot')).toHaveStyle({ position: 'relative' })
-    expect(screen.getByTestId('logs-grid')).toHaveStyle({ position: 'absolute', top: '0px', bottom: '0px' })
+    // MOAVI: 페이지 단위로 문서와 함께 스크롤한다.
+    expect(screen.getByTestId('logs-grid')).not.toHaveStyle({ position: 'absolute' })
+    expect(screen.getByRole('grid').closest('.MuiDataGrid-autoHeight')).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: 'Message' })).toBeInTheDocument()
   })
 })
