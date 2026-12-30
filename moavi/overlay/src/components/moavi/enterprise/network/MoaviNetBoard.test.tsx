@@ -7,11 +7,12 @@ import type { MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
 import MoaviNetBoard from './MoaviNetBoard'
 
+const findings = vi.hoisted(() => ({ count: 1 }))
 vi.mock('./traffic/MoaviAnomalyTab', () => ({
-  useAnomalies: () => ({ data: { anomalies: [{ id: 'x', kind: 'scan', level: 'danger', who: '203.0.113.7', target: 'web', pairKeys: [] }] }, loading: false, error: null }),
+  useAnomalies: () => ({ data: { anomalies: Array.from({ length: findings.count }, (_, i) => ({ id: i ? String(i) : 'x', kind: 'scan', level: 'danger', who: '203.0.113.7', target: 'web', pairKeys: [] })) }, loading: false, error: null }),
 }))
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); findings.count = 1 })
 
 const zone = (id: string): MicrosegZone => ({ id, name: id, color: '#38bdf8', state: 'enforce', egress_state: 'off', isolate_members: false } as unknown as MicrosegZone)
 const seen = (id: string, dport: string, hits: number): MicrosegSuggestion => ({
@@ -73,4 +74,19 @@ describe('MoaviNetBoard', () => {
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
     expect(screen.queryByTestId('board-time')).toBeNull()
   })
+})
+
+it('shows zone and anomaly overflow and labels the 30 recent events even without a live feed', () => {
+  findings.count = 27
+  renderWithProviders(<MoaviNetBoard connectionId='c' onOpenAnomaly={vi.fn()} zones={Array.from({ length: 11 }, (_, i) => zone(String(i)))} flows={[]}
+    suggestions={Array.from({ length: 45 }, (_, i) => seen(String(i), '443', 2))} coverage={null} pendingChanges={null}
+    onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />)
+  expect(screen.getByTestId('board-zones')).toHaveTextContent('+3')
+  expect(screen.getAllByTestId(/^board-zone-/)).toHaveLength(8)
+  expect(screen.getByTestId('board-tab-live')).toHaveTextContent('Latest 30')
+  expect(screen.getAllByTestId('board-event')).toHaveLength(30)
+  fireEvent.click(screen.getByTestId('board-tab-anomaly'))
+  expect(screen.getByTestId('board-tab-anomaly')).toHaveTextContent('27')
+  expect(screen.getByTestId('board-tabs')).toHaveTextContent('+7')
+  expect(screen.getAllByTestId('board-anomaly-row')).toHaveLength(20)
 })

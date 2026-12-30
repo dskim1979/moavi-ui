@@ -1,24 +1,20 @@
 'use client'
 
 // MOAVI 새 허용 흐름 창 안 — 두 영역 사이 실제로 오간 통신(누르면 칸을 채움), 이미 있는 흐름과 겹침, 적용하면 풀리는 것
-// 관찰 통신은 지도 · 현황과 같은 목록(대기 중 200개)을 씀 — 새로 읽지 않음.
+// 도착 영역으로 들어온 보류 기록에서 출발 영역으로 좁힌다.
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/rules/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useMemo } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, ButtonBase, Typography, alpha } from '@mui/material'
 
-import type { ListSuggestionsParams } from '@/lib/microseg/api'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
 import type { MicrosegFlow, MicrosegZone } from '@/lib/microseg/types'
 
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
-import { flowOverlap, observedBetween, unblockedBy, type FlowSides } from './flowAssist'
-
-/** 지도 · 현황과 같은 읽기 (같은 열쇠라 한 번만 읽힘) */
-const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 }
+import { inboundQuery, INBOUND_LIMIT, flowOverlap, observedBetween, unblockedBy, type FlowSides } from './flowAssist'
 
 const TEXT = {
   ko: {
@@ -52,9 +48,11 @@ export default function MoaviFlowAssist({ connectionId, flows, zones, values, ed
   onPick: (proto: string, dport: string) => void
 }) {
   const ko = useLocale() !== 'en'
+  const range = useTranslations('networkRange')
   const L = TEXT[ko ? 'ko' : 'en']
   const bothZones = !!values.src_zone_id && !!values.dst_zone_id
-  const pending = useMicrosegSuggestions(connectionId, PENDING_OBSERVED)
+  const pending = useMicrosegSuggestions(bothZones ? connectionId : null, inboundQuery(values.dst_zone_id))
+  const limited = (pending.data?.length ?? 0) >= INBOUND_LIMIT
   const observed = useMemo(() => observedBetween(pending.data ?? [], values.src_zone_id, values.dst_zone_id), [pending.data, values.src_zone_id, values.dst_zone_id])
   const overlap = useMemo(() => flowOverlap(flows, values, editingId), [flows, values, editingId])
   const opened = unblockedBy(observed, values.proto, values.dport)
@@ -68,11 +66,11 @@ export default function MoaviFlowAssist({ connectionId, flows, zones, values, ed
         <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{L.observed}</Typography>
         {!bothZones ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5 }}>{L.pick}</Typography>
           : pending.error ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5 }}>{L.failed}</Typography>
-            : !pending.data ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5 }}>{L.loading}</Typography>
-              : observed.length === 0 ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5 }}>{L.none}</Typography>
+            : pending.loading || !pending.data ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5 }}>{L.loading}</Typography>
+              : observed.length === 0 ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5 }}>{limited ? range('noMatch', { n: INBOUND_LIMIT }) : L.none}</Typography>
                 : <>
-                  <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.75 }}>{L.observedHint}</Typography>
-                  <Box component='ul' sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.75 }}>{L.observedHint}{limited && ' · ' + range('inbound', { n: INBOUND_LIMIT })}</Typography>
+                  <Box component='ul' sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.5, maxHeight: 268, overflow: 'auto' }}>
                     {observed.map(o => {
                       const on = o.proto === values.proto && o.dport === values.dport
                       return (
@@ -94,11 +92,11 @@ export default function MoaviFlowAssist({ connectionId, flows, zones, values, ed
             : overlap.others.length ? L.others(overlap.others.length) : L.noOverlap}</div>
         {overlap.others.length > 0 && !overlap.same && (
           <Box component='ul' sx={{ m: 0, pl: 2.5, color: 'text.secondary', fontSize: 12.5 }}>
-            {overlap.others.slice(0, 4).map(f => <li key={f.id}>{flowLabel(f)}</li>)}
+            {overlap.others.map(f => <li key={f.id}>{flowLabel(f)}</li>)}
           </Box>
         )}
-        {bothZones && observed.length > 0 && (
-          <div><b>{L.impact}</b> — {opened.length ? L.unblocks(opened.length, L.times(opened.reduce((n, o) => n + o.hits, 0))) : L.nothing}</div>
+        {bothZones && !pending.error && !pending.loading && observed.length > 0 && (
+          <div><b>{L.impact}</b>{limited && ' · ' + range('inbound', { n: INBOUND_LIMIT })} — {opened.length ? L.unblocks(opened.length, L.times(opened.reduce((n, o) => n + o.hits, 0))) : L.nothing}</div>
         )}
       </Box>
     </Box>

@@ -47,6 +47,7 @@ type Props = {
   connections: { id: string; name: string }[]
   observationsError?: boolean
   observationLimit?: number
+  trafficLimits?: string
   detectionError: boolean
   trafficFailed?: boolean
   trafficLoading?: boolean
@@ -163,6 +164,7 @@ export function gridOrder(ids: string[], routes: Route[], cols: number) {
 
 export default function Maps(p: Props) {
   const t = useTranslations('networkOne'),
+    range = useTranslations('networkRange'),
     b = useTranslations('networkBoard'),
     v = useTranslations('networkView'),
     common = useTranslations('common'),
@@ -291,13 +293,18 @@ export default function Maps(p: Props) {
     : []
   const shownRoutes = p.reach ? p.reach.direct : search.routes.filter(filtering ? inSearch : visible)
   const external = new Map<string, Route[]>()
+  const multicast = new Set<string>()
   for (const r of shownRoutes) {
     for (const e of [r.from, r.to]) {
-      if (e.zone !== outside || !e.ip || isMulticast(e.ip)) continue
+      if (e.zone !== outside || !e.ip) continue
+      if (isMulticast(e.ip)) multicast.add(e.ip)
       if (!external.has(e.ip)) external.set(e.ip, [])
-      external.get(e.ip).push(r)
+      const list = external.get(e.ip)!
+      if (list.at(-1) !== r) list.push(r)
     }
   }
+  const outsideCount = t('outsideCount', { n: external.size - multicast.size })
+  const multiLabel = multicast.size ? range('multicast', { n: multicast.size }) : ''
   const endpoint = (e: Route['from']) => search.endpoint(e.ip, e.vmid, e.name)
   const layoutEdges = useMemo(() => zoneGroups(p.graph.zones).links.map((group) => group.main), [p.graph.zones])
   const marked = rows.some(lit)
@@ -530,16 +537,16 @@ export default function Maps(p: Props) {
               <div key={id} className={cls + ' outside'} style={style} {...events(id)}>
                 <button
                   className='outside-open'
-                  title={name(id)}
+                  title={[outsideCount, multiLabel, t('unfold')].filter(Boolean).join(' · ')}
                   aria-haspopup={external.size ? 'dialog' : undefined}
                   onClick={() => (external.size ? setAddressesOpen(true) : externalRoute && p.onEdge(externalRoute))}
                 >
                   <Icon name='cloud' size={28} />
                   <span className='clip'>
-                    <strong>{external.size ? t('outsideCount', { n: external.size }) : name(id)}</strong>
+                    <strong>{external.size ? outsideCount : name(id)}</strong>
                     {external.size > 0 && (
                       <small className='link'>
-                        {t('unfold')} <Icon name='chev' size={12} />
+                        {multiLabel || t('unfold')} <Icon name='chev' size={12} />
                       </small>
                     )}
                   </span>
@@ -807,12 +814,12 @@ export default function Maps(p: Props) {
       {addressesOpen && (
         <Dialog open onClose={() => setAddressesOpen(false)} fullWidth maxWidth='sm' aria-labelledby='external-title'>
           <DialogTitle id='external-title'>
-            {name(outside)} · {t('outsideCount', { n: external.size })}
+            {[name(outside), outsideCount, multiLabel].filter(Boolean).join(' · ')}
           </DialogTitle>
           <DialogContent dividers>
             {[...external].map(([ip, paths]) => (
               <div key={ip}>
-                <strong>{ip}</strong>
+                <strong>{multicast.has(ip) ? t('multicast', { ip }) : ip}</strong>
                 {paths.map((r) => (
                   <Button
                     key={routeId(r)}
@@ -870,8 +877,9 @@ export default function Maps(p: Props) {
                 vmMode ? (
                   <>
                     {t('vmLinks', { n: filtered.length })}
-                    {omitted > 0 && ' · ' + t('omitted', { n: omitted })}
-                    {(p.observationLimit || (search.limited && !search.q)) && ' · ' + t('atLimit')}
+                    {' / ' + range('total', { n: filtered.length + omitted })}
+                    {p.observationLimit && ' · ' + t('atLimit')}
+                    {p.trafficLimits && ' · ' + p.trafficLimits}
                   </>
                 ) : (
                   <span title={t('flowBasis')}>
@@ -880,10 +888,12 @@ export default function Maps(p: Props) {
                       <span className='zone-totals'>
                         {' '}
                         · {t('policyCounts', p.graph.totals)}
+                        {p.graph.unmapped > 0 && ' · ' + range('unmapped', { n: p.graph.unmapped })}
                         {!!p.graph.totals.unprotected && ' · ' + t('would') + ' ' + num(p.graph.totals.unprotected)}
                       </span>
                     )}
-                    {(!!p.observationLimit || (search.limited && !search.q)) && ' · ' + t('atLimit')}
+                    {!!p.observationLimit && ' · ' + t('atLimit')}
+                    {p.trafficLimits && ' · ' + p.trafficLimits}
                   </span>
                 )
               }

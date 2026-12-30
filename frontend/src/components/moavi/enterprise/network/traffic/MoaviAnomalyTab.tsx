@@ -29,6 +29,8 @@ const RED = '#ca3342'
 const AMBER = '#aa5605'
 const RANGES = { '1h': 3600, '6h': 6 * 3600, '24h': 86_400 } as const
 type Range = keyof typeof RANGES
+const TALKERS = 100
+const PAIRS = 1000
 const ROWS = 12
 const SPARK_ROWS = 10
 
@@ -152,13 +154,14 @@ export function useAnomalySettings(enabled = true) {
 
 /** 이상 트래픽 데이터 — 흐름 지도(이상 경로 강조)도 같은 훅을 씀 */
 export function useAnomalies(connectionId: string | undefined, windowS: number, enabled = true) {
+  const range = useTranslations('networkRange')
   const conn = connectionId ? { connection_id: connectionId } : {}
   const opts = { refreshInterval: 60_000, revalidateOnFocus: false }
   const key = (endpoint: string, n: string, w: number) => (enabled ? sflow(endpoint, { n, window: String(w), ...conn }) : null)
-  const tNow = useSWR<unknown>(key('top-talkers', '100', windowS), json, opts)
-  const tWeek = useSWR<unknown>(key('top-talkers', '100', WEEK_S), json, opts)
-  const pNow = useSWR<unknown>(key('ip-pairs', '1000', windowS), json, opts)
-  const pWeek = useSWR<unknown>(key('ip-pairs', '1000', WEEK_S), json, opts)
+  const tNow = useSWR<unknown>(key('top-talkers', String(TALKERS), windowS), json, opts)
+  const tWeek = useSWR<unknown>(key('top-talkers', String(TALKERS), WEEK_S), json, opts)
+  const pNow = useSWR<unknown>(key('ip-pairs', String(PAIRS), windowS), json, opts)
+  const pWeek = useSWR<unknown>(key('ip-pairs', String(PAIRS), WEEK_S), json, opts)
   // 팀이 "정상으로 표시"한 것 (엔진에 저장, 기간이 지나면 다시 알림)
   const acks = useSWR<unknown>(enabled ? `/api/v1/moavi/sflow-acks?${new URLSearchParams({ connection_id: connectionId || '' })}` : null, json, opts)
   // MOAVI: 탐지 기준 — 서버 알림과 같은 값 (설정이 없거나 읽지 못하면 기본값)
@@ -177,6 +180,10 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
   const error = tNow.error || tWeek.error || pNow.error || pWeek.error
   return {
     // 주간 비교나 알림 조회가 실패해도 두 지도는 같은 현재 표본을 쓴다.
+    trafficLimits: [
+      [pNow, pWeek].some(q => asList(q.data).length >= PAIRS) && range('pairs', { n: PAIRS }),
+      [tNow, tWeek].some(q => asList(q.data).length >= TALKERS) && range('talkers', { n: TALKERS }),
+    ].filter(Boolean).join(' · '),
     currentPairs: pNow.error ? undefined : asList<Pair>(pNow.data), pairsLoading: pNow.isLoading, pairsError: pNow.error,
     data, loading: !data && !error, error, reloadAcks: () => acks.mutate(),
     alerts: (settings.data?.data?.alerts ?? []) as {connectionId: string; anomalyId: string; lastSeen: string; status: string}[],
@@ -236,7 +243,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
   const [blockBusy, setBlockBusy] = useState(false)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const windowS = RANGES[range]
-  const { data, loading, error, reloadAcks, thresholds, rules, settings, reloadSettings } = useAnomalies(connectionId, windowS)
+  const { data, trafficLimits, loading, error, reloadAcks, thresholds, rules, settings, reloadSettings } = useAnomalies(connectionId, windowS)
   const IT = useAnomalyText()
   const rbac = useRBAC()
   const canEdit = rbac?.hasPermission?.('automation.manage') ?? false
@@ -279,7 +286,10 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
   }
 
   const allRows = useMemo(() => data ? vmRows(data.talkersNow, data.talkersWeek, windowS, dir, sort, thresholds) : [], [data, windowS, dir, sort, thresholds])
-  const rows = allRows.filter(r => r.now > 0 || r.base > 0).slice(0, ROWS)
+  const scope = useTranslations('networkRange')
+  const [showAll, setShowAll] = useState(false)
+  const activeRows = allRows.filter(r => r.now > 0 || r.base > 0)
+  const rows = showAll ? activeRows : activeRows.slice(0, ROWS)
   const selected = allRows.find(r => r.vmid === picked) ?? null
   // 목록 갱신이나 정렬 때에는 관리자가 보고 있던 위치를 유지한다.
   useEffect(() => {
@@ -379,6 +389,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
 
       {/* MOAVI: 탐지마다 권고 — 막을지 · 확인 후 판단 · 지켜보기 */}
       {error && <Alert severity='warning'>{read('traffic')}</Alert>}
+      {trafficLimits && <Typography variant='caption' color='text.secondary'>{trafficLimits}</Typography>}
       {hasRecords && (
         <AnomalyAdviceList
           targetId={focusTarget?.id}
@@ -400,6 +411,12 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
         <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 42, gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
           <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.title(dir)}</Typography>
           <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{L.baseNote}</Typography>
+          {activeRows.length > ROWS && <>
+            <Typography variant='caption' aria-live='polite'>
+              {showAll ? scope('total', { n: activeRows.length }) : scope('top', { n: rows.length, total: activeRows.length })}
+            </Typography>
+            <Button size='small' onClick={() => setShowAll(!showAll)}>{showAll ? scope('collapse', { n: ROWS }) : scope('all')}</Button>
+          </>}
           <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
             <ToggleButtonGroup size='small' exclusive value={sort} onChange={(_, v) => v && setSort(v)} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.25, py: 0.25, fontSize: 12 } }}>
               <ToggleButton value='change'>{L.sortChange}</ToggleButton>

@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, Button, ButtonBase, CircularProgress, Skeleton, Typography, alpha, useTheme } from '@mui/material'
 
@@ -29,7 +29,7 @@ const SHOWN = 12
 
 const TEXT = {
   ko: {
-    title: (n: number) => `처리할 흐름 ${n}`, sub: '급한 것부터 · 처리한 것은 목록에서 빠짐', handled: (n: number) => `이번에 ${n}개 처리`,
+    title: (n: string) => `처리할 흐름 ${n}`, sub: '급한 것부터 · 처리한 것은 목록에서 빠짐', handled: (n: number) => `이번에 ${n}개 처리`,
     groups: { urgent: '급함', blocked: '막힘', unknown: '모르는 주소' } as Record<Group, string>,
     urgent: (zone: string, src: string, dst: string, svc: string) => `${zone} 을 "막기"로 바꾸면 ${src} → ${dst} ${svc} 가 끊깁니다`,
     blocked: (src: string, dst: string, svc: string, hits: string) => `${src} → ${dst} ${svc} 가 ${hits}번 막혔습니다`,
@@ -40,7 +40,7 @@ const TEXT = {
     empty: '처리할 흐름이 없습니다 — 모두 규칙대로 움직이고 있습니다', anywhere: '바깥',
   },
   en: {
-    title: (n: number) => `${n} flows to handle`, sub: 'most urgent first · handled ones leave the list', handled: (n: number) => `${n} handled`,
+    title: (n: string) => `${n} flows to handle`, sub: 'most urgent first · handled ones leave the list', handled: (n: number) => `${n} handled`,
     groups: { urgent: 'Urgent', blocked: 'Blocked', unknown: 'Unknown source' } as Record<Group, string>,
     urgent: (zone: string, src: string, dst: string, svc: string) => `Blocking ${zone} would cut ${src} → ${dst} ${svc}`,
     blocked: (src: string, dst: string, svc: string, hits: string) => `${src} → ${dst} ${svc} was blocked ${hits} times`,
@@ -60,10 +60,14 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
 }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const range = useTranslations('networkRange')
+  const limit = 100
   const en = useLocale() === 'en'
   const L = TEXT[en ? 'en' : 'ko']
-  const would = useMicrosegSuggestions(connectionId, { kind: 'would_block', status: 'pending', limit: 100 })
-  const blocked = useMicrosegSuggestions(connectionId, { kind: 'blocked', status: 'pending', limit: 100 })
+  const would = useMicrosegSuggestions(connectionId, { kind: 'would_block', status: 'pending', limit })
+  const blocked = useMicrosegSuggestions(connectionId, { kind: 'blocked', status: 'pending', limit })
+  const capped = { urgent: (would.data?.length ?? 0) >= limit, blocked: (blocked.data?.length ?? 0) >= limit }
+  const limited = capped.urgent || capped.blocked
   const reloadBoth = async () => { await Promise.all([would.reload(), blocked.reload()]) }
   const { resolve, busy } = useResolveSuggestions(connectionId, policy.version, reloadPolicy, reloadBoth)
   const [filter, setFilter] = useState<Group | null>(null)
@@ -109,8 +113,8 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
     <Box data-testid='moavi-inbox' sx={{ border: 1, borderColor: 'divider', borderRadius: 5, bgcolor: 'background.paper', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box>
-          <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{L.title(items.length)}</Typography>
-          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
+          <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{L.title(String(items.length) + (limited ? '+' : ''))}</Typography>
+          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}{limited && ' · ' + range('perKind', { n: limit })}</Typography>
         </Box>
         {handled > 0 && (
           <Box sx={{ width: 200 }}>
@@ -126,7 +130,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
             return (
               <ButtonBase key={g} data-testid={`moavi-inbox-filter-${g}`} onClick={() => setFilter(on ? null : g)}
                 sx={{ px: 1.5, py: 0.6, borderRadius: 5, fontSize: '0.76rem', fontWeight: 600, bgcolor: on ? tone[g].color : alpha(tone[g].color, 0.1), color: on ? '#fff' : tone[g].color }}>
-                {L.groups[g]} {counts[g]}
+                {L.groups[g]} {counts[g]}{counts[g] > 0 && (g === 'unknown' ? limited : capped[g]) && '+'}
               </ButtonBase>
             )
           })}
@@ -138,7 +142,7 @@ export default function MoaviObservationInbox({ connectionId, policy, reloadPoli
       ) : !shown.length ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2.5, py: 3, color: 'text.secondary' }}>
           <i className='ri-checkbox-circle-line' style={{ fontSize: 22, color: GREEN }} />
-          <Typography>{L.empty}</Typography>
+          <Typography>{limited ? range('perKind', { n: limit }) : L.empty}</Typography>
         </Box>
       ) : (
         shown.slice(0, SHOWN).map(({ s, g }) => {

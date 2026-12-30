@@ -2,6 +2,7 @@
 
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'
 import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
@@ -228,8 +229,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   // Port detail modal
   const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)
   const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])
+  const [pairsLimited, setPairsLimited] = useState(false)
   const [portPairsFailed, setPortPairsFailed] = useState(false)
   const [portPairsLoading, setPortPairsLoading] = useState(false)
+  const { visiblePairs, otherPairs, otherBytes, outsideBytes } = portBreakdown(portPairs, selectedPort?.bytes ?? 0)
 
   // Search filters
   const [talkerSearch, setTalkerSearch] = useState('')
@@ -376,11 +379,13 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const handlePortClick = useCallback(async (port: TopPort) => {
     setSelectedPort(port)
     setPortPairs([])
+    setPairsLimited(false)
     setPortPairsFailed(false)
     setPortPairsLoading(true)
     try {
-      const data = await fetchSFlow('ip-pairs', { n: '200' })
+      const data = await fetchSFlow('ip-pairs', { n: '200', ...scope })
       const pairs = Array.isArray(data) ? data : []
+      setPairsLimited(pairs.length >= 200)
       const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)
       filtered.sort((a: any, b: any) => b.bytes - a.bytes)
       setPortPairs(filtered)
@@ -390,7 +395,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
     } finally {
       setPortPairsLoading(false)
     }
-  }, [])
+  }, [scope])
 
   // Load node agent status
   const loadAgents = useCallback(async () => {
@@ -1379,12 +1384,13 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>
                 <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />
                 {t('networkFlows.communications')}
+                {pairsLimited && ' · ' + t('networkRange.pairs', { n: 200 })}
               </Typography>
               {portPairsLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
                   <CircularProgress size={24} />
                 </Box>
-              ) : portPairsFailed ? detailError : portPairs.length === 0 ? (
+              ) : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? (
                 <Box sx={{ textAlign: 'center', py: 3, color: 'text.secondary' }}>
                   <Typography variant="body2">{t('networkFlows.waitingForData')}</Typography>
                 </Box>
@@ -1401,7 +1407,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {portPairs.slice(0, 20).map((pair, i) => {
+                      {visiblePairs.map((pair, i) => {
                         const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0
                         return (
                           <TableRow key={i} hover>
@@ -1440,6 +1446,19 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                           </TableRow>
                         )
                       })}
+                      {[
+                        { label: t('networkRange.other', { n: otherPairs }), bytes: otherBytes, show: otherPairs > 0 },
+                        { label: t('networkRange.remainder'), bytes: outsideBytes, show: outsideBytes > 0 },
+                      ].filter(row => row.show).map(row => (
+                        <TableRow key={row.label}>
+                          <TableCell colSpan={2}>{row.label}</TableCell>
+                          <TableCell align="right">{formatBytes(row.bytes)}</TableCell>
+                          <TableCell align="right">{selectedPort.bytes > 0
+                            ? (row.bytes / selectedPort.bytes).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 })
+                            : '—'}</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      ))}
                     </TableBody>
                   </Table>
                 </TableContainer>

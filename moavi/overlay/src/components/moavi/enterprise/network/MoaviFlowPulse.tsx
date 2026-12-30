@@ -10,7 +10,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 
@@ -87,6 +87,8 @@ function peerText(L: Text, p: PulsePeer) {
 export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpenObservation, filters, compact = false, onPickLink, hideSide = false, headerAction }: { /** 머리줄 오른쪽에 둘 단추 (흐름 지도의 '정책 및 경로 검색') */ headerAction?: ReactNode; input: MapInput; onSelectZone?: (zoneId: string) => void; onSelectVm?: (vmKey: string) => void; hideSide?: boolean; onOpenObservation?: (zoneId?: string) => void; filters?: FlowFilters; compact?: boolean; onPickLink?: (link: PulseLink) => void }) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const range = useTranslations('networkRange')
+  const overview = useTranslations('networkOne')
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [paused, setPaused] = useState(false)
@@ -327,6 +329,9 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                 const w = t.x1 - t.x0, h = t.y1 - t.y0
                 const zName = z.unzoned ? L.unzoned : z.name
                 const clickable = !!onSelectZone && !z.unzoned
+                const internal = model.links.filter(l => l.from.zone === z.id && l.to.zone === z.id)
+                const count = internal.reduce((sum, l) => sum + l.services.length, 0)
+                const inside = count ? overview('insideCount', { n: count }) : ''
                 const mine = built.links.filter(l => l.from.zone === z.id || l.to.zone === z.id)
                 const state: PulseKind | null = mine.some(l => l.kind === 'unprotected') ? 'unprotected' : mine.some(l => l.kind === 'blocked') ? 'blocked' : mine.length ? 'allowed' : null
                 const accent = z.unzoned ? sub : z.color
@@ -343,7 +348,8 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
                       <title>{z.unzoned ? `${zName} — ${L.unzonedHint}` : `${zName}${state ? ` · ${L.zoneState[state]}` : ''} — ${L.zoneHint}`}</title>
                       <rect x={t.x0} y={t.y0} width={w - 34} height={HEAD - 4} fill='transparent' />
                       <circle cx={t.x0 + 17} cy={t.y0 + 18} r={5} fill={accent} />
-                      <text x={t.x0 + 29} y={t.y0 + 23} fill={ink} fontSize={14} fontWeight={700}>{fitText(zName, 14, w - 70)}</text>
+                      <text x={t.x0 + 29} y={t.y0 + 23} fill={ink} fontSize={14} fontWeight={700}>{fitText(zName, 14, w - 70 - (inside ? textWidth(inside, 11) + 8 : 0))}</text>
+                      {inside && <text x={t.x1 - 37} y={t.y0 + 22} textAnchor='end' fontSize={11} fontWeight={700} fill={ink}>{inside}</text>}
                       <text x={t.x0 + 29} y={t.y0 + 39} fill={sub} fontSize={11}>
                         {compact ? (z.unknown ? '' : L.vms(z.vms.length + z.more)) : z.unknown ? L.loadingVms : L.vms(z.vms.length + z.more)}
                         {z.blockedIn > 0 && <tspan fill={C.blocked} fontWeight={700} data-testid={`pulse-blocked-in-${z.id}`}>{`${compact && z.unknown ? '' : '  ·  '}${L.blockedBadge(z.blockedIn)}`}</tspan>}
@@ -481,7 +487,8 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
           ))}
           <Typography variant='caption' color='text.secondary'>{L.weight}</Typography>
           <Box sx={{ flex: 1 }} />
-          {!model.links.length && <Typography variant='caption' color='text.secondary'>{only ? L.noFlowShown : L.noFlow}</Typography>}
+          {built.unmapped > 0 && <Typography variant='caption' color='text.secondary'>{range('unmapped', { n: built.unmapped })}</Typography>}
+          {!model.links.length && !built.unmapped && <Typography variant='caption' color='text.secondary'>{only ? L.noFlowShown : L.noFlow}</Typography>}
           {built.hiddenLinks > 0 && <Typography variant='caption' color='text.secondary' data-testid='pulse-more-links'>{L.moreLinks(built.hiddenLinks)}</Typography>}
           <Typography variant='caption' color='text.secondary'>{L.border}</Typography>
         </Box>
@@ -549,7 +556,8 @@ export default function MoaviFlowPulse({ input, onSelectZone, onSelectVm, onOpen
         </Box>
         {panel === 'flows' && (
           <Box data-testid='pulse-flows'>
-            {model.links.length === 0 && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', p: 2 }}>{only ? L.noFlowShown : L.noFlow}</Typography>}
+            {built.unmapped > 0 && <Typography variant='caption' sx={{ display: 'block', p: 1 }}>{range('unmapped', { n: built.unmapped })}</Typography>}
+            {model.links.length === 0 && !built.unmapped && <Typography variant='caption' color='text.secondary' sx={{ display: 'block', p: 2 }}>{only ? L.noFlowShown : L.noFlow}</Typography>}
             {model.links.map((l, i) => (
               <Box key={l.id} {...hoverProps(`link:${l.id}`)} data-testid={`pulse-flow-row-${i}`} role='button' tabIndex={0} aria-pressed={selected === l.id} {...press(() => pick(l.id))}
                 sx={{

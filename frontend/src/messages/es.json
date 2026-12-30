@@ -1,4 +1,20 @@
 {
+  "networkRange": {
+    "unmapped": "+{n} sin asignar (rango o zona desconocida)",
+    "multicast": "Multidifusión {n}",
+    "total": "{n} en total",
+    "perKind": "Hasta {n} registros por tipo",
+    "inbound": "Últimas {n} entradas de esta zona",
+    "noMatch": "Sin tráfico bloqueado o que se bloquearía entre estas zonas en las últimas {n} entradas al destino.",
+    "pairs": "Límite de {n} pares IP",
+    "talkers": "Primeras {n} VM por tráfico",
+    "top": "Primeros {n} · {total} en total",
+    "all": "Ver todo",
+    "collapse": "Mostrar los primeros {n}",
+    "chords": "+{n} enlaces omitidos",
+    "other": "+{n} más",
+    "remainder": "Otros (fuera de la consulta)"
+  },
   "settingsIndex": {
     "host": "URL base",
     "sshUser": "Usuario SSH",
@@ -12013,7 +12029,7 @@
     "insideCount": "Internos {n}",
     "policyCounts": "Permitidos {allowed} · Bloqueados {blocked}",
     "omitted": "{n} más",
-    "flowBasis": "Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.",
+    "flowBasis": "Los enlaces incluyen sFlow. Los flujos se cuentan por sentido y decisión, incluidos los internos. Los totales incluyen registros sin asignar.",
     "agentNode": "Nodo",
     "agentIp": "Dirección IP",
     "agentSwitch": "Conmutador virtual (OVS)",

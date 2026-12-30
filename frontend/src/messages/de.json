@@ -1,4 +1,20 @@
 {
+  "networkRange": {
+    "unmapped": "+{n} ohne Zuordnung (Adressbereich oder unbekannte Zone)",
+    "multicast": "Multicast {n}",
+    "total": "{n} insgesamt",
+    "perKind": "Zahlen für bis zu {n} Einträge je Typ",
+    "inbound": "Letzte {n} Eingänge dieser Zone",
+    "noMatch": "Kein blockierter oder potenziell blockierter Verkehr zwischen den Zonen in den letzten {n} Eingängen der Zielzone.",
+    "pairs": "Limit von {n} IP-Paaren",
+    "talkers": "Top {n} VMs nach Verkehr",
+    "top": "Top {n} · {total} insgesamt",
+    "all": "Alle anzeigen",
+    "collapse": "Top {n} anzeigen",
+    "chords": "+{n} ausgeblendete Verbindungen",
+    "other": "+{n} weitere",
+    "remainder": "Sonstige (außerhalb der Abfrage)"
+  },
   "settingsIndex": {
     "host": "Basis-URL",
     "sshUser": "SSH-Benutzer",
@@ -11973,7 +11989,7 @@
     "insideCount": "Intern {n}",
     "policyCounts": "Erlaubt {allowed} · Blockiert {blocked}",
     "omitted": "{n} weitere",
-    "flowBasis": "Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.",
+    "flowBasis": "Verbindungen enthalten sFlow. Flüsse zählen pro Richtung und Entscheidung, auch innerhalb der Zonen. Summen enthalten nicht zugeordnete Einträge.",
     "agentNode": "Knoten",
     "agentIp": "IP-Adresse",
     "agentSwitch": "Virtueller Switch (OVS)",

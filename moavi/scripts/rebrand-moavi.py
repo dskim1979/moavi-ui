@@ -12077,6 +12077,181 @@ n7("src/components/settings/SFlowSettingsTab.test.tsx", [
 ])
 
 
+# MOAVI — 네트워크 지도와 상세 표에서 생략한 수와 조회 범위를 표시
+_networkRange = {
+    "ko": {
+        "unmapped": "+{n} 표시 제외(주소 범위·영역 미확인)",
+        "multicast": "멀티캐스트 {n}",
+        "total": "전체 {n}",
+        "perKind": "종류별 최대 {n}건에서 집계",
+        "inbound": "이 영역에 들어온 최근 {n}건 기준",
+        "noMatch": "도착 영역의 최근 {n}건 안에서 두 영역 사이에 막혔거나 막힐 통신이 없습니다.",
+        "pairs": "주소 쌍 {n}건 한도",
+        "talkers": "통신량 상위 VM {n}대 한도",
+        "top": "상위 {n} · 전체 {total}",
+        "all": "전체 보기",
+        "collapse": "상위 {n}만 보기",
+        "chords": "연결선 +{n}개 생략",
+        "other": "+{n} 기타",
+        "remainder": "기타(조회 범위 밖)"
+    },
+    "en": {
+        "unmapped": "+{n} unmapped (address range or unknown zone)",
+        "multicast": "Multicast {n}",
+        "total": "{n} total",
+        "perKind": "Counts cover up to {n} records per type",
+        "inbound": "Latest {n} inbound records for this zone",
+        "noMatch": "No blocked or would-block traffic between these zones in the latest {n} inbound records for the destination.",
+        "pairs": "Limit of {n} IP pairs",
+        "talkers": "Top {n} VMs by traffic",
+        "top": "Top {n} · {total} total",
+        "all": "View all",
+        "collapse": "Show top {n}",
+        "chords": "+{n} links omitted",
+        "other": "+{n} others",
+        "remainder": "Other (outside query)"
+    },
+    "de": {
+        "unmapped": "+{n} ohne Zuordnung (Adressbereich oder unbekannte Zone)",
+        "multicast": "Multicast {n}",
+        "total": "{n} insgesamt",
+        "perKind": "Zahlen für bis zu {n} Einträge je Typ",
+        "inbound": "Letzte {n} Eingänge dieser Zone",
+        "noMatch": "Kein blockierter oder potenziell blockierter Verkehr zwischen den Zonen in den letzten {n} Eingängen der Zielzone.",
+        "pairs": "Limit von {n} IP-Paaren",
+        "talkers": "Top {n} VMs nach Verkehr",
+        "top": "Top {n} · {total} insgesamt",
+        "all": "Alle anzeigen",
+        "collapse": "Top {n} anzeigen",
+        "chords": "+{n} ausgeblendete Verbindungen",
+        "other": "+{n} weitere",
+        "remainder": "Sonstige (außerhalb der Abfrage)"
+    },
+    "es": {
+        "unmapped": "+{n} sin asignar (rango o zona desconocida)",
+        "multicast": "Multidifusión {n}",
+        "total": "{n} en total",
+        "perKind": "Hasta {n} registros por tipo",
+        "inbound": "Últimas {n} entradas de esta zona",
+        "noMatch": "Sin tráfico bloqueado o que se bloquearía entre estas zonas en las últimas {n} entradas al destino.",
+        "pairs": "Límite de {n} pares IP",
+        "talkers": "Primeras {n} VM por tráfico",
+        "top": "Primeros {n} · {total} en total",
+        "all": "Ver todo",
+        "collapse": "Mostrar los primeros {n}",
+        "chords": "+{n} enlaces omitidos",
+        "other": "+{n} más",
+        "remainder": "Otros (fuera de la consulta)"
+    },
+    "fr": {
+        "unmapped": "+{n} hors carte (plage ou zone inconnue)",
+        "multicast": "Multidiffusion {n}",
+        "total": "{n} au total",
+        "perKind": "Comptage sur {n} entrées max. par type",
+        "inbound": "{n} dernières entrées de cette zone",
+        "noMatch": "Aucun trafic bloqué ou qui serait bloqué entre ces zones dans les {n} dernières entrées de la destination.",
+        "pairs": "Limite de {n} paires IP",
+        "talkers": "{n} premières VM par trafic",
+        "top": "Top {n} · {total} au total",
+        "all": "Tout afficher",
+        "collapse": "Voir les {n} premiers",
+        "chords": "+{n} liaisons omises",
+        "other": "+{n} autres",
+        "remainder": "Autres (hors requête)"
+    },
+    "zh-CN": {
+        "unmapped": "+{n} 未绘制（地址范围或未知区域）",
+        "multicast": "组播 {n}",
+        "total": "共 {n}",
+        "perKind": "每类最多统计 {n} 条记录",
+        "inbound": "此区域最近 {n} 条入站记录",
+        "noMatch": "目标区域最近 {n} 条入站记录中无这两个区域间已阻止或将被阻止的通信。",
+        "pairs": "IP 对上限 {n} 组",
+        "talkers": "流量前 {n} 台虚拟机",
+        "top": "前 {n} 项 · 共 {total} 项",
+        "all": "查看全部",
+        "collapse": "仅显示前 {n} 项",
+        "chords": "另有 {n} 条连线未显示",
+        "other": "另有 {n} 项",
+        "remainder": "其他（查询范围外）"
+    },
+}
+for _lang, _labels in _networkRange.items():
+    _block = _json.dumps({"networkRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ("{\n", "{" + _block + ",\n", '"networkRange": {'),
+    ])
+
+for _lang, _old, _new in (
+    ("ko", '"flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 확장 지도와 같이 서로 다른 영역 사이의 방향과 판정별로 셉니다. 허용과 차단은 초안 전체 건수입니다.",',
+     '"flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 영역 내부까지 방향과 판정별로 셉니다. 허용과 차단 합계에는 지도에 표시하지 못한 기록도 포함합니다.",'),
+    ("en", '"flowBasis": "Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.",',
+     '"flowBasis": "Links include sFlow. Flows count each direction and verdict, including within zones. Rule and observation totals include unmapped records.",'),
+    ("de", '"flowBasis": "Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.",',
+     '"flowBasis": "Verbindungen enthalten sFlow. Flüsse zählen pro Richtung und Entscheidung, auch innerhalb der Zonen. Summen enthalten nicht zugeordnete Einträge.",'),
+    ("es", '"flowBasis": "Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.",',
+     '"flowBasis": "Los enlaces incluyen sFlow. Los flujos se cuentan por sentido y decisión, incluidos los internos. Los totales incluyen registros sin asignar.",'),
+    ("fr", '"flowBasis": "Les lignes relient les paires de zones, sFlow compris. Comme sur la carte agrandie, les flux sont comptés par sens et par décision entre zones distinctes. Les totaux autorisés et bloqués couvrent tout le brouillon.",',
+     '"flowBasis": "Les liens incluent sFlow. Les flux sont comptés par sens et décision, y compris dans une zone. Les totaux incluent les entrées hors carte.",'),
+    ("zh-CN", '"flowBasis": "连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。",',
+     '"flowBasis": "连线包含 sFlow。流按方向和判定统计，包括区域内的流。总数包含未绘制的记录。",'),
+):
+    n7(f"src/messages/{_lang}.json", [(_old, _new, _new)])
+
+n7("src/app/(dashboard)/automation/network/components/TrafficByZone.tsx", [
+    ("\n  const base = truncated ? t('postureTrafficCaptionFirst', { count: POSTURE_SUGGESTIONS_LIMIT }) : t('postureTrafficCaption')\n",
+     "\n  const range = useTranslations('networkRange')\n  const base = truncated ? t('postureTrafficCaptionFirst', { count: POSTURE_SUGGESTIONS_LIMIT }) : t('postureTrafficCaption')\n",
+     "const range = useTranslations('networkRange')"),
+    ('  // One short line after the title (which way the hits are counted, else what they are); the rest behind the icon.\n  const caption = direction ? t(direction) : base\n  const notes = direction ? [base] : []\n',
+     "  // One short line after the title (which way the hits are counted, else what they are); the rest behind the icon.\n  const caption = [direction ? t(direction) : base, phase === 'ready' && traffic.hiddenChords > 0 && range('chords', { n: traffic.hiddenChords })].filter(Boolean).join(' · ')\n  const notes = direction ? [base] : []\n",
+     "const caption = [direction ? t(direction) : base, phase === 'ready' && traffic.hiddenChords > 0 && range('chords', { n: traffic.hiddenChords })].filter(Boolean).join(' · ')"),
+])
+
+n7("src/app/(dashboard)/automation/network/components/dashboardPosture.test.ts", [
+    ("  it('says nothing without observed flows', () => {\n    expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [] })\n  })\n",
+     "  it('says nothing without observed flows', () => {\n    expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [], hiddenChords: 0 })\n  })\n",
+     'expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [], hiddenChords: 0 })'),
+    ('    const suggestions = zones.flatMap((a, i) => zones.filter(b => b !== a).map((b, j) => seen({ src_zone_id: a.id, dst_zone_id: b.id, hits: 10 * (i + 1) + j })))\n    const { chords } = postureTraffic(input({ zones, suggestions }))\n    expect(chords).toHaveLength(MAX_CHORDS)\n',
+     '    const suggestions = zones.flatMap((a, i) => zones.filter(b => b !== a).map((b, j) => seen({ src_zone_id: a.id, dst_zone_id: b.id, hits: 10 * (i + 1) + j })))\n    const { chords, hiddenChords } = postureTraffic(input({ zones, suggestions }))\n    expect(hiddenChords).toBe(20 - MAX_CHORDS)\n    expect(chords).toHaveLength(MAX_CHORDS)\n',
+     'expect(hiddenChords).toBe(20 - MAX_CHORDS)'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/dashboardPosture.ts", [
+    ('  chords: PostureChord[]\n}\n',
+     '  chords: PostureChord[]\n  hiddenChords: number\n}\n',
+     'hiddenChords: number'),
+    ('\n  return { total, slices, chords }\n}\n',
+     '\n  return { total, slices, chords, hiddenChords: pairs.size - chords.length }\n}\n',
+     'return { total, slices, chords, hiddenChords: pairs.size - chords.length }'),
+])
+
+n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
+    ("import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시\nimport { useState, useEffect, useCallback, useMemo, useRef } from 'react'\nimport { useLocale, useTimeZone, useTranslations } from 'next-intl'\nimport { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'\n",
+     "import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시\nimport { useState, useEffect, useCallback, useMemo, useRef } from 'react'\nimport { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'\nimport { useLocale, useTimeZone, useTranslations } from 'next-intl'\nimport { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'\n",
+     "import { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'"),
+    ('  const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)\n  const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])\n  const [portPairsFailed, setPortPairsFailed] = useState(false)\n  const [portPairsLoading, setPortPairsLoading] = useState(false)\n\n  // Search filters\n',
+     '  const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)\n  const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])\n  const [pairsLimited, setPairsLimited] = useState(false)\n  const [portPairsFailed, setPortPairsFailed] = useState(false)\n  const [portPairsLoading, setPortPairsLoading] = useState(false)\n  const { visiblePairs, otherPairs, otherBytes, outsideBytes } = portBreakdown(portPairs, selectedPort?.bytes ?? 0)\n\n  // Search filters\n',
+     'const [pairsLimited, setPairsLimited] = useState(false)'),
+    ("    setSelectedPort(port)\n    setPortPairs([])\n    setPortPairsFailed(false)\n    setPortPairsLoading(true)\n    try {\n      const data = await fetchSFlow('ip-pairs', { n: '200' })\n      const pairs = Array.isArray(data) ? data : []\n      const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)\n      filtered.sort((a: any, b: any) => b.bytes - a.bytes)\n",
+     "    setSelectedPort(port)\n    setPortPairs([])\n    setPairsLimited(false)\n    setPortPairsFailed(false)\n    setPortPairsLoading(true)\n    try {\n      const data = await fetchSFlow('ip-pairs', { n: '200', ...scope })\n      const pairs = Array.isArray(data) ? data : []\n      setPairsLimited(pairs.length >= 200)\n      const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)\n      filtered.sort((a: any, b: any) => b.bytes - a.bytes)\n",
+     'setPairsLimited(false)'),
+    ('      setPortPairsLoading(false)\n    }\n  }, [])\n\n  // Load node agent status\n',
+     '      setPortPairsLoading(false)\n    }\n  }, [scope])\n\n  // Load node agent status\n',
+     '}, [scope])'),
+    ('                <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />\n                {t(\'networkFlows.communications\')}\n              </Typography>\n              {portPairsLoading ? (\n',
+     '                <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />\n                {t(\'networkFlows.communications\')}\n                {pairsLimited && \' · \' + t(\'networkRange.pairs\', { n: 200 })}\n              </Typography>\n              {portPairsLoading ? (\n',
+     "{pairsLimited && ' · ' + t('networkRange.pairs', { n: 200 })}"),
+    ('                  <CircularProgress size={24} />\n                </Box>\n              ) : portPairsFailed ? detailError : portPairs.length === 0 ? (\n                <Box sx={{ textAlign: \'center\', py: 3, color: \'text.secondary\' }}>\n                  <Typography variant="body2">{t(\'networkFlows.waitingForData\')}</Typography>\n',
+     '                  <CircularProgress size={24} />\n                </Box>\n              ) : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? (\n                <Box sx={{ textAlign: \'center\', py: 3, color: \'text.secondary\' }}>\n                  <Typography variant="body2">{t(\'networkFlows.waitingForData\')}</Typography>\n',
+     ') : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? ('),
+    ('                    </TableHead>\n                    <TableBody>\n                      {portPairs.slice(0, 20).map((pair, i) => {\n                        const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0\n                        return (\n',
+     '                    </TableHead>\n                    <TableBody>\n                      {visiblePairs.map((pair, i) => {\n                        const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0\n                        return (\n',
+     '{visiblePairs.map((pair, i) => {'),
+    ('                        )\n                      })}\n                    </TableBody>\n                  </Table>\n',
+     '                        )\n                      })}\n                      {[\n                        { label: t(\'networkRange.other\', { n: otherPairs }), bytes: otherBytes, show: otherPairs > 0 },\n                        { label: t(\'networkRange.remainder\'), bytes: outsideBytes, show: outsideBytes > 0 },\n                      ].filter(row => row.show).map(row => (\n                        <TableRow key={row.label}>\n                          <TableCell colSpan={2}>{row.label}</TableCell>\n                          <TableCell align="right">{formatBytes(row.bytes)}</TableCell>\n                          <TableCell align="right">{selectedPort.bytes > 0\n                            ? (row.bytes / selectedPort.bytes).toLocaleString(locale, { style: \'percent\', maximumFractionDigits: 1 })\n                            : \'—\'}</TableCell>\n                          <TableCell />\n                        </TableRow>\n                      ))}\n                    </TableBody>\n                  </Table>\n',
+     '<TableCell />'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

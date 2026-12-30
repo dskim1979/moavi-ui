@@ -174,11 +174,11 @@ describe('현황의 관찰 자료와 구성 단계', () => {
     }
     const { map, graph } = compare()
     expect(graph.totals).toMatchObject({ allowed: 12, blocked: 29 })
-    expect(map.flows).toBe(23)
+    expect(map.flows).toBe(24)
     expect(map.links[0].label).toBe('3306 +2')
     suggestions.push(blocked([...pairs[0]].reverse(), '22') as MicrosegSuggestion)
     const both = compare().map
-    expect(both.flows).toBe(24)
+    expect(both.flows).toBe(25)
     expect(both.links[0].reverse.port).toBe('22')
     expect(both.links[0].routes).toHaveLength(4)
   })

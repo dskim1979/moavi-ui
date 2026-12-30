@@ -1,4 +1,20 @@
 {
+  "networkRange": {
+    "unmapped": "+{n} 未绘制（地址范围或未知区域）",
+    "multicast": "组播 {n}",
+    "total": "共 {n}",
+    "perKind": "每类最多统计 {n} 条记录",
+    "inbound": "此区域最近 {n} 条入站记录",
+    "noMatch": "目标区域最近 {n} 条入站记录中无这两个区域间已阻止或将被阻止的通信。",
+    "pairs": "IP 对上限 {n} 组",
+    "talkers": "流量前 {n} 台虚拟机",
+    "top": "前 {n} 项 · 共 {total} 项",
+    "all": "查看全部",
+    "collapse": "仅显示前 {n} 项",
+    "chords": "另有 {n} 条连线未显示",
+    "other": "另有 {n} 项",
+    "remainder": "其他（查询范围外）"
+  },
   "settingsIndex": {
     "host": "基础 URL",
     "sshUser": "SSH 用户",
@@ -12013,7 +12029,7 @@
     "insideCount": "内部 {n}",
     "policyCounts": "允许 {allowed} · 拦截 {blocked}",
     "omitted": "另有 {n} 个",
-    "flowBasis": "连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。",
+    "flowBasis": "连线包含 sFlow。流按方向和判定统计，包括区域内的流。总数包含未绘制的记录。",
     "agentNode": "节点",
     "agentIp": "IP 地址",
     "agentSwitch": "虚拟交换机 (OVS)",

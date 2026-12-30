@@ -53,7 +53,9 @@ export function netBoard(input: { zones: readonly MicrosegZone[]; flows: readonl
     const r = svc.get(service) ?? { key: service, label: service, hits: 0, service }
     r.hits += h
     svc.set(service, r)
-    if (s.dst_zone_id) zoneHits.set(s.dst_zone_id, (zoneHits.get(s.dst_zone_id) ?? 0) + h)
+    // 목적 영역이 없는 외부 통신도 카드와 분포도 양쪽에 포함한다.
+    const dst = s.dst_zone_id || ''
+    zoneHits.set(dst, (zoneHits.get(dst) ?? 0) + h)
     const cat = portCat(portOf(s.dport))
     catHits.set(cat, (catHits.get(cat) ?? 0) + h)
     if (s.dst_zone_id) {

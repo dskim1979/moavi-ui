@@ -172,10 +172,11 @@ export default function TrafficByZone({ phase, traffic, groupBy, onGroupBy, trun
   const [active, setActive] = useState<string | null>(null)
   const nameOf = useSliceName()
 
+  const range = useTranslations('networkRange')
   const base = truncated ? t('postureTrafficCaptionFirst', { count: POSTURE_SUGGESTIONS_LIMIT }) : t('postureTrafficCaption')
   const direction = DIRECTION_NOTE[groupBy]
   // One short line after the title (which way the hits are counted, else what they are); the rest behind the icon.
-  const caption = direction ? t(direction) : base
+  const caption = [direction ? t(direction) : base, phase === 'ready' && traffic.hiddenChords > 0 && range('chords', { n: traffic.hiddenChords })].filter(Boolean).join(' · ')
   const notes = direction ? [base] : []
   // Until the guest list is read (a VLAN or node grouping), a source in no zone cannot be told from an unknown one.
   if (!addresses && groupBy === 'zone') notes.push(t('postureUnknownIncludesUnzoned'))

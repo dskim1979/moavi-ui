@@ -44,6 +44,7 @@ export type PulseModel = {
   hiddenLinks: number
   /** 영역을 접기 전의 방향·판정별 흐름 수 */
   flowCount: number
+  unmapped: number
   /** 영역의 단계 (보내는 쪽이 작음) — 격자에서 앞뒤를 정함 */
   level: Record<string, number>
   totals: Record<PulseKind, number>
@@ -131,7 +132,7 @@ const observedKind = (s: MicrosegSuggestion): PulseKind => (s.kind === 'blocked'
 
 /** 현황과 확장 지도가 세는 한 흐름. 같은 방향·판정의 서비스는 함께 센다. */
 export function pulseId({ kind, from, to }: Pick<Raw, 'kind' | 'from' | 'to'>) {
-  return endKey(from) === endKey(to) ? undefined : `${kind}|${endKey(from)}>${endKey(to)}`
+  return `${kind}|${endKey(from)}>${endKey(to)}`
 }
 
 export function pulseTraffic(input: MapInput) {
@@ -159,32 +160,39 @@ export function pulseTraffic(input: MapInput) {
     if (!from || !to) continue
     raw.push({ kind: 'allowed', from, to, port: f.dport || '', svc: svcOf(f.proto, f.dport), hits: null, lastSeen: null })
   }
-  for (const s of byGuestPair(input.suggestions.filter(x => x.status === 'pending'))) {
-    const toZone = zonesById.has(s.dst_zone_id) ? s.dst_zone_id : unzonedBook.has(bareIp(s.dst_ip || '')) ? PULSE_UNZONED : null
-    const to: PulseEnd | null = toZone ? { kind: 'zone', zone: toZone } : s.direction === 'out' ? { kind: 'outside' } : null
-    if (!to) continue
-    const fromZone = zonesById.has(s.src_zone_id) ? s.src_zone_id : unzonedBook.has(bareIp(s.src_ip || '')) ? PULSE_UNZONED : null
-    const from: PulseEnd = fromZone ? { kind: 'zone', zone: fromZone } : { kind: 'external' }
-    raw.push({
-      kind: observedKind(s), from, to, fromVm: fromZone ? vmOf(fromZone, s.src_ip) : undefined, toVm: toZone ? vmOf(toZone, s.dst_ip) : undefined,
-      port: s.dport || '', svc: svcOf(s.proto, s.dport), hits: s.hits || 0, lastSeen: s.last_seen || null,
-    })
+  // 한 관찰 기록에 VM 쌍이 여럿이어도 누락 건수는 원래 기록 단위로 센다.
+  let unmapped = input.flows.length - raw.length
+  const pending = input.suggestions.filter(s => s.status === 'pending')
+  for (const record of pending) {
+    const pairs = byGuestPair([record])
+    let missing = false
+    for (const s of pairs) {
+      const toZone = zonesById.has(s.dst_zone_id) ? s.dst_zone_id : unzonedBook.has(bareIp(s.dst_ip || '')) ? PULSE_UNZONED : null
+      const to: PulseEnd | null = toZone ? { kind: 'zone', zone: toZone } : s.direction === 'out' ? { kind: 'outside' } : null
+      if (!to) { missing = true; continue }
+      const fromZone = zonesById.has(s.src_zone_id) ? s.src_zone_id : unzonedBook.has(bareIp(s.src_ip || '')) ? PULSE_UNZONED : null
+      const from: PulseEnd = fromZone ? { kind: 'zone', zone: fromZone } : { kind: 'external' }
+      raw.push({
+        kind: observedKind(s), from, to, fromVm: fromZone ? vmOf(fromZone, s.src_ip) : undefined, toVm: toZone ? vmOf(toZone, s.dst_ip) : undefined,
+        port: s.dport || '', svc: svcOf(s.proto, s.dport), hits: s.hits || 0, lastSeen: s.last_seen || null,
+      })
+    }
+    if (missing) unmapped++
   }
 
   // 합계: 초안 전체 (그리지 않은 것도)
-  const pending = input.suggestions.filter(s => s.status === 'pending')
   const totals = {
     allowed: input.flows.length,
     blocked: pending.filter(s => s.kind === 'blocked').length,
     unprotected: pending.filter(s => s.kind !== 'blocked').length,
   }
 
-  return { raw, totals }
+  return { raw, totals, unmapped }
 }
 
 /** `expanded`: VM 을 모두 펼친 영역 (+N 을 누른 영역) */
 export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMITS, expanded: ReadonlySet<string> = new Set()): PulseModel {
-  const { raw, totals } = pulseTraffic(input)
+  const { raw, totals, unmapped } = pulseTraffic(input)
   const zonesById = new Map(input.zones.map(z => [z.id, z]))
   const members = input.members ?? null
   const unzoned = input.unzoned ?? null
@@ -238,7 +246,6 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
   for (const r of raw) {
     const from = fold(r.from), to = fold(r.to)
     const id = pulseId({ kind: r.kind, from, to })
-    if (!id) continue
     const link = out.get(id) ?? { id, kind: r.kind, from, to, services: [], hits: r.hits === null ? null : 0, fromVms: [], toVms: [], scan: false, lastSeen: null }
     if (!link.services.some(s => s.text === r.svc.text)) link.services.push(r.svc)
     if (r.hits !== null) link.hits = (link.hits ?? 0) + r.hits
@@ -253,7 +260,10 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
     l.services.sort((a, b) => byText(a.text, b.text))
     l.scan = l.kind !== 'allowed' && l.services.length >= PULSE_SCAN
   }
-  const links = all.slice(0, limits.links)
+  // 영역 안의 서비스는 타일과 목록에 남기고 연결선 한도에서는 뺀다.
+  const internal = (l: PulseLink) => !!l.from.zone && l.from.zone === l.to.zone
+  const links = [...all.filter(l => !internal(l)).slice(0, limits.links), ...all.filter(internal)]
+  const flowCount = new Set(raw.map(pulseId)).size
 
   // 7) VM 별 규칙: 그 VM 영역으로 들어오는 허용 규칙 · 그 VM 에 닿은 관찰 흐름
   const nameOfVm = new Map<string, string>()
@@ -291,8 +301,9 @@ export function buildFlowPulse(input: MapInput, limits: PulseLimits = PULSE_LIMI
     external: links.some(l => l.from.kind === 'external' || l.to.kind === 'external'),
     outside: links.some(l => l.from.kind === 'outside' || l.to.kind === 'outside'),
     links,
-    hiddenLinks: all.length - links.length,
-    flowCount: new Set(raw.map(pulseId).filter(Boolean)).size,
+    hiddenLinks: flowCount - links.length,
+    flowCount,
+    unmapped,
     level: Object.fromEntries(level),
     totals,
     scans: all.filter(l => l.scan).length,

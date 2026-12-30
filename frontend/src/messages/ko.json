@@ -1,4 +1,20 @@
 {
+  "networkRange": {
+    "unmapped": "+{n} 표시 제외(주소 범위·영역 미확인)",
+    "multicast": "멀티캐스트 {n}",
+    "total": "전체 {n}",
+    "perKind": "종류별 최대 {n}건에서 집계",
+    "inbound": "이 영역에 들어온 최근 {n}건 기준",
+    "noMatch": "도착 영역의 최근 {n}건 안에서 두 영역 사이에 막혔거나 막힐 통신이 없습니다.",
+    "pairs": "주소 쌍 {n}건 한도",
+    "talkers": "통신량 상위 VM {n}대 한도",
+    "top": "상위 {n} · 전체 {total}",
+    "all": "전체 보기",
+    "collapse": "상위 {n}만 보기",
+    "chords": "연결선 +{n}개 생략",
+    "other": "+{n} 기타",
+    "remainder": "기타(조회 범위 밖)"
+  },
   "settingsIndex": {
     "host": "기본 URL",
     "sshUser": "SSH 사용자",
@@ -12147,7 +12163,7 @@
     "insideCount": "내부 {n}",
     "policyCounts": "허용 {allowed} · 차단 {blocked}",
     "omitted": "{n}개 더 있음",
-    "flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 확장 지도와 같이 서로 다른 영역 사이의 방향과 판정별로 셉니다. 허용과 차단은 초안 전체 건수입니다.",
+    "flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 영역 내부까지 방향과 판정별로 셉니다. 허용과 차단 합계에는 지도에 표시하지 못한 기록도 포함합니다.",
     "agentNode": "노드",
     "agentIp": "IP 주소",
     "agentSwitch": "가상 스위치(OVS)",

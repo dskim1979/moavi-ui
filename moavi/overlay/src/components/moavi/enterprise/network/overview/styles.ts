@@ -342,6 +342,7 @@ export const overviewStyles = `
 .moavi-net .zone .net-canvas>svg{overflow:hidden}
 .moavi-net .zone .area{overflow:hidden;z-index:1}
 .moavi-net .area.outside{cursor:pointer;flex-direction:column;gap:0}
+.moavi-net .area .outside-open .clip{display:flex;flex-direction:column;align-items:center;line-height:1.25}
 .moavi-net .area .outside-open{gap:6px;max-width:100%;min-width:0;justify-content:center}
 .moavi-net .zone .area .inside-count{position:absolute;right:5px;bottom:4px;min-height:19px;background:var(--pale);color:var(--blue);border-radius:5px;font-size:11.5px;font-weight:700;padding:2px 5px;white-space:nowrap}
 .moavi-net .zone .area .inside-count.risk{background:var(--redbg);color:var(--red)}

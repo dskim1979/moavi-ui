@@ -1,4 +1,20 @@
 {
+  "networkRange": {
+    "unmapped": "+{n} unmapped (address range or unknown zone)",
+    "multicast": "Multicast {n}",
+    "total": "{n} total",
+    "perKind": "Counts cover up to {n} records per type",
+    "inbound": "Latest {n} inbound records for this zone",
+    "noMatch": "No blocked or would-block traffic between these zones in the latest {n} inbound records for the destination.",
+    "pairs": "Limit of {n} IP pairs",
+    "talkers": "Top {n} VMs by traffic",
+    "top": "Top {n} · {total} total",
+    "all": "View all",
+    "collapse": "Show top {n}",
+    "chords": "+{n} links omitted",
+    "other": "+{n} others",
+    "remainder": "Other (outside query)"
+  },
   "settingsIndex": {
     "host": "Base URL",
     "sshUser": "SSH user",
@@ -12128,7 +12144,7 @@
     "insideCount": "Internal {n}",
     "policyCounts": "Allowed {allowed} · Blocked {blocked}",
     "omitted": "{n} more",
-    "flowBasis": "Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.",
+    "flowBasis": "Links include sFlow. Flows count each direction and verdict, including within zones. Rule and observation totals include unmapped records.",
     "agentNode": "Node",
     "agentIp": "IP address",
     "agentSwitch": "Virtual switch (OVS)",

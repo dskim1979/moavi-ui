@@ -97,7 +97,7 @@ describe('postureTraffic: hits per source zone', () => {
   })
 
   it('says nothing without observed flows', () => {
-    expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [] })
+    expect(postureTraffic(input({ suggestions: [] }))).toEqual({ total: 0, slices: [], chords: [], hiddenChords: 0 })
   })
 })
 
@@ -117,7 +117,8 @@ describe('postureTraffic: chords', () => {
   it('keeps only pairs whose two ends are slices, and the 6 busiest', () => {
     const zones = Array.from({ length: 5 }, (_, i) => zone(`z${i}`, `zone${i}`))
     const suggestions = zones.flatMap((a, i) => zones.filter(b => b !== a).map((b, j) => seen({ src_zone_id: a.id, dst_zone_id: b.id, hits: 10 * (i + 1) + j })))
-    const { chords } = postureTraffic(input({ zones, suggestions }))
+    const { chords, hiddenChords } = postureTraffic(input({ zones, suggestions }))
+    expect(hiddenChords).toBe(20 - MAX_CHORDS)
     expect(chords).toHaveLength(MAX_CHORDS)
     expect(chords[0].hits).toBeGreaterThanOrEqual(chords[5].hits)
     expect(chords.every(c => c.source !== c.target)).toBe(true)

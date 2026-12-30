@@ -242,7 +242,7 @@ describe('통신 흐름 범례', () => {
     click('VMs')
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'server-2' } })
     await screen.findByText('13 matching flows')
-    expect(legend()).toHaveTextContent('10 VM/IP paths · 3 more')
+    expect(legend()).toHaveTextContent('10 VM/IP paths / 13 total')
     expect(document.querySelectorAll('.route')).toHaveLength(10)
     fireEvent.click(within(document.querySelector<HTMLElement>('.vtools')).getAllByRole('button')[1])
     expect(legend()).toHaveTextContent('13 VM/IP paths')
@@ -508,4 +508,17 @@ describe('sFlow 흐름량', () => {
     expect(await screen.findByText(/No matching flows/)).toBeInTheDocument()
     expect(document.querySelectorAll('.band')).toHaveLength(0)
   })
+})
+
+it('counts distinct multicast addresses separately and keeps them in the address dialog', () => {
+  const data = paths(policy, { vm: guests, members: new Map() }, [], 'test',
+    ['198.51.100.10', '224.1.0.1', 'ff02::fb', 'ff02::fb'].map((src_ip, i) =>
+      ({ ...sample(99, 1, 1500, 7000 + i), src_vmid: undefined, src_name: undefined, src_ip })), [], [])
+  renderWithProviders(<TestMap data={data} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Zones' }))
+  const outside = document.querySelector('.outside-open')!
+  expect(outside).toHaveTextContent('1 external addresses')
+  expect(outside).toHaveTextContent('Multicast 2')
+  fireEvent.click(outside)
+  expect(screen.getByRole('dialog')).toHaveTextContent('ff02::fb')
 })

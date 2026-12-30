@@ -9,12 +9,14 @@ import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProvide
 const resolve = vi.fn(async () => ({ resolved: true, fresh: undefined }))
 const lists = vi.hoisted(() => ({ data: [] as any[] }))
 vi.mock('@/lib/microseg/useMicrosegLists', () => ({
-  useMicrosegSuggestions: (_c: string, params: { kind?: string }) => ({ data: lists.data.filter(s => !params.kind || s.kind === params.kind), loading: false, reload: vi.fn() }),
+  useMicrosegSuggestions: (_c: string, params: { kind?: string; zone?: string; limit?: number }) => ({
+    data: lists.data.filter(s => (!params.kind || s.kind === params.kind) && (!params.zone || s.dst_zone_id === params.zone)).slice(0, params.limit), loading: false, reload: vi.fn() }),
 }))
 vi.mock('@/app/(dashboard)/automation/network/components/microseg/observationParts', () => ({
   useResolveSuggestions: () => ({ resolve, busy: false }),
 }))
 
+import MoaviFlowAssist from './MoaviFlowAssist'
 import MoaviObservationInbox from './MoaviObservationInbox'
 import MoaviPolicyCards, { serviceOf } from './MoaviPolicyCards'
 
@@ -65,4 +67,26 @@ describe('MoaviObservationInbox', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep blocking' }))
     await waitFor(() => expect(resolve).toHaveBeenCalledWith(['b1'], 'dismiss'))
   })
+})
+
+it('marks each limited suggestion category and the combined inbox count', () => {
+  lists.data = ['blocked', 'would_block'].flatMap(kind => Array.from({ length: 120 }, (_, i) => sug(kind + i, kind, 'web', 'db', i)))
+  renderWithProviders(<MoaviObservationInbox connectionId='c' policy={policy()} reloadPolicy={vi.fn()} />)
+  expect(screen.getByTestId('moavi-inbox')).toHaveTextContent('200+ flows to handle')
+  expect(screen.getByTestId('moavi-inbox-filter-urgent')).toHaveTextContent('100+')
+  expect(screen.getByTestId('moavi-inbox-filter-blocked')).toHaveTextContent('100+')
+})
+
+it('looks past 200 unrelated records and checks services beyond the eighth for impact', () => {
+  lists.data = Array.from({ length: 240 }, (_, i) => sug(String(i), 'blocked', 'web', 'other', i))
+  lists.data.push(...Array.from({ length: 13 }, (_, i) => ({ ...sug('d' + i, 'blocked', 'web', 'db', 100 - i), dport: String(4000 + i) })))
+  renderWithProviders(<MoaviFlowAssist connectionId='c' flows={[]} zones={policy().zones} values={flow('a', 'web', 'db', '4012')} onPick={vi.fn()} />)
+  expect(screen.getAllByTestId(/^moavi-observed-/)).toHaveLength(13)
+  expect(screen.getByTestId('moavi-flow-assist')).toHaveTextContent('1 observed service(s) (88 hits)')
+})
+
+it('qualifies a no-match result when the inbound query reaches 200', () => {
+  lists.data = Array.from({ length: 201 }, (_, i) => sug(String(i), 'blocked', i === 200 ? 'web' : 'other', 'db', i))
+  renderWithProviders(<MoaviFlowAssist connectionId='c' flows={[]} zones={policy().zones} values={flow('a', 'web', 'db', '3306')} onPick={vi.fn()} />)
+  expect(screen.getByTestId('moavi-flow-assist')).toHaveTextContent('latest 200 inbound records')
 })

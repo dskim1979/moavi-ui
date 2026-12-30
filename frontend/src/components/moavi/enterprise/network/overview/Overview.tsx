@@ -1203,6 +1203,7 @@ export default function Overview(p: Props) {
             graph={graph}
             observationsError={board.observationsError}
             observationLimit={board.observationLimit}
+            trafficLimits={anomalies.trafficLimits}
             detectionError={!!error || anomalies.loading}
             trafficFailed={!!anomalies.pairsError}
             trafficLoading={anomalies.pairsLoading}

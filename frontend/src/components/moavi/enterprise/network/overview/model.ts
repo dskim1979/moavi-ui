@@ -223,7 +223,7 @@ export function paths(
   }
   const samples = pairs.map(sampleOf).sort((a, b) => b.bytes - a.bytes)
   // 확장 지도와 같은 단위로 세되 내부 통신과 sFlow에서만 보이는 서비스도 그린다.
-  const { raw, totals } = pulseTraffic({
+  const { raw, totals, unmapped } = pulseTraffic({
     zones: policy.zones,
     flows: policy.flows,
     suggestions: records,
@@ -251,6 +251,7 @@ export function paths(
     vm,
     zones,
     totals,
+    unmapped,
     logs,
     byVM,
     byIP,
