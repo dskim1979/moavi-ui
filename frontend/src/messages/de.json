@@ -1,4 +1,9 @@
 {
+  "jobRange": {
+    "pbs": "{names} · Nur die letzten {n} PBS-Aufgaben je Server wurden abgerufen.",
+    "more": "+{n} · Sicherungsläufe anzeigen",
+    "recent": "Letzte {n} · {total} insgesamt"
+  },
   "networkRange": {
     "unmapped": "+{n} ohne Zuordnung (Adressbereich oder unbekannte Zone)",
     "multicast": "Multicast {n}",

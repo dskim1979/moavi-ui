@@ -1,4 +1,9 @@
 {
+  "jobRange": {
+    "pbs": "{names} · Only the latest {n} PBS tasks per server were retrieved.",
+    "more": "+{n} · View backup runs",
+    "recent": "Latest {n} · {total} total"
+  },
   "networkRange": {
     "unmapped": "+{n} unmapped (address range or unknown zone)",
     "multicast": "Multicast {n}",

@@ -1,4 +1,9 @@
 {
+  "jobRange": {
+    "pbs": "{names} · Seules les {n} dernières tâches PBS par serveur ont été récupérées.",
+    "more": "+{n} · Voir les sauvegardes",
+    "recent": "{n} dernières · {total} au total"
+  },
   "networkRange": {
     "unmapped": "+{n} hors carte (plage ou zone inconnue)",
     "multicast": "Multidiffusion {n}",

@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Box, ButtonBase, Chip, LinearProgress, Tooltip, Typography, useTheme } from '@mui/material'
 
 import { formatDurationSec } from '@/lib/backups/runDisplay'
@@ -181,9 +181,11 @@ function Attention({ sessions, coverage, datastores, ready, onGo, onOpenRun }) {
   const tx = useBackupText()
   const fmt = useDateFormat()
   const since = Date.now() / 1000 - 7 * 86400
-  const bad = sessions.filter(s => (s.status === 'failed' || s.status === 'warning') && s.start >= since).slice(0, 5)
+  const range = useTranslations('jobRange')
+  const bad = sessions.filter(s => (s.status === 'failed' || s.status === 'warning') && s.start >= since)
+  const preview = bad.slice(0, 5)
   const full = datastores.filter(d => (d.usagePercent || 0) >= DS_WARN_PCT)
-    const empty = !bad.length && !full.length && !coverage?.uncovered
+  const empty = !bad.length && !full.length && !coverage?.uncovered
 
   return (
     <Box sx={CARD_SX}>
@@ -207,7 +209,7 @@ function Attention({ sessions, coverage, datastores, ready, onGo, onOpenRun }) {
           <Typography variant='body2' noWrap>{tx('dbDsFull', { name: d.name, pct: d.usagePercent })}</Typography>
         </ButtonBase>
       ))}
-      {bad.map(s => (
+      {preview.map(s => (
         <ButtonBase key={s.key} onClick={() => onOpenRun(s.key)} sx={rowSx}>
           <StatusMark status={s.status} />
           <Typography variant='body2' noWrap sx={{ flex: 1, minWidth: 0 }}>{s.name}</Typography>
@@ -215,6 +217,11 @@ function Attention({ sessions, coverage, datastores, ready, onGo, onOpenRun }) {
           <Typography variant='caption' sx={{ color: 'text.secondary', whiteSpace: 'nowrap', display: { xs: 'none', xl: 'inline' } }}>{formatDurationSec(s.durationSec)}</Typography>
         </ButtonBase>
       ))}
+      {bad.length > preview.length && (
+        <ButtonBase onClick={() => onGo('history')} sx={{ ...rowSx, color: 'primary.main', fontWeight: 600 }}>
+          {range('more', { n: bad.length - preview.length })}
+        </ButtonBase>
+      )}
     </Box>
   )
 }

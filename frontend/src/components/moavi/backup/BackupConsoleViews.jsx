@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTimeZone } from 'next-intl'
 import {
   Alert, Box, Button, Chip, InputAdornment, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination,
   TableRow, TextField, Tooltip, Typography,
@@ -26,8 +26,9 @@ const CELL_NOWRAP = { whiteSpace: 'nowrap' }
 
 export function useDateFormat() {
   const locale = useLocale()
+  const timeZone = useTimeZone()
 
-  return epoch => (epoch ? formatDateTime(epoch * 1000, locale, { dateStyle: 'short', timeStyle: 'short' }) : '—')
+  return epoch => (epoch ? formatDateTime(epoch * 1000, locale, { timeZone, dateStyle: 'short', timeStyle: 'short' }) : '—')
 }
 
 export function StatusChip({ status, reason }) {

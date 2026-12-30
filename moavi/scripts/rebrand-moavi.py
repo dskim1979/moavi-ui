@@ -12252,6 +12252,45 @@ n7("src/app/(dashboard)/automation/network/components/flows/FlowsTab.tsx", [
      '<TableCell />'),
 ])
 
+# MOAVI — 백업 작업과 복제 이력의 조회 범위를 표시
+_jobRange = {
+    "ko": {
+        "pbs": "{names} · PBS 작업은 서버별 최근 {n}건까지만 조회했습니다.",
+        "more": "+{n} · 백업 작업에서 보기",
+        "recent": "최근 {n} · 전체 {total}"
+    },
+    "en": {
+        "pbs": "{names} · Only the latest {n} PBS tasks per server were retrieved.",
+        "more": "+{n} · View backup runs",
+        "recent": "Latest {n} · {total} total"
+    },
+    "de": {
+        "pbs": "{names} · Nur die letzten {n} PBS-Aufgaben je Server wurden abgerufen.",
+        "more": "+{n} · Sicherungsläufe anzeigen",
+        "recent": "Letzte {n} · {total} insgesamt"
+    },
+    "es": {
+        "pbs": "{names} · Solo se consultaron las últimas {n} tareas de PBS por servidor.",
+        "more": "+{n} · Ver ejecuciones de copia",
+        "recent": "Últimas {n} · {total} en total"
+    },
+    "fr": {
+        "pbs": "{names} · Seules les {n} dernières tâches PBS par serveur ont été récupérées.",
+        "more": "+{n} · Voir les sauvegardes",
+        "recent": "{n} dernières · {total} au total"
+    },
+    "zh-CN": {
+        "pbs": "{names} · 每台服务器仅查询最近 {n} 条 PBS 任务。",
+        "more": "+{n} · 查看备份任务",
+        "recent": "最近 {n} 条 · 共 {total} 条"
+    },
+}
+for _lang, _labels in _jobRange.items():
+    _block = _json.dumps({"jobRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
+    n7(f"src/messages/{_lang}.json", [
+        ("{\n", "{" + _block + ",\n", '"jobRange": {'),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

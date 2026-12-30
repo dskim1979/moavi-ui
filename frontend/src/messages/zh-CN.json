@@ -1,4 +1,9 @@
 {
+  "jobRange": {
+    "pbs": "{names} · 每台服务器仅查询最近 {n} 条 PBS 任务。",
+    "more": "+{n} · 查看备份任务",
+    "recent": "最近 {n} 条 · 共 {total} 条"
+  },
   "networkRange": {
     "unmapped": "+{n} 未绘制（地址范围或未知区域）",
     "multicast": "组播 {n}",

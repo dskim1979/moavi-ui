@@ -1,4 +1,9 @@
 {
+  "jobRange": {
+    "pbs": "{names} · Solo se consultaron las últimas {n} tareas de PBS por servidor.",
+    "more": "+{n} · Ver ejecuciones de copia",
+    "recent": "Últimas {n} · {total} en total"
+  },
   "networkRange": {
     "unmapped": "+{n} sin asignar (rango o zona desconocida)",
     "multicast": "Multidifusión {n}",

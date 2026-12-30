@@ -20,7 +20,7 @@ import {
   FormControlLabel, IconButton, LinearProgress, Menu, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme
 } from '@mui/material'
-import { useLocale, useTranslations } from 'next-intl'
+import { useFormatter, useLocale, useTranslations } from 'next-intl'
 import { AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 import AppDialogTitle from '@/components/ui/AppDialogTitle'
@@ -4155,7 +4155,9 @@ function JobDialog({
         ? `${J.last} ${relTime(f.last, ko, J)}`
         : '—'
   const errs = f.rs.filter((r) => r.lastError && r.rpo.reason === 'error')
-  const logs = f.rs
+  const range = useTranslations('jobRange')
+  const fmt = useFormatter()
+  const allLogs = f.rs
     .flatMap((r) =>
       (r.recent ?? []).map((x) => ({
         at: x.at,
@@ -4164,7 +4166,7 @@ function JobDialog({
       }))
     )
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .slice(0, 50)
+  const logs = allLogs.slice(0, 50)
   const end = (label: string, logo: string, name: string, accent: string) => (
     <Box
       sx={{
@@ -4463,7 +4465,8 @@ function JobDialog({
                 )}
               </Box>
             </NetPanel>
-            <NetPanel title={J.logs} icon='history-line'>
+            <NetPanel title={J.logs} icon='history-line' action={logs.length < allLogs.length &&
+              <Typography variant='caption'>{range('recent', { n: logs.length, total: allLogs.length })}</Typography>}>
               <Box sx={{ p: 1 }}>
                 {' '}
                 {logs.length ? (
@@ -4504,8 +4507,8 @@ function JobDialog({
                         >
                           {l.text}
                         </Typography>
-                        <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={new Date(l.at).toLocaleString()}>
-                          {fmtTime(l.at, ko)}
+                        <Typography variant='caption' sx={{ color: 'text.secondary', flexShrink: 0 }} title={fmt.dateTime(new Date(l.at), { dateStyle: 'medium', timeStyle: 'medium' })}>
+                          {fmt.dateTime(new Date(l.at), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                         </Typography>
                       </Box>
                     ))}

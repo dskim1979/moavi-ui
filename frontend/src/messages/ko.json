@@ -1,4 +1,9 @@
 {
+  "jobRange": {
+    "pbs": "{names} · PBS 작업은 서버별 최근 {n}건까지만 조회했습니다.",
+    "more": "+{n} · 백업 작업에서 보기",
+    "recent": "최근 {n} · 전체 {total}"
+  },
   "networkRange": {
     "unmapped": "+{n} 표시 제외(주소 범위·영역 미확인)",
     "multicast": "멀티캐스트 {n}",
