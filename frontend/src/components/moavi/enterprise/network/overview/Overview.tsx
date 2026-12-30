@@ -9,6 +9,7 @@ import { useRBAC } from '@/contexts/RBACContext'
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import type { FirewallCoverage } from '@/hooks/useZeroTrust'
 import type { TelemetryHealth } from '@/lib/sflow/telemetryState'
+import { FLOW_WINDOW } from './FlowSearch'
 import { useMicrosegPolicy } from '@/lib/microseg/useMicroseg'
 import { useGroupGuests } from '@/app/(dashboard)/automation/network/components/microseg/useGroupGuests'
 import { mergeClusterEvents, policyScope } from '@/app/(dashboard)/automation/network/components/dashboardAggregate'
@@ -257,7 +258,7 @@ export default function Overview(p: Props) {
   const canEdit = rbac?.hasPermission?.('automation.manage') ?? false
   const tracked = useTrackedRuns()
   const edits = useZoneEdits({ connectionId: conn, policy, reloadPolicy: p.reload, startRun: tracked.startRun })
-  const anomalies = useAnomalies(conn, 3600, licensed)
+  const anomalies = useAnomalies(conn, FLOW_WINDOW, licensed)
   const telemetry = useTelemetry(licensed)
   const agents = telemetry.error ? [] : telemetry.data?.agents.filter((a) => a.connection_id === conn) || []
   const { n, total, complete: receiving } = reception(agents, conn)
@@ -303,8 +304,17 @@ export default function Overview(p: Props) {
     [board.suggestions, board.observationsError],
   )
   const graph = useMemo(
-    () => paths(policy, hosts, pendingRows, conn, data?.pairsNow || [], data?.talkersNow || [], data?.anomalies || []),
-    [policy, hosts, pendingRows, conn, data],
+    () =>
+      paths(
+        policy,
+        hosts,
+        pendingRows,
+        conn,
+        anomalies.currentPairs || data?.pairsNow || [],
+        data?.talkersNow || [],
+        data?.anomalies || [],
+      ),
+    [policy, hosts, pendingRows, conn, data, anomalies.currentPairs],
   )
   const summary = useMemo(
     () => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: pendingRows }),
@@ -1106,6 +1116,8 @@ export default function Overview(p: Props) {
             graph={graph}
             issues={issues}
             detectionError={!!error || anomalies.loading}
+            trafficFailed={!!anomalies.pairsError}
+            trafficLoading={anomalies.pairsLoading}
             connections={p.connections}
             selectedIssue={focused && selected ? active : undefined}
             licensed={licensed}

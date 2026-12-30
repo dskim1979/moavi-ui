@@ -131,8 +131,8 @@ export function Volume({ legend, search, connection, connections, issue, unknown
   const [hover, setHover] = useState<TrafficFlow[]>()
   const width = box?.width || 800,
     height = box?.height || 290
-  const name = (key: string) => (lens ? lens.labelOf(key) : grouping === 'ip' ? key : search.name(key))
-  const { sortedFlows, count } = useMemo(
+  const name = (key: string) => (lens ? lens.labelOf(key) : search.nodeName(key))
+  const { sortedFlows, matched, count } = useMemo(
     () =>
       sankeyFlows(
         search.pairs.filter((p) => p.bytes > 0),
@@ -143,8 +143,9 @@ export function Volume({ legend, search, connection, connections, issue, unknown
         search.q ? search.pairMatches : undefined,
         search.highlight ? 'highlight' : 'filter',
         new Set(issue?.pairKeys),
+        grouping === 'vm' ? search.vmKey : undefined,
       ),
-    [search.pairs, lens, search.keys, only, limit, search.q, search.picked, search.index, search.highlight, issue],
+    [search.pairs, grouping, lens, search.keys, only, limit, search.q, search.picked, search.index, search.highlight, issue],
   )
   // 영역 기준으로 묶인 띠도 색과 범례가 같은 단위로 동작한다.
   const internal = (r: TrafficFlow) =>
@@ -153,7 +154,7 @@ export function Volume({ legend, search, connection, connections, issue, unknown
   const flows = useMemo(() => sortedFlows.filter((r) => !legend.hidden.has(kind(r))), [sortedFlows, legend.hidden, search.index])
   const allHidden = legend.hidden.size === bandKinds.length
   const empty = !flows.length && (sortedFlows.length > 0 || allHidden)
-  const matching = flows.filter((r) => r.matched)
+  const matching = matched.filter((r) => !legend.hidden.has(kind(r))).flatMap((r) => r.members.filter(search.pairMatches))
   const diagram = useMemo(
     () => volumeLayout(flows, width, height, name, t('rest')),
     [flows, width, height, lens, grouping, search.index, t],
@@ -181,7 +182,9 @@ export function Volume({ legend, search, connection, connections, issue, unknown
     tabIndex: 0,
     onClick: open,
     onMouseEnter: () => setHover(list),
-    onMouseLeave: () => setHover(undefined),
+    onMouseLeave: (e: React.MouseEvent) => {
+      if (document.activeElement !== e.currentTarget) setHover(undefined)
+    },
     onFocus: () => setHover(list),
     onBlur: () => setHover(undefined),
     onKeyDown: (e: React.KeyboardEvent) => {
@@ -201,16 +204,29 @@ export function Volume({ legend, search, connection, connections, issue, unknown
   const waiting = search.loading && !flows.length
   const noData = error || (waiting ? '…' : search.q && !search.matched.length ? t('notFound') : only ? v('noPaths') : v('noRecords'))
   const heads = [f('source'), f('application'), f('destination')]
-  const labelText = (n: SankeyNode<Bar, Band>) =>
-    n.col === 'service' || lens || grouping === 'ip' || n.key === '@rest' ? n.label : search.index.get(n.key)?.name || n.label
   return (
     <>
-      <SearchStatus
-        search={search}
-        matches={matching.length}
-        pairs={matching.flatMap((r) => r.members.filter(search.pairMatches))}
-        onDetail={onDetail}
+      <FlowLegend<BandKind>
+        legend={legend}
+        prefix={t('hour') + ' · ' + t('byBytes')}
+        items={bandKinds.map((key) => [
+          key,
+          <i className='dot' style={{ color: bandColors[key] }} />,
+          key === 'anomaly' ? b('anomaly') : t(key),
+        ])}
+        empty={empty && !error}
+        count={
+          <>
+            {count > MAX_FLOWS && flows.length === MAX_FLOWS ? t('maxFlows', { n: MAX_FLOWS }) : t('flowLinks', { n: flows.length })}
+            {search.limited && !search.q && ' · ' + t('atLimit')}
+          </>
+        }
+        clear={() => {
+          setOnly(false)
+          clear()
+        }}
       />
+      <SearchStatus search={search} matches={matching.length} pairs={matching} onDetail={onDetail} />
       <div className='vtools between wrap'>
         <div className='row'>
           <small>{f('groupBy')}</small>
@@ -228,7 +244,7 @@ export function Volume({ legend, search, connection, connections, issue, unknown
         </div>
         <div className='row'>
           <button
-            className={'tag ' + (only ? 'solid' : 'red')}
+            className={'tag ' + (anomalous && !unknown ? (only ? 'solid' : 'red') : only ? 'blue' : '')}
             aria-pressed={only}
             data-testid='sankey-anomaly-only'
             onClick={() => setOnly(!only)}
@@ -316,18 +332,6 @@ export function Volume({ legend, search, connection, connections, issue, unknown
                       strokeWidth={thickness}
                       strokeOpacity={lit ? (hovering || selected ? 0.72 : r.anomaly ? 0.57 : 0.36) : 0.13}
                     />
-                    {lit && thickness > 3 && (
-                      <path
-                        className='run'
-                        d={path}
-                        fill='none'
-                        pathLength={100}
-                        stroke={stroke}
-                        strokeWidth={2.5}
-                        strokeLinecap='round'
-                        strokeDasharray='2 98'
-                      />
-                    )}
                     <path d={path} fill='none' stroke='transparent' strokeWidth={Math.max(7, thickness)} />
                   </g>
                 )
@@ -346,6 +350,7 @@ export function Volume({ legend, search, connection, connections, issue, unknown
                   <g
                     key={i}
                     className='bar'
+                    data-column={n.col}
                     opacity={lit ? 1 : 0.45}
                     aria-label={n.label + ' · ' + amount(n.value)}
                     {...focus(n.paths, () => openBar(n))}
@@ -359,9 +364,18 @@ export function Volume({ legend, search, connection, connections, issue, unknown
             {diagram.nodes.map((n, i) => {
               const svc = n.col === 'service',
                 left = n.col === 'srcIP'
-              const matched = n.paths.some((r) => r.matched) && !svc && !lens && search.matches(n.key)
+              const matched =
+                !svc &&
+                !lens &&
+                n.paths.some(
+                  (r) =>
+                    r.matched &&
+                    r.members.some((p) =>
+                      left ? search.matches(p.src_ip, p.src_vmid, p.src_name) : search.matches(p.dst_ip, p.dst_vmid, p.dst_name),
+                    ),
+                )
               const odd = !svc && n.paths.some((r) => r.anomaly)
-              const x = svc ? width / 2 : left ? n.x0 - 10 : n.x1 + 10
+              const x = svc ? n.x1 + 6 : left ? n.x0 - 10 : n.x1 + 10
               const twoLines = !svc && diagram.nodes.filter((m) => m.col === n.col).length * 40 <= height - 38
               return (
                 <button
@@ -374,13 +388,13 @@ export function Volume({ legend, search, connection, connections, issue, unknown
                   style={{
                     left: x,
                     top: n.yLabel,
-                    width: svc ? Math.min(112, width * 0.21) : diagram.margin - 15,
-                    ...(svc ? { borderInlineStart: '5px solid ' + serviceColor(services.findIndex(([s]) => s === n.key)) } : {}),
+                    width: svc ? 'max-content' : diagram.margin - 15,
+                    maxWidth: svc ? Math.min(122, width * 0.23) : undefined,
                   }}
                   {...focus(n.paths, () => openBar(n))}
                   tabIndex={-1}
                 >
-                  <strong className='clip'>{labelText(n)}</strong>
+                  <strong className='clip'>{n.label}</strong>
                   {twoLines && <small className='clip'>{amount(n.value)}</small>}
                 </button>
               )
@@ -392,26 +406,6 @@ export function Volume({ legend, search, connection, connections, issue, unknown
           </div>
         )}
       </div>
-      <FlowLegend<BandKind>
-        legend={legend}
-        prefix={t('byBytes')}
-        items={bandKinds.map((key) => [
-          key,
-          <i className='dot' style={{ color: bandColors[key] }} />,
-          key === 'anomaly' ? b('anomaly') : t(key),
-        ])}
-        empty={empty && !error}
-        count={
-          <>
-            {count > MAX_FLOWS && flows.length === MAX_FLOWS ? t('maxFlows', { n: MAX_FLOWS }) : t('flowLinks', { n: flows.length })}
-            {search.limited && !search.q && ' · ' + t('atLimit')}
-          </>
-        }
-        clear={() => {
-          setOnly(false)
-          clear()
-        }}
-      />
     </>
   )
 }

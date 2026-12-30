@@ -10987,7 +10987,7 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      "    { key: 'overview', label: nt('overview'), icon: 'ri-dashboard-3-line', tabs: ["),
     ("    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', display: 'flex', flexDirection: 'column' }}>\n\n",
      "    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        '& .MuiTabs-root .MuiTab-root .ri-error-warning-fill': { color: theme.palette.mode === 'dark' ? '#ffc56d' : '#995616' },\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n          color: theme.palette.mode === 'dark' ? '#a6cdff' : '#144f9f',\n        },\n        '& .MuiButton-outlinedError:not(.Mui-disabled)': { color: theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334' },\n        '& .MuiButton-containedPrimary:not(.Mui-disabled)': { bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } },\n        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },\n        display: 'flex', flexDirection: 'column',\n      }}>\n\n",
-     "      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,"),
+     "minHeight: 'calc(100vh - 130px)', minWidth: 0,"),
     ('                      onChange={(e) => {\n                        setPickedConnection(e.target.value)\n',
      '                      onChange={(e) => {\n                        setAnomalyTarget(undefined)\n                        setPickedConnection(e.target.value)\n',
      '                        setAnomalyTarget(undefined)'),
@@ -11581,7 +11581,7 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      "      { value: msValue('drifts'), label: enterpriseConnection ? <DriftTabLabel connectionId={enterpriseConnection} connections={connections} /> : nt('drifts') },"),
     ("    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        '& .MuiTabs-root .MuiTab-root .ri-error-warning-fill': { color: theme.palette.mode === 'dark' ? '#ffc56d' : '#995616' },\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n",
      "    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        pb: '88px',\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n",
-     "    <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>\n      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,\n        pb: '88px',\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },\n        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {\n"),
+     "        pb: '88px',\n        '& .MuiTab-root': { whiteSpace: 'nowrap' },"),
     ("        display: 'flex', flexDirection: 'column',\n      }}>\n\n        {!selectedConnection && !waitingForVm && (\n",
      '        display: \'flex\', flexDirection: \'column\',\n      }}>\n\n        {/* 본문 길이가 달라도 머리줄 위치를 유지한다. 창이 열리면 스크롤 보정은 MUI가 맡는다. */}\n        <style>{\'html:not(:has(body[style*="overflow: hidden"])) { scrollbar-gutter: stable }\'}</style>\n\n        {!selectedConnection && !waitingForVm && (\n',
      '        {/* 본문 길이가 달라도 머리줄 위치를 유지한다. 창이 열리면 스크롤 보정은 MUI가 맡는다. */}'),
@@ -11817,6 +11817,16 @@ for _lang, _legend, _show, _hidden, _none in [
     n7(f"src/messages/{_lang}.json", [
         ('  "networkOne": {\n', '\n'.join(_legend_block) + ',\n', '  "networkOne": {\n    "legend":'),
     ])
+
+# n7 · 네트워크 보안에서 키보드로 이동할 때만 초점 윤곽을 표시한다.
+n7("src/app/(dashboard)/automation/network/page.tsx", [
+    ("      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,",
+     '      <Box\n        // Tab으로 이미 선택한 요소를 누르면 브라우저가 :focus-visible을 유지할 수 있다.\n        onPointerDownCapture={event => {\n          const focused = document.activeElement\n          if (focused?.matches(\':is(button, [role="button"], tr[tabindex], svg [tabindex], .recharts-surface):focus-visible\')\n            && focused.contains(event.target as Node)) event.currentTarget.dataset.pointerFocus = \'true\'\n        }}\n        onKeyDownCapture={event => { delete event.currentTarget.dataset.pointerFocus }}\n        onBlurCapture={event => { delete event.currentTarget.dataset.pointerFocus }}\n        sx={{ minHeight: \'calc(100vh - 130px)\', minWidth: 0,\n        \'&[data-pointer-focus] :focus-visible, &[data-pointer-focus] :focus-visible::before\': { outline: \'none !important\' },',
+     'event.currentTarget.dataset.pointerFocus'),
+    ("        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },",
+     '        \'& :is(button, [role="button"], [tabindex], .recharts-surface):focus:not(:focus-visible)\': { outline: \'none\' },\n        \'& :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible\': {\n          outline: \'2px solid\', outlineColor: theme.palette.mode === \'dark\' ? \'#8cbaff\' : \'#154fc5\', outlineOffset: -2,\n        },\n        \'& svg [tabindex]:focus-visible\': { outline: \'2px solid \' + (theme.palette.mode === \'dark\' ? \'#8cbaff\' : \'#154fc5\') + \' !important\', outlineOffset: 2 },',
+     '& svg [tabindex]:focus-visible'),
+])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

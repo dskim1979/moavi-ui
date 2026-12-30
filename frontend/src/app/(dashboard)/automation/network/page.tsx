@@ -280,7 +280,17 @@ export default function NetworkAutomationPage() {
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>
-      <Box sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
+      <Box
+        // Tab으로 이미 선택한 요소를 누르면 브라우저가 :focus-visible을 유지할 수 있다.
+        onPointerDownCapture={event => {
+          const focused = document.activeElement
+          if (focused?.matches(':is(button, [role="button"], tr[tabindex], svg [tabindex], .recharts-surface):focus-visible')
+            && focused.contains(event.target as Node)) event.currentTarget.dataset.pointerFocus = 'true'
+        }}
+        onKeyDownCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
+        onBlurCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
+        sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
+        '&[data-pointer-focus] :focus-visible, &[data-pointer-focus] :focus-visible::before': { outline: 'none !important' },
         pb: '88px',
         '& .MuiTab-root': { whiteSpace: 'nowrap' },
         '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {
@@ -288,7 +298,11 @@ export default function NetworkAutomationPage() {
         },
         '& .MuiButton-outlinedError:not(.Mui-disabled)': { color: theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334' },
         '& .MuiButton-containedPrimary:not(.Mui-disabled)': { bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } },
-        '& .MuiButtonBase-root:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },
+        '& :is(button, [role="button"], [tabindex], .recharts-surface):focus:not(:focus-visible)': { outline: 'none' },
+        '& :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible': {
+          outline: '2px solid', outlineColor: theme.palette.mode === 'dark' ? '#8cbaff' : '#154fc5', outlineOffset: -2,
+        },
+        '& svg [tabindex]:focus-visible': { outline: '2px solid ' + (theme.palette.mode === 'dark' ? '#8cbaff' : '#154fc5') + ' !important', outlineOffset: 2 },
         display: 'flex', flexDirection: 'column',
       }}>
 

@@ -192,7 +192,7 @@ describe('통신 흐름 범례', () => {
     expect(document.querySelectorAll('.route .path[stroke="var(--risk)"]')).toHaveLength(2)
   })
 
-  it('검색 줄도 VM 상위 개수와 영역 대표선, 범례에 따라 보이는 경로를 센다', async () => {
+  it('검색 줄은 두 보기에서 같은 표본을 세고 범례에는 VM 상위 개수와 영역 대표선을 표시한다', async () => {
     const traffic = Array.from({ length: 13 }, (_, i) => sample(1, 2, 2500 - i, 3000 + i))
     vi.stubGlobal('fetch', async () => Response.json(traffic))
     const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', traffic, [], [])
@@ -203,8 +203,17 @@ describe('통신 흐름 범례', () => {
     )
     click('VMs')
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'server-2' } })
-    await screen.findByText('10 matching flows')
+    await screen.findByText('13 matching flows')
     expect(legend()).toHaveTextContent('10 VM/IP paths')
+    expect(document.querySelectorAll('.route')).toHaveLength(10)
+    fireEvent.click(within(document.querySelector<HTMLElement>('.vtools')).getAllByRole('button')[1])
+    expect(legend()).toHaveTextContent('13 VM/IP paths')
+    expect(document.querySelector('.vm-pages')).toHaveTextContent('1 / 2')
+    fireEvent.click(document.querySelector('.vm-pages button:last-child'))
+    expect(document.querySelectorAll('.route')).toHaveLength(3)
+    expect(screen.getByText('13 matching flows')).toBeTruthy()
+    click('Volume')
+    expect(screen.getByText('13 matching flows')).toBeTruthy()
     click('Zones')
     expect(screen.getByText('1 matching flows')).toBeTruthy()
     expect(legend()).toHaveTextContent('1 zone links')
@@ -252,6 +261,48 @@ describe('통신 흐름 범례', () => {
 })
 
 describe('sFlow 흐름량', () => {
+  it('VM 기준이면 두 주소를 한 마디에 합치고 IP 기준이면 분리한다', () => {
+    const dual = [sample(1, 2, 433 * 1024), { ...sample(1, 2, 47 * 1024), src_ip: 'fe80::2' }]
+    const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', dual, [], [])
+    renderWithProviders(<TestMap data={data} />)
+    expect(document.querySelectorAll('.bar-name.src')).toHaveLength(1)
+    expect(document.querySelector('.bar-name.src').getAttribute('title')).toContain('480 KiB')
+    expect(document.querySelectorAll('.band')).toHaveLength(2)
+    expect(document.querySelector('.traffic-chart .run')).toBeNull()
+    expect(screen.getByTestId('sankey-anomaly-only')).not.toHaveClass('red')
+    fireEvent.click(screen.getByRole('button', { name: 'IP' }))
+    expect(document.querySelectorAll('.bar-name.src')).toHaveLength(2)
+    expect(document.querySelector('.traffic-chart')).toHaveTextContent('fe80::2')
+  })
+  it('외부·멀티캐스트 이름과 양을 VM 지도와 맞추고 방화벽 기록을 검색 건수에 더하지 않는다', async () => {
+    const flow = { ...sample(100, 2, 53162803, 2003), protocol: 'UDP', src_vmid: undefined, src_name: undefined }
+    const extra = { ...flow, dst_ip: 'ff02::16', dst_name: undefined, dst_vmid: undefined, bytes: 1 }
+    const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', [flow, extra], [], [])
+    data.logs.push({ ...data.samples[0], bytes: undefined, port: '3389', hits: 5, status: 'blocked' })
+    vi.stubGlobal('fetch', async () => Response.json([{ ...flow, bytes: 10 }, extra]))
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <TestMap data={data} />
+      </SWRConfig>,
+    )
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: flow.src_ip } })
+    await screen.findByText('2 matching flows')
+    for (const view of ['VMs', 'Volume']) {
+      fireEvent.click(screen.getByRole('button', { name: view }))
+      const panel = document.querySelector('.net-flow')
+      expect(panel.querySelector('.cap + .flow-legend')).toBeTruthy()
+      expect(panel).toHaveTextContent('External host ' + flow.src_ip)
+      expect(panel).toHaveTextContent('Multicast ff02::16')
+      expect(panel).toHaveTextContent('50.7 MiB')
+      expect(panel).toHaveTextContent('2 matching flows')
+    }
+    const band = document.querySelector('.band')
+    expect(band).toHaveAttribute('tabindex', '0')
+    fireEvent.keyDown(band, { key: 'Enter' })
+    const detail = await screen.findByRole('dialog')
+    expect(detail).toHaveTextContent('UDP/2003')
+    expect(detail).not.toHaveTextContent('UDP/2003 · UDP/2003')
+  })
   it('영역 밖의 세 주소를 펼치고 해당 경로의 상세로 이동한다', async () => {
     const traffic = [100, 101, 102].map((id) => ({ ...sample(id, 1, 1000), src_vmid: undefined, src_name: undefined }))
     const data = paths(policy, { vm: guests, members: new Map() }, [], 'test', traffic, [], [])
@@ -300,7 +351,7 @@ describe('sFlow 흐름량', () => {
       </SWRConfig>,
     )
     await screen.findByTestId('sankey-summary')
-    expect(fetcher).toHaveBeenCalledWith('/api/v1/orchestrator/sflow?endpoint=ip-pairs&n=100&connection_id=test')
+    expect(fetcher).not.toHaveBeenCalled()
     expect(document.querySelectorAll('.band')).toHaveLength(8)
     expect(document.querySelectorAll('.band[data-anomaly=true]')).toHaveLength(2)
     fireEvent.click(screen.getByTestId('sankey-anomaly-only'))
@@ -364,6 +415,9 @@ describe('sFlow 흐름량', () => {
     await screen.findByRole('option', {}, { timeout: 3000 })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(await screen.findByRole('dialog')).toHaveTextContent('server-99')
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/orchestrator/sflow?endpoint=ip-pairs&n=1000&window=3600&connection_id=test&q=server-99',
+    )
     expect(document.querySelectorAll('.band')).toHaveLength(2)
     fireEvent.change(input, { target: { value: 'not-present' } })
     expect(await screen.findByText(/No matching flows/)).toBeInTheDocument()

@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle, IconButton, useTheme } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
-import { fetchIPPairs } from '@/app/(dashboard)/automation/network/components/flows/SankeyChart'
 import {
   buildEndpointIndex,
   endpointLabel,
@@ -11,16 +10,27 @@ import {
   type IPPair,
 } from '@/app/(dashboard)/automation/network/components/flows/flowSearch'
 import { bareIp } from '@/app/(dashboard)/automation/network/components/microseg/zoneGraph'
-import { serviceLabel } from '@/lib/network/serviceNames'
+import { serviceLabel, serviceTitle } from '@/lib/network/serviceNames'
 import { formatBytes } from '@/utils/format'
 import { pairKey, type Anomaly } from '../traffic/anomalyModel'
-import { combine, type Endpoint, type paths, type Guest } from './model'
+import { combine, isMulticast, type Endpoint, type paths, type Guest } from './model'
 import { unionPairs } from './sankeyFlows'
 import { Icon } from './Elements'
 
 type Choice = { ip: string; name?: string; vmid?: number; bytes: number; byIP: boolean }
 type Graph = ReturnType<typeof paths>
 const empty: IPPair[] = []
+export const FLOW_WINDOW = 3600
+const MAX_PAIRS = 1000
+
+// 지도와 같은 최근 1시간을 조회한다. 서버가 상한을 적용하기 전에 검색하므로 소량 경로도 찾을 수 있다.
+async function readMatches(url: string): Promise<IPPair[]> {
+  const res = await fetch(url)
+  if (!res.ok) throw Error(String(res.status))
+  const data = await res.json()
+  if (!Array.isArray(data)) throw Error('sFlow')
+  return data
+}
 const label = (item: Choice) => (item.byIP ? item.ip : item.name || 'VM ' + item.vmid)
 
 export function useFlowSearch({
@@ -30,6 +40,8 @@ export function useFlowSearch({
   graph,
   issues,
   volume,
+  trafficLoading,
+  trafficFailed,
 }: {
   connection: string
   licensed: boolean
@@ -37,7 +49,10 @@ export function useFlowSearch({
   graph: Graph
   issues: Anomaly[]
   volume: boolean
+  trafficLoading?: boolean
+  trafficFailed?: boolean
 }) {
+  const t = useTranslations('networkOne')
   const [input, setInput] = useState('')
   const [opening, setOpening] = useState(false)
   const [picked, setPicked] = useState<Choice>()
@@ -49,16 +64,20 @@ export function useFlowSearch({
     return () => clearTimeout(timer)
   }, [q])
   const enabled = !!connection && licensed
-  const opts = { refreshInterval: 15000, revalidateOnFocus: false }
-  const top = useSWR(enabled && volume ? (['net-sankey', connection, ''] as const) : null, ([, id]) => fetchIPPairs('', id), opts)
-  const more = useSWR(
-    enabled && q && q === query ? (['net-sankey', connection, query] as const) : null,
-    ([, id, text]) => fetchIPPairs(text, id),
-    opts,
-  )
-  const pairs = useMemo(() => unionPairs(top.data || empty, more.data || empty), [top.data, more.data])
+  const params = new URLSearchParams({
+    endpoint: 'ip-pairs',
+    n: String(MAX_PAIRS),
+    window: String(FLOW_WINDOW),
+    connection_id: connection,
+    q: query,
+  })
+  const more = useSWR(enabled && q && q === query ? '/api/v1/orchestrator/sflow?' + params : null, readMatches, {
+    refreshInterval: 60000,
+    revalidateOnFocus: false,
+  })
+  const pairs = useMemo(() => unionPairs(graph.pairs, more.data || empty), [graph.pairs, more.data])
   const index = useMemo(() => {
-    const byIp = buildEndpointIndex([...pairs, ...graph.pairs])
+    const byIp = buildEndpointIndex(pairs)
     const ids = new Map(vm.filter((g) => g.connectionId === connection).map((g) => [g.vmid, g]))
     for (const g of ids.values())
       for (const ip of g.ips || []) {
@@ -68,10 +87,20 @@ export function useFlowSearch({
     for (const info of byIp.values()) if (!info.name && info.vmid) info.name = ids.get(info.vmid)?.name
     return byIp
   }, [pairs, graph, vm, connection])
-  const current = useMemo(
-    () => (volume ? pairs : unionPairs(graph.pairs, more.data || empty)),
-    [volume, pairs, graph.pairs, more.data],
-  )
+  const vmNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const info of index.values()) {
+      if (info.vmid) names.set('vm:' + info.vmid, graph.byVM.get(info.vmid)?.name || info.name || 'VM ' + info.vmid)
+    }
+    return names
+  }, [index, graph.byVM])
+  const vmKey = (ip: string, id?: number) => {
+    const vmid = id || index.get(ip)?.vmid
+    return vmid ? 'vm:' + vmid : ip
+  }
+  const endpoint = (ip: string, vmid?: number, name?: string) =>
+    isMulticast(ip) ? t('multicast', { ip }) : !vmid && ip ? t('externalHost', { ip }) : name || ip
+  const nodeName = (key: string) => vmNames.get(key) || endpoint(key, index.get(key)?.vmid)
   const matches = (ip: string, id?: number, name?: string) => {
     if (!q) return false
     const info = index.get(ip)
@@ -86,7 +115,7 @@ export function useFlowSearch({
   const options = useMemo(() => {
     if (!q) return []
     const weights = new Map<string, number>()
-    for (const p of current) for (const ip of [p.src_ip, p.dst_ip]) weights.set(ip, (weights.get(ip) || 0) + p.bytes)
+    for (const p of pairs) for (const ip of [p.src_ip, p.dst_ip]) weights.set(ip, (weights.get(ip) || 0) + p.bytes)
     for (const r of graph.logs) for (const e of [r.from, r.to]) if (!volume && !weights.has(e.ip)) weights.set(e.ip, 0)
     const found = new Map<string, Choice>()
     for (const ip of new Set([...weights.keys(), ...index.keys()])) {
@@ -102,9 +131,9 @@ export function useFlowSearch({
     return [...found.values()]
       .sort((a, b) => Number(label(b).toLowerCase() === q) - Number(label(a).toLowerCase() === q) || b.bytes - a.bytes)
       .slice(0, 8)
-  }, [q, current, index, graph.logs, volume])
+  }, [q, pairs, index, graph.logs, volume])
   const keys = useMemo(() => new Set(issues.filter((a) => a.kind !== 'new' && a.kind !== 'drop').flatMap((a) => a.pairKeys)), [issues])
-  const matched = q ? current.filter(pairMatches) : []
+  const matched = q ? pairs.filter(pairMatches) : []
   const routes =
     !q || volume
       ? graph.vm
@@ -138,10 +167,13 @@ export function useFlowSearch({
     pairMatches,
     matched,
     routes,
-    loading: enabled && ((volume && top.isLoading) || (!!q && (query !== q || more.isLoading))),
-    limited: (q ? more.data?.length >= 100 : top.data?.length >= 100) || (!volume && graph.pairs.length >= 1000),
-    failed: !!((volume && top.error) || (q && more.error)),
-    name: (ip: string) => endpointLabel(ip, index.get(ip)),
+    loading: enabled && (trafficLoading || (!!q && (query !== q || more.isLoading))),
+    limited: more.data?.length >= MAX_PAIRS || graph.pairs.length >= MAX_PAIRS,
+    failed: !!(trafficFailed || (q && more.error)),
+    endpoint,
+    nodeName,
+    vmKey,
+    name: (ip: string) => endpoint(ip, index.get(ip)?.vmid, endpointLabel(ip, index.get(ip))),
   }
 }
 export type Search = ReturnType<typeof useFlowSearch>
@@ -247,12 +279,14 @@ export function SearchStatus({
   pairs,
   onDetail,
   matches,
+  samples = true,
   openRoute,
 }: {
   search: Search
   pairs: IPPair[]
   onDetail: (detail: TrafficDetail) => void
   matches: number
+  samples?: boolean
   openRoute?: () => void
 }) {
   const t = useTranslations('networkOne'),
@@ -271,7 +305,8 @@ export function SearchStatus({
   return (
     <div className='search-status between wrap'>
       <span role='status'>
-        {search.failed ? read('traffic') : search.loading ? '…' : t('found', { n: matches })}
+        {samples && 'sFlow · '}
+        <span>{search.failed ? read('traffic') : search.loading ? '…' : t('found', { n: matches })}</span>
         {search.limited ? ' · ' + t('atLimit') : ''}
       </span>
       {!openRoute && !search.picked && (
@@ -390,9 +425,7 @@ export function TrafficDetails({
               return (
                 <tr key={i}>
                   <td>{search.name(p.src_ip)}</td>
-                  <td>
-                    {serviceLabel(p.protocol, p.dst_port)} · {p.protocol}/{p.dst_port}
-                  </td>
+                  <td>{serviceTitle(p.protocol, p.dst_port)}</td>
                   <td>{search.name(p.dst_ip)}</td>
                   <td>{formatBytes(p.bytes)}</td>
                   <td>{p.packets?.toLocaleString(locale)}</td>
