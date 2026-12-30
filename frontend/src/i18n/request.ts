@@ -49,6 +49,7 @@ export default getRequestConfig(async () => {
 
   return {
     locale,
+    timeZone: process.env.MOAVI_TZ || process.env.TZ || 'Asia/Seoul',
     messages: (await import(`@/messages/${locale}.json`)).default
   }
 })
