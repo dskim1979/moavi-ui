@@ -194,18 +194,25 @@ const upstreamMenuData = (t: (key: string) => string = key => key): MenuDataItem
         permissions: ['admin.users']
       },
       {
-        label: t('navigation.rbacRoles'),
+        label: t('securityGlance.rbac'),
         icon: 'ri-lock-2-line',
         href: '/security/rbac',
         permissions: ['admin.rbac'],
         requiredFeature: 'rbac' // Requires Enterprise license
       },
       {
-        label: t('navigation.auditLogs'),
+        label: t('securityGlance.audit'),
         icon: 'ri-file-search-line',
         href: '/security/audit',
         permissions: ['admin.audit']
-      } // MOAVI: 컴플라이언스 메뉴 제외
+      },
+      {
+        label: t('securityGlance.compliance'),
+        icon: 'ri-shield-check-line',
+        href: '/security/compliance',
+        permissions: ['admin.compliance'],
+        requiredFeature: 'compliance'
+      }
     ]
   },
 

@@ -7719,6 +7719,29 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
         _file.write_text(_after, encoding="utf-8")
         changed.append(str(_file.relative_to(ROOT)))
 
+# 규정 준수 — 해외 프레임워크 대신 기존 조회 권한과 판을 확인하는 증빙 검토 화면
+patch(FE / "src/@menu/menuData.ts", [
+    (r"label: t\('navigation.rbacRoles'\),", "label: t('securityGlance.rbac'),", "label: t('securityGlance.rbac')"),
+    (r"label: t\('navigation.auditLogs'\),", "label: t('securityGlance.audit'),", "label: t('securityGlance.audit')"),
+    (r"\} // MOAVI: 컴플라이언스 메뉴 제외", """},
+      {
+        label: t('securityGlance.compliance'),
+        icon: 'ri-shield-check-line',
+        href: '/security/compliance',
+        permissions: ['admin.compliance'],
+        requiredFeature: 'compliance'
+      }""", "label: t('securityGlance.compliance')"),
+])
+patch(FE / "src/@menu/menuData.test.ts", [
+    (r"  // MOAVI removed the compliance entry.*?\n  \}\)", """  it('keeps the four security pages separate and gates compliance', () => {
+    const items = menuData()
+    for (const page of ['users', 'rbac', 'audit', 'compliance']) {
+      expect(findByHref(items, '/security/' + page)?.permissions).toContain('admin.' + page)
+    }
+    expect(findByHref(items, '/security/compliance')).toMatchObject({ requiredFeature: 'compliance' })
+  })""", "keeps the four security pages separate"),
+], flags=re.S)
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
