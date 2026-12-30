@@ -301,6 +301,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                       return (
                         <Box
                           key={entry.id}
+                          className="da-log"
                           sx={{
                             display: 'grid',
                             gridTemplateColumns: ROW_COLUMNS,

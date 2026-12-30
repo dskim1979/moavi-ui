@@ -289,3 +289,20 @@ export function drsVerdict(
     applied: applied.length,
   }
 }
+
+/** 전체 이력 조회 한도에 닿으면 선택한 클러스터의 하루 합계도 잘릴 수 있다. */
+export function drsRecentMoves(
+  history: { connection_id: string; status: string; completed_at?: string; started_at: string }[],
+  clusterId: string, now = Date.now(),
+) {
+  let done = 0
+  let failed = 0
+  for (const move of history) {
+    if (move.connection_id !== clusterId) continue
+    const time = Date.parse(move.completed_at || move.started_at)
+    if (!Number.isFinite(time) || time < now - 86_400_000 || time > now) continue
+    if (move.status === 'completed') done++
+    if (move.status === 'failed') failed++
+  }
+  return { done, failed, limited: history.length >= 200 }
+}

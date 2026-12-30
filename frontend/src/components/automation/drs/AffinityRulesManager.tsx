@@ -144,6 +144,7 @@ function analyzeRule(rule: AffinityRule, vms: VMInfo[], allNodes: string[]): Rul
 }
 
 interface AffinityRulesManagerProps {
+  scope?: React.ReactNode
   rules: AffinityRule[]
   vms: VMInfo[]
   nodes: string[]
@@ -203,6 +204,7 @@ function RulePicture({ type }: { type: AffinityRule['type'] }) {
 }
 
 export default function AffinityRulesManager({
+  scope,
   rules,
   vms,
   nodes,
@@ -214,7 +216,7 @@ export default function AffinityRulesManager({
   loading = false,
 }: AffinityRulesManagerProps) {
   const t = useTranslations()
-  const RT = RULE_TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const RT = RULE_TEXT[useLocale() === 'ko' ? 'ko' : 'en']
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<AffinityRule | null>(null)
   const [saving, setSaving] = useState(false)
@@ -388,6 +390,7 @@ export default function AffinityRulesManager({
                 <Typography variant="caption" color="text.secondary">{RT.sub}</Typography>
               </Box>
             </Box>
+            {scope}
             <Button
               variant="contained"
               disableElevation
@@ -607,7 +610,7 @@ export default function AffinityRulesManager({
       </Card>
 
       {/* Create/Edit Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog scroll="body" open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <MoaviDialogHead
           icon={editingRule ? 'ri-edit-2-line' : RULE_TONE[formData.type].icon}
           accent={RULE_TONE[formData.type].color}
@@ -647,7 +650,7 @@ export default function AffinityRulesManager({
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               size="small"
-              placeholder="Ex: DB Cluster Anti-Affinity"
+              placeholder={t('drsOverview.ruleExample')}
             />
 
 
@@ -760,7 +763,7 @@ export default function AffinityRulesManager({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteConfirmId} onClose={() => { setDeleteConfirmId(null); setDeleteError(null) }} PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog scroll="body" open={!!deleteConfirmId} onClose={() => { setDeleteConfirmId(null); setDeleteError(null) }} PaperProps={{ sx: { borderRadius: 3 } }}>
         <MoaviDialogHead icon="ri-delete-bin-line" accent="#E24B4A" title={t('drs.deleteAffinityRule')} subtitle={RT.deleteSub} />
         <DialogContent>
           <Typography sx={{ mt: 2 }}>
@@ -782,7 +785,7 @@ export default function AffinityRulesManager({
       </Dialog>
 
       {/* Rule Analysis Dialog */}
-      <Dialog
+      <Dialog scroll="body"
         open={analyzeDialogOpen}
         onClose={() => { setAnalyzeDialogOpen(false); setAnalyzingRule(null); setAnalysis(null) }}
         maxWidth="sm"
