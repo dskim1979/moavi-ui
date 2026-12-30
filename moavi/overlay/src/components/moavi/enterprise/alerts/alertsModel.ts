@@ -21,6 +21,14 @@ export interface InboxAlert {
   silenced_until?: string | null
   _fingerprint?: string
   rule_id?: string
+  acknowledged_at?: string
+  type?: string
+  source?: string
+  tenant_id?: string
+  resource_id?: number | string
+  event_code?: string
+  event_type?: string
+  metric?: string
   acknowledged_by?: string
 }
 
@@ -120,4 +128,96 @@ export function ruleHits(alerts: InboxAlert[]) {
   const m = new Map<string, number>()
   for (const a of alerts) if (a.rule_id && a.status !== 'resolved') m.set(a.rule_id, (m.get(a.rule_id) ?? 0) + 1)
   return m
+}
+
+export const KINDS = ['node', 'vm', 'storage', 'network', 'gpu', 'other'] as const
+export type Kind = typeof KINDS[number]
+
+export function sourceOf(a: InboxAlert) {
+  if (a.id.startsWith('vmw-')) return 'hypervisor'
+  if (a.id.startsWith('bmc-')) return 'bmc'
+  if (a.id.startsWith('rep-')) return 'replica'
+  if (a.id.startsWith('net-')) return 'traffic'
+  return 'orchestrator'
+}
+
+export function kindOf(a: InboxAlert): Kind {
+  if (/^gpu(_|$)/.test(a.type ?? '')) return 'gpu'
+  if (/^(sflow|network)(_|$)/.test(a.type ?? '')) return 'network'
+  if (/^(iscsi|san_path|multipath)(_|$)/.test(a.type ?? '')) return 'storage'
+  switch (a.resource_type?.toLowerCase()) {
+    case 'node': case 'server': case 'host': return 'node'
+    case 'qemu': case 'lxc': case 'ct': case 'vm': case 'container': return 'vm'
+    case 'storage': case 'datastore': case 'disk': return 'storage'
+    case 'network': case 'interface': return 'network'
+    case 'gpu': return 'gpu'
+    default: return 'other'
+  }
+}
+
+export function uniqueAlerts<T extends InboxAlert>(rows: T[]): T[] {
+  const seen = new Map<string, T>()
+  for (const row of rows) {
+    const previous = seen.get(row.id)
+    if (!previous || time(previous.last_seen_at) < time(row.last_seen_at)) seen.set(row.id, row)
+  }
+  return [...seen.values()]
+}
+
+export const resourceLabel = (a: InboxAlert) =>
+  (sourceOf(a) === 'hypervisor' || sourceOf(a) === 'replica' ? a.resource : a.resource_name || a.resource) || '—'
+
+export function resourceCount(rows: InboxAlert[]) {
+  return new Set(rows.map(a => JSON.stringify([a.tenant_id, a.connection_id, a.resource_type,
+    a.resource_id || a.resource || a.id]))).size
+}
+
+export const repeats = (a: InboxAlert) => Math.max(1, Number(a.occurrences) || 1)
+export const firstTime = (a: InboxAlert) => time(a.first_seen_at) || Infinity
+
+// 포괄적인 유형이나 메시지 문구만으로 서로 다른 장애를 합치지 않는다.
+const metricTypes = new Set([
+  'cpu', 'memory', 'disk', 'disk_latency', 'storage_usage', 'node_down', 'vm_down',
+  'cluster_quorum', 'ha_recovery_failed', 'iscsi_failure', 'san_path_down',
+  'sflow_telemetry', 'sflow_missing', 'gpu_temperature', 'gpu_temp', 'snapshot_age',
+])
+
+function causeKey(a: InboxAlert) {
+  const code = a.event_code || a.event_type || a.metric || (metricTypes.has(a.type || '') && a.type)
+  if (!a.connection_id || !a.resource_type || (!code && !a.rule_id)) return JSON.stringify([a.id])
+  return JSON.stringify([sourceOf(a), a.source, a.tenant_id, a.connection_id, a.resource_type,
+    a.rule_id, a.type, a.metric, a.event_code, a.event_type, a.severity, a.status])
+}
+
+export function byCause(rows: InboxAlert[]) {
+  const groups = new Map<string, InboxAlert[]>()
+  for (const a of uniqueAlerts(rows)) {
+    const key = causeKey(a)
+    const group = groups.get(key)
+    if (group) group.push(a)
+    else groups.set(key, [a])
+  }
+  return Array.from(groups, ([key, alerts]) => {
+    alerts.sort((a, b) => firstTime(a) - firstTime(b) || a.id.localeCompare(b.id))
+    const first = alerts[0]
+    const latest = alerts.reduce((prev, a) => time(a.last_seen_at) > time(prev.last_seen_at) ? a : prev)
+    return { key, alerts, first, latest, count: alerts.reduce((sum, a) => sum + repeats(a), 0) }
+  }).sort((a, b) => SEVERITY_RANK[a.first.severity] - SEVERITY_RANK[b.first.severity]
+    || firstTime(a.first) - firstTime(b.first) || a.key.localeCompare(b.key))
+}
+
+export function inventoryLink(a: InboxAlert, allowed: (permission: string, kind: 'node' | 'vm' | 'storage', id: string) => boolean) {
+  const conn = a.connection_id
+  const resource = a.resource
+  if (!conn || !resource || !['orchestrator', 'bmc'].includes(sourceOf(a))) return
+  const base = '/infrastructure/inventory?'
+  if (a.resource_type === 'node' || a.resource_type === 'storage') {
+    const kind = a.resource_type
+    const id = conn + ':' + resource
+    if (/^[^:/]+$/.test(resource) && allowed(kind + '.view', kind, id))
+      return base + new URLSearchParams({ selectType: kind, selectId: id })
+  }
+  const vmid = String(a.resource_id || resource)
+  if (kindOf(a) === 'vm' && /^\d+$/.test(vmid) && allowed('vm.view', 'vm', conn + ':' + vmid))
+    return base + new URLSearchParams({ connId: conn, vmid })
 }
