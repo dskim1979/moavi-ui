@@ -16,6 +16,7 @@ import {
   DataGrid,
   GridRow,
   gridStringOrNumberComparator,
+  gridFilteredSortedRowEntriesSelector,
   gridPaginatedVisibleSortedGridRowEntriesSelector,
   useGridApiContext,
   useGridApiRef,
@@ -30,10 +31,19 @@ import { Choice, Filters, Search } from './Overview'
 function GroupRow({ groupLabel, ...props }) {
   const api = useGridApiContext()
   const rows = useGridSelector(api, gridPaginatedVisibleSortedGridRowEntriesSelector)
+  const all = useGridSelector(api, gridFilteredSortedRowEntriesSelector)
+  const t = useTranslations('opsOverview')
   const at = rows.findIndex(item => item.id === props.rowId)
   const label = groupLabel(props.row)
   const first = at === 0 || (at > 0 && groupLabel(rows[at - 1].model) !== label)
-  return <GridRow {...props} data-group={first ? label : undefined} />
+  const count = first ? all.filter(entry => groupLabel(entry.model) === label).length : 0
+  return (
+    <GridRow
+      {...props}
+      data-group={first ? label : undefined}
+      data-count={first ? t('groupRows', { count }) : undefined}
+    />
+  )
 }
 
 const groupedSlots = { row: GroupRow }
@@ -166,16 +176,27 @@ export default function OperationsGrid({
         slotProps={group ? { row: { groupLabel: label } } : undefined}
         localeText={{
           ...(locale === 'ko' ? koKR.components.MuiDataGrid.defaultProps.localeText : {}),
+          paginationDisplayedRows: ({ from, to, count }) => t('changes.displayedRows', { from, to, count }),
+          noResultsOverlayLabel: t('opsOverview.empty'),
           noRowsLabel: t('opsOverview.empty')
         }}
         sx={{
           border: 0,
           fontSize: 13,
+          ...Object.fromEntries(
+            columns
+              .filter(col => col.headerName)
+              .map(col => [
+                '& .MuiDataGrid-cell[data-field="' + col.field + '"]',
+                { '--field-title': JSON.stringify(col.headerName) }
+              ])
+          ),
           '& .MuiDataGrid-columnHeader': { bgcolor: 'var(--wash)', color: 'var(--muted)', fontSize: 12 },
           '& .MuiDataGrid-row': { cursor: 'pointer' },
+          '& .row-log': { cursor: 'default' },
           '& .MuiDataGrid-row[data-group]': { position: 'relative' },
           '& .MuiDataGrid-row[data-group]::before': {
-            content: 'attr(data-group)',
+            content: 'attr(data-group) " · " attr(data-count)',
             position: 'absolute',
             top: -31,
             background: 'var(--wash)',

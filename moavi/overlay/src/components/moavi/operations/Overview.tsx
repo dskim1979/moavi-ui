@@ -15,11 +15,7 @@ export function reveal(id: string) {
 
 export function Overview({ children }: { children: ReactNode }) {
   const theme = useTheme()
-  return (
-    <OverviewStyle data-mode={theme.palette.mode}>
-      {children}
-    </OverviewStyle>
-  )
+  return <OverviewStyle data-mode={theme.palette.mode}>{children}</OverviewStyle>
 }
 
 type HeaderProps = {
@@ -91,7 +87,9 @@ export function Summary({ items, segments }: { items: Stat[]; segments: Stat[] }
       {items.map(({ label, value, icon, tone, hint, onClick, active, unit }, index) => (
         <button key={label} type='button' onClick={onClick} data-tone={tone} aria-pressed={active}>
           <strong>
-            <i className={icon} />
+            <span className='ops-icon'>
+              <i className={icon} />
+            </span>
             {label}
           </strong>
           <b>
@@ -181,7 +179,9 @@ export function Highlights({
         <div className='ops-review'>
           {actions.map(({ title, detail, icon, tone, label, onClick }, i) => (
             <button type='button' key={i} onClick={onClick} data-tone={tone}>
-              <i className={icon} />
+              <span className='ops-icon'>
+                <i className={icon} />
+              </span>
               <span>
                 <strong title={title}>{title}</strong>
                 <small title={detail}>{detail}</small>

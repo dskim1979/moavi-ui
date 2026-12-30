@@ -56,7 +56,9 @@ it('keeps recent rows with an archive link and only opens task rows', () => {
   const router = navigation.useRouter()
   vi.spyOn(navigation, 'useRouter').mockReturnValue({ ...router, replace })
   vi.spyOn(navigation, 'usePathname').mockReturnValue('/operations/events')
-  vi.spyOn(navigation, 'useSearchParams').mockReturnValue(new URLSearchParams('view=archive&from=tasks') as ReturnType<typeof navigation.useSearchParams>)
+  vi.spyOn(navigation, 'useSearchParams').mockReturnValue(
+    new URLSearchParams('view=archive&from=tasks') as ReturnType<typeof navigation.useSearchParams>
+  )
   renderWithProviders(<EventsPage />)
   expect(screen.getByText('Archive body')).toBeVisible()
   const grid = within(screen.getByRole('grid'))
@@ -64,6 +66,6 @@ it('keeps recent rows with an archive link and only opens task rows', () => {
   expect(screen.queryByText('Task opened')).toBeNull()
   fireEvent.click(grid.getByText('Failed backup'))
   expect(screen.getByText('Task opened')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { expanded: true, name: "Hide details" }))
+  fireEvent.click(screen.getByRole('button', { expanded: true, name: 'Hide details' }))
   expect(replace).toHaveBeenCalledWith('/operations/events?from=tasks', { scroll: false })
 })

@@ -108,6 +108,7 @@ export default function EventTrend({ rows, now, hours, setHours, slot, setSlot }
           <Area
             dataKey='total'
             stroke='var(--blue)'
+            fillOpacity={1}
             strokeWidth={2.5}
             fill={'url(#' + id + ')'}
             isAnimationActive={false}
