@@ -1,6 +1,6 @@
 'use client'
 
-import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetDialog, NetPanel, netCard, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
 import { useContext, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button } from '@mui/material'
@@ -20,7 +20,7 @@ import { useDialogAction } from './dialogParts'
 import FlowTable from './FlowTable'
 import MicrosegConfirmDialog from './MicrosegConfirmDialog'
 import MicrosegErrorAlert from './MicrosegErrorAlert'
-import { MicrosegActionsSlot, SlotActions, useMicrosegWrite } from './microsegAccess'
+import { MicrosegActionsSlot, SlotActions, WriteTip, useMicrosegWrite } from './microsegAccess'
 import type { MicrosegSubTabProps } from './microsegTabTypes'
 import ZoneDialog from './ZoneDialog'
 import { zoneGateOf } from './zoneGate'
@@ -52,7 +52,7 @@ const bareId = (id: string) => id
  * Every write carries the draft version; a VERSION_CONFLICT reloads the policy and keeps the dialog (and its input)
  * open. A zone state change starts a run, followed in the strip of the tab (it survives a switch of sub-tab).
  */
-export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
+export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, onOpenSettings, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {
   const t = useTranslations('microsegPilot.policy')
   const inSlot = useContext(MicrosegActionsSlot) !== null
   // The guests of every cluster sharing the policy (the connection alone until the group is known).
@@ -72,7 +72,9 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   // Every state change goes through a dialog: it is applied at once, with the whole draft (UA30).
   const [changing, setChanging] = useState<{ zone: MicrosegZone; state: ZoneState } | null>(null)
   const [assigning, setAssigning] = useState<MicrosegZone | null>(null)
-  // MOAVI 표 보기: 왼쪽에서 고른 영역 (처음엔 첫 영역 — 영역과 그 VM 이 바로 보이게)
+  const nt = useTranslations('networkLayout')
+  const [zonesOpen, setZonesOpen] = useState(false)
+  // 영역 선택은 중앙 창에서 한다. 기존의 첫 영역과 전체 보기 선택을 유지한다.
   const [railPick, setRailPick] = useState<string | null>(null)
   const removal = useDialogAction()
   const edits = useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onOpenPlan, clusterName })
@@ -84,7 +86,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
   const tr = useNetText()
   const reloadList = useRef<() => Promise<unknown>>(async () => undefined)
   const suggestions = useResolveSuggestions(connectionId, policy.version, reloadPolicy, () => reloadList.current())
-  const ko = useLocale() !== 'en'
+  const ko = useLocale() === 'ko'
   const { canWrite } = useMicrosegWrite()
   // Each cluster of a shared policy logs the traffic of its own guests: the history of every one of them is summed.
   const trafficIds = useMemo(() => clustersToRead(connectionId, { anchor, clusterIds }), [connectionId, anchor, clusterIds])
@@ -161,7 +163,7 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         </Box>
       )}
       {(() => {
-      // MOAVI: 왼쪽 영역 목록 · 오른쪽 고른 영역(VM · 상태)과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로
+      // MOAVI: 영역 선택과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로
       const rail = !!moaviView && policy.zones.length > 0
       const picked = !rail ? ALL_ZONES : railPick && (railPick === ALL_ZONES || policy.zones.some(z => z.id === railPick)) ? railPick : (policy.zones[0]?.id ?? ALL_ZONES)
       const shownZones = picked === ALL_ZONES ? (rail ? [] : policy.zones) : policy.zones.filter(z => z.id === picked)
@@ -253,17 +255,31 @@ export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSu
         />
       )
       return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '340px minmax(0, 1fr)' }, gap: 1.5, alignItems: 'stretch' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>
+          <Box sx={{ ...netCard, ...netHead }}>
+            <i className='ri-shield-check-line' /><strong>{nt('allowed')}</strong>
+            <Button data-testid='policy-zones' size='small' variant='outlined' onClick={() => setZonesOpen(true)} aria-haspopup='dialog'
+              endIcon={<i className='ri-arrow-down-s-line' />} sx={{ ml: 'auto', maxWidth: '100%' }}>
+              {focusZone?.name ?? nt('zones')}
+            </Button>
+            <WriteTip>
+              <Button size='small' variant='outlined' disabled={!canWrite} onClick={() => setZoneDialog({ item: null })}
+                startIcon={<i className='ri-add-line' />}>{t('addZone')}</Button>
+            </WriteTip>
+            {onOpenSettings && <Button size='small' onClick={onOpenSettings}>{nt('settings')}</Button>}
+          </Box>
+          <NetDialog open={zonesOpen} title={nt('zones')} close={() => setZonesOpen(false)}>
           <MoaviZoneRail
             zones={policy.zones}
             flows={policy.flows}
             selected={picked}
             membersOf={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).length : null)}
             memberNames={zone => (guestsStatus === 'ready' ? zoneMembers(zone, policy.policy.tag_prefix, guests, policy.pending_members, policy.zones).map(m => m.guest?.name ?? '') : [])}
-            onSelect={setRailPick}
-            onAdd={canWrite ? () => setZoneDialog({ item: null }) : undefined}
+            onSelect={id => { setRailPick(id); setZonesOpen(false) }}
+            onAdd={canWrite ? () => { setZonesOpen(false); setZoneDialog({ item: null }) } : undefined}
             onReload={reloadPolicy}
           />
+          </NetDialog>
           <Box sx={{ minWidth: 0 }}>
             {suggestions.failure && <Alert severity='error' onClose={suggestions.clearFailure}>{suggestions.failure}</Alert>}
             {focus || right}</Box>

@@ -4,6 +4,7 @@ import { createContext, type ReactNode } from 'react'
 import { Box } from '@mui/material'
 import { headingStyle, controlHeight } from '../DashboardParts'
 
+export const OverviewRange = createContext<ReactNode>(null)
 export const OverviewTitle = createContext('')
 
 export function OverviewTrend({ title, caption, controls, children }: {
@@ -19,11 +20,12 @@ export function OverviewTrend({ title, caption, controls, children }: {
       '& [data-testid="timeline-chart"]': { mt: '6px', '& > p': { p: '14px' } },
       '& svg[role="img"] text': { fill: 'var(--dash-sub)', fontSize: 13 },
     }}>
-      <Box sx={headingStyle}>
+      <Box sx={{ ...headingStyle, minHeight: 50 }}>
         <i aria-hidden className='ri-line-chart-line' />{title}
-        <Box data-testid='timeline-toggles' sx={{ ml: 'auto', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {caption}{controls}
-        </Box>
+        <Box sx={{ ml: 'auto' }}><OverviewRange.Consumer>{range => range}</OverviewRange.Consumer></Box>
+      </Box>
+      <Box data-testid='timeline-toggles' sx={{ px: 2, pt: 1, display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        {caption}{controls}
       </Box>
       {children}
     </Box>

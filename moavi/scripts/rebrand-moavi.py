@@ -380,7 +380,12 @@ patch(_timeline_path, [(re.escape(old), new, _timeline_done.get(old, new) if _ti
 ]])
 
 # 네트워크 한눈에 보기에서만 그래프 비율과 눈금, 머리줄을 조정
-patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [(re.escape(old), new, new) for old, new in [
+# 기존 그라데이션과 축 여백 보정이 있는 파일도 같은 화면으로 인식한다.
+_overview_done = {
+    "import { useState } from 'react'": "import { OverviewTitle, OverviewTrend }",
+    "  const left = unit === 'bytes' ? LEFT_BYTES : LEFT": "const left = overview ?",
+}
+patch(_timeline_path, [(re.escape(old), new, "textAnchor={(overview || longRange)" if "boardClock(buckets" in new else _overview_done.get(old, new)) for old, new in [
     ("import { useState } from 'react'", "import { useContext, useState } from 'react'\nimport { OverviewTitle, OverviewTrend } from '@/components/moavi/enterprise/network/OverviewTrend'\nimport { useDashboardClock } from '@/components/moavi/enterprise/DashboardParts'"),
     ("  const left = unit === 'bytes' ? LEFT_BYTES : LEFT", "  const overview = useContext(OverviewTitle)\n  const boardClock = useDashboardClock()\n  const first = buckets[0]?.start\n  const last = buckets[buckets.length - 1]?.start\n  const dates = overview && new Date(first).toDateString() !== new Date(last).toDateString()\n  const left = overview ? (unit === 'bytes' ? 81 : 52) : unit === 'bytes' ? LEFT_BYTES : LEFT"),
     ('width - left - RIGHT), top: TOP, height: height - TOP - BOTTOM', 'width - left - (overview ? 20 : RIGHT)), top: TOP, height: height - TOP - (overview ? 30 : BOTTOM)'),
@@ -390,6 +395,13 @@ patch(FE / "src/app/(dashboard)/automation/network/components/TrafficTimeline.ts
     ("...(fill && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum })", "...(fill && !overview && { flex: '1 0 auto', flexBasis: minimum, minHeight: minimum })"),
     ("    return (\n      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75", "    if (overview) return (\n      <OverviewTrend title={overview} caption={captionLine} controls={<>{unitToggle}{toggles}</>}>\n        {chart}\n        {legend && (legend.total > 0 || !!below?.total) && <LegendChips timeline={legend} below={below} />}\n      </OverviewTrend>\n    )\n    return (\n      <Box data-testid='timeline' sx={{ display: 'flex', flexDirection: 'column', gap: 0.75"),
 ]])
+
+# 주간 추이에는 시간과 요일을 함께 표기한다.
+patch(_timeline_path, [
+    (re.escape('overview ? boardClock(buckets[i].start, !!dates && (longRange || i === 0 || i === buckets.length - 1))'),
+     'overview && !longRange ? boardClock(buckets[i].start, !!dates && (i === 0 || i === buckets.length - 1))',
+     'overview && !longRange ? boardClock'),
+])
 
 # 현황 화면의 날짜 표기
 for _lang, _labels in (
@@ -401,7 +413,9 @@ for _lang, _labels in (
     patch(FE / "src/messages" / _lang, [(re.escape(_anchor), _display + ",\n" + _anchor, '"dashboardDisplay":')])
 
 # 네트워크 보안 — 연결 미선택과 정책·통신 조회 실패를 빈 목록과 구분
-patch(FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx", [(re.escape(old), new, new) for old, new in [
+_dashboard_path = FE / "src/app/(dashboard)/automation/network/components/DashboardTab.tsx"
+_dashboard_layout = _dashboard_path.exists() and "nt('connect')" in _dashboard_path.read_text(encoding="utf-8")
+patch(_dashboard_path, [(re.escape(old), new, "nt('connect')" if _dashboard_layout and old.startswith('if (!selectedConnection)') else new) for old, new in [
     ("          coverage: postureCoverage,", "          coverage: postureCoverage && coverageShown.length === shown.length ? {\n            ...postureCoverage,\n            disabled: coverageShown.reduce((n, c) => n + c.disabled, 0),\n            unknown: coverageShown.reduce((n, c) => n + c.unknown, 0),\n          } : null,\n          tagPrefix: policy?.policy.tag_prefix,\n          guestRows: shown.flatMap(id => (coverage.byCluster[id]?.guests ?? []).map(g => ({ ...g, cluster: id }))),"),
     ("          suggestions: observed ?? NO_SUGGESTIONS,", "          suggestions: observed ?? NO_SUGGESTIONS,\n          range, onRange: setRange, rangeLock,\n          refreshing: pending.validating,\n          refreshError: !!pending.error || !!microsegPolicy.error,\n          onRefresh: () => Promise.all([pending.reload(), microsegPolicy.reload()]),\n          onOpenMap: () => openMicroseg('overview'),"),
     ("timeline: <TrafficTimeline fill compact phase=", "timeline: <TrafficTimeline fill compact showRange={!!rangeLock} phase="),
@@ -480,8 +494,12 @@ patch(FE / "src/app/(dashboard)/automation/network/components/rules/SecurityGrou
 # 검수한 네트워크 화면. 한 파일의 여러 변경을 순서대로 적용하고, 이미 적용한 파일은 건너뛴다.
 def network_view(file, marker, pairs):
     path = FE / "src/app/(dashboard)/automation/network/components" / file
-    if fe_path(path).exists() and marker in fe_path(path).read_text(encoding="utf-8"):
-        return
+    if fe_path(path).exists():
+        source = fe_path(path).read_text(encoding="utf-8")
+        # B안에서 같은 import에 NetDialog를 추가한 파일은 이전 패널 변환이 이미 끝났다.
+        if marker in source or (file in {"ObjectsTab.tsx", "microseg/PolicyPanel.tsx", "microseg/ObservationPanel.tsx"}
+                                and "import { NetDialog," in source):
+            return
     patch(path, [(re.escape(old), lambda match, value=new: value, None) for old, new in pairs])
 
 network_view('ObjectsTab.tsx', "import { NetMetrics, NetPanel, NetSearch, NetSelect, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'", [
@@ -772,6 +790,29 @@ network_view('microseg/ZoneMap.tsx', '                onOpenPath={() => setPathO
     ("            {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}\n            {!matrix && shown === 'pulse' && pathOpen && (\n              <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}\n", "            {/* MOAVI: 흐름 한눈에 · 입체 구역 지도 · 침해 확산 범위 */}\n            {((matrix && !sankey) || (!matrix && shown === 'pulse')) && pathOpen && (\n              <MoaviPathSearch zones={policy.zones} flows={policy.flows} suggestions={suggestions.data} canWrite={pathAccess.canWrite}\n"),
 ])
 
+# 영역 지도에만 대상·판정·기간 도구를 넣고 기존 선택 패널과 연결한다.
+network_view('microseg/ZoneMap.tsx', 'onFilters={setFilters} period={seenPeriod}', [
+    ('import MapToolbar, { useExternalAddresses', 'import MapToolbar, { ViewSwitch, useExternalAddresses'),
+    ('const filterEmpty = filtering && (matrix ?', "const filterEmpty = filtering && (shown === 'pulse' ? !shownInput.zones.length && !shownInput.unzoned?.length : matrix ?"),
+    ('  const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)', '  const insideCentreSelected = !!insideZone && selectedNode === zoneNodeId(insideZone.id)\n  const targetPicker = <TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />'),
+    ('            lead={<TargetPicker items={filterOptions} picked={mapTarget.picked} onPicked={changeFilter} zonesById={zonesById} target={target} onShowPanel={showTarget} observedCount={targetFlowCount} peers={mapTarget.withPeers} onPeers={mapTarget.setWithPeers} clusterName={memberCluster} nodeStatus={nodeStatusOf} />}', '            lead={targetPicker}'),
+    ("        <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>\n          <MapToolbar", "        {shown !== 'pulse' && <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>\n          <MapToolbar"),
+    ('            onAddresses={setAddresses}\n          />\n        </Box>', '            onAddresses={setAddresses}\n          />\n        </Box>}'),
+    ("{shown !== 'matrix' && shown !== 'sankey' && (", "{shown !== 'matrix' && shown !== 'sankey' && shown !== 'pulse' && ("),
+    ("minHeight: 560, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden'", "minHeight: 560, border: shown === 'pulse' ? 0 : 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden'"),
+    ('{partial && (', "{partial && shown !== 'pulse' && ("),
+    ('<MoaviFlowPulse input={shownInput} filters={filters} headerAction={pathOpen ? null : (', "<MoaviFlowPulse key={connectionId} input={shownInput}\n              filters={filters} onFilters={setFilters} period={seenPeriod} onPeriod={setSeenPeriod} now={now}\n              activeZone={selectedZone?.id} targetKey={targetKey} targetZone={targetZone}\n              onClearPanel={() => { clear(); hidePanel() }}\n              lead={<>\n                {partial && <Typography role='note' data-testid='map-partial' variant='caption'>{partial}</Typography>}\n                {targetPicker}\n                <ViewSwitch view={view} onView={changeView} />\n              </>}\n              headerAction={pathOpen ? null : ("),
+    ("locale === 'en' ? 'Policy & path search' : '정책 및 경로 검색'", "locale === 'ko' ? '정책 및 경로 검색' : 'Policy & path search'"),
+    ('!matrix && !lock && selectedNode && !insideCentreSelected', "shown !== 'pulse' && !matrix && !lock && selectedNode && !insideCentreSelected"),
+    ('activeZone={selectedZone?.id}', "activeZone={selectedZone?.id} emptyMessage={filterEmpty ? t('target.empty') : undefined}"),
+    ('{filterEmpty && (', "{filterEmpty && shown !== 'pulse' && ("),
+    ('                {targetPicker}\n                <ViewSwitch view={view} onView={changeView} />', "                <Box sx={{ maxWidth: '100%', '& > div': { flexWrap: 'wrap' }, '& > div > div': { maxWidth: '100%' } }}>\n                  {targetPicker}\n                </Box>\n                <ViewSwitch view={view} onView={changeView} />"),
+])
+
+network_view('microseg/ZoneMap.tsx', 'input={shownInput} volume={volume}', [
+    ('<MoaviFlowPulse key={connectionId} input={shownInput}', '<MoaviFlowPulse key={connectionId} input={shownInput} volume={volume}'),
+])
+
 network_view('microseg/ZoneMatrix.tsx', "import { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'", [
     ("\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n", "\nimport { netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n\nimport NetObserved from '@/components/moavi/enterprise/network/NetObserved'\nimport { paletteAlpha } from '../paletteAlpha'\nimport { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'\nimport { Box, Button, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material'\nimport { useTranslations } from 'next-intl'\n"),
     ('type Props = {\n  model: MatrixModel\n', 'type Props = {\n  onOpenPath?: () => void\n  model: MatrixModel\n'),
@@ -882,6 +923,306 @@ network_view('flows/TrafficByZoneStrip.tsx', "import { netHead } from '@/compone
     ("  return (\n    <Card variant='outlined' sx={{ borderRadius: 2 }} data-testid='traffic-by-zone'>\n      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>\n        <Typography variant='subtitle2' fontWeight={700} sx={{ mb: 1.5 }}>\n          <i className='ri-shield-keyhole-line' style={{ fontSize: 16, marginRight: 6 }} />\n", "  return (\n    <Card variant='outlined' sx={{ borderRadius: '3px' }} data-testid='traffic-by-zone'>\n      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>\n        <Typography variant='subtitle2' fontWeight={700} sx={{ ...netHead, mx: -2, mt: -2, mb: 1.5 }}>\n          <i className='ri-shield-keyhole-line' style={{ fontSize: 16, marginRight: 6 }} />\n"),
     ("        </Typography>\n        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: 2, alignItems: 'center' }}>\n          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1.5 }}>\n", "        </Typography>\n        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 2, alignItems: 'center' }}>\n          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1.5 }}>\n"),
 ])
+
+# 탭 개편은 기존 네트워크 화면 패치 다음에 적용한다.
+def network_layout(file, marker, pairs):
+    path = FE / "src/app/(dashboard)/automation/network" / file
+    if path.is_file() and marker in path.read_text(encoding="utf-8"):
+        return
+    patch(path, [(pattern, lambda match, value=new: value, None) for pattern, new in pairs])
+
+
+# 네트워크 보안 B안 — 탭과 화면 이동
+for _lang in ('ko', 'en', 'de', 'es', 'fr', 'zh-CN'):
+    _layout = '''{
+    "summary": "현황",
+    "policy": "정책",
+    "records": "기록",
+    "home": "한눈에 보기",
+    "map": "흐름 지도",
+    "vmMap": "VM 흐름 지도",
+    "stats": "통신 분석",
+    "vms": "VM 보호 상태",
+    "allowed": "허용 흐름",
+    "history": "적용 이력",
+    "drifts": "설정 불일치",
+    "zones": "영역",
+    "groups": "보안 그룹",
+    "ipsets": "IP 세트",
+    "aliases": "별칭",
+    "rules": "Proxmox 방화벽 규칙",
+    "blocked": "막힌 통신",
+    "anomaly": "이상 트래픽",
+    "flows": "sFlow 양",
+    "logs": "방화벽 로그",
+    "events": "영역 이벤트",
+    "decisions": "처리 내역",
+    "objects": "규칙과 객체",
+    "related": "관련 기록",
+    "navigate": "화면 이동",
+    "details": "상세 보기",
+    "close": "닫기",
+    "refresh": "새로 고침",
+    "fwOn": "방화벽 켜짐",
+    "fwOff": "방화벽 꺼짐",
+    "inbound": "들어오기 {policy, select, ACCEPT {허용} REJECT {거부} other {막음}}",
+    "firewall": "방화벽",
+    "suspect": "의심 흐름",
+    "all": "전체 보기",
+    "path": "정책 및 경로 검색",
+    "expand": "지도 크게 보기",
+    "settings": "정책 설정",
+    "version": "정책 v{version}",
+    "updated": "{time} 기준",
+    "updating": "통신 목록 자동 갱신 · 1분",
+    "showList": "목록 보기",
+    "change": "적용 대기",
+    "filters": "필터",
+    "tools": "정책 도구",
+    "unavailable": "확인할 수 없음",
+    "connect": "네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요."
+  }''' if _lang == 'ko' else '''{
+    "summary": "Summary",
+    "policy": "Policy",
+    "records": "Records",
+    "home": "Overview",
+    "map": "Flow map",
+    "vmMap": "VM flow map",
+    "stats": "Traffic analysis",
+    "vms": "VM protection",
+    "allowed": "Allowed flows",
+    "history": "Apply history",
+    "drifts": "Drifts",
+    "zones": "Zones",
+    "groups": "Security groups",
+    "ipsets": "IP sets",
+    "aliases": "Aliases",
+    "rules": "Proxmox firewall rules",
+    "blocked": "Blocked traffic",
+    "anomaly": "Anomalies",
+    "flows": "sFlow volume",
+    "logs": "Firewall logs",
+    "events": "Zone events",
+    "decisions": "Decisions",
+    "objects": "Rules and objects",
+    "related": "Related records",
+    "navigate": "Go to view",
+    "details": "Details",
+    "close": "Close",
+    "refresh": "Refresh firewall data",
+    "fwOn": "Firewall on",
+    "fwOff": "Firewall off",
+    "inbound": "Inbound {policy, select, ACCEPT {accept} REJECT {reject} other {drop}}",
+    "firewall": "Firewall",
+    "suspect": "Suspicious flows",
+    "all": "See all",
+    "path": "Policy and path search",
+    "expand": "Open full map",
+    "settings": "Policy settings",
+    "version": "Policy v{version}",
+    "updated": "As of {time}",
+    "updating": "Traffic list refreshes every minute",
+    "showList": "Open list",
+    "change": "Pending changes",
+    "filters": "Filters",
+    "tools": "Policy tools",
+    "unavailable": "Unavailable",
+    "connect": "Select a connection to see network security status."
+  }'''
+    _key = '  "networkPage": {'
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (re.escape(_key), '  "networkLayout": ' + _layout + ',\n' + _key, '"networkLayout":'),
+    ])
+
+
+    _extra = '''  "pulseScale": {
+    "width": "굵기",
+    "packets": "패킷/분 (sFlow)",
+    "bytes": "MB/분 (sFlow)",
+    "hits": "관찰 횟수",
+    "under": "{value} 미만",
+    "above": "{value} 이상",
+    "level": "{n}단계",
+    "missing": "측정값 없음",
+    "counts": "패킷 {packets} · 바이트 {bytes} · 관찰 {hits}회"
+  },
+''' if _lang == 'ko' else '''  "pulseScale": {
+    "width": "Width",
+    "packets": "packets/min (sFlow)",
+    "bytes": "MB/min (sFlow)",
+    "hits": "observations",
+    "under": "< {value}",
+    "above": "≥ {value}",
+    "level": "Level {n}",
+    "missing": "No measurement",
+    "counts": "Packets {packets} · Bytes {bytes} · Observations {hits}"
+  },
+'''
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (re.escape('  "networkLayout": {'), _extra + '  "networkLayout": {', '"pulseScale":'),
+    ])
+
+    # 흐름 지도(영역)에는 오른쪽 고정 규칙 목록 대신 아래 탭과 선택 상세가 있다.
+    _pulse = '흐름 한눈에' if _lang == 'ko' else 'Flows at a glance'
+    _pulse_hint = ('카드에서 영역과 VM을 확인하고 곡선을 눌러 상세를 엽니다. VM 별 규칙은 지도 아래에 있습니다.'
+                   if _lang == 'ko' else 'Select a card or VM dot for details, or a curve to inspect a flow. Rules per VM are below the map.')
+    patch(FE / "src/messages" / (_lang + ".json"), [
+        (r'"pulse": "[^"]*"', f'"pulse": "{_pulse}"', None),
+        (r'"pulseHint": "[^"]*"', f'"pulseHint": "{_pulse_hint}"', None),
+    ])
+
+network_layout('page.tsx', 'import NetworkShell,', [
+    (re.escape("import { useLocale, useTranslations } from 'next-intl'\n\nimport {\n  Alert, Box, Button, Card, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,\n  Select, useTheme, alpha\n"), "import { useTranslations } from 'next-intl'\n\nimport {\n  Alert, Box, Card, FormControl, IconButton, MenuItem, Select\n"),
+    (re.escape("import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'\n"), "import NetworkShell, {\n  DECISIONS, EVENTS, FLOW_BASE, MS_BASE, STATS, VMS, ZONES_TAB, msValue,\n} from '@/components/moavi/enterprise/network/NetworkShell'\n"),
+    (re.escape('/* ═══════════════════════════════════════════════════════════════════════════\n   MAIN PAGE, 8 tabs:') + r'(?s:.*?)' + re.escape("seTranslations()\n  const NT = NET_TEXT[useLocale() === 'en' ? 'en' : 'ko']\n"), "export default function NetworkAutomationPage() {\n  const { setPageInfo } = usePageTitle()\n  const t = useTranslations()\n  const nt = useTranslations('networkLayout')\n"),
+    (re.escape('  const [rulesSubTab, setRulesSubTab] = useState(0)\n'), '  const dashboardView = [TAB.dashboard, STATS, VMS, DECISIONS].includes(activeTab)\n  const [rulesSubTab, setRulesSubTab] = useState(0)\n'),
+    (re.escape('  const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)\n'), ''),
+    (re.escape('  const groupsShown = (activeTab === TAB.microseg || activeTab === TAB.dashboard) && connections.length > 1\n'), '  const groupsShown = (activeTab === TAB.microseg || dashboardView) && connections.length > 1\n'),
+    (re.escape("      ? { label: `${NT.fwOn} · ${NT.policyIn(currentOptions.policy_in || 'DROP')}`, tone: 'ok' as const }\n      : { label: NT.fwOff, tone: 'warn' as const }\n"), "      ? { label: `${nt('fwOn')} · ${nt('inbound', { policy: currentOptions.policy_in || 'DROP' })}`, tone: 'ok' as const }\n      : { label: nt('fwOff'), tone: 'warn' as const }\n"),
+    (re.escape('  // MOAVI: 일하는 순서대로 네 묶음 — 현황(보기) · 정책(허용 흐름 정하고 적용) · 통신 기록(막힌 · 이상 · 양 · 로그) · 객체 · 설정.\n  //  지운 ') + r'(?s:.*?)' + re.escape('g }[] = []\n  const moreShown = moreItems.find(m => m.value === shellValue)\n'), ''),
+    (re.escape("        <MoaviEnterpriseModule\n          title={t('network.title')}\n          status={netStatus}\n          groups={netGroups}\n"), "        <NetworkShell\n          title={t('network.title')}\n          status={netStatus}\n          flowsLicensed={flowsLicensed}\n"),
+    (re.escape("                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0, pt: 0.75 }}") + r'(?s:.*?)' + re.escape(')}\n                  </Menu>\n                  </>}\n                </Box>\n'), '            <>\n              <FormControl size="small" sx={{ width: { xs: 150, sm: 185 }, maxWidth: \'100%\' }}>\n                {/* A group\'s label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}\n                <Select\n                  value={selectorValue}\n                  inputProps={{ \'aria-label\': t(\'firewall.connection\') }}\n                  onChange={(e) => {\n                    setPickedConnection(e.target.value)\n                    setVMFirewallData([])\n                  }}\n                  renderValue={(value) => {\n                    const entry = selectorItems.find(c => c.value === value)\n                    return entry ? <ConnectionsLabel connections={visible(entry.ids, connections)} kinds={connectionKinds} title={entry.label} /> : null\n                  }}\n                  sx={{ bgcolor: \'background.paper\', borderRadius: \'8px\', minHeight: 37 }}\n                >\n                  {selectorItems.map((c) => (\n                    <MenuItem key={c.value} value={c.value} title={c.label} sx={{ maxWidth: 420 }}>\n                      <ConnectionsLabel connections={visible(c.ids, connections)} kinds={connectionKinds} />\n                    </MenuItem>\n                  ))}\n                </Select>\n              </FormControl>\n              {groupsShown && connections.map(c => <ClusterGroupProbe key={c.id} connectionId={c.id} onGroup={reportGroup} />)}\n              <IconButton aria-label={nt(\'refresh\')} title={nt(\'refresh\')} sx={{ border: 1, borderColor: \'divider\', bgcolor: \'background.paper\', borderRadius: \'8px\', width: 37, height: 37 }} onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">\n                <i className={`ri-refresh-line ${loading ? \'animate-spin\' : \'\'}`} />\n              </IconButton>\n            </>\n'),
+    (re.escape('          {/* MOAVI: 더보기에서 연 화면 — 위치와 닫기 */}\n          {moreShown && (\n            <Box data-testid=') + r'(?s:.*?)' + re.escape('        {/* Tab: Dashboard */}\n          {activeTab === TAB.dashboard && (\n'), '          {/* Tab: Dashboard */}\n          {dashboardView && (\n'),
+    (re.escape('              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}\n'), '              onOpenAnomaly={flowsLicensed ? () => onShellChange(FLOW_BASE + 2) : undefined}\n'),
+    (re.escape('          {/* MOAVI: 객체 · 설정 > 영역 — 영역마다 무엇을 막는지 한 줄 (고치기는 정책에서) */}\n'), '          {/* MOAVI: 정책 > 영역 — 영역마다 무엇을 막는지 한 줄 (고치기는 정책에서) */}\n'),
+    (re.escape('          {activeTab === TAB.logging && selectedConnection && (\n            <LoggingTab\n              key={selectedConnection}\n'), '          {(activeTab === TAB.logging || activeTab === EVENTS) && selectedConnection && (\n            <LoggingTab\n              key={JSON.stringify([selectedConnection, activeTab])}\n              openEvents={activeTab === EVENTS}\n'),
+    (re.escape('        </MoaviEnterpriseModule>\n'), '        </NetworkShell>\n'),
+])
+
+network_layout('page.links.test.tsx', 'const DESTINATION:', [
+    (re.escape('/**\n'), "import { within } from '@testing-library/react'\n/**\n"),
+    (re.escape('// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에\nconst GROUP') + r'(?s:.*?)' + re.escape("(group)\n  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))\n"), "const DESTINATION: Record<string, string> = {\n  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',\n  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',\n}\nasync function goTo(tab: string) {\n  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {\n    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))\n    return\n  }\n  fireEvent.click(screen.getByTestId('network-picker'))\n  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))\n  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())\n"),
+    (re.escape("  it('is its own section, second, and groups the pairs by the zones of the connection selected on th") + r'(?s:.*?)' + re.escape("'tab', { name: 'sFlow volume' })).toHaveAttribute('aria-selected', 'true')\n"), "  it('opens in Records and groups the pairs by the zones of the connection selected on the page', async () => {\n    open('tab=flows&connection=dr')\n    expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')\n    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])\n    expect(screen.getByRole('tab', { name: 'Records' })).toHaveAttribute('aria-selected', 'true')\n    expect(screen.getByTestId('network-picker')).toHaveTextContent('sFlow volume')\n    for (const name of ['Blocked traffic', 'Anomalies', 'Firewall logs', 'Zone events', 'Decisions'])\n      expect(screen.getByRole('button', { name })).toBeEnabled()\n"),
+    (re.escape("    expect(screen.queryByRole('tab', { name: 'sFlow volume' })).toBeNull()\n    expect(screen.queryByText('flows tab')).toBeNull()\n    goTo('Firewalling')\n"), "    fireEvent.click(screen.getByTestId('network-picker'))\n    for (const name of ['sFlow volume', 'VM flow map', 'Anomalies'])\n      expect(within(screen.getByRole('dialog')).queryByRole('button', { name })).toBeNull()\n    fireEvent.click(screen.getByRole('button', { name: 'Close' }))\n    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())\n    expect(screen.queryByText('flows tab')).toBeNull()\n    await goTo('Firewalling')\n"),
+    (re.escape("  it('opens Micro-segmentation on the sub-tab of the link, over the one remembered', async () => {\n"), "  it.each([\n    ['overview', 'Summary', 'Flow map'], ['policy', 'Policy', 'Allowed flows'],\n    ['observation', 'Records', 'Blocked traffic'], ['history', 'Policy', 'Apply history'], ['drifts', 'Policy', 'Drifts'],\n  ])('keeps the old %s destination and returns to the section start', (sub, group, title) => {\n    open(`tab=microseg&sub=${sub}`)\n    const tab = screen.getByRole('tab', { name: group })\n    expect(tab).toHaveAttribute('aria-selected', 'true')\n    expect(screen.getByTestId('network-picker')).toHaveTextContent(title)\n    fireEvent.click(tab)\n    expect(screen.getByTestId('network-picker')).toHaveTextContent(group === 'Summary' ? 'Details' : group === 'Policy' ? 'Allowed flows' : 'Blocked traffic')\n  })\n\n  it('opens Micro-segmentation on the sub-tab of the link, over the one remembered', async () => {\n"),
+    (re.escape("    expect(screen.getByRole('tab', { name: 'Flow map (zones)' })).toHaveAttribute('aria-selected', 'true')\n"), "    expect(screen.getByTestId('network-picker')).toHaveTextContent('Flow map')\n"),
+    (re.escape("    goTo('Micro-segmentation')\n    expect((await screen.findByTestId('microseg')).dataset.connection).toBe('dr')\n    expect(selectedName()).toBe('PVE-DR + PVE9-A5000')\n    goTo('Dashboard')\n"), "    await goTo('Micro-segmentation')\n    expect((await screen.findByTestId('microseg')).dataset.connection).toBe('dr')\n    expect(selectedName()).toBe('PVE-DR + PVE9-A5000')\n    await goTo('Dashboard')\n"),
+    (re.escape("    goTo('Firewalling')\n"), "    await goTo('Firewalling')\n"),
+])
+
+network_layout('page.test.tsx', 'const DESTINATION:', [
+    (re.escape('/**\n'), "import { waitFor, within } from '@testing-library/react'\n/**\n"),
+    (re.escape('// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에\nconst GROUP') + r'(?s:.*?)' + re.escape("(group)\n  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))\n"), "const DESTINATION: Record<string, string> = {\n  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',\n  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',\n}\nasync function goTo(tab: string) {\n  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {\n    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))\n    return\n  }\n  fireEvent.click(screen.getByTestId('network-picker'))\n  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))\n  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())\n"),
+    (re.escape("  it('puts the connection selector on the row of the tabs, at its right end', async () => {\n    rend") + r'(?s:.*?)' + re.escape('))\n    expect(children[children.length - 1].contains(selector)).toBe(true)\n'), "  it('keeps the connection, refresh and navigation together above three tabs', async () => {\n    renderWithProviders(<NetworkAutomationPage />)\n    await screen.findByText(/dashboard tab/)\n    const header = within(screen.getByTestId('network-header'))\n    expect(header.getByRole('combobox')).toHaveTextContent('lab')\n    expect(header.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()\n    expect(header.getByRole('button', { name: 'Details' })).toBeEnabled()\n    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])\n"),
+    (re.escape("    expect(screen.getByRole('button', { name: '' })).toBeEnabled()\n"), "    expect(screen.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()\n"),
+    (re.escape('      goTo(tab)\n      expect(await screen.findByText(new RegExp(content))).toBeInTheDocument()\n'), '      await goTo(tab)\n      expect(await screen.findByText(new RegExp(content))).toBeInTheDocument()\n'),
+    (re.escape('      goTo(tab)\n'), '      await goTo(tab)\n'),
+    (re.escape("    // MOAVI: 객체 · 설정 묶음은 보안 그룹이 첫 탭(그 탭도 게스트 목록을 읽음) — 방화벽 규칙 탭으로 옮긴 뒤의 읽기만 셈\n    fireEvent.click(screen.getByRole('tab', { name: 'Objects & settings' }))\n    loadVMFirewallData.mockClear()\n    fireEvent.click(screen.getByRole('tab', { name: 'Proxmox firewall rules' }))\n"), "    fireEvent.click(screen.getByRole('tab', { name: 'Policy' }))\n    expect(loadVMFirewallData).not.toHaveBeenCalled()\n    fireEvent.click(screen.getByRole('button', { name: 'Proxmox firewall rules' }))\n"),
+    (re.escape("    goTo('Security Groups')\n"), "    await goTo('Security Groups')\n"),
+    (re.escape("    goTo('Dashboard')\n    goTo('Firewalling')\n"), "    await goTo('Dashboard')\n    await goTo('Firewalling')\n"),
+    (re.escape("    await screen.findByRole('tab', { name: 'Objects & settings' })\n    goTo('Firewalling')\n"), "    await screen.findByRole('tab', { name: 'Policy' })\n    await goTo('Firewalling')\n"),
+])
+
+network_layout('components/LoggingTab.tsx', 'openEvents?: boolean', [
+    (re.escape('  selectedConnection: string\n'), '  openEvents?: boolean\n  selectedConnection: string\n'),
+    (re.escape('export default function LoggingTab({ selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {\n'), 'export default function LoggingTab({ openEvents, selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {\n'),
+    (re.escape('  // Without the licence the relay refuses with FEATURE_REQUIRED: say that, not "apply a revision first".\n'), '  const [awaitingEvents, setAwaitingEvents] = useState(!!openEvents)\n  useEffect(() => {\n    if (!awaitingEvents || !microsegAvailable) return\n    setKind(\'microseg\')\n    setTarget({ kind: \'microseg\', key: \'microseg\', label: t(\'firewallLog.microseg.option\') })\n    setAwaitingEvents(false)\n  }, [awaitingEvents, microsegAvailable, t])\n  // Without the licence the relay refuses with FEATURE_REQUIRED: say that, not "apply a revision first".\n'),
+    (re.escape("      onChange={(_, v) => { if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}\n"), "      onChange={(_, v) => { setAwaitingEvents(false); if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}\n"),
+    (re.escape("    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto',\n"), "    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0,\n"),
+    (re.escape('              setKind(key)\n'), '              setAwaitingEvents(false)\n              setKind(key)\n'),
+    (re.escape('      {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}\n'), '      {awaitingEvents && (policy || policyError) && <Typography role="status" sx={{ px: 2, pt: 2 }}>{unavailableReason}</Typography>}\n      {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}\n'),
+])
+
+network_layout('components/LoggingTab.test.tsx', 'openEvents={openEvents}', [
+    (re.escape("function renderTab(firewallMode: 'cluster' | 'standalone' = 'cluster') {\n"), "function renderTab(firewallMode: 'cluster' | 'standalone' = 'cluster', openEvents = false) {\n"),
+    (re.escape('        selectedConnection="conn-1"\n'), '        openEvents={openEvents}\n        selectedConnection="conn-1"\n'),
+    (re.escape("  it('lists the cluster, the nodes, the guests and the groups, and reads nothing yet', async () => {\n"), "  it('opens zone events from Records only after a revision is available', async () => {\n    renderTab('cluster', true)\n    await waitFor(() => expect(eventReads()).toBeGreaterThan(0))\n    expect(api.getFirewallLog).not.toHaveBeenCalled()\n    cleanup()\n    policy = { ...POLICY, last_revision: null }\n    fetchMock.mockClear()\n    renderTab('cluster', true)\n    expect(await screen.findByRole('status')).toHaveTextContent(/revision|policy/i)\n    expect(eventReads()).toBe(0)\n  })\n\n  it('lists the cluster, the nodes, the guests and the groups, and reads nothing yet', async () => {\n"),
+])
+
+# 네트워크 보안 B안 — 현황
+network_layout('components/DashboardTab.tsx', "const nt = useTranslations('networkLayout')", [
+    (re.escape('\n      {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a ') + r'(?s:.*?)' + re.escape("rifts={() => openMicroseg('drifts')}\n          />\n        </Box>\n      )}\n\n"), ''),
+    (re.escape("    <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>\n      <FirewallLoadAlert error={loadError} onRetry={reload} />\n"), "    <Box data-testid='dashboard' sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>\n      <FirewallLoadAlert error={loadError} onRetry={reload} />\n\n      {/* 0. The clusters of a shared policy, one tile each, that filter the blocks (nothing for a policy of one cluster) */}\n      {scope.shared && policy?.clusters && policyId && (\n        <Box sx={{ mb: 2.5 }}>\n          <ClusterStrip\n            connectionId={selectedConnection}\n            connectionName={connectionName}\n            links={policy.clusters}\n            connections={connections}\n            selected={filter}\n            missing={missing}\n            onSelect={cluster => setPicked(cluster ? { policyId, cluster } : null)}\n            onOpenDrifts={() => openMicroseg('drifts')}\n          />\n        </Box>\n      )}\n"),
+    (re.escape("    {locale === 'en' ? 'Select a connection to see network security status.' : '네트워크 보안 현황을 보려면 상단에서 연결을 선택하세요.'}\n"), "    {nt('connect')}\n"),
+    (re.escape('  const locale = useLocale()\n'), "  const nt = useTranslations('networkLayout')\n"),
+    (re.escape("import { useLocale, useTranslations } from 'next-intl'\n"), "import { useTranslations } from 'next-intl'\n"),
+])
+
+# 네트워크 보안 B안 — 정책과 기록
+network_layout('components/ObjectsTab.tsx', '<NetDialog open={aliasDialogOpen}', [
+    (re.escape('          <Button variant="contained" onClick={() => { void handleUpdateAlias() }} disabled={!editingAlias || !objectWritable(editingAlias.name) || busy || !editingAlias?.cidr || !!cidrError(editingAlias?.cidr || \'\')}>{t(\'common.save\')}</Button>\n        </DialogActions>\n        </NetPanel>\n      </Box>}\n'), '          <Button variant="contained" onClick={() => { void handleUpdateAlias() }} disabled={!editingAlias || !objectWritable(editingAlias.name) || busy || !editingAlias?.cidr || !!cidrError(editingAlias?.cidr || \'\')}>{t(\'common.save\')}</Button>\n        </DialogActions>\n        </NetDialog>\n'),
+    (re.escape('        </NetPanel>\n      </Box>}\n\n      {/* Edit Alias */}\n       {!!editingAlias && <Box role="dialog" aria-label={t(\'networkPage.editAlias\')}>\n        <NetPanel title={t(\'networkPage.editAlias\')} icon="edit-line">\n'), "        </NetDialog>\n\n      {/* Edit Alias */}\n        <NetDialog open={!!editingAlias} title={t('networkPage.editAlias')} close={() => setEditingAlias(null)}>\n"),
+    (re.escape('       {aliasDialogOpen && <Box role="dialog" aria-label={t(\'networkPage.createAliasTitle\')}>\n        <NetPanel title={t(\'networkPage.createAliasTitle\')} icon="edit-line">\n'), "        <NetDialog open={aliasDialogOpen} title={t('networkPage.createAliasTitle')} close={() => setAliasDialogOpen(false)}>\n"),
+    (re.escape('        <Box sx={netSplit}>\n'), "        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)' }}>\n"),
+    (re.escape('    <Box sx={{ p: 3 }}>\n'), '    <Box>\n'),
+    (re.escape("import { netDialog } from '@/components/moavi/enterprise/network/NetPanels'\n"), "import { NetDialog, netDialog } from '@/components/moavi/enterprise/network/NetPanels'\n"),
+])
+
+network_layout('components/microseg/HistoryPanel.tsx', "id='run-detail-title'", [
+    (re.escape('      </Drawer>\n'), '      </Dialog>\n'),
+    (re.escape("              <Typography variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>\n"), "              <Typography id='run-detail-title' variant='subtitle1' fontWeight={600} sx={{ flex: 1 }}>\n"),
+    (re.escape("      <Drawer anchor='right' open={details !== null} onClose={() => setDetails(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 520 }, p: 2.5 } } }}>\n"), "      <Dialog fullWidth maxWidth='md' scroll='body' open={details !== null} onClose={() => setDetails(null)} aria-labelledby='run-detail-title' slotProps={{ paper: { sx: { p: 2.5 } } }}>\n"),
+    (re.escape("          <Box ref={scrollRef} data-testid='history-scroll' sx={{ flex: '1 1 0', minHeight: 240, overflow: 'auto' }}>\n"), "          <Box ref={scrollRef} data-testid='history-scroll' sx={{ flex: '1 1 auto', minHeight: 240, overflowX: 'auto' }}>\n"),
+    (re.escape("    <Box sx={{ ...netSplit, px: 2, pb: 2, overflow: 'auto', minHeight: 0, flex: 1, alignItems: 'stretch' }}>\n"), "    <Box sx={{ ...netSplit, minHeight: 0, flex: 1, alignItems: 'stretch' }}>\n"),
+    (re.escape('  Box, Button, Chip, CircularProgress, Drawer, IconButton, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Tooltip, Typography,\n'), '  Box, Button, Chip, CircularProgress, Dialog, IconButton, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Tooltip, Typography,\n'),
+])
+
+network_layout('components/microseg/MicrosegTab.tsx', 'const [toolsOpen, setToolsOpen]', [
+    (re.escape('        actions={onSubTabChange ? actionButtons : undefined}\n'), ''),
+    (re.escape("    <Box sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>\n"), "    <Box sx={{ p: onSubTabChange ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>\n      {onSubTabChange && (\n        <Box data-testid='microseg-actions' sx={{ ...netCard, ...netRow, px: 2, py: 1, minHeight: 58, mb: 1.5,\n          backgroundImage: 'linear-gradient(105deg, rgba(var(--mui-palette-primary-mainChannel) / .08), transparent)' }}>\n          <i className='ri-shield-check-line' />\n          <strong>{nt('version', { version: policy.version })}</strong>\n          {policy.last_revision?.created_at && <Typography variant='caption' color='text.secondary'>\n            {new Date(policy.last_revision.created_at).toLocaleString()}\n          </Typography>}\n          <Button size='small' onClick={() => goToSubTab('history')}>{nt('history')} ›</Button>\n          <Button size='small' onClick={() => goToSubTab('drifts')}>{nt('drifts')} ›</Button>\n          <Box sx={{ ...netRow, ml: 'auto', justifyContent: 'flex-end' }}>{actionButtons}</Box>\n        </Box>\n      )}\n"),
+    (re.escape("            <IconButton aria-label={moaviKo ? '더 보기' : 'More'} onClick={e => setMoreMenu(e.currentTa") + r'(?s:.*?)' + re.escape("{{ marginRight: 8 }} />{t('settings.open')}</MenuItem>\n            </Menu>\n"), "            <IconButton aria-label={nt('tools')} aria-haspopup='dialog' onClick={() => setToolsOpen(true)}>\n              <i className='ri-more-2-fill' />\n            </IconButton>\n            <NetDialog title={nt('tools')} open={toolsOpen} close={() => setToolsOpen(false)}>\n              <Box sx={netRow}>\n                <Button variant='outlined' onClick={() => { setToolsOpen(false); onOpenPreflight() }} startIcon={<i className='ri-heart-pulse-line' />}>{t('policy.preflightButton')}</Button>\n                <Button variant='outlined' onClick={() => { setToolsOpen(false); onOpenSettings() }} startIcon={<i className='ri-settings-3-line' />}>{nt('settings')}</Button>\n              </Box>\n            </NetDialog>\n"),
+    (re.escape("          <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />\n"), "          {!onSubTabChange && <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />}\n"),
+    (re.escape("  const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null)\n  const moaviKo = useLocale() !== 'en'\n"), "  const [toolsOpen, setToolsOpen] = useState(false)\n  const nt = useTranslations('networkLayout')\n  const moaviKo = useLocale() === 'ko'\n"),
+    (re.escape("  return (\n    <Box role='tabpanel' id={`microseg-panel-${tab}`} aria-labelledby={`microseg-tab-${tab}`} sx={{ pt: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>\n"), "  const t = useTranslations('microsegPilot')\n  return (\n    <Box role='tabpanel' id={`microseg-panel-${tab}`} aria-label={props.moaviView ? t(`subTabs.${tab}`) : undefined} aria-labelledby={props.moaviView ? undefined : `microseg-tab-${tab}`} sx={{ pt: props.moaviView ? 0 : 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>\n"),
+    (re.escape("import { Alert, Box, Button, CircularProgress, IconButton, Menu, MenuItem, Tab, Tabs, Tooltip, Typography } from '@mui/material'\n"), "import { NetDialog, netCard, netRow } from '@/components/moavi/enterprise/network/NetPanels'\nimport { Alert, Box, Button, CircularProgress, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material'\n"),
+])
+
+network_layout('components/microseg/MicrosegTab.test.tsx', "describe('network policy toolbar'", [
+    (re.escape("    expect(calls('GET /api/v1/firewall/microseg//policy')).toHaveLength(0)\n  })\n"), '    expect(calls(\'GET /api/v1/firewall/microseg//policy\')).toHaveLength(0)\n  })\n})\n\ndescribe(\'network policy toolbar\', () => {\n  it(\'keeps zone search, all flows and preflight accessible through centered dialogs\', async () => {\n    const change = vi.fn()\n    renderTab(<MicrosegTab connectionId="c1" subTab="policy" onSubTabChange={change} />)\n    const toolbar = within(await screen.findByTestId(\'microseg-actions\'))\n    expect(toolbar.getByTestId(\'moavi-apply\')).toBeInTheDocument()\n    fireEvent.click(toolbar.getByRole(\'button\', { name: /Apply history/ }))\n    expect(change).toHaveBeenCalledWith(\'history\')\n    fireEvent.click(toolbar.getByRole(\'button\', { name: /Drifts/ }))\n    expect(change).toHaveBeenCalledWith(\'drifts\')\n    fireEvent.click(toolbar.getByRole(\'button\', { name: \'Policy tools\' }))\n    const tools = within(screen.getByRole(\'dialog\', { name: \'Policy tools\' }))\n    expect(tools.getByRole(\'button\', { name: \'Pre-flight checks\' })).toBeEnabled()\n    expect(tools.getByRole(\'button\', { name: \'Policy settings\' })).toBeEnabled()\n    fireEvent.click(tools.getByRole(\'button\', { name: \'Close\' }))\n    await waitFor(() => expect(screen.queryByRole(\'dialog\')).toBeNull())\n    fireEvent.click(screen.getByTestId(\'policy-zones\'))\n    const zones = within(screen.getByRole(\'dialog\', { name: \'Zones\' }))\n    expect(zones.getByRole(\'textbox\')).toBeEnabled()\n    fireEvent.click(zones.getByTestId(\'moavi-zone-rail-all\'))\n    await waitFor(() => expect(screen.queryByRole(\'dialog\')).toBeNull())\n    expect(screen.getByRole(\'button\', { name: \'New flow\' })).toBeEnabled()\n  })\n\n  it(\'keeps the observation filter controls in a dialog with the page navigation\', async () => {\n    renderTab(<MicrosegTab connectionId="c1" subTab="observation" onSubTabChange={vi.fn()} />)\n    fireEvent.click(await screen.findByRole(\'button\', { name: /Filters ·/ }))\n    const filters = within(screen.getByRole(\'dialog\', { name: \'Filters\' }))\n    expect(filters.getByTestId(\'observation-filters\')).toBeInTheDocument()\n    expect(filters.getAllByRole(\'combobox\').length).toBeGreaterThanOrEqual(4)\n  })\n'),
+])
+
+network_layout('components/microseg/PolicyPanel.tsx', "data-testid='policy-zones'", [
+    (re.escape('            onSelect={setRailPick}\n            onAdd={canWrite ? () => setZoneDialog({ item: null }) : undefined}\n            onReload={reloadPolicy}\n          />\n'), '            onSelect={id => { setRailPick(id); setZonesOpen(false) }}\n            onAdd={canWrite ? () => { setZonesOpen(false); setZoneDialog({ item: null }) } : undefined}\n            onReload={reloadPolicy}\n          />\n          </NetDialog>\n'),
+    (re.escape("        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '340px minmax(0, 1fr)' }, gap: 1.5, alignItems: 'stretch' }}>\n"), "        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>\n          <Box sx={{ ...netCard, ...netHead }}>\n            <i className='ri-shield-check-line' /><strong>{nt('allowed')}</strong>\n            <Button data-testid='policy-zones' size='small' variant='outlined' onClick={() => setZonesOpen(true)} aria-haspopup='dialog'\n              endIcon={<i className='ri-arrow-down-s-line' />} sx={{ ml: 'auto', maxWidth: '100%' }}>\n              {focusZone?.name ?? nt('zones')}\n            </Button>\n            <WriteTip>\n              <Button size='small' variant='outlined' disabled={!canWrite} onClick={() => setZoneDialog({ item: null })}\n                startIcon={<i className='ri-add-line' />}>{t('addZone')}</Button>\n            </WriteTip>\n            {onOpenSettings && <Button size='small' onClick={onOpenSettings}>{nt('settings')}</Button>}\n          </Box>\n          <NetDialog open={zonesOpen} title={nt('zones')} close={() => setZonesOpen(false)}>\n"),
+    (re.escape('      // MOAVI: 왼쪽 영역 목록 · 오른쪽 고른 영역(VM · 상태)과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로\n'), '      // MOAVI: 영역 선택과 그 영역의 허용 흐름. MOAVI 화면이 아니면 원래대로 모두 위아래로\n'),
+    (re.escape("  const ko = useLocale() !== 'en'\n"), "  const ko = useLocale() === 'ko'\n"),
+    (re.escape('  // MOAVI 표 보기: 왼쪽에서 고른 영역 (처음엔 첫 영역 — 영역과 그 VM 이 바로 보이게)\n'), "  const nt = useTranslations('networkLayout')\n  const [zonesOpen, setZonesOpen] = useState(false)\n  // 영역 선택은 중앙 창에서 한다. 기존의 첫 영역과 전체 보기 선택을 유지한다.\n"),
+    (re.escape('export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {\n'), 'export default function PolicyPanel({ connectionId, policy, reloadPolicy, goToSubTab, startRun, onOpenPlan, onOpenPreflight, onOpenSettings, anchor, clusterIds, clusterName, moaviView }: MicrosegSubTabProps) {\n'),
+    (re.escape("import { MicrosegActionsSlot, SlotActions, useMicrosegWrite } from './microsegAccess'\n"), "import { MicrosegActionsSlot, SlotActions, WriteTip, useMicrosegWrite } from './microsegAccess'\n"),
+    (re.escape("import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n"), "import { NetDialog, NetPanel, netCard, netHead, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n"),
+])
+
+network_layout('components/microseg/ObservationPanel.tsx', 'setFiltersOpen(true)', [
+    (re.escape('        {/* MOAVI: 그림으로 · 표로 는 따로 줄을 두지 않고 쪽 넘김 옆에 */}\n        {moaviView && <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />}\n'), ''),
+    (re.escape("      <Box sx={{ ...netCard, p: 1.5, mb: 1.5 }}>\n      <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />\n      <NetSearch label={tr('현재 쪽 영역, 주소, 서비스 검색','Search this page by zone, address or service')} value={query} onChange={v => { setQuery(v); setSelected(new Set()) }} />\n"), "      <Box sx={{ ...netCard, ...netHead, mb: 1.5 }}>\n        {moaviView && <><i className='ri-shield-cross-line' /><strong style={{ marginRight: 'auto' }}>{nt('blocked')}</strong></>}\n        <NetSearch label={tr('현재 쪽 영역, 주소, 서비스 검색','Search this page by zone, address or service')} value={query} onChange={v => { setQuery(v); setSelected(new Set()) }} />\n        {moaviView ? <>\n          <Button size='small' variant='outlined' startIcon={<i className='ri-filter-line' />} aria-haspopup='dialog' onClick={() => setFiltersOpen(true)}>\n            {nt('filters')} · {Object.values(filters).filter(Boolean).length}\n          </Button>\n          <NetDialog open={filtersOpen} title={nt('filters')} close={() => setFiltersOpen(false)}>\n            <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />\n          </NetDialog>\n          <MoaviViewSwitch inline value={moaviShown} onChange={setMoaviShown} />\n        </> : <ObservationFilters values={filters} zones={policy.zones} onChange={changeFilters} clusters={clusterOptions} />}\n"),
+    (re.escape('    <Box sx={{ px: 3, pb: 3 }}>\n      {data && <NetMetrics items={[\n'), '    <Box sx={{ px: moaviView ? 0 : 3, pb: moaviView ? 0 : 3 }}>\n      {data && <NetMetrics items={[\n'),
+    (re.escape('      <Box sx={{ px: 3, pb: 3 }}>\n'), '      <Box sx={{ px: moaviView ? 0 : 3, pb: moaviView ? 0 : 3 }}>\n'),
+    (re.escape('  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 그림. 현황에서 특정 영역·종류로 열면 그 표\n'), "  const nt = useTranslations('networkLayout')\n  const [filtersOpen, setFiltersOpen] = useState(false)\n  // MOAVI: 받은 편지함(그림) / 표 — 페이지 틀 안에서만, 기본 표. 현황에서 특정 영역·종류로 열면 그 표\n"),
+    (re.escape("import { NetMetrics, NetSearch, NetPanel, netSplit, netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n"), "import { NetDialog, NetMetrics, NetSearch, NetPanel, netSplit, netHead, netCard, useNetText } from '@/components/moavi/enterprise/network/NetPanels'\n"),
+])
+
+network_layout('components/flows/FlowsTab.tsx', '<Box sx={{ p: 1.5, minWidth: 0 }}>', [
+    (re.escape('                  <MicrosegAccessProvider value={microsegAccess}>\n                  <TableContainer sx={{ maxHeight: 400 }}>\n'), '                  <MicrosegAccessProvider value={microsegAccess}>\n                  <TableContainer>\n'),
+    (re.escape('                  <TableContainer sx={{ maxHeight: 400 }}>\n'), '                  <TableContainer>\n'),
+    (re.escape("              <Box sx={{ p: 1.5, maxHeight: 250, overflow: 'auto' }}>\n"), '              <Box sx={{ p: 1.5, minWidth: 0 }}>\n'),
+])
+
+network_layout('components/flows/SankeyChart.tsx', "<Box sx={{ p: 1.5, display: 'grid', gap: 1, minWidth: 0 }}>", [
+    (re.escape("          <Box sx={{ p: 1.5, display: 'grid', gap: 1, maxHeight: 340, overflow: 'auto' }}>\n"), "          <Box sx={{ p: 1.5, display: 'grid', gap: 1, minWidth: 0 }}>\n"),
+])
+
+# 네트워크 보안 B안 — 방화벽 규칙 표와 더 보기 창
+network_layout('components/rules/FirewallingView.tsx', "md: cluster ? 'repeat(2, minmax(0,1fr))'", [
+    (re.escape("      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>\n"), "      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: cluster ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)' }, gap: 1.5 }}>\n"),
+    (re.escape("        <Table size='small' sx={{ minWidth: 1180 }}>\n"), "        <Table size='small' sx={{ width: '100%', '& th, & td': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}>\n"),
+    (re.escape('      <Box sx={netSplit}>\n'), "      <Box sx={{ ...netSplit, gridTemplateColumns: 'minmax(0,1fr)' }}>\n"),
+])
+
+network_layout('components/rules/FirewallingView.test.tsx', "within(await screen.findByRole('dialog', { name: 'More' }))", [
+    (re.escape("    renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }))\n    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))\n"), "    renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }))\n    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))\n"),
+    (re.escape("    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))\n"), "    fireEvent.click(screen.getByRole('button', { name: 'More' }))\n    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))\n"),
+])
+
+network_layout('components/rules/DfwToolbar.tsx', 'const [moreOpen, setMoreOpen]', [
+    (re.escape("        <Button variant='outlined' size='small' onClick={e => setAnchor(e.currentTarget)} endIcon={<") + r'(?s:.*?)' + re.escape('        {item.label}\n            </MenuItem>\n          ))}\n        </Menu>\n'), "        <Button variant='outlined' size='small' onClick={() => setMoreOpen(true)} endIcon={<i className='ri-more-line' />} aria-haspopup='dialog'>\n          {tg('common.more')}\n        </Button>\n        <NetDialog open={moreOpen} close={() => setMoreOpen(false)} title={tg('common.more')}>\n          <Box sx={{ display: 'grid', gap: 1 }}>\n            {menu.map(item => (\n              <Button key={item.label} variant='outlined' disabled={item.disabled || (item.write && !canWrite)}\n                onClick={() => { setMoreOpen(false); item.onClick() }} sx={{ justifyContent: 'flex-start' }}>\n                {item.label}\n              </Button>\n            ))}\n          </Box>\n        </NetDialog>\n"),
+    (re.escape("  const [anchor, setAnchor] = useState<HTMLElement | null>(null)\n  return (\n    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 24px' }}>\n      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, minWidth: 0 }}>\n"), "  const [moreOpen, setMoreOpen] = useState(false)\n  return (\n    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>\n      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, flex: '1 1 auto', minWidth: 0 }}>\n"),
+    (re.escape("        sx={{ width: 240, '& fieldset': { borderColor: paletteAlpha(theme, 'divider', 0.6) } }} />\n"), "        sx={{ flex: '1 1 160px', minWidth: 125, maxWidth: 280, '& fieldset': { borderColor: paletteAlpha(theme, 'divider', 0.6) } }} />\n"),
+    (re.escape("import { WriteTip } from '../microseg/microsegAccess'\n"), "import { NetDialog } from '@/components/moavi/enterprise/network/NetPanels'\nimport { WriteTip } from '../microseg/microsegAccess'\n"),
+    (re.escape("import { Box, Button, Menu, MenuItem, Select, TextField, useTheme } from '@mui/material'\n"), "import { Box, Button, MenuItem, Select, TextField, useTheme } from '@mui/material'\n"),
+])
+
+# 네트워크 보안 B안 끝
+
 
 
 # 사이트 복구 페이지의 표시 부분만 바꾼다. 요청·실행 처리기는 upstream을 유지한다.

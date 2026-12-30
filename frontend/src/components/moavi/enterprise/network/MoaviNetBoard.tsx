@@ -1,15 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { createPortal } from 'react-dom'
+import { TAB } from '@/app/(dashboard)/automation/network/networkLink'
+import { NetworkView, STATS, VMS, DECISIONS } from './NetworkShell'
+import MoaviPathSearch from './MoaviPathSearch'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Alert, Chip, IconButton, Snackbar, Box, Button, ButtonBase, Skeleton, Typography, alpha, useTheme } from '@mui/material'
 
 import type { MicrosegFlow, MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
-import { cardStyle, controlHeight, dashboardGap, DashboardMetric, headingStyle, metricsStyle, useDashboardStyle } from '../DashboardParts'
-import { OverviewTitle } from './OverviewTrend'
+import { cardStyle, controlHeight, DashboardMetric, headingStyle, metricsStyle, useDashboardStyle } from '../DashboardParts'
+import { OverviewRange, OverviewTitle } from './OverviewTrend'
 import { netBoard, type BoardSlice } from './netBoard'
 import type { GuestCoverageRow } from '@/lib/firewall/guestCoverage'
 import type { PolicyDiff } from '@/lib/microseg/pendingChanges'
@@ -20,6 +24,7 @@ import { pulseService, portCat, type PortCat } from './flowPulse'
 import { useAnomalies } from './traffic/MoaviAnomalyTab'
 import type { Anomaly, AnomalyKind } from './traffic/anomalyModel'
 
+const dashboardGap = '16px'
 const TEXT = {
   ko: {
     unavailable: '정책 또는 통신 기록을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
@@ -240,14 +245,14 @@ function Panel({ icon, title, sub, action, children, testid }: {
 }) {
   return (
     <Box data-testid={testid} sx={{ ...cardStyle, display: 'flex', flexDirection: 'column' }}>
-      <Box sx={headingStyle}>
+      <Box sx={{ ...headingStyle, minHeight: 50 }}>
         <i className={icon} aria-hidden />{title}
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '7px',
           fontSize: 13, fontWeight: 550, color: 'var(--dash-sub)' }}>
           {sub}{action}
         </Box>
       </Box>
-      <Box sx={{ containerType: 'inline-size', flex: '1 0 auto', minWidth: 0, overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ containerType: 'inline-size', flex: '1 0 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {children}
       </Box>
     </Box>
@@ -386,7 +391,14 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const theme = useTheme()
   const dashboard = useDashboardStyle()
   const dark = theme.palette.mode === 'dark'
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
+  const nt = useTranslations('networkLayout')
+  const view = useContext(NetworkView)
+  const stats = view?.value === STATS
+  const listView = view?.value === VMS || view?.value === DECISIONS
+  const [path, setPath] = useState(false)
+  const [list, setList] = useState(false)
+  const [selection, setSelection] = useState<string>()
   const t = (ko: string, english: string) => (en ? english : ko)
   const L = TEXT[en ? 'en' : 'ko']
   const [updated, setUpdated] = useState<number>()
@@ -396,14 +408,22 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const [notice, setNotice] = useState('')
   const [rankBy, setRankBy] = useState<'pair' | 'svc'>('pair')
   const [distBy, setDistBy] = useState<'zone' | 'cat'>('zone')
-  const [tab, setTab] = useState<Tab>('live')
+  const [tab, setTab] = useState<Tab>(view?.value === VMS ? 'vm' : view?.value === DECISIONS ? 'history' : 'live')
   const [filters, setFilters] = useState<Filters>({})
   const work = useRef<HTMLDivElement>(null)
-  const change = (next: Tab, values: Filters = {}, scroll = false) => {
+  const change = (next: Tab, values: Filters = {}, scroll = false, row?: string) => {
+    setList(true)
+    setSelection(row)
     setTab(next)
     setFilters(values)
-    if (scroll) work.current?.scrollIntoView?.({ block: 'nearest' })
+    if (scroll) window.requestAnimationFrame?.(() => work.current?.scrollIntoView?.({ block: 'start' }))
   }
+  useEffect(() => {
+    setList(false)
+    setSelection(undefined)
+    setFilters({})
+    setTab(view?.value === VMS ? 'vm' : view?.value === DECISIONS ? 'history' : 'live')
+  }, [view?.value])
   useEffect(() => {
     if (!p.refreshing && !p.refreshError && !p.loading && !p.unavailable) setUpdated(Date.now())
   }, [p.refreshing, p.refreshError, p.loading, p.unavailable, p.suggestions])
@@ -444,7 +464,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     return c ? <Box component='span' sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '2px', bgcolor: c, mr: 0.6 }} /> : null
   }
   const resolve = async (ids: string[], action: 'accept' | 'dismiss') => {
-    if (!p.canWrite || !p.onResolve || busy) return
+    if (!p.canWrite || !p.onResolve || busy) return false
     const items = pending.filter((s) => ids.includes(s.id))
     setBusy(true)
     setFailure(false)
@@ -452,12 +472,15 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       if (await p.onResolve(ids, action)) {
         setHistory((old) => [...items.map((item) => ({ item, action })), ...old])
         setNotice(action === 'accept' ? L.allowed : L.dismissed)
-      } else setFailure(true)
+        return true
+      }
+      setFailure(true)
     } catch {
       setFailure(true)
     } finally {
       setBusy(false)
     }
+    return false
   }
   const decide = (ids: string[]) =>
     !p.canWrite || !p.onResolve ? (
@@ -773,12 +796,25 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     '& tbody tr:hover td': { bgcolor: alpha(blue, 0.04) },
     '& .num': { textAlign: 'right' },
   } as const
-  const meter = (v: number, max: number) => (
+  const meter = (v: number, max: number, color = barBlue) => (
     <Box sx={{ height: 6, minWidth: 34, bgcolor: alpha(theme.palette.text.primary, 0.07), borderRadius: '3px', position: 'relative' }}>
-      <Box sx={{ position: 'absolute', inset: 0, width: `${(v / Math.max(1, max)) * 100}%`, bgcolor: barRed, borderRadius: '3px' }} />
+      <Box sx={{ position: 'absolute', inset: 0, width: `${(v / Math.max(1, max)) * 100}%`, background: `linear-gradient(90deg,${alpha(color, .52)},${color})`, borderRadius: '3px' }} />
     </Box>
   )
 
+  const bar = (key: string, label: ReactNode, hits: number, max: number, index: number, click?: () => void, action?: ReactNode, percent?: string) => (
+    <Box key={key} sx={{ display: 'flex', flexWrap: 'wrap', px: 2, py: 1, alignItems: 'center', gap: 1 }}>
+      <ButtonBase disabled={!click} onClick={click} sx={{ display: 'block', textAlign: 'left', flex: '1 1 200px', minWidth: 0, fontSize: 13 }}>
+        <Box sx={{ display: 'flex', gap: 1, mb: 1, fontWeight: 600, overflowWrap: 'anywhere', justifyContent: 'space-between' }}>
+          <span>{label}</span><span>{percent} {L.times(hits)}</span>
+        </Box>
+        {meter(hits, max, [barBlue, '#008d82', '#8258df'][index % 3])}
+      </ButtonBase>
+      {action}
+    </Box>
+  )
+  const distribution = distBy === 'zone' ? b.byZone : b.byCat
+  const distributionTotal = distribution.reduce((sum, item) => sum + item.value, 0)
   const skeleton = (
     <Box role='status' aria-busy='true' aria-label={t('불러오는 중', 'Loading')} sx={{ p: 1.5 }}>
       <Skeleton height={22} />
@@ -852,6 +888,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     const next = { ...filters }
     if (v) Object.assign(next, { [key]: v })
     else delete next[key]
+    setSelection(undefined)
     setFilters(next)
   }
   const select = (key: 'risk' | 'status', label: string, options: string[]) => (
@@ -871,7 +908,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     </Box>
   )
   const task = (
-    <Box data-testid='board-tabs' ref={work} sx={cardStyle}>
+    <Box data-testid='board-tabs' ref={work} sx={{ ...cardStyle, scrollMarginTop: 90 }}>
       <Box sx={{ ...headingStyle, pl: '2px', pr: '8px', fontWeight: 500 }}>
         <Box role='tablist' sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mr: 'auto' }}>
           {(['live', 'anomaly', 'status', 'history', 'pending', 'vm'] as const).map((k) =>
@@ -923,6 +960,11 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         <Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })}>
           {t('통신 기록 전체', 'Traffic log')} ›
         </Button>
+        <IconButton size='small' aria-label={nt('close')} onClick={() => {
+          setList(false)
+          setFilters({})
+          if (listView) view?.navigate(TAB.dashboard)
+        }}><i className='ri-close-line' /></IconButton>
       </Box>
       {!!chips.length && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, flexWrap: 'wrap', borderBottom: border }}>
@@ -980,7 +1022,9 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         </Box>
       ) : (
         <MoaviBoardTable
-          key={JSON.stringify([tab, filters, showRisk, p.range])}
+          key={JSON.stringify([tab, filters, showRisk, p.range, selection])}
+          initialSelection={selection}
+          onCloseDetail={() => setSelection(undefined)}
           rows={rows}
           title={labels[tab]}
           testid={tab === 'live' ? 'board-live' : tab === 'status' ? 'board-status' : undefined}
@@ -1020,36 +1064,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     smax = Math.max(1, ...b.services.map((r) => r.hits))
   const choose = (k: Tab) => () => change(k, { metric: labels[k] })
   const refreshLabel = t('지금 새로 고침', 'Refresh now')
-  return (
-    <Box
-      data-testid='net-board'
-      sx={{
-        display: 'grid',
-        ...dashboard,
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: dashboardGap,
-        '& .MuiTypography-caption': { fontSize: 13, color: 'var(--dash-sub)' },
-        '& .MuiButton-root': { minHeight: controlHeight, fontSize: 14 },
-        '& .MuiButton-root, & .MuiPaginationItem-root': { borderRadius: '5px', textTransform: 'none' },
-        '& .MuiButtonBase-root:focus-visible, & tr:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)', outlineOffset: -2 },
-      }}
-    >
-      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Typography component='h1' variant='h5' sx={{ mr: 'auto', fontWeight: 700, fontSize: 18 }}>
-          {t('한눈에 보기', 'Overview')}
-        </Typography>
-        {p.onRefresh && (
-          <>
-            <Typography variant='caption' color='text.secondary'>
-              {t('통신 목록 갱신', 'List updated')} {updated ? stamp(new Date(updated).toISOString()) : '—'}　
-              {t('자동 새로 고침 · 1분', 'Auto refresh · 1 min')}
-            </Typography>
-            <IconButton size='small' title={refreshLabel} aria-label={refreshLabel} disabled={p.refreshing} onClick={refresh}>
-              <i className='ri-refresh-line' />
-            </IconButton>
-          </>
-        )}
-        {p.range && p.onRange && (
+  const rangePicker = p.range && p.onRange && (
           <Box
             role='group'
             aria-label={t('조회 기간', 'Time range')}
@@ -1075,11 +1090,56 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               </ButtonBase>
             ))}
           </Box>
-        )}
-        <Button variant='contained' size='small' startIcon={<i className='ri-shield-line' />} onClick={p.onOpenPolicy}>
-          {t('정책으로 이동', 'Go to policy')} ›
-        </Button>
+        )
+  const clock = p.onRefresh && (
+    <Box title={nt('updating')} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, fontSize: 12, color: 'text.secondary' }}>
+      <i className='ri-time-line' />
+      {updated ? nt('updated', { time: stamp(new Date(updated).toISOString()) }) : '—'}
+    </Box>
+  )
+  const preview = (key: string, label: string, name: string, detail: string, count: string, color: string, click: () => void) => (
+    <ButtonBase key={key} onClick={click} sx={{
+      width: '100%', textAlign: 'left', display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto auto', gap: 1,
+      flex: 1, px: '16px', py: 1, minHeight: 65, fontSize: 13, '&:hover': { bgcolor: 'action.hover' },
+      '& + button': { borderTop: border }, overflowWrap: 'anywhere',
+    }}>
+      <Box component='span' sx={{ color, bgcolor: alpha(color, 0.1), fontWeight: 700, px: 1, py: 0.4, borderRadius: '5px', fontSize: 12 }}>{label}</Box>
+      <Box component='span' sx={{ fontWeight: 650 }}>{name}
+        <Box component='span' sx={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--dash-sub)' }}>{detail}</Box>
       </Box>
+      <Box component='span' sx={{ color: 'var(--dash-sub)' }}>{count}</Box><i className='ri-arrow-right-s-line' />
+    </ButtonBase>
+  )
+  const pair = { display: 'grid', gap: dashboardGap, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2,minmax(0,1fr))' } }
+  const firewall = view?.status
+  const [fw, inbound] = firewall?.label.split(' · ') ?? []
+  const titleWithCount = (label: string, count?: number) => <>{label}
+    {count != null && <Chip size='small' color='error' variant='outlined' label={count} sx={{ borderRadius: '6px' }} />}</>
+  return (
+    <Box
+      data-testid='net-board'
+      sx={{
+        display: 'grid',
+        ...dashboard,
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: dashboardGap,
+        '& .MuiTypography-caption': { fontSize: 13, color: 'var(--dash-sub)' },
+        '& .MuiButton-root': { minHeight: controlHeight, fontSize: 14 },
+        '& .MuiButton-root, & .MuiPaginationItem-root': { borderRadius: '5px', textTransform: 'none' },
+        '& .MuiButtonBase-root:focus-visible, & tr:focus-visible': { outline: '2px solid var(--mui-palette-primary-main)', outlineOffset: -2 },
+      }}
+    >
+      {view?.clock ? createPortal(clock, view.clock) : clock}
+      {(listView || stats) && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+        <Typography component='h2' sx={{ mr: 'auto', fontSize: 17, fontWeight: 700 }}>
+          {stats ? nt('stats') : view?.value === VMS ? nt('vms') : nt('decisions')}
+        </Typography>
+        {!stats && rangePicker}
+        {p.onRefresh && <IconButton size='small' aria-label={refreshLabel} disabled={p.refreshing} onClick={refresh}><i className='ri-refresh-line' /></IconButton>}
+      </Box>}
+      {path && <MoaviPathSearch zones={p.zones} flows={p.flows} suggestions={pending}
+        canWrite={p.canWrite && !busy} onResolve={p.onResolve ? ids => resolve(ids, 'accept') : undefined}
+        onOpenPolicy={p.onOpenPolicy} onClose={() => setPath(false)} />}
       {(p.unavailable || p.refreshError) && (
         <Alert severity='warning' action={p.onRefresh && <Button onClick={refresh}>{t('다시 시도', 'Retry')}</Button>}>
           {L.unavailable}
@@ -1091,7 +1151,60 @@ export default function MoaviNetBoard(p: NetBoardProps) {
         </Alert>
       )}
       <Snackbar open={!!notice} message={notice} autoHideDuration={4000} onClose={() => setNotice('')} />
-      <Box data-testid='board-summary' sx={metricsStyle}>
+      {!listView && !stats && <Box data-testid='board-summary' sx={{
+        ...metricsStyle, ...cardStyle, gap: 0, borderRadius: '13px',
+        gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', md: 'repeat(3,minmax(0,1fr))', lg: '1.28fr repeat(5,minmax(0,1fr))' },
+        '& [data-testid^="board-sum-"]': { border: 0, borderRadius: 0, boxShadow: 'none', justifyContent: 'center',
+          borderLeft: border, minHeight: 130, px: '16px', py: '12px', gap: '6px',
+          '& > div:first-of-type': { color: 'var(--dash-ink)', fontSize: 13 },
+          '& i': { borderRadius: '50%', p: '6px', bgcolor: 'action.hover', color: 'var(--metric)' },
+          '& > div:nth-of-type(2)': { color: 'var(--metric)', fontSize: 27 },
+          '& > div:last-of-type': { fontSize: 12, lineHeight: 1.4 },
+        },
+        '& [data-testid="board-sum-vms"]': { '--metric': dark ? '#52daca' : '#007f77' },
+        '& [data-testid="board-sum-zones"]': { '--metric': 'var(--dash-blue)' },
+        '& [data-testid="board-sum-blocked"]': { '--metric': 'var(--dash-error)' },
+        '& [data-testid="board-sum-live"]': { '--metric': dark ? '#ffba62' : '#a35300' },
+        '& [data-testid="board-sum-pending"]': { '--metric': dark ? '#c7abff' : '#7240c2' },
+      }}>
+        <ButtonBase onClick={p.onOpenPolicy} sx={{ position: 'relative', overflow: 'hidden', flexDirection: 'column', alignItems: 'start',
+          textAlign: 'left', px: 2.5, gap: 2, fontWeight: 700, fontSize: 17, color: '#fff', minHeight: 125,
+          background: firewall?.tone === 'warn' ? 'linear-gradient(115deg,#8b4208,#a2560a)' : 'linear-gradient(115deg,#1249bd,#126ddd)' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' />{fw ?? nt('firewall')}</Box>
+          <Box sx={{ fontSize: 13 }}>{inbound ?? (fw ? nt('policy') : nt('unavailable'))} ›</Box>
+          <i aria-hidden className='ri-shield-line' style={{ position: 'absolute', fontSize: 100, right: -14, bottom: -15, opacity: 0.1 }} />
+        </ButtonBase>
+        <Box data-testid='board-vms' sx={{ display: 'contents' }}>
+          {metric(
+            'vms',
+            'ri-computer-line',
+            L.sumVms,
+            p.coverage?.enabled,
+            L.sumVmsOf(p.coverage?.total ?? 0),
+            L.sumVmsSub(unprotected ?? 0) + (p.coverage?.unknown ? ' · ' + L.unknown + ' ' + p.coverage.unknown : ''),
+            p.guestRows?.length ? () => change('vm', { metric: L.fwOff }) : p.onOpenGuests,
+          )}
+        </Box>
+        {metric(
+          'zones',
+          'ri-layout-grid-line',
+          L.sumZones,
+          p.loading || p.policyUnavailable ? null : b.ingress.enforce,
+          L.sumZonesOf(nz),
+          L.sumZonesSub(b.ingress.observe, b.ingress.off, b.egress.enforce),
+          () => change('status', { metric: L.sumZones }),
+        )}
+
+        {metric(
+          'blocked',
+          'ri-forbid-2-line',
+          L.sumBlocked,
+          missing ? null : b.totals.hits.toLocaleString(),
+          t('회 누적', 'total hits'),
+          L.isBlocked + ' ' + blocked + ' · ' + L.isWould + ' ' + (pending.length - blocked),
+          () => change('live', { metric: L.sumBlocked }),
+        )}
+
         {metric(
           'live',
           'ri-list-check-2',
@@ -1106,24 +1219,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             : L.sumBlockedSub(b.totals.kinds),
           choose('live'),
         )}
-        {metric(
-          'anomaly',
-          'ri-pulse-line',
-          labels.anomaly,
-          noAnomaly ? null : anomalyList.length,
-          L.unitCases,
-          anomalies.error ? L.anomalyOff : L.anomalySub,
-          choose('anomaly'),
-        )}
-        {metric(
-          'blocked',
-          'ri-forbid-2-line',
-          L.sumBlocked,
-          missing ? null : b.totals.hits.toLocaleString(),
-          t('회 누적', 'total hits'),
-          L.isBlocked + ' ' + blocked + ' · ' + L.isWould + ' ' + (pending.length - blocked),
-          () => change('live', { metric: L.sumBlocked }),
-        )}
+
         {metric(
           'pending',
           'ri-time-line',
@@ -1133,80 +1229,64 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           L.sumPendingSub(p.pendingChanges),
           choose('pending'),
         )}
-        {metric(
-          'zones',
-          'ri-layout-grid-line',
-          L.sumZones,
-          p.loading || p.policyUnavailable ? null : b.ingress.enforce,
-          L.sumZonesOf(nz),
-          L.sumZonesSub(b.ingress.observe, b.ingress.off, b.egress.enforce),
-          () => change('status', { metric: L.sumZones }),
-        )}
-        <Box data-testid='board-vms' sx={{ display: 'contents' }}>
-          {metric(
-            'vms',
-            'ri-computer-line',
-            L.sumVms,
-            p.coverage?.enabled,
-            L.sumVmsOf(p.coverage?.total ?? 0),
-            L.sumVmsSub(unprotected ?? 0) + (p.coverage?.unknown ? ' · ' + L.unknown + ' ' + p.coverage.unknown : ''),
-            p.guestRows?.length ? () => change('vm', { metric: L.fwOff }) : p.onOpenGuests,
+
+      </Box>}
+      {(list || listView) && task}
+      {!listView && <>
+      {!stats && <Box sx={{ ...pair, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.8fr) minmax(320px,1fr)' } }}>
+        <Panel icon='ri-flow-chart' title={nt('map')} action={
+          <Button size='small' variant='outlined' onClick={() => setPath(true)} disabled={!!p.loading || !!p.policyUnavailable}
+            startIcon={<i className='ri-route-line' />}>{nt('path')}</Button>
+        }>
+          {p.unavailable ? empty(L.unknown) : (
+            <MoaviNetWatch mapOnly zones={p.zones} flows={p.flows} suggestions={pending} loading={p.loading}
+              onOpenObservation={p.onOpenObservation} onOpenMap={p.onOpenMap ?? p.onOpenPolicy}
+              onZone={zone => change('live', { zone }, true)} />
           )}
-        </Box>
-      </Box>
-      {task}
-      <Box
-        sx={{
-          display: 'grid',
-          gap: dashboardGap,
-          gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: p.timeline ? 'minmax(0,1.13fr) minmax(0,1fr)' : 'minmax(0,1fr)' },
-        }}
-      >
-        {p.timeline && (
-          <Box sx={cardStyle} data-testid='board-time'>
-            <OverviewTitle.Provider value={L.trend}>{p.timeline}</OverviewTitle.Provider>
+          {p.onOpenMap && <Button size='small' data-testid='net-watch-map' sx={{ alignSelf: 'end', mr: 1 }} onClick={p.onOpenMap}>{nt('expand')} ›</Button>}
+        </Panel>
+        <Panel icon='ri-list-check-3' title={titleWithCount(labels.live, missing ? undefined : pending.length)} testid='board-queue'
+          action={<>
+            {p.onRefresh && <IconButton size='small' title={refreshLabel} aria-label={refreshLabel} disabled={p.refreshing} onClick={refresh}>
+              <i className='ri-refresh-line' />
+            </IconButton>}
+            <Button size='small' onClick={() => p.onOpenObservation()}>{nt('all')} ›</Button>
+          </>}>
+          {p.loading ? skeleton : p.unavailable ? empty(L.unknown) : !b.events.length ? empty(L.liveNone) :
+            b.events.slice(0, 5).map(e => preview(e.id, e.blocked ? L.isBlocked : L.isWould,
+              zname(e.srcZone, e.src) + ' → ' + zname(e.dstZone, e.dst), e.service, L.times(e.hits),
+              e.blocked ? (dark ? theme.palette.error.light : theme.palette.error.dark) : (dark ? theme.palette.warning.light : theme.palette.warning.dark),
+              () => change('live', {}, false, e.id)))}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', px: 1, borderTop: border }}>
+            <Button size='small' onClick={() => change('live', {}, true)}>{nt('showList')}</Button>
+            <Button size='small' onClick={() => view ? view.navigate(DECISIONS) : change('history')}>{labels.history} ›</Button>
           </Box>
-        )}
-        <Panel
-          icon='ri-node-tree'
-          title={t('흐름 지도', 'Flow map')}
-          sub={L.allowShort + ' · ✕ ' + L.blockedShort + ' · ' + L.observe}
-          action={
-            p.onOpenMap && (
-              <Button size='small' data-testid='net-watch-map' onClick={p.onOpenMap}>
-                {t('크게 보기', 'Open map')} ↗
-              </Button>
-            )
-          }
-        >
-          {p.unavailable ? (
-            empty(L.unknown)
-          ) : (
-            <MoaviNetWatch
-              mapOnly
-              zones={p.zones}
-              flows={p.flows}
-              suggestions={pending}
-              loading={p.loading}
-              onOpenObservation={p.onOpenObservation}
-              onOpenMap={p.onOpenMap ?? p.onOpenPolicy}
-              onZone={(zone) => change('live', { zone }, true)}
-            />
-          )}
+        </Panel>
+      </Box>}
+      <Box sx={pair}>
+        {p.timeline ? <Box sx={cardStyle} data-testid='board-time'>
+          <OverviewRange.Provider value={rangePicker}>
+            <OverviewTitle.Provider value={nt('blocked')}>{p.timeline}</OverviewTitle.Provider>
+          </OverviewRange.Provider>
+          {!stats && view && <Button size='small' sx={{ mx: 1.5 }} onClick={() => view.navigate(STATS)}>{nt('stats')} ›</Button>}
+        </Box> : rangePicker}
+        <Panel icon='ri-radar-line' title={titleWithCount(nt('suspect'), noAnomaly ? undefined : anomalyList.length)}
+          testid='board-sum-anomaly' action={<>
+            <Button size='small' onClick={choose('anomaly')}>{nt('showList')}</Button>
+            {p.onOpenAnomaly && <Button size='small' onClick={p.onOpenAnomaly}>{nt('all')} ›</Button>}
+          </>}>
+          {anomalies.loading ? skeleton : anomalies.error ? empty(L.anomalyOff) : !anomalyList.length ? empty(L.anomalyNone) :
+            anomalyList.slice(0, 3).map(a => preview(a.id, L.kinds[a.kind], a.who, a.target ?? '', a.service ?? a.count?.toLocaleString() ?? '',
+              a.level === 'danger' ? red : a.level === 'warn' ? (dark ? theme.palette.warning.light : theme.palette.warning.dark) : blue,
+              () => change('anomaly', {}, false, a.id)))}
         </Panel>
       </Box>
-      <Box
-        sx={{
-          display: 'grid',
-          gap: dashboardGap,
-          gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.6fr) minmax(0,1.02fr) minmax(0,1fr)' },
-        }}
-      >
+      <Box sx={pair}>
         <Panel
           icon='ri-sort-desc'
           title={L.rank}
           testid='board-rank'
-          sub={L.rankSub}
+          sub={stats ? L.rankSub : undefined}
           action={
             <Seg<'pair' | 'svc'>
               testid='board-rank-by'
@@ -1223,6 +1303,14 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             empty(L.unknown)
           ) : p.loading ? (
             skeleton
+          ) : !stats ? (
+            !b.pairs.length && !b.services.length ? empty(L.none) :
+            <Box data-testid={rankBy === 'pair' ? 'board-rank-pairs' : 'board-rank-services'} sx={{ py: 1 }}>
+              {rankBy === 'pair' ? b.pairs.map((r, i) => bar(r.ids[0],
+                <>{zname(r.srcZone, r.src)} → {zname(r.dstZone, r.dst)} · {r.service}</>, r.hits, rmax, i,
+                () => change('live', { ids: r.ids }, true), decide(r.ids))) :
+                b.services.map((r, i) => bar(r.key, r.label, r.hits, smax, i, () => change('live', { svc: r.label }, true)))}
+            </Box>
           ) : rankBy === 'pair' ? (
             b.pairs.length === 0 ? (
               empty(L.none)
@@ -1305,6 +1393,13 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             empty(L.none)
           ) : distBy === 'zone' && !b.byZone.length ? (
             empty(L.noDest)
+          ) : !stats ? (
+            <Box sx={{ py: 1 }}>
+              {distribution.map((item, i) => bar(item.key, distBy === 'zone' ? item.label || L.other : L.cat[item.key as PortCat],
+                item.value, distributionTotal, i, item.key === '__rest' ? undefined :
+                  () => change('live', distBy === 'zone' ? { zone: item.key } : { cat: item.key as PortCat }, true),
+                undefined, ((item.value / distributionTotal) * 100).toFixed(1) + '%'))}
+            </Box>
           ) : distBy === 'zone' ? (
             <Donut
               onPick={(s) => change('live', { zone: s.key }, true)}
@@ -1323,7 +1418,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             />
           )}
         </Panel>
-        <Panel
+      </Box>
+      {stats && <Panel
           icon='ri-bar-chart-box-line'
           title={L.zoneBars}
           testid='board-zones'
@@ -1343,8 +1439,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
           ) : b.zoneBars.length === 0 ? (
             empty(L.noZones)
           ) : (
-            <Box sx={{ p: 1.5, overflow: 'auto', flex: '1 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
-              {b.zoneBars.slice(0, 8).map((z) => (
+            <Box sx={{ p: 1.5, flex: '1 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
+              {b.zoneBars.map((z) => (
                 <ButtonBase
                   key={z.id}
                   data-testid={`board-zone-${z.id}`}
@@ -1396,8 +1492,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
               ))}
             </Box>
           )}
-        </Panel>
-      </Box>
+        </Panel>}
+      </>}
     </Box>
   )
 }

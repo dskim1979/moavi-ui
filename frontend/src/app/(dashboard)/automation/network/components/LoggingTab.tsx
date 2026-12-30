@@ -25,6 +25,7 @@ import type { LogGuestInfo } from '@/components/firewall/FirewallLogView'
 import type { FirewallLogScope, FirewallMode, SecurityGroup } from '@/lib/api/firewall'
 
 interface Props {
+  openEvents?: boolean
   selectedConnection: string
   nodesList: string[]
   securityGroups: SecurityGroup[]
@@ -86,7 +87,7 @@ function useInventory(connectionId: string) {
   return { guests, nodeStatus, loading }
 }
 
-export default function LoggingTab({ selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {
+export default function LoggingTab({ openEvents, selectedConnection, nodesList, securityGroups, firewallMode, connections }: Props) {
   const theme = useTheme()
   const t = useTranslations()
   const tr = useNetText()
@@ -106,6 +107,13 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
   // The source is offered once a revision of the policy has been applied: before that the engine has nothing to watch.
   const { data: policy, error: policyError } = useMicrosegPolicy(selectedConnection)
   const microsegAvailable = !!policy?.last_revision
+  const [awaitingEvents, setAwaitingEvents] = useState(!!openEvents)
+  useEffect(() => {
+    if (!awaitingEvents || !microsegAvailable) return
+    setKind('microseg')
+    setTarget({ kind: 'microseg', key: 'microseg', label: t('firewallLog.microseg.option') })
+    setAwaitingEvents(false)
+  }, [awaitingEvents, microsegAvailable, t])
   // Without the licence the relay refuses with FEATURE_REQUIRED: say that, not "apply a revision first".
   const unavailableReason = policyError?.code === 'FEATURE_REQUIRED' ? t('microsegPilot.errors.FEATURE_REQUIRED') : t('firewallLog.microseg.unavailable')
   const zones = useMemo(() => policy?.zones ?? [], [policy])
@@ -154,7 +162,7 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
     <Autocomplete
       options={options.filter(o => !kind || kind === o.kind)}
       value={target}
-      onChange={(_, v) => { if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}
+      onChange={(_, v) => { setAwaitingEvents(false); if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}
       getOptionDisabled={o => o.kind === 'microseg' && !microsegAvailable}
       loading={loading}
       groupBy={o => groupLabel(o.kind)}
@@ -204,7 +212,7 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
   )
 
   return (
-    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto',
+    <Box sx={{ ...netCard, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0,
       '& .MuiOutlinedInput-root, & .MuiButton-root': { borderRadius: '3px' },
       '& .MuiTableCell-head': { fontWeight: 700, fontSize: 12 },
       '& .MuiTableCell-body': { fontSize: 13 } }}>
@@ -217,6 +225,7 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
           return <Button key={key} size='small' aria-pressed={kind === key} variant={kind === key ? 'contained' : 'text'}
             disabled={key === 'microseg' ? !microsegAvailable : !available.length}
             onClick={() => {
+              setAwaitingEvents(false)
               setKind(key)
               setTarget(key === 'cluster' || key === 'microseg' ? available[0] : null)
             }}>
@@ -224,6 +233,7 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
           </Button>
         })}
       </Box>
+      {awaitingEvents && (policy || policyError) && <Typography role="status" sx={{ px: 2, pt: 2 }}>{unavailableReason}</Typography>}
       {!target && <Box sx={{ px: 2, pt: 2, pb: 2 }}>{picker}</Box>}
 
       {target?.kind === 'microseg' ? (

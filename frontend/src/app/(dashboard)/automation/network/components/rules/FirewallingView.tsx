@@ -720,11 +720,11 @@ export default function FirewallingView(p: FirewallingViewProps) {
       <Notices error={fw.error} onCloseError={fw.clearError} notice={notice} onCloseNotice={() => setNotice(null)}
         onDiscardScope={errorDiscard()} />
 
-      <Box sx={netSplit}>
+      <Box sx={{ ...netSplit, gridTemplateColumns: 'minmax(0,1fr)' }}>
       <Box sx={{ minWidth: 0 }}>
       <ZoneTools connectionId={p.connectionId} policy={policy} deployed={deployed} reloadPolicy={reloadPolicy} onRunFinished={p.reloadFirewall}>
       <TableContainer component={Paper} variant='outlined' sx={{ borderRadius: '3px' }}>
-        <Table size='small' sx={{ minWidth: 1180 }}>
+        <Table size='small' sx={{ width: '100%', '& th, & td': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}>
           <DfwHead />
           <TableBody>
             {shownFixed.map(s => renderSection(s))}
@@ -734,7 +734,7 @@ export default function FirewallingView(p: FirewallingViewProps) {
       </TableContainer>
       </ZoneTools>
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 1.5 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: cluster ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)' }, gap: 1.5 }}>
         <NetPanel title={tr('게시 전 검토', 'Review before publishing')} icon="draft-line">
           <Box sx={{ p: 1.5, fontSize: 13 }}>
             {[...changes].map(([key,count]) => <Box key={key} sx={{ ...netRow, justifyContent: 'space-between', py: 1, borderBottom: '1px solid var(--mui-palette-divider)' }}>

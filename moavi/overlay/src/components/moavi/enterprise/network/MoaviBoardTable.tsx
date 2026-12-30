@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { useLocale } from 'next-intl'
-import { Box, Button, ButtonBase, Drawer, IconButton, Pagination, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, Dialog, IconButton, Pagination, Typography } from '@mui/material'
 
 export type Field = { label: string; value: string | number; view?: ReactNode; numeric?: boolean }
 export type BoardRow = {
@@ -22,6 +22,8 @@ export default function MoaviBoardTable({
   rows,
   title,
   initial,
+  initialSelection,
+  onCloseDetail,
   footer,
   onPolicy,
   testid,
@@ -29,14 +31,16 @@ export default function MoaviBoardTable({
   rows: BoardRow[]
   title: string
   initial?: number
+  initialSelection?: string
+  onCloseDetail?: () => void
   footer?: ReactNode
   onPolicy: () => void
   testid?: string
 }) {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const [sort, setSort] = useState({ index: initial ?? -1, desc: true })
   const [page, setPage] = useState(1)
-  const [selected, select] = useState<string>()
+  const [selected, select] = useState<string>(initialSelection)
   const current = rows.find((row) => row.id === selected)
   const columns = rows[0].fields
   const pages = Math.ceil(rows.length / 5)
@@ -51,11 +55,11 @@ export default function MoaviBoardTable({
             typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), en ? 'en' : 'ko', { numeric: true })
           return (sort.desc ? -diff : diff) || (b.recent ?? 0) - (a.recent ?? 0)
         })
-  const close = () => select(undefined)
+  const close = () => { select(undefined); onCloseDetail?.() }
   const detail = en ? 'Details' : '상세 보기'
   return (
     <>
-      <Box sx={{ overflowX: 'auto', minWidth: 0 }}>
+      <Box sx={{ minWidth: 0 }}>
         <Box
           component='table'
           data-testid={testid}
@@ -66,9 +70,16 @@ export default function MoaviBoardTable({
             fontSize: 14,
             textAlign: 'left',
             fontVariantNumeric: 'tabular-nums',
-            '& th, & td': { px: '12px', py: '4px', borderBottom: border, whiteSpace: 'nowrap', height: 45 },
+            '& th, & td': { px: { xs: '3px', md: '8px' }, py: '4px', borderBottom: border, overflowWrap: 'anywhere', height: 45 },
             '& th': { height: 35, fontSize: 13, color: 'var(--dash-sub)', bgcolor: 'var(--dash-alt)' },
             '& td:not(:last-of-type)': { maxWidth: 245, whiteSpace: 'normal', overflowWrap: 'anywhere' },
+            '@media(max-width: 900px)': {
+              '&, & tbody, & thead': { display: 'block' },
+              '& tr': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', p: 1, borderBottom: border },
+              '& th, & td': { height: 'auto', border: 0, maxWidth: '100%', textAlign: 'left !important' },
+              '& td': { flex: '1 1 135px' },
+              '& td:before': { content: 'attr(data-label)', display: 'block', color: 'var(--dash-sub)', fontSize: 12 },
+            },
             '& tbody tr': { cursor: 'pointer' },
             '& tbody tr:hover, & tbody tr:focus-visible, & tr[aria-selected=true]': { bgcolor: 'action.selected' },
             '& tr[data-high=true] td:first-of-type': { boxShadow: 'inset 3px 0 var(--mui-palette-error-main)' },
@@ -118,12 +129,12 @@ export default function MoaviBoardTable({
                 }}
               >
                 {row.fields.map((f, i) => (
-                  <td key={i} style={{ textAlign: f.numeric ? 'right' : 'left', fontWeight: f.numeric ? 650 : 500 }}>
+                  <td key={i} data-label={f.label} style={{ textAlign: f.numeric ? 'right' : 'left', fontWeight: f.numeric ? 650 : 500 }}>
                     {f.view ?? f.value}
                   </td>
                 ))}
                 <td>
-                  <Box sx={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
                     {row.action}
                     <IconButton size='small' aria-label={detail}>
                       <i className='ri-arrow-right-s-line' />
@@ -144,11 +155,12 @@ export default function MoaviBoardTable({
         {footer}
         <Pagination size='small' shape='rounded' sx={{ ml: 'auto' }} count={pages} page={active} onChange={(_, n) => setPage(n)} />
       </Box>
-      <Drawer
-        anchor='right'
+      <Dialog
+        fullWidth maxWidth='sm'
         open={!!current}
         onClose={close}
-        PaperProps={{ role: 'dialog', 'aria-label': title + ' ' + detail, sx: { width: 'min(460px, 100vw)', borderRadius: 0 } }}
+        aria-label={title + ' ' + detail}
+        scroll='body'
       >
         {current && (
           <>
@@ -183,7 +195,7 @@ export default function MoaviBoardTable({
             </Box>
           </>
         )}
-      </Drawer>
+      </Dialog>
     </>
   )
 }

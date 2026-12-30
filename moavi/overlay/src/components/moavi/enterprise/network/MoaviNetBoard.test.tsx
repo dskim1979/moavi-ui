@@ -7,6 +7,7 @@ import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProvide
 import type { MicrosegSuggestion, MicrosegZone } from '@/lib/microseg/types'
 
 import MoaviNetBoard from './MoaviNetBoard'
+import { NetworkView, STATS } from './NetworkShell'
 
 vi.mock('./traffic/MoaviAnomalyTab', () => ({
   useAnomalies: () => ({ data: { anomalies: [{ id: 'x', kind: 'scan', level: 'danger', who: '203.0.113.7', target: 'web', pairKeys: ['10.0.0.1|10.0.2.11|TCP|22'] }] }, loading: false, error: null }),
@@ -55,15 +56,16 @@ describe('MoaviNetBoard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Service · port' }))
     expect(screen.getByTestId('board-rank-services')).toHaveTextContent('HTTP 80')
     // 결정 대기에서 허용
+    fireEvent.click(screen.getByTestId('board-sum-live'))
     expect(screen.getAllByTestId('board-event')).toHaveLength(2)
     fireEvent.click(screen.getAllByRole('button', { name: 'Allow' })[0])
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith(['a'], 'accept'))
     await screen.findByText('allowed · waiting to apply')
-    fireEvent.click(screen.getByTestId('board-zone-db'))
+    fireEvent.click(within(screen.getByTestId('board-dist')).getByRole('button', { name: /db/ }))
     fireEvent.click(screen.getByTestId('board-event'))
     fireEvent.click(within(screen.getByRole('dialog')).getByText('See all in the traffic log'))
     expect(onOpenObservation).toHaveBeenCalledWith({ zoneId: 'db' })
-    fireEvent.click(screen.getByLabelText('Close'))
+    fireEvent.click(within(screen.getByRole('dialog')).getByLabelText('Close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.click(screen.getByTestId('board-tab-anomaly'))
     expect(screen.getByTestId('board-anomaly-row')).toHaveTextContent('203.0.113.7 → web')
@@ -71,10 +73,28 @@ describe('MoaviNetBoard', () => {
     expect(onOpenAnomaly).not.toHaveBeenCalled()
     fireEvent.click(within(screen.getByRole('dialog')).getByText('See all'))
     expect(onOpenAnomaly).toHaveBeenCalled()
-    fireEvent.click(screen.getByLabelText('Close'))
+    fireEvent.click(within(screen.getByRole('dialog')).getByLabelText('Close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.click(screen.getByTestId('board-tab-status'))
     expect(screen.getByTestId('board-status')).toHaveTextContent('Inbound')
+  })
+
+  it('opens a preview in a centered dialog, then filters by zone from traffic analysis', async () => {
+    const board = <MoaviNetBoard zones={[zone('web'),zone('db')]} flows={[]} suggestions={[seen('a','22',4)]}
+      coverage={null} pendingChanges={null} onOpenObservation={vi.fn()} onOpenPolicy={vi.fn()} />
+    const { unmount } = renderWithProviders(board)
+    const queue = screen.getByTestId('board-queue')
+    fireEvent.click(within(queue).getByRole('button', { name: /web → db/ }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('SSH')
+    expect(screen.getByRole('dialog')).toHaveClass('MuiDialog-paper')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByText('Policy and path search'))
+    expect(screen.getByTestId('path-search')).toBeInTheDocument()
+    unmount()
+    renderWithProviders(<NetworkView.Provider value={{ value: STATS, clock: null, navigate: vi.fn() }}>{board}</NetworkView.Provider>)
+    fireEvent.click(screen.getByTestId('board-zone-db'))
+    expect(screen.getByTestId('board-event')).toHaveTextContent('SSH')
   })
 
   it('has no allow button without the write right', () => {
@@ -139,7 +159,7 @@ describe('MoaviNetBoard', () => {
   it('does not offer a decision after an unsuccessful read or while loading',()=>{
     renderWithProviders(<MoaviNetBoard loading zones={[]} flows={[]} suggestions={[]} coverage={null} pendingChanges={null}
       onOpenPolicy={vi.fn()} onOpenObservation={vi.fn()} />)
-    expect(within(screen.getByTestId('board-tabs')).getByRole('status')).toHaveAttribute('aria-busy','true')
+    expect(within(screen.getByTestId('board-queue')).getByRole('status')).toHaveAttribute('aria-busy','true')
     expect(screen.queryByText('Nothing to decide')).toBeNull()
   })
 })
@@ -154,6 +174,7 @@ it('uses dark theme text and surfaces while retaining both decision controls', (
   expect(style.getPropertyValue('--dash-ink')).toBe(theme.palette.text.primary)
   expect(style.getPropertyValue('--dash-sub')).toBe(theme.palette.text.secondary.replaceAll(' ', ''))
   expect(style.getPropertyValue('--dash-error')).toBe(theme.palette.error.light)
+  fireEvent.click(screen.getByTestId('board-sum-live'))
   expect(screen.getAllByRole('button', { name: 'Allow' })).toHaveLength(2)
   expect(screen.getAllByRole('button', { name: 'Dismiss' })).toHaveLength(2)
 })

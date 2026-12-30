@@ -89,7 +89,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   const { zone: z } = p
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [stateMenu, setStateMenu] = useState<HTMLElement | null>(null)
   const [outMenu, setOutMenu] = useState<HTMLElement | null>(null)
@@ -147,7 +147,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   // 고른 영역의 색으로 패널 셋을 묶음: 왼쪽 굵은 색 띠 + 머리 줄 옅은 영역 색 바탕
   const zoneTint = alpha(color, dark ? 0.2 : 0.1)
   const panel = { border: 1, borderColor: line, borderLeft: `4px solid ${color}`, borderRadius: '3px', bgcolor: 'background.paper', overflow: 'hidden' } as const
-  const head = { display: 'flex', alignItems: 'center', gap: 1, px: 1.5, minHeight: 42, py: '4px', flexWrap: 'wrap', bgcolor: zoneTint, borderBottom: 1, borderColor: line } as const
+  const head = { display: 'flex', alignItems: 'center', gap: 1, px: 1.5, minHeight: 50, py: '4px', flexWrap: 'wrap', bgcolor: zoneTint, borderBottom: 1, borderColor: line } as const
   const headTitle = (t: string, n: number | string) => <Typography sx={{ fontWeight: 600, fontSize: 14, flex: '1 0 max-content' }}>{t} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, ml: 0.5 }}>{n}</Box></Typography>
 
   return (

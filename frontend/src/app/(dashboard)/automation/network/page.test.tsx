@@ -1,3 +1,4 @@
+import { waitFor, within } from '@testing-library/react'
 /**
  * The page shows no firewall summary strip (the four StatCards) and no firewall load-error alert above its tabs:
  * the Dashboard tab and the other tabs carry their own state. The load error goes to the console.
@@ -87,33 +88,29 @@ const expectNoSummary = () => {
 }
 
 
-// MOAVI: 네 묶음(Summary · Policy · Traffic log · Objects & settings), 예전 More 메뉴 화면도 이 안에
-const GROUP_OF: Record<string, [string, string?]> = {
-  Dashboard: ['Summary'], 'Micro-segmentation': ['Policy'], 'Network Flows': ['Traffic log', 'sFlow volume'],
-  Firewalling: ['Objects & settings', 'Proxmox firewall rules'], Logging: ['Traffic log', 'Firewall logs'],
-  'Security Groups': ['Objects & settings', 'Security groups'], 'IP Sets': ['Objects & settings', 'IP sets'], Aliases: ['Objects & settings', 'Aliases'],
+const DESTINATION: Record<string, string> = {
+  'Network Flows': 'sFlow volume', Firewalling: 'Proxmox firewall rules', Logging: 'Firewall logs',
+  'Security Groups': 'Security groups', 'IP Sets': 'IP sets', Aliases: 'Aliases',
 }
-function goTo(tab: string) {
-  const [groupName, sub] = GROUP_OF[tab]
-  const group = screen.getByRole('tab', { name: groupName })
-  if (group.getAttribute('aria-selected') !== 'true') fireEvent.click(group)
-  if (sub) fireEvent.click(screen.getByRole('tab', { name: sub }))
+async function goTo(tab: string) {
+  if (tab === 'Dashboard' || tab === 'Micro-segmentation') {
+    fireEvent.click(screen.getByRole('tab', { name: tab === 'Dashboard' ? 'Summary' : 'Policy' }))
+    return
+  }
+  fireEvent.click(screen.getByTestId('network-picker'))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: DESTINATION[tab] }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 }
 
 describe('network page header', () => {
-  it('puts the connection selector on the row of the tabs, at its right end', async () => {
+  it('keeps the connection, refresh and navigation together above three tabs', async () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)
-
-    // MOAVI: the row of the tabs of the section shown (the sections are a row of their own above it)
-    const tablist = screen.getAllByRole('tablist').find(el => el.closest('.MuiTabs-root'))!
-    const selector = screen.getByRole('combobox')
-    const row = tablist.closest('.MuiTabs-root')!.parentElement!
-    expect(row.contains(selector)).toBe(true)
-    expect(row.contains(screen.getByRole('button', { name: '' }))).toBe(true)
-    const children = [...row.children]
-    expect(children[0]).toBe(tablist.closest('.MuiTabs-root'))
-    expect(children[children.length - 1].contains(selector)).toBe(true)
+    const header = within(screen.getByTestId('network-header'))
+    expect(header.getByRole('combobox')).toHaveTextContent('lab')
+    expect(header.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()
+    expect(header.getByRole('button', { name: 'Details' })).toBeEnabled()
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Summary', 'Policy', 'Records'])
   })
 
   it('still selects the connection and refreshes from the selector', async () => {
@@ -121,7 +118,7 @@ describe('network page header', () => {
     await screen.findByText(/dashboard tab/)
 
     expect(screen.getByRole('combobox')).toHaveTextContent('lab')
-    expect(screen.getByRole('button', { name: '' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Refresh firewall data' })).toBeEnabled()
   })
 
   it('shows no StatCard and no firewall load error above the tabs, on any tab', async () => {
@@ -130,7 +127,7 @@ describe('network page header', () => {
     expectNoSummary()
 
     for (const [tab, content] of [['Logging', 'logging tab'], ['Micro-segmentation', 'microseg tab'], ['Network Flows', 'flows tab'], ['Aliases', 'objects tab']] as const) {
-      goTo(tab)
+      await goTo(tab)
       expect(await screen.findByText(new RegExp(content))).toBeInTheDocument()
       expectNoSummary()
     }
@@ -151,7 +148,7 @@ describe('network page load error', () => {
     expect(await screen.findByText('dashboard tab (error: cluster rules unreadable)')).toBeInTheDocument()
 
     for (const [tab, content] of [['Firewalling', 'rules tab'], ['Aliases', 'objects tab'], ['IP Sets', 'objects tab'], ['Security Groups', 'groups tab']] as const) {
-      goTo(tab)
+      await goTo(tab)
       expect(await screen.findByText(`${content} (error: cluster rules unreadable)`)).toBeInTheDocument()
     }
   })
@@ -170,10 +167,9 @@ describe('network page Dashboard load (UA44)', () => {
     await screen.findByText(/dashboard tab/)
     expect(loadVMFirewallData).not.toHaveBeenCalled()
 
-    // MOAVI: 객체 · 설정 묶음은 보안 그룹이 첫 탭(그 탭도 게스트 목록을 읽음) — 방화벽 규칙 탭으로 옮긴 뒤의 읽기만 셈
-    fireEvent.click(screen.getByRole('tab', { name: 'Objects & settings' }))
-    loadVMFirewallData.mockClear()
-    fireEvent.click(screen.getByRole('tab', { name: 'Proxmox firewall rules' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Policy' }))
+    expect(loadVMFirewallData).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Proxmox firewall rules' }))
 
     expect(await screen.findByText(/rules tab/)).toBeInTheDocument()
     expect(loadVMFirewallData).toHaveBeenCalledTimes(1)
@@ -184,7 +180,7 @@ describe('network page Dashboard load (UA44)', () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)
 
-    goTo('Security Groups')
+    await goTo('Security Groups')
 
     expect(loadVMFirewallData).toHaveBeenCalled()
   })
@@ -208,8 +204,8 @@ describe('network page: the Dashboard "To do" links (UA46)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'todo guests' }))
     await screen.findByText(/rules tab/)
 
-    goTo('Dashboard')
-    goTo('Firewalling')
+    await goTo('Dashboard')
+    await goTo('Firewalling')
 
     expect((await screen.findByText(/rules tab/)).dataset.filter).toBe('')
   })
@@ -232,8 +228,8 @@ describe('network page: write access of the firewall tabs', () => {
 
   it.each([[false, 'false'], [true, 'true']])('hands node.manage on the connection (%s) down to the Firewalling tab', async (grant, shown) => {
     renderWithProviders(<RBACContext.Provider value={rbac(grant)}><NetworkAutomationPage /></RBACContext.Provider>)
-    await screen.findByRole('tab', { name: 'Objects & settings' })
-    goTo('Firewalling')
+    await screen.findByRole('tab', { name: 'Policy' })
+    await goTo('Firewalling')
 
     expect((await screen.findByText(/rules tab/)).dataset.canWrite).toBe(shown)
   })

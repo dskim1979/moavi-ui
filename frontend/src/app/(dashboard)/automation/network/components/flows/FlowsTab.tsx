@@ -951,7 +951,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: lens ? 'repeat(3,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))' } }}>
             <TrafficTrend ids={topTalkers.slice(0,10).map(vm => vm.vmid)} samples={sparklineData} />
             <NetPanel title={t('networkFlows.topPorts')} icon='bar-chart-horizontal-line'>
-              <Box sx={{ p: 1.5, maxHeight: 250, overflow: 'auto' }}>
+              <Box sx={{ p: 1.5, minWidth: 0 }}>
                 {!topPorts.length && <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />}
                 {topPorts.map(port => (
                   <Button key={port.protocol + port.port} fullWidth onClick={() => void handlePortClick(port)}
@@ -998,7 +998,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 ) : !visibleTalkers.length ? (
                   <Typography role="status" color="text.secondary" sx={{ p: 2 }}>{t('networkFlows.noSearchMatch')}</Typography>
                 ) : (
-                  <TableContainer sx={{ maxHeight: 400 }}>
+                  <TableContainer>
                     <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
@@ -1103,7 +1103,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   <Typography role="status" color="text.secondary" sx={{ p: 2 }}>{t('networkFlows.noSearchMatch')}</Typography>
                 ) : (
                   <MicrosegAccessProvider value={microsegAccess}>
-                  <TableContainer sx={{ maxHeight: 400 }}>
+                  <TableContainer>
                     <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
                         <TableRow>

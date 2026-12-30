@@ -2,7 +2,7 @@
 
 import { NetMetrics, NetPanel, NetSearch, NetSelect, netSplit, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 
-import { netDialog } from '@/components/moavi/enterprise/network/NetPanels'
+import { NetDialog, netDialog } from '@/components/moavi/enterprise/network/NetPanels'
 import PolicyPager, { usePaged } from './microseg/PolicyPager'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
@@ -218,7 +218,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
   }
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
 
       {/* ── Aliases Section ── */}
@@ -229,7 +229,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
           { label: range, value: ranges, total: aliases.length, icon: 'global-line', onClick: () => setKind('range'), active: kind === 'range' },
           { label: tr('설명 등록', 'Documented'), value: aliases.filter(a => a.comment?.trim()).length, total: aliases.length, icon: 'file-text-line' },
         ]} />
-        <Box sx={netSplit}>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,1fr)' }}>
         <NetPanel title={t('firewall.aliases')} action={<>
           <Chip label={t('firewall.aliasesCount', { count: aliases.length })} size="small" />
           <NetSearch label={tr('이름, 주소, 설명 검색', 'Name, address, description')} value={query} onChange={setQuery} />
@@ -296,8 +296,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
         </NetPanel>
         <Stack spacing={1.5}>
       {/* Create Alias */}
-       {aliasDialogOpen && <Box role="dialog" aria-label={t('networkPage.createAliasTitle')}>
-        <NetPanel title={t('networkPage.createAliasTitle')} icon="edit-line">
+        <NetDialog open={aliasDialogOpen} title={t('networkPage.createAliasTitle')} close={() => setAliasDialogOpen(false)}>
         <Box sx={{ px: 2 }}>
           <Stack spacing={2} sx={{ mt: 2 }}>
             <TextField autoFocus label={t('common.name')} value={newAlias.name} onChange={(e) => setNewAlias({ ...newAlias, name: e.target.value })} placeholder="net-mgmt" fullWidth size="small"
@@ -312,12 +311,10 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
           <Button onClick={() => setAliasDialogOpen(false)}>{t('common.cancel')}</Button>
           <Button variant="contained" onClick={() => { void handleCreateAlias() }} disabled={!writable || busy || !newAlias.name || !newAlias.cidr || !!nameError(newAlias.name) || !!cidrError(newAlias.cidr)}>{t('networkPage.createButton')}</Button>
         </DialogActions>
-        </NetPanel>
-      </Box>}
+        </NetDialog>
 
       {/* Edit Alias */}
-       {!!editingAlias && <Box role="dialog" aria-label={t('networkPage.editAlias')}>
-        <NetPanel title={t('networkPage.editAlias')} icon="edit-line">
+        <NetDialog open={!!editingAlias} title={t('networkPage.editAlias')} close={() => setEditingAlias(null)}>
         <Box sx={{ px: 2 }}>
           <Stack spacing={2} sx={{ mt: 2 }}>
             <TextField label={t('common.name')} value={editingAlias?.name || ''} disabled fullWidth size="small" />
@@ -331,8 +328,7 @@ export default function ObjectsTab({ aliases, ipsets, selectedConnection, loadin
           <Button onClick={() => setEditingAlias(null)}>{t('common.cancel')}</Button>
           <Button variant="contained" onClick={() => { void handleUpdateAlias() }} disabled={!editingAlias || !objectWritable(editingAlias.name) || busy || !editingAlias?.cidr || !!cidrError(editingAlias?.cidr || '')}>{t('common.save')}</Button>
         </DialogActions>
-        </NetPanel>
-      </Box>}
+        </NetDialog>
 
           <NetPanel title={tr('등록한 주소', 'Registered addresses')} icon="global-line">
             <Box sx={{ p: 2, fontSize: 13 }}>{tr('IP 세트', 'IP sets')} {ipsets.length}</Box>

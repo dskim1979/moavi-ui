@@ -73,7 +73,7 @@ export default function MoaviNetWatch({ mapOnly, onZone, zones, flows, suggestio
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const L = TEXT[en ? 'en' : 'ko']
   const w = useMemo(() => netWatch(suggestions), [suggestions])
   const pairs = useMemo(() => topBlockedPairs(suggestions), [suggestions])

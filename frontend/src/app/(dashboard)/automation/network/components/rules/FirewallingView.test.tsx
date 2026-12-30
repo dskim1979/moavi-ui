@@ -815,7 +815,7 @@ describe('Firewalling for a read-only user', () => {
   it('shows the cluster options read-only: the firewall switch and the IN/OUT default policies disabled, with the reason', async () => {
     renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }), false)
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))
     const dialog = await screen.findByRole('dialog')
     const selects = within(dialog).getAllByRole('combobox')
     expect(selects).toHaveLength(3)
@@ -837,7 +837,7 @@ describe('Firewalling for a read-only user', () => {
   it('changes a cluster default policy in the draft with the right', async () => {
     renderView(props({ clusterOptions: { enable: 1, policy_in: 'DROP', policy_out: 'ACCEPT' } }))
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cluster firewall options' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Cluster firewall options' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[1])
     fireEvent.click(await screen.findByRole('option', { name: 'ACCEPT' }))

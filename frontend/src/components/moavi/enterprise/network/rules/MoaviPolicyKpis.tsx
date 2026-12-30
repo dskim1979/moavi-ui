@@ -52,26 +52,27 @@ export default function MoaviPolicyKpis({ connectionId, zones, inZones, guests, 
   onOpenHistory: () => void
   now?: number
 }) {
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const pending = useMicrosegSuggestions(connectionId, PENDING_OBSERVED)
   const blocked = useMemo(() => (pending.data ? new Set(pending.data.map(s => `${s.src_zone_id || s.src_ip}>${s.dst_zone_id || s.dst_ip}>${s.proto}/${s.dport}`)).size : null), [pending.data])
   const minutes = lastApplied ? Math.max(0, Math.floor((now - Date.parse(lastApplied)) / 60_000)) : null
 
-  // 한 줄 요약 표: 칸막이로 나눈 네 칸 (업무 화면처럼 카드 · 둥근 아이콘 없이), 막힌 통신만 빨간 숫자
+  // 표시하는 값과 이동 동작은 그대로 두고 한 줄로 정렬한다.
   const line = dark ? 'divider' : '#D0D5DD'
-  const card = (key: string, _icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
-    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'block', textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:nth-of-type(3)': { borderLeft: { xs: 0, lg: 1 }, borderColor: line }, '&:nth-of-type(n+3)': { borderTop: { xs: 1, lg: 0 }, borderColor: line }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Typography>
+  const card = (key: string, icon: string, c: string, label: string, value: ReactNode, sub: string, onClick: (() => void) | undefined, tinted = false) => (
+    <ButtonBase key={key} data-testid={`policy-kpi-${key}`} onClick={onClick} disabled={!onClick} sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', columnGap: 1, textAlign: 'left', px: 1.75, py: 1.1, minWidth: 0, borderLeft: 1, borderColor: line, '&:first-of-type': { borderLeft: 0 }, '&:nth-of-type(3)': { borderLeft: { xs: 0, lg: 1 }, borderColor: line }, '&:nth-of-type(n+3)': { borderTop: { xs: 1, lg: 0 }, borderColor: line }, '&:hover': { bgcolor: onClick ? alpha(c, 0.05) : undefined } }}>
+      <Box component='i' aria-hidden className={icon} sx={{ borderRadius: '50%', color: dark ? 'text.primary' : c, bgcolor: alpha(c, .12), p: 0.8, fontSize: 17 }} />
+      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{label}</Typography>
       <Typography component='div' sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.35, color: tinted ? (dark ? 'error.light' : 'error.dark') : 'text.primary' }}>{value}</Typography>
-      <Typography sx={{ fontSize: 11.5, color: 'text.secondary', overflowWrap: 'anywhere' }}>{sub}</Typography>
+      <Typography sx={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'text.secondary', overflowWrap: 'anywhere' }}>{sub}</Typography>
     </ButtonBase>
   )
   const n = (v: number | null) => (v == null ? '…' : v.toLocaleString())
 
   return (
-    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: 1, bgcolor: 'background.paper', overflow: 'hidden' }}>
+    <Box data-testid='policy-kpis' sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 1.5, border: 1, borderColor: line, borderRadius: '12px', bgcolor: 'background.paper', overflow: 'hidden' }}>
       {card('members', 'ri-shield-check-fill', MOAVI_BLUE, L.members, <>{n(inZones)} <Box component='span' sx={{ color: 'text.secondary', fontWeight: 400, fontSize: 12 }}>/ {n(guests)}</Box></>, L.membersSub(zones), undefined)}
       {card('blocked', 'ri-alarm-warning-fill', theme.palette.error.main, L.blocked, blocked == null ? (pending.error ? '—' : '…') : L.kinds(blocked), pending.error && blocked == null ? L.failed : L.blockedSub, onOpenBlocked, (blocked ?? 0) > 0)}
       {card('pending', 'ri-checkbox-circle-fill', (pendingCount ?? 0) > 0 ? theme.palette.warning.main : theme.palette.success.main, L.pending, n(pendingCount), pendingCount == null ? L.waiting : L.pendingSub(pendingCount), onOpenPending)}
