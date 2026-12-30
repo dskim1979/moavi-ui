@@ -7705,6 +7705,27 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
         (f'"hits": "{_old}",\n    "under":', f'"hits": "{_rate}",\n    "total": "{_total}",\n    "under":', f'"total": "{_total}"'),
     ])
 
+# 세로 메뉴의 본문 여백은 한 곳에서 지정한다. 관제 포털과 전체 화면 콘솔은 본문 밖에 있다.
+n7("src/@layouts/styles/shared/StyledMain.tsx", [
+    ('''  /* Docked vertical nav (wider than its 1200px breakpoint): the content sits against it so the
+     selected menu item runs straight into the page block */
+  @media (min-width: 1201px) {
+    &.${verticalLayoutClasses.content}:not(.${verticalLayoutClasses.contentCompact}) {
+      padding-inline-start: 0;
+    }
+  }''', '''  &.${verticalLayoutClasses.content} {
+    padding-inline: 16px;
+
+    @media (max-width: 600px) {
+      padding-inline: 8px;
+    }
+  }''', "padding-inline: 16px;"),
+])
+# 위젯 사이의 간격은 유지하고 격자 바깥쪽의 가로 간격만 없앤다.
+n7("src/components/dashboard/WidgetGrid.jsx", [
+    ("            margin={MARGIN}", "            margin={MARGIN}\n            containerPadding={fullscreen ? MARGIN : [0, MARGIN[1]]}", "containerPadding={fullscreen ? MARGIN"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

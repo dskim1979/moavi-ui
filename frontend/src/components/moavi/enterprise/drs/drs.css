@@ -11,7 +11,7 @@
   --track:#2c415e; --soft:#1b365d; --blue:#77b2ff; --teal:#45d3cb; --amber:#ffc06b;
   --violet:#bb9aff; --indigo:#a2b4ff; --red:#ff889a;
 }
-.drs-a.da-stack {max-width:1740px; padding:20px 24px 32px; margin:auto}
+.drs-a.da-stack {width:100%; max-width:1740px; padding-block:20px 32px; margin:auto}
 .drs-a [id^=drs-] {scroll-margin-top:80px}
 .drs-a .blue,.drs-a .medium {--color:var(--blue)}
 .drs-a .violet {--color:var(--violet)}
@@ -200,7 +200,7 @@
   .da-grid small {font-size:10px}
   .da-pad {padding:12px}
 }
-@media (max-width:640px) { .drs-a.da-stack {padding:12px 8px} }
+@media (max-width:640px) { .drs-a.da-stack {padding-block:12px} }
 .da-ends {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:14px}
 .da-memory {display:grid; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); text-align:center; font-size:12px; row-gap:12px}
 .da-column {height:73px; margin:28px auto 4px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end}
