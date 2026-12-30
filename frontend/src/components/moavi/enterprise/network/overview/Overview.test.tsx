@@ -4,7 +4,7 @@ import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProvide
 import type { MicrosegPolicy } from '@/lib/microseg/types'
 import Overview, { OverviewLoading } from './Overview'
 
-const state = vi.hoisted(() => ({ fail: false, clean: false, empty: false }))
+const state = vi.hoisted(() => ({ capped: false, eventsFailed: false, fail: false, clean: false, empty: false }))
 vi.mock('@/contexts/RBACContext', () => ({
   useRBAC: () => ({ hasPermissionOn: () => true, hasPermission: () => true, loading: false }),
 }))
@@ -24,12 +24,11 @@ vi.mock('../traffic/MoaviAnomalyTab', () => ({
 }))
 vi.mock('@/app/(dashboard)/automation/network/components/usePolicyReads', () => ({
   usePolicyEvents: () => ({
-    errors: state.fail ? { c: true } : {},
+    errors: state.eventsFailed ? { c: true } : {},
     loading: false,
     byCluster: {
-      c: [
-        {
-          seq: 1,
+      c: Array.from({ length: state.capped ? 2000 : 1 }, (_, seq) => ({
+          seq,
           ts: new Date(Date.now() - 1000).toISOString(),
           src_zone: 'web',
           zone: 'db',
@@ -39,8 +38,7 @@ vi.mock('@/app/(dashboard)/automation/network/components/usePolicyReads', () => 
           proto: 'tcp',
           dport: 443,
           verdict: 'blocked',
-        },
-      ],
+        })),
     },
   }),
 }))
@@ -82,7 +80,12 @@ function mount(empty = false, write = true) {
         connectionId: 'c',
         zones: p.zones,
         flows: [],
-        suggestions: [],
+        observationsError: state.fail,
+        suggestions: [{
+          id: 'pending', status: 'pending', connection_id: 'c', kind: 'blocked', direction: 'in',
+          src_zone_id: 'web', dst_zone_id: 'db', src_ip: '10.0.0.1', dst_ip: '10.0.0.2',
+          proto: 'tcp', dport: '443', hits: 4686083, first_seen: '', last_seen: '', policy_id: '', src_key: '',
+        }],
         pendingChanges: 0,
         coverage: null,
         onOpenPolicy: vi.fn(),
@@ -97,7 +100,7 @@ function mount(empty = false, write = true) {
 beforeEach(() => {
   vi.stubGlobal('fetch', fetcher)
   localStorage.clear()
-  state.fail = state.empty = state.clean = false
+  state.capped = state.eventsFailed = state.fail = state.empty = state.clean = false
 })
 afterEach(() => {
   cleanup()
@@ -127,6 +130,20 @@ describe('현황 한 페이지', () => {
     expect(screen.getByRole('button', { name: 'VMs' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Volume' }))
     expect(localStorage.getItem('moavi.network.view')).toBe('volume')
+  })
+  it('2,000건 상한은 실시간 표에만 적용하고 순위·분포·카드는 보류 관찰 횟수를 쓴다', () => {
+    state.capped = true
+    mount()
+    for (const id of ['sum-blocked', 'rank-pairs', 'dist']) expect(screen.getByTestId('board-' + id)).toHaveTextContent('4,686,083')
+    expect(screen.getAllByTestId('board-event')).toHaveLength(30)
+    expect(screen.getAllByTestId('board-event')[0].querySelector('.num')).toHaveTextContent('1')
+    expect(screen.getByTestId('board-live')).not.toHaveTextContent('4,686,083')
+  })
+  it('이벤트 조회가 실패해도 누적 자료를 표시한다', () => {
+    state.eventsFailed = true
+    mount()
+    expect(screen.getByTestId('board-sum-blocked')).toHaveTextContent('4,686,083')
+    expect(screen.queryByTestId('board-live')).toBeNull()
   })
   it('처음 구성은 나중에 닫고 다시 시작할 수 있다', () => {
     mount(true)

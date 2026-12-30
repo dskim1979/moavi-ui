@@ -69,9 +69,8 @@ export function Evidence({ rows, partial }: { rows: Route[]; partial?: boolean }
         <strong>{t('matches', { n: rows.length })}</strong>
         <span className='muted'>
           {[
-            partial ? t('partial') : t('hour'),
-            hits ? hits.toLocaleString(locale) + b('unitHits') : '',
-            bytes ? briefBytes(bytes) : '',
+            partial ? '—' : hits ? b('rankSub') + ' ' + hits.toLocaleString(locale) : '',
+            bytes ? t('hour') + ' ' + briefBytes(bytes) : '',
             t('vms', { n: vms.size }),
           ]
             .filter(Boolean)

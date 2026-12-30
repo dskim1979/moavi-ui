@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MicrosegPolicy, MicrosegSuggestion } from '@/lib/microseg/types'
-import { combine, linkedView, major, other, progress, reachFrom, recentEvents, type Route, type Guest } from './model'
+import { combine, paths, linkedView, major, other, progress, reachFrom, recentEvents, type Route, type Guest } from './model'
 import { blankRule, fromRow, planRule, validService } from './rule'
 const now = Date.parse('2026-10-20T13:00Z')
 const source = { key: 'c/qemu/1', type: 'qemu', name: 'web', connectionId: 'c', zone: 'a', vmid: 1, ips: ['10.1.1.1'] } as Guest
@@ -71,6 +71,15 @@ describe('현황의 관찰 자료와 구성 단계', () => {
     expect(group.reduce((sum, r) => sum + r.hits, 0)).toBe(465)
     expect(combine([route, route])[0].hits).toBe(4)
     expect(route.hits).toBe(2)
+  })
+  it('주소 쌍 일부에 영역 누적 횟수를 배분하지 않는다', () => {
+    const row = { connection_id: 'c', kind: 'blocked', src_zone_id: 'a', dst_zone_id: 'b',
+      proto: 'tcp', dport: '443', hits: 352549, src_ip: source.ips[0], dst_ip: dest.ips[0] } as MicrosegSuggestion
+    const build = (record: MicrosegSuggestion) => paths(policy, { vm: [source, dest], members: new Map() }, [record], 'c', [], [], [])
+    const graph = build({ ...row, pairs: [{ src_ip: row.src_ip, dst_ip: row.dst_ip, hits: 244 }] })
+    expect(graph.zones[0].hits).toBe(352549)
+    expect(graph.vm[0].hits).toBe(244)
+    expect(build(row).vm[0].hits).toBeUndefined()
   })
   it('직접 통신은 대상의 중복과 출발 VM을 제외한다', () => {
     const reach = reachFrom(

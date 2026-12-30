@@ -207,11 +207,15 @@ export default function Overview(p: Props) {
   const drift = useDriftCount(conn, p.connections)
   const hosts = useMemo(() => inventory(policy, p.guests, p.coverage), [policy, p.guests, p.coverage])
   const { vm } = hosts
-  const graph = useMemo(
-    () => paths(policy, hosts, records, conn, data?.pairsNow || [], data?.talkersNow || [], data?.anomalies || []),
-    [policy, hosts, records, conn, data],
+  const pendingRows = useMemo(
+    () => board.observationsError ? [] : board.suggestions.filter((s) => s.status === 'pending'),
+    [board.suggestions, board.observationsError],
   )
-  const summary = useMemo(() => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: records }), [policy, records])
+  const graph = useMemo(
+    () => paths(policy, hosts, pendingRows, conn, data?.pairsNow || [], data?.talkersNow || [], data?.anomalies || []),
+    [policy, hosts, pendingRows, conn, data],
+  )
+  const summary = useMemo(() => netBoard({ zones: policy.zones, flows: policy.flows, suggestions: pendingRows }), [policy, pendingRows])
   const setup = progress(
     policy,
     controls.firewall,
@@ -413,11 +417,11 @@ export default function Overview(p: Props) {
       {stat(
         'blocked',
         'ban',
-        records.length ? 'red' : 'green',
+        summary.totals.hits ? 'red' : 'green',
         b('sumBlocked'),
-        failed ? '—' : rings.loading ? '…' : records.length.toLocaleString(locale),
+        board.observationsError || board.policyError ? '—' : board.loading ? '…' : summary.totals.hits.toLocaleString(locale),
         b('unitHits'),
-        failed ? read('observations') : t(partial ? 'partial' : 'hour') + ' · ' + t('matches', { n: summary.totals.kinds }),
+        board.policyError ? read('policy') : board.observationsError ? read('observations') : board.loading ? '…' : b('sumBlockedSub', { k: summary.totals.kinds }),
         v('decide'),
         () => board.onOpenObservation({ kind: 'blocked' }),
       )}
@@ -694,7 +698,7 @@ export default function Overview(p: Props) {
           {r.bytes != null && <p>sFlow · {briefBytes(r.bytes)}</p>}
           {r.hits != null && (
             <p>
-              {t('hour')} · {r.hits}
+              {b('rankSub')} · {r.hits.toLocaleString(locale)}
               {b('unitHits')}
             </p>
           )}
@@ -1003,7 +1007,7 @@ export default function Overview(p: Props) {
     </div>
   )
   function allow(ids: string[], live: boolean) {
-    const row = records.find((r) => ids.includes(r.id))
+    const row = (live ? records : pendingRows).find((r) => ids.includes(r.id))
     if (row) setRule({ value: fromRow(row, vm, live), preview: true })
   }
   const endpointName = (ip: string, conn: string) => graph.byIP.get(conn + '|' + ip)?.name
@@ -1027,8 +1031,8 @@ export default function Overview(p: Props) {
         endpointName={endpointName}
         recent={records}
         partial={partial}
-        observationsError={failed}
-        loading={rings.loading}
+        recentError={failed}
+        recentLoading={rings.loading}
         onRule={allow}
       />
       {criteria && (
@@ -1061,7 +1065,7 @@ export default function Overview(p: Props) {
           saved={saved}
           firewall={firewall}
           canWrite={canWrite}
-          partial={partial}
+          partial={!!board.observationsError}
         />
       )}
       {response && (

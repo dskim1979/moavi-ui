@@ -157,18 +157,27 @@ export function paths(
   }
   const issues = new Map<string, string[]>()
   for (const a of anomalies) for (const k of a.pairKeys) issues.set(k, [...(issues.get(k) || []), a.id])
-  const logs = records.map<Route>((s) => ({
-    from: end(s.src_ip, s.connection_id, undefined, s.src_zone_id),
-    to: end(s.dst_ip, s.connection_id, undefined, s.dst_zone_id),
+  // 영역 합계는 한 번만 센다. 개별 주소에는 API가 명시한 주소 쌍의 횟수만 붙인다.
+  const observed = (s: MicrosegSuggestion, src: string, dst: string, hits?: number): Route => ({
+    from: end(src, s.connection_id, undefined, s.src_zone_id),
+    to: end(dst, s.connection_id, undefined, s.dst_zone_id),
     status: s.kind === 'blocked' ? 'blocked' : 'would',
     proto: s.proto,
     port: s.dport,
-    hits: s.hits,
+    hits,
     alerts: [],
-  }))
-  const byPair = new Map(
-    logs.filter((_, i) => records[i].connection_id === connection).map((r) => [[r.from.ip, r.to.ip, r.proto, r.port].join('|'), r]),
-  )
+  })
+  const totals = records.map((s) => observed(s, s.src_ip, s.dst_ip, s.hits))
+  const byPair = new Map<string, Route>()
+  const logs = records.flatMap((s) => {
+    const entries = s.pairs?.length
+      ? s.pairs.map((p) => observed(s, p.src_ip, p.dst_ip, p.hits))
+      : s.src_ip && s.dst_ip ? [observed(s, s.src_ip, s.dst_ip, s.hits === 1 ? 1 : undefined)] : []
+    if (s.connection_id === connection) {
+      for (const r of entries) byPair.set([r.from.ip, r.to.ip, r.proto, r.port].join('|'), r)
+    }
+    return entries
+  })
   const rules = new Map(
     policy.flows
       .filter((f) => f.src_zone_id && f.dst_zone_id)
@@ -210,9 +219,10 @@ export function paths(
       })),
     )
   const vm = combine([...samples, ...logs])
-  const seen = new Set(vm.map((r) => [r.from.zone, r.to.zone, r.proto, r.port].join('|')))
-  const zones = combine([...vm, ...draft.filter((r) => !seen.has([r.from.zone, r.to.zone, r.proto, r.port].join('|')))], true)
-  return { samples, vm, zones, logs: combine(logs, true), byVM, byIP }
+  const zoneRows = [...samples, ...totals]
+  const seen = new Set(zoneRows.map((r) => [r.from.zone, r.to.zone, r.proto, r.port].join('|')))
+  const zones = combine([...zoneRows, ...draft.filter((r) => !seen.has([r.from.zone, r.to.zone, r.proto, r.port].join('|')))], true)
+  return { samples, vm, zones, logs, byVM, byIP }
 }
 
 export function reachFrom(policy: MicrosegPolicy, hosts: ReturnType<typeof inventory>, samples: Route[], source: Guest) {

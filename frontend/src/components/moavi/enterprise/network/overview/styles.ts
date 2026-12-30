@@ -284,6 +284,10 @@ export const overviewStyles = `
 .moavi-net .nodelist span{flex-wrap:wrap;min-width:0}
 .moavi-net .stat{height:auto;min-height:112px}
 .moavi-net .stat strong{overflow-wrap:anywhere}
+.moavi-net .stat:first-child{container-type:inline-size}
+.moavi-net .stat:first-child strong{font-size:min(30px,16cqi);font-variant-numeric:tabular-nums}
+.moavi-net .stat:first-child small{display:block;word-break:keep-all;line-height:1.25}
+@media(min-width:1101px){.moavi-net .summary{grid-template-columns:minmax(0,1.3fr) repeat(5,minmax(0,1fr))}}
 .moavi-net .net-setupRow{display:flex;align-items:center;flex-wrap:wrap}
 .moavi-net .volumeNode,.moavi-net .vmNode{cursor:pointer}
 .moavi-net .net-scene{isolation:isolate}

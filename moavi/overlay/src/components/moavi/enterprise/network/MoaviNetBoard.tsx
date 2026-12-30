@@ -46,6 +46,8 @@ export type NetBoardProps = {
   recent?: MicrosegSuggestion[]
   endpointName?: (ip: string, connection: string) => string | undefined
   partial?: boolean
+  recentError?: boolean
+  recentLoading?: boolean
   onRule?: (ids: string[], live: boolean) => void
   timeline?: ReactNode
 }
@@ -96,7 +98,7 @@ function Donut({ slices, colorOf, labelOf, totalLabel }: { slices: BoardSlice[];
           return el
         })}
         <text x={60} y={56} textAnchor='middle' fontSize={9} fill={theme.palette.text.secondary}>{totalLabel}</text>
-        <text x={60} y={71} textAnchor='middle' fontSize={totalText.length > 7 ? 10 : 13} fontWeight={800} fill={theme.palette.text.primary}>{totalText}</text>
+        <text x={60} y={71} textAnchor='middle' fontSize={totalText.length > 7 ? 10 : 13} fontWeight={800} fill={theme.palette.text.primary}><title>{total.toLocaleString(locale)}</title>{totalText}</text>
       </Box>
       <Box component='table' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, '& td': { py: 0.6, px: 0.5 }, '& td.n': { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'text.secondary' } }}>
         <tbody>
@@ -124,7 +126,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const today = clock(Date.now()).date
   const one = useTranslations('networkOne')
   const recentById = useMemo(() => new Map(p.recent?.map(r => [r.id, r])), [p.recent])
-  const b = useMemo(() => netBoard({ zones: p.zones, flows: p.flows, suggestions: p.recent ?? p.suggestions }), [p.zones, p.flows, p.suggestions, p.recent])
+  const b = useMemo(() => netBoard({ zones: p.zones, flows: p.flows, suggestions: p.suggestions, recent: p.recent }), [p.zones, p.flows, p.suggestions, p.recent])
   const zoneById = useMemo(() => new Map(p.zones.map(z => [z.id, z])), [p.zones])
   const [done, setDone] = useState<Record<string, 'accept' | 'dismiss'>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -141,6 +143,8 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   const policyError = p.policyError ? read('policy') : ''
   const listError = policyError || (p.observationsError ? read('observations') : '')
 
+  const liveError = p.recent ? (p.recentError ? read('observations') : '') : listError
+  const liveLoading = p.recent ? p.recentLoading : p.loading
   const green = dark ? '#54dec1' : '#087359', amber = dark ? '#ffca75' : '#944900'
   const red = dark ? '#ff939d' : '#bd2d3c', blue = dark ? '#91bdff' : '#1455ae'
   const barBlue = dark ? '#69aafc' : '#347fd6', barRed = dark ? '#f28085' : '#d65560'
@@ -164,7 +168,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
   /** 허용 · 무시 단추, 처리한 줄은 결과 글 */
   const decide = (ids: string[], key: string) => {
     const live = !key.startsWith('pair:')
-    const sample = recentById.get(ids[0])
+    const sample = live ? recentById.get(ids[0]) : undefined
     const pending = sample ? p.suggestions.filter(s => s.connection_id === sample.connection_id && s.status === 'pending' &&
       s.kind === sample.kind && (s.direction || 'in') === (sample.direction || 'in') && s.proto === sample.proto && s.dport === sample.dport &&
       s.src_zone_id === sample.src_zone_id && s.dst_zone_id === sample.dst_zone_id &&
@@ -175,7 +179,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
     return (
       <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
         <Button size='small' variant='contained' disableElevation disabled={busy === key} onClick={e => { e.stopPropagation(); if (p.onRule) p.onRule(ids, live); else void resolve(ids, key, 'accept') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } }}>{p.onRule ? one('allowRule') : t('allow')}</Button>
-        <Button size='small' variant='outlined' disabled={busy === key || !pending.length} onClick={e => { e.stopPropagation(); if (!sample || window.confirm(one('ignoreConfirm'))) void resolve(pending, key, 'dismiss') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', borderColor: alpha(blue, 0.55), color: blue }}>{t('dismiss')}</Button>
+        <Button size='small' variant='outlined' disabled={busy === key || !pending.length} onClick={e => { e.stopPropagation(); if (!p.onRule || window.confirm(one('ignoreConfirm'))) void resolve(pending, key, 'dismiss') }} sx={{ textTransform: 'none', minWidth: 36, minHeight: 24, py: 0, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', borderColor: alpha(blue, 0.55), color: blue }}>{t('dismiss')}</Button>
       </Box>
     )
   }
@@ -286,7 +290,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
 
       {/* 3단: 막힌 통신 순위 표 · 분포 도넛 */}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.9fr) minmax(0, 1fr)' } }}>
-        <Panel title={t('rank')} testid='board-rank' sub={p.recent ? one(p.partial ? 'partial' : 'hour') : t('rankSub')} sx={{ height: { lg: 342 } }}
+        <Panel title={t('rank')} testid='board-rank' sub={t('rankSub')} sx={{ height: { lg: 342 } }}
           action={<Seg<'pair' | 'svc'> testid='board-rank-by' value={rankBy} onChange={setRankBy} items={[['pair', t('byPair')], ['svc', t('bySvc')]]} />}>
           {listError ? warning(listError) : p.loading ? skeleton : rankBy === 'pair' ? (b.pairs.length === 0 ? empty(t('none')) : (
             <Box component='table' data-testid='board-rank-pairs' sx={{ ...tableSx, height: '100%' }}>
@@ -328,7 +332,7 @@ export default function MoaviNetBoard(p: NetBoardProps) {
       {/* 4단: 아래 탭 — 실시간 막힌 통신 · 이상 트래픽 · 영역 현황 */}
       <Box data-testid='board-tabs' sx={{ border: 1, borderColor: line, borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}>
         <Box role='tablist' sx={{ display: 'flex', alignItems: 'stretch', gap: 0.5, minHeight: 42, flexWrap: 'wrap', px: 1.5, bgcolor: headBg, borderBottom: 1, borderColor: line }}>
-          {([['live', t('live'), listError || p.loading ? null : b.events.length, true], ['anomaly', t('anomaly'), anomalyError || noSamples ? null : anomalyList.length, anomalyList.length > 0], ['status', t('tabStatus'), policyError || p.loading ? null : nz, false]] as const).map(([k, label, n, hot]) => (
+          {([['live', t('live'), liveError || liveLoading ? null : b.events.length, true], ['anomaly', t('anomaly'), anomalyError || noSamples ? null : anomalyList.length, anomalyList.length > 0], ['status', t('tabStatus'), policyError || p.loading ? null : nz, false]] as const).map(([k, label, n, hot]) => (
             <ButtonBase key={k} role='tab' aria-selected={tab === k} data-testid={`board-tab-${k}`} onClick={() => setTab(k)}
               sx={{ px: 1.5, fontSize: 13, fontWeight: 700, color: tab === k ? blue : 'text.secondary', borderBottom: 2, borderColor: tab === k ? blue : 'transparent', gap: 0.6 }}>
               {k === 'live' && <Box component='span' sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: red, '@keyframes moaviBlink': { '50%': { opacity: 0.25 } }, animation: 'moaviBlink 1.6s infinite', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />}
@@ -337,12 +341,12 @@ export default function MoaviNetBoard(p: NetBoardProps) {
             </ButtonBase>
           ))}
           <Box sx={{ ml: 'auto', alignSelf: 'center', fontSize: 12, color: 'text.secondary', display: 'flex', gap: 1, alignItems: 'center' }}>
-            {tab === 'live' && <><span>{p.recent ? one('everyMinute') : t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
+            {tab === 'live' && <><span>{p.recent ? [one(p.partial ? 'partial' : 'hour'), one('everyMinute')].join(' · ') : t('every30')}</span><Button size='small' onClick={() => p.onOpenObservation({ kind: 'blocked' })} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('seeAllLog')}</Button></>}
             {tab === 'anomaly' && <><span>{t('anomalySub')}</span>{p.onOpenAnomaly && <Button size='small' onClick={() => openFinding()} sx={{ textTransform: 'none', minWidth: 0, py: 0 }}>{t('all')}</Button>}</>}
           </Box>
         </Box>
         <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
-          {tab === 'live' && (listError ? warning(listError) : p.loading ? skeleton : b.events.length === 0 ? empty(t('liveNone')) : (
+          {tab === 'live' && (liveError ? warning(liveError) : liveLoading ? skeleton : b.events.length === 0 ? empty(t('liveNone')) : (
             <Box component='table' data-testid='board-live' sx={tableSx}>
               <thead><tr><th style={{ width: 110 }}>{t('colTime')}</th><th style={{ width: '18%' }}>{t('colFrom')}</th><th style={{ width: 16 }} /><th style={{ width: '18%' }}>{t('colTo')}</th><th>{t('colSvc')}</th><th className='num'>{t('unitHits')}</th><th>{t('colState')}</th><th aria-label={t('actions')} /></tr></thead>
               <tbody>
