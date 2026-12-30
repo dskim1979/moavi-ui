@@ -5034,6 +5034,91 @@ patch(FE / "src/app/(dashboard)/settings/page.jsx", [
      "new Event('moavi-ai-settings')"),
 ])
 
+# 자원 관리 > Ceph 한눈에. 화면 전체를 바꾼 파일은 6-1에서 overlay로 복사한다.
+_ceph = FE / "src/components/ceph/cockpit"
+patch(_ceph / "HostMap.tsx", [
+    (r"function CellSummary\(", "export function CellSummary(", "export function CellSummary("),
+])
+patch(_ceph / "HealthRail.tsx", [
+    (r"\{fill && facts && <FactsBlock", "{facts && <FactsBlock", "{facts && <FactsBlock"),
+])
+# 한눈에와 OSD 활동 그래프가 같은 눈금·툴팁을 사용한다.
+patch(_ceph / "PerformanceTab.tsx", [
+    (r"import \{ useMemo,", "import { useId, useMemo,", "import { useId, useMemo,"),
+    (r"const WASH_OPACITY = 0.1\n", "", "ceph-area-"),
+    (r"interface ChartSeries \{", """type ChartRow = Pick<PerfRow, 't'> & Partial<PerfRow> & { average?: number | null; maximum?: number | null }
+
+export interface ChartSeries {""", "type ChartRow ="),
+    (r"key: Exclude<keyof PerfPoint", "key: Exclude<keyof ChartRow", "key: Exclude<keyof ChartRow"),
+    (r"function useTimeFormat\(rows: PerfRow", "function useTimeFormat(rows: ChartRow", "function useTimeFormat(rows: ChartRow"),
+    (r"rows: PerfRow\[\]; series:", "rows: ChartRow[]; series:", "rows: ChartRow[]; series:"),
+    (r"  const time = useTimeFormat\(rows\)", """  const time = useTimeFormat(rows)
+  const gradient = 'ceph-area-' + useId().replace(/:/g, '')""", "ceph-area-"),
+    (r"margin=\{\{ top: 6, right: right \? 4 : 10, bottom: 0, left: 0 \}\}>", """margin={{ top: 12, right: right ? 10 : 40, bottom: 2, left: 6 }}>
+          <defs>
+            {series.map(s => (
+              <linearGradient key={s.key} id={gradient + s.key} x1='0' y1='0' x2='0' y2='1'>
+                <stop offset='0%' stopColor={s.color} stopOpacity={0.28} />
+                <stop offset='100%' stopColor={s.color} stopOpacity={0.02} />
+              </linearGradient>
+            ))}
+          </defs>""", "id={gradient + s.key}"),
+    (r"<CartesianGrid vertical=", "<CartesianGrid strokeDasharray='4 4' vertical=", "<CartesianGrid strokeDasharray"),
+    (r"fill=\{s.color\}\n              fillOpacity=\{s.bare \? 0 : WASH_OPACITY\}", "fill={s.bare ? 'none' : `url(#${gradient + s.key})`}\n              fillOpacity={1}", "url(#${gradient"),
+    (r"function SlowestCard\(", "export function SlowestCard(", "export function SlowestCard("),
+])
+patch(_ceph / "LogsTab.tsx", [
+    (r"ToggleButtonGroup, Typography }", "ToggleButtonGroup, Typography, useMediaQuery }", "Typography, useMediaQuery"),
+    (r"  const columns = useMemo", """  const compact = useMediaQuery('(max-width: 960px)')
+  const columns = useMemo""", "const compact = useMediaQuery"),
+    (r"    \{ field: 'time', headerName", """    ...(compact ? [] : [
+    { field: 'time', headerName""", "...(compact ? [] : ["),
+    (r"    \{\n      field: 'message',", """    ] as GridColDef<CephLogEntry>[]),
+    {
+      field: 'message',""", "] as GridColDef<CephLogEntry>[]),"),
+    (r"minWidth: 240,", "minWidth: compact ? 0 : 240,", "minWidth: compact ? 0 : 240"),
+    (r"""<Box component='span' sx=\{\{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' \}\} title=\{p.row.message\}>""",
+     """<Box component='span' sx={compact ? { display: 'block', whiteSpace: 'normal', overflowWrap: 'anywhere', py: 1 } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.row.message}>
+          {compact && <Box component='span' sx={{ display: 'block', mb: 0.5 }}>{shownTime(p.row.time)} <LevelChip level={p.row.level} /> {p.row.daemon}</Box>}""", "shownTime(p.row.time)"),
+    (r"  \], \[t\]\)", "  ], [t, compact])", "], [t, compact])"),
+    (r"              rows=\{shown\}", """              getRowHeight={compact ? () => 'auto' : undefined}
+              rows={shown}""", "getRowHeight={compact"),
+    (r"""<Box data-testid='logs-grid-slot' sx=.*\n          <Box data-testid='logs-grid' sx=.*\n            <DataGrid""",
+     """<Box data-testid='logs-grid-slot'>
+          <Box data-testid='logs-grid'>
+            <DataGrid
+              autoHeight""", "autoHeight"),
+])
+patch(_ceph / "LogsTab.test.tsx", [
+    (r"    // Out of the flow:.*\n.*logs-grid-slot.*\n.*logs-grid'.*\n",
+     """    // MOAVI: 페이지 단위로 문서와 함께 스크롤한다.
+    expect(screen.getByTestId('logs-grid')).not.toHaveStyle({ position: 'absolute' })
+    expect(screen.getByRole('grid').closest('.MuiDataGrid-autoHeight')).toBeTruthy()
+""", ".MuiDataGrid-autoHeight"),
+])
+
+_ceph_labels = _json.loads((KIT / "i18n/ceph-glance.json").read_text(encoding="utf-8"))
+for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+    _file = FE / f"src/messages/{_lang}.json"
+    _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _ceph_labels.items()}
+    _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n    ")
+    _before = _file.read_text(encoding="utf-8")
+    _after = re.sub(r'(^  "cephCockpit": \{\n)(?:    "glance": \{\n.*?^    \},\n)?',
+                    lambda m: m[1] + '    "glance": ' + _block + ',\n', _before, count=1, flags=re.M | re.S)
+    _cockpit = _json.loads(_after)["cephCockpit"]
+    for _old, _ko, _en in (
+        (_cockpit["pools"]["ruleOpen"], "CRUSH 열기, 규칙 {rule}", "Open CRUSH, rule {rule}"),
+        (_cockpit["provision"]["deploy"]["monitors"]["none"],
+         "다른 온라인 노드가 없습니다. 나중에 서비스·설정에서 모니터를 추가하세요.",
+         "No other node is online. Add monitors later under Services & settings."),
+    ):
+        _after = _after.replace(_json.dumps(_old, ensure_ascii=False), _json.dumps(_ko if _lang == "ko" else _en, ensure_ascii=False), 1)
+    if _json.loads(_after)["cephCockpit"]["glance"] != _labels:
+        sys.exit(f"{_file} Ceph 문구 위치를 확인하세요.")
+    if _after != _before:
+        _file.write_text(_after, encoding="utf-8")
+        changed.append(str(_file.relative_to(ROOT)))
+
 # 리소스 한눈에 보기. 화면과 UI 시험은 6-1의 overlay에서 복사한다.
 _resource_labels = _json.loads((KIT / "i18n/resources.json").read_text(encoding="utf-8"))
 for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):

@@ -6,8 +6,9 @@ import { ThemeProvider, createTheme } from '@mui/material/styles'
 import en from '@/messages/en.json'
 import type { CephLive } from '@/lib/ceph/types'
 
-import CephCockpit, { TAB_ICONS_MIN_BAR_PX, TAB_ICONS_WHEN_NARROW, TAB_PANELS, TABBAR_CONTAINER } from './CephCockpit'
-import { FILL_COLUMN, lgStyle } from './fillTestUtils'
+import CephCockpit from './CephCockpit'
+
+vi.mock('./cephOverview.css', () => ({}))
 
 const push = vi.fn()
 const replace = vi.fn()
@@ -23,17 +24,32 @@ const liveOf = (over: Partial<CephLive> = {}): CephLive => ({
   recovery: { bytesPerSec: 0, objectsPerSec: 0, degraded: 0, misplaced: 0 },
   raw: { used: 10, total: 100 },
   at: 1,
-  ...over,
+  ...over
 })
 
-type LiveHook = { live: CephLive | null; buffer: CephLive[]; error: Error | null; lastOkAt: number | null; absent: boolean; stale: boolean; refresh: () => void }
+type LiveHook = {
+  live: CephLive | null
+  buffer: CephLive[]
+  error: Error | null
+  lastOkAt: number | null
+  absent: boolean
+  stale: boolean
+  refresh: () => void
+}
 let liveState: LiveHook
-let inventoryState: { inventory: unknown; error: Error | null; lastOkAt: number | null; absent: boolean; stale: boolean; reload: () => void }
+let inventoryState: {
+  inventory: unknown
+  error: Error | null
+  lastOkAt: number | null
+  absent: boolean
+  stale: boolean
+  reload: () => void
+}
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace }),
   usePathname: () => '/storage/ceph',
-  useSearchParams: () => new URLSearchParams(search),
+  useSearchParams: () => new URLSearchParams(search)
 }))
 vi.mock('./hooks/useCockpitLicense', () => ({ useCockpitLicense: () => license }))
 let permissions: string[] = []
@@ -41,20 +57,39 @@ vi.mock('@/contexts/RBACContext', () => ({ useRBAC: () => ({ hasPermission: (p: 
 const refreshDots = vi.fn()
 const refreshHistory = vi.fn()
 
-vi.mock('./hooks/useClusterHealthList', () => ({ useClusterHealthList: () => health, useRefreshClusterHealthList: () => refreshDots }))
+vi.mock('./hooks/useClusterHealthList', () => ({
+  useClusterHealthList: () => health,
+  useRefreshClusterHealthList: () => refreshDots
+}))
 vi.mock('./hooks/useCephLive', () => ({ useCephLive: () => liveState }))
 vi.mock('./hooks/useCephInventory', () => ({ useCephInventory: () => inventoryState }))
-vi.mock('./hooks/useCephHistory', () => ({ useCephHistory: () => ({ history: null, loading: false, error: null }), useCephLastHour: () => ({ history: null, loading: false, error: null }), useRefreshCephHistory: () => refreshHistory }))
-vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }) }))
+vi.mock('./hooks/useCephHistory', () => ({
+  useCephHistory: () => ({ history: null, loading: false, error: null }),
+  useCephLastHour: () => ({ history: null, loading: false, error: null }),
+  useRefreshCephHistory: () => refreshHistory
+}))
+vi.mock('@/contexts/ToastContext', () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() })
+}))
 vi.mock('@/components/ceph/CephOsdFlags', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/ceph/CephOsdFlags')>()),
   useCephOsdFlags: () => ({
-    flags: [], hostFlags: {}, osdFlags: {}, loading: false, toggling: null, forbidden: false, toggle: vi.fn(), toggleHost: vi.fn(),
-  }),
+    flags: [],
+    hostFlags: {},
+    osdFlags: {},
+    loading: false,
+    toggling: null,
+    forbidden: false,
+    toggle: vi.fn(),
+    toggleHost: vi.fn()
+  })
 }))
 
 const theme = createTheme()
-const CONNS = [{ id: 'c1', name: 'PVE-PROD' }, { id: 'c2', name: 'PVE-DR' }]
+const CONNS = [
+  { id: 'c1', name: 'PVE-PROD' },
+  { id: 'c2', name: 'PVE-DR' }
+]
 
 function cockpitTree(connections = CONNS) {
   return (
@@ -75,64 +110,66 @@ beforeEach(() => {
   replace.mockReset()
   search = 'conn=c1'
   license = { enterprise: true, resolved: true }
-  health = { c1: { status: 'HEALTH_OK', error: false, absent: false }, c2: { status: 'HEALTH_OK', error: false, absent: false } }
+  health = {
+    c1: { status: 'HEALTH_OK', error: false, absent: false },
+    c2: { status: 'HEALTH_OK', error: false, absent: false }
+  }
   refreshDots.mockReset()
   refreshHistory.mockReset()
-  liveState = { live: liveOf(), buffer: [], error: null, lastOkAt: Date.now(), absent: false, stale: false, refresh: vi.fn() }
+  liveState = {
+    live: liveOf(),
+    buffer: [],
+    error: null,
+    lastOkAt: Date.now(),
+    absent: false,
+    stale: false,
+    refresh: vi.fn()
+  }
   inventoryState = { inventory: null, error: null, lastOkAt: null, absent: false, stale: false, reload: vi.fn() }
   permissions = []
 })
 
 afterEach(cleanup)
 
-/** Wide, the health rail comes folded: open it to read its checks. */
-const unfoldRail = () => fireEvent.click(screen.getByRole('button', { name: en.cephCockpit.rail.unfold }))
+const unfoldRail = () => fireEvent.click(screen.getByRole('button', { name: en.cephCockpit.glance.health }))
+const fold = (id: string) => screen.getByTestId('count-' + id).closest('button')!
 
 describe('CephCockpit', () => {
-  it('below lg: no fill style anywhere in the chain, natural flow', () => {
+  it('keeps the summary and both pairs of cards in document flow', () => {
     renderCockpit()
-
-    for (const id of ['cockpit-root', 'cockpit-main', 'cockpit-panel']) {
-      const el = screen.getByTestId(id)
-
-      expect(el).not.toHaveStyle({ display: 'flex' })
-      expect(el).not.toHaveStyle({ flexGrow: '1' })
-      expect(el).not.toHaveStyle({ minHeight: '0px' })
-    }
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(within(screen.getByTestId('ceph-summary')).getAllByRole('button')).toHaveLength(7)
+    expect(screen.getByTestId('host-map')).toBeInTheDocument()
+    expect(screen.getByText(en.cephCockpit.glance.poolUsage)).toBeInTheDocument()
+    expect(screen.getByText(en.cephCockpit.glance.trends)).toBeInTheDocument()
+    expect(screen.getByText(en.cephCockpit.glance.tasks)).toBeInTheDocument()
+    expect(screen.getByTestId('cockpit-body')).not.toHaveStyle({ position: 'absolute' })
+    for (const id of ['osd', 'pools', 'rbd', 'cephfs', 'crush', 'services', 'logs'])
+      expect(fold(id)).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('wide: every node from the root to the active tab grows into the free height, the rail slot takes the row height without adding any', () => {
-    renderCockpit()
-
-    expect(lgStyle(screen.getByTestId('cockpit-root'))).toMatchObject({ ...FILL_COLUMN, 'flex-grow': '1', 'flex-shrink': '0' })
-    expect(screen.getByTestId('cockpit-body')).toHaveStyle({ flex: '1 1 auto', minHeight: '0px', alignItems: 'stretch' })
-    expect(lgStyle(screen.getByTestId('cockpit-main'))).toMatchObject(FILL_COLUMN)
-    expect(lgStyle(screen.getByTestId('cockpit-panel'))).toMatchObject(FILL_COLUMN)
-    expect(screen.getByTestId('rail-slot')).toHaveStyle({ position: 'relative', minHeight: '360px' })
-    expect(screen.getByTestId('rail-fill')).toHaveStyle({ position: 'absolute', display: 'flex', flexDirection: 'column' })
-    expect(screen.getByTestId('health-rail')).toHaveStyle({ height: '100%' })
-  })
-
-  it('wide: the health rail comes folded to a strip, opens to its column with a summary of the daemons, and folds back', () => {
+  it('opens the health facts on demand in a centered dialog', () => {
     inventoryState = {
       ...inventoryState,
       inventory: {
-        osds: { total: 3, up: 3, in: 3, down: 0, out: 0, list: [] }, monitors: { total: 3, inQuorum: 3, quorumNames: [], list: [] },
-        managers: { active: { name: 'pve1', host: 'pve1' }, standbys: [{ name: 'pve2', host: 'pve2' }] }, mds: { total: 0, list: [] },
-        pgs: { total: 64, states: [{ state_name: 'active+clean', count: 64 }] }, pools: { total: 1, list: [{ id: 1, name: 'vm-pool', size: 3, minSize: 2 }] },
-        health: { status: 'HEALTH_OK', checks: [], numChecks: 0 },
-      } as never,
+        osds: { total: 3, up: 3, in: 3, down: 0, out: 0, list: [] },
+        monitors: { total: 3, inQuorum: 3, quorumNames: [], list: [] },
+        managers: { active: { name: 'pve1', host: 'pve1' }, standbys: [{ name: 'pve2', host: 'pve2' }] },
+        mds: { total: 0, list: [] },
+        pgs: { total: 64, states: [{ state_name: 'active+clean', count: 64 }] },
+        pools: { total: 1, list: [{ id: 1, name: 'vm-pool', size: 3, minSize: 2 }] },
+        health: { status: 'HEALTH_OK', checks: [], numChecks: 0 }
+      } as never
     }
     renderCockpit()
 
-    expect(screen.getByTestId('cockpit-body')).toHaveStyle({ gridTemplateColumns: '56px minmax(0, 1fr)' })
-    expect(screen.getByTestId('rail-folded')).toBeInTheDocument()
+    expect(screen.queryByTestId('health-rail')).toBeNull()
     unfoldRail()
-    expect(screen.getByTestId('cockpit-body')).toHaveStyle({ gridTemplateColumns: '300px minmax(0, 1fr)' })
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByTestId('health-rail'))
     expect(screen.getByTestId('rail-facts')).toHaveTextContent('Monitors3/3 in quorum')
     expect(screen.getByTestId('rail-facts')).toHaveTextContent('Placement groups100% active+clean')
-    fireEvent.click(screen.getByRole('button', { name: en.cephCockpit.rail.fold }))
-    expect(screen.getByTestId('rail-folded')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: en.cephCockpit.glance.close }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('renders empty state when hasCeph false', () => {
@@ -150,16 +187,35 @@ describe('CephCockpit', () => {
   })
 
   it('rebuilds MON_DISK_* in the rail from the free space of every mon, whichever one Ceph cites', () => {
-    const cites = { name: 'MON_DISK_LOW', severity: 'HEALTH_WARN', summary: 'mon pve2-dr is low on available space', detail: [{ message: 'mon.pve2-dr has 14% avail' }] }
+    const cites = {
+      name: 'MON_DISK_LOW',
+      severity: 'HEALTH_WARN',
+      summary: 'mon pve2-dr is low on available space',
+      detail: [{ message: 'mon.pve2-dr has 14% avail' }]
+    }
     const disk = (mon: string, availPct: number) => ({ mon, node: mon, availBytes: availPct, totalBytes: 100, availPct })
 
     search = 'conn=c1&tab=crush'
     liveState = { ...liveState, live: liveOf({ health: { status: 'HEALTH_WARN', checks: [cites] } }) }
-    inventoryState = { ...inventoryState, inventory: { monDisk: [disk('pve1-dr', 3.4), disk('pve2-dr', 14.2), disk('pve3-dr', 17.9)], osds: { list: [], down: 0 }, pools: { total: 0 }, monitors: { total: 3 }, managers: { active: null, standbys: [] }, mds: { total: 0 }, health: { status: 'HEALTH_OK', checks: [], numChecks: 0 } } as never }
+    inventoryState = {
+      ...inventoryState,
+      inventory: {
+        monDisk: [disk('pve1-dr', 3.4), disk('pve2-dr', 14.2), disk('pve3-dr', 17.9)],
+        osds: { list: [], down: 0 },
+        pools: { total: 0 },
+        monitors: { total: 3 },
+        managers: { active: null, standbys: [] },
+        mds: { total: 0 },
+        health: { status: 'HEALTH_OK', checks: [], numChecks: 0 }
+      } as never
+    }
     renderCockpit()
 
     unfoldRail()
-    expect(screen.getAllByTestId('rail-check').map(c => c.getAttribute('data-code'))).toEqual(['MON_DISK_CRIT', 'MON_DISK_LOW'])
+    expect(screen.getAllByTestId('rail-check').map(c => c.getAttribute('data-code'))).toEqual([
+      'MON_DISK_CRIT',
+      'MON_DISK_LOW'
+    ])
     expect(screen.getByTestId('rail-state')).toHaveTextContent(en.cephCockpit.health.HEALTH_ERR)
   })
 
@@ -170,11 +226,16 @@ describe('CephCockpit', () => {
         health: {
           status: 'HEALTH_ERR',
           checks: [
-            { name: 'OSD_DOWN', severity: 'HEALTH_WARN', summary: '1 osds down', detail: [{ message: 'osd.2 (root=default,host=pve3) is down' }] },
-            { name: 'OSD_SCRUB_ERRORS', severity: 'HEALTH_ERR', summary: '2 scrub errors', detail: [] },
-          ],
-        },
-      }),
+            {
+              name: 'OSD_DOWN',
+              severity: 'HEALTH_WARN',
+              summary: '1 osds down',
+              detail: [{ message: 'osd.2 (root=default,host=pve3) is down' }]
+            },
+            { name: 'OSD_SCRUB_ERRORS', severity: 'HEALTH_ERR', summary: '2 scrub errors', detail: [] }
+          ]
+        }
+      })
     }
     renderCockpit()
 
@@ -193,7 +254,11 @@ describe('CephCockpit', () => {
 
     const group = screen.getByRole('group', { name: en.cephCockpit.header.range })
 
-    expect(within(group).getAllByRole('button').map(b => b.textContent)).toEqual([en.cephCockpit.range.live])
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map(b => b.textContent)
+    ).toEqual([en.cephCockpit.range.live])
     expect(screen.queryByText(/enterprise/i)).toBeNull()
   })
 
@@ -210,10 +275,15 @@ describe('CephCockpit', () => {
   it('stale shows last read banner and keeps data', () => {
     liveState = {
       ...liveState,
-      live: liveOf({ health: { status: 'HEALTH_WARN', checks: [{ name: 'MON_DOWN', severity: 'HEALTH_WARN', summary: '1/3 mons down', detail: [] }] } }),
+      live: liveOf({
+        health: {
+          status: 'HEALTH_WARN',
+          checks: [{ name: 'MON_DOWN', severity: 'HEALTH_WARN', summary: '1/3 mons down', detail: [] }]
+        }
+      }),
       error: new Error('API error: 502'),
       lastOkAt: Date.now() - 42_000,
-      stale: true,
+      stale: true
     }
     renderCockpit()
 
@@ -253,49 +323,16 @@ describe('CephCockpit', () => {
     expect(options.map(o => o.textContent)).toEqual(['PVE-PROD'])
   })
 
-  it('puts the controls on the tab bar line, the cluster picker last', () => {
+  it('keeps the picker, period, refresh, flags and log on one line without tabs', () => {
     renderCockpit()
-    const bar = screen.getByTestId('cockpit-tabbar')
-    const picker = within(bar).getByRole('combobox', { name: en.cephCockpit.header.cluster })
-
-    expect(within(bar).getAllByRole('tab')).toHaveLength(7)
-    expect(within(bar).getByTestId('cockpit-header')).toContainElement(picker)
-    expect(picker.compareDocumentPosition(within(bar).getByRole('button', { name: en.cephCockpit.header.refresh })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-  })
-
-  it('keeps tabs and controls on one line from lg, and lets the tab bar, then the label, then the picker give way', () => {
-    renderCockpit()
-    const bar = screen.getByTestId('cockpit-tabbar')
     const header = screen.getByTestId('cockpit-header')
-    const label = screen.getByTestId('updated-label')
-
-    expect(lgStyle(bar)['flex-wrap']).toBe('nowrap')
-    expect(lgStyle(header)['flex-wrap']).toBe('nowrap')
-    const shrink = (el: Element) => Number(getComputedStyle(el).flexShrink)
-    const tabs = bar.querySelector('.MuiTabs-root') as HTMLElement
-    const pickerRoot = screen.getByRole('combobox', { name: en.cephCockpit.header.cluster }).closest('.MuiFormControl-root') as HTMLElement
-
-    // The label gives way first, then the picker (down to its minimum) and the tab bar share what is left; period and refresh never shrink.
-    expect(shrink(label)).toBeGreaterThan(shrink(pickerRoot))
-    expect(shrink(label)).toBeGreaterThan(shrink(tabs))
-    expect(shrink(pickerRoot)).toBeGreaterThan(0)
-    expect(getComputedStyle(pickerRoot).minWidth).toBe('150px')
-    expect(shrink(screen.getByRole('button', { name: en.cephCockpit.header.refresh }))).toBe(0)
-    expect(shrink(screen.getByRole('group', { name: en.cephCockpit.header.range }))).toBe(0)
-  })
-
-  it('hides the tab icons when the tab bar itself is too narrow (container query on lg up), not on a fixed screen width', () => {
-    renderCockpit()
-
-    expect(getComputedStyle(screen.getByTestId('cockpit-tabbar')).containerType).toBe('inline-size')
-    const [query, rule] = Object.entries(TAB_ICONS_WHEN_NARROW)[0]
-
-    expect(query).toBe(`@container ${TABBAR_CONTAINER} (max-width: ${TAB_ICONS_MIN_BAR_PX - 0.02}px)`)
-    expect(rule).toEqual({ '& .MuiTab-iconWrapper': { display: 'none' } })
-    // The old rule tied to the screen width is gone.
-    const css = Array.from(document.querySelectorAll('style')).map(n => n.textContent ?? '').join('')
-
-    expect(css).not.toMatch(/max-width:\s*1399/)
+    expect(header).toHaveStyle({ flexWrap: 'nowrap' })
+    const picker = within(header).getByRole('combobox', { name: en.cephCockpit.header.cluster })
+    const refresh = within(header).getByRole('button', { name: en.cephCockpit.header.refresh })
+    expect(picker.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(header).getByRole('button', { name: en.cephCockpit.glance.flags })).toBeInTheDocument()
+    fireEvent.click(within(header).getByRole('button', { name: en.cephCockpit.tabs.logs }))
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=logs')
   })
 
   it('keeps the picker reachable above the body when there are no tabs', () => {
@@ -306,7 +343,7 @@ describe('CephCockpit', () => {
     expect(screen.getByRole('combobox', { name: en.cephCockpit.header.cluster })).toBeInTheDocument()
   })
 
-  it('gives the period, refresh and cluster controls the same 32 px height', () => {
+  it('gives the period, refresh and cluster controls the same 37 px height', () => {
     renderCockpit()
     const heightOf = (el: Element) => getComputedStyle(el).height
     const group = screen.getByRole('group', { name: en.cephCockpit.header.range })
@@ -315,15 +352,18 @@ describe('CephCockpit', () => {
     const selectRoot = picker.closest('.MuiInputBase-root') as HTMLElement
 
     expect(selectRoot).not.toBeNull()
-    expect(heightOf(selectRoot)).toBe('32px')
-    expect(heightOf(group)).toBe('32px')
-    expect(heightOf(refresh)).toBe('32px')
-    expect(getComputedStyle(refresh).width).toBe('32px')
-    expect(heightOf(picker)).toBe('32px')
+    expect(heightOf(selectRoot)).toBe('37px')
+    expect(heightOf(group)).toBe('37px')
+    expect(heightOf(refresh)).toBe('37px')
+    expect(getComputedStyle(refresh).width).toBe('37px')
+    expect(heightOf(picker)).toBe('37px')
   })
 
   it('shows the Proxmox logo with the health pip in the picker value and in each option', () => {
-    health = { c1: { status: 'HEALTH_WARN', error: false, absent: false }, c2: { status: 'HEALTH_ERR', error: false, absent: false } }
+    health = {
+      c1: { status: 'HEALTH_WARN', error: false, absent: false },
+      c2: { status: 'HEALTH_ERR', error: false, absent: false }
+    }
     renderCockpit()
     const picker = screen.getByRole('combobox', { name: en.cephCockpit.header.cluster })
 
@@ -333,66 +373,152 @@ describe('CephCockpit', () => {
     const options = screen.getAllByRole('option')
 
     expect(options).toHaveLength(2)
-    for (const o of options) expect(within(o).getByTestId('cluster-glyph-logo')).toHaveAttribute('src', '/images/proxmox-logo.svg')
+    for (const o of options)
+      expect(within(o).getByTestId('cluster-glyph-logo')).toHaveAttribute('src', '/images/proxmox-logo.svg')
     expect(within(options[1]).getByTestId('cluster-glyph-dot')).toHaveAttribute('data-status', 'offline')
   })
 
-  it('plugs a view into each of the seven tabs', () => {
-    expect(Object.keys(TAB_PANELS).sort()).toEqual(['crush', 'logs', 'osd', 'overview', 'perf', 'pools', 'services'])
-    const order = ['overview', 'osd', 'pools', 'crush', 'services', 'perf', 'logs']
-
-    for (const tab of order) {
-      search = `conn=c1&tab=${tab}`
-      const view = renderCockpit()
-      const tabs = screen.getAllByRole('tab')
-
-      expect(tabs, tab).toHaveLength(7)
-      expect(tabs.findIndex(t => t.getAttribute('aria-selected') === 'true'), tab).toBe(order.indexOf(tab))
-      view.unmount()
-    }
-  })
-
-  it('switches tab through the URL and drops the item and the filter of the previous one', () => {
-    search = 'conn=c1&tab=perf&item=osd.3&filter=down'
+  it.each(['osd', 'pools', 'crush', 'services', 'logs', 'perf'])('opens and scrolls to legacy tab %s', tab => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    search = 'conn=c1&tab=' + tab
     renderCockpit()
-
-    fireEvent.click(screen.getByRole('tab', { name: en.cephCockpit.tabs.pools }))
-    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=pools')
+    if (tab !== 'perf') expect(fold(tab)).toHaveAttribute('aria-expanded', 'true')
+    expect(scroll.mock.instances).toContain(document.getElementById('ceph-' + tab))
   })
 
-  it('has no status sentence on the overview (the health rail carries it) and counts down OSDs on their tab', () => {
+  it('keeps multiple panels open and clears the previous selection on manual navigation', () => {
+    search = 'conn=c1&tab=osd&item=osd.3&filter=down'
+    renderCockpit()
+    fireEvent.click(fold('pools'))
+    expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=pools')
+    expect(fold('osd')).toHaveAttribute('aria-expanded', 'true')
+    expect(fold('pools')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(fold('pools'))
+    expect(fold('pools')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('counts down OSDs on the card', () => {
     liveState = {
       ...liveState,
       live: liveOf({
-        health: { status: 'HEALTH_WARN', checks: [{ name: 'OSD_DOWN', severity: 'HEALTH_WARN', summary: '1 osds down', detail: [] }] },
-        osd: { total: 3, up: 2, in: 3 },
-      }),
+        health: {
+          status: 'HEALTH_WARN',
+          checks: [{ name: 'OSD_DOWN', severity: 'HEALTH_WARN', summary: '1 osds down', detail: [] }]
+        },
+        osd: { total: 3, up: 2, in: 3 }
+      })
     }
     renderCockpit()
 
     expect(screen.queryByTestId('status-sentence')).toBeNull()
-    expect(screen.getByTestId('tab-count-osd')).toHaveTextContent('1')
+    expect(screen.getByTestId('count-osd')).toHaveTextContent('1')
   })
 
-  it('counts pools and daemons on their tabs from the inventory', () => {
+  it('counts pools and daemons on their cards from the inventory', () => {
     // A partial inventory: stay off the overview, which reads the whole of it.
     search = 'conn=c1&tab=crush'
     inventoryState = {
       ...inventoryState,
       inventory: {
-        osds: { list: [{ id: 0, version: '20.2.4' }, { id: 1, version: '19.2.1' }], down: 0 },
+        osds: {
+          list: [
+            { id: 0, version: '20.2.4' },
+            { id: 1, version: '19.2.1' }
+          ],
+          down: 0
+        },
         pools: { total: 2 },
         monitors: { total: 3 },
         managers: { active: { name: 'a', host: 'pve1' }, standbys: [{ name: 'b', host: 'pve2' }] },
         mds: { total: 0 },
-        health: { status: 'HEALTH_OK', checks: [], numChecks: 0 },
-      },
+        health: { status: 'HEALTH_OK', checks: [], numChecks: 0 }
+      }
     }
     renderCockpit()
 
-    expect(screen.getByTestId('tab-count-pools')).toHaveTextContent('2')
-    expect(screen.getByTestId('tab-count-services')).toHaveTextContent('5')
-    expect(screen.queryByTestId('tab-count-osd')).toBeNull()
+    expect(screen.getByTestId('count-pools')).toHaveTextContent('2')
+    expect(screen.getByTestId('count-services')).toHaveTextContent('5')
+    expect(screen.getByTestId('count-osd')).toHaveTextContent('0 down')
+  })
+
+  it.each([
+    ['osd.11', 'osd'],
+    ['pool:vm', 'pools'],
+    ['svc:mds.node', 'services']
+  ])('opens the correct card for item=%s even without a tab', (item, id) => {
+    search = 'conn=c1&item=' + encodeURIComponent(item)
+    renderCockpit()
+    expect(fold(id)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps the problem filter available on small maps and opens the device from a single capacity issue', () => {
+    const disk = (id: number) => ({
+      id,
+      name: 'osd.' + id,
+      host: 'node' + id,
+      up: true,
+      in: true,
+      usedPct: id === 1 ? 91 : 32,
+      commitLatencyMs: 1,
+      applyLatencyMs: 2
+    })
+    const check = {
+      name: 'OSD_NEARFULL',
+      severity: 'HEALTH_WARN',
+      summary: '1 nearfull osd',
+      detail: [{ message: 'osd.1 is near full' }]
+    }
+    liveState = { ...liveState, live: liveOf({ health: { status: 'HEALTH_WARN', checks: [check] } }) }
+    inventoryState = {
+      ...inventoryState,
+      inventory: {
+        osds: { total: 2, up: 2, in: 2, down: 0, list: [disk(1), disk(2)] },
+        pools: { list: [], total: 0 },
+        managers: { active: null, standbys: [] },
+        monitors: { total: 0, inQuorum: 0, list: [] },
+        mds: { total: 0, list: [] }
+      }
+    }
+    const view = renderCockpit()
+    const map = screen.getByTestId('host-map')
+    expect(within(map).getByText('node2')).toBeInTheDocument()
+    fireEvent.click(within(map).getByRole('checkbox'))
+    expect(replace).toHaveBeenCalledWith('/storage/ceph?conn=c1&hosts=problem')
+    search = 'conn=c1&hosts=problem'
+    view.rerender(cockpitTree())
+    expect(within(map).getByText('node1')).toBeInTheDocument()
+    expect(within(map).queryByText('node2')).toBeNull()
+    fireEvent.click(screen.getByText(en.cephCockpit.glance.capacityCheck))
+    expect(push.mock.calls[0][0]).toContain('tab=osd&item=osd.1&filter=problem')
+  })
+
+  it('sorts the capacity bars by net usage and keeps application links separate', () => {
+    const pool = (name: string, application: string, percentUsed: number) => ({
+      name,
+      application,
+      percentUsed,
+      bytesUsedFormatted: '10 GiB',
+      pgNum: 32,
+      crushRule: 1
+    })
+    inventoryState = {
+      ...inventoryState,
+      inventory: {
+        osds: { list: [], total: 0 },
+        monitors: { list: [], total: 0 },
+        managers: { active: null, standbys: [] },
+        mds: { total: 0, list: [] },
+        pools: { total: 2, list: [pool('block', 'rbd', 0.24), pool('files', 'cephfs', 0.81)] }
+      }
+    }
+    renderCockpit()
+    expect(screen.getAllByText(/^(block|files)$/).map(b => b.textContent)).toEqual(['files', 'block'])
+    fireEvent.click(fold('cephfs'))
+    const fs = document.getElementById('ceph-cephfs')!
+    expect(within(fs).queryByText('block')).toBeNull()
+    fireEvent.click(within(fs).getByText('files'))
+    expect(push.mock.calls[0][0]).toContain('tab=pools&item=pool%3Afiles')
   })
 
   it('shows an error with retry when nothing could be read', () => {
@@ -431,7 +557,12 @@ describe('CephCockpit', () => {
   it('opens the flags editor from the rail and pulses the foot on a flags link', () => {
     liveState = {
       ...liveState,
-      live: liveOf({ health: { status: 'HEALTH_WARN', checks: [{ name: 'OSDMAP_FLAGS', severity: 'HEALTH_WARN', summary: 'noout flag(s) set', detail: [] }] } }),
+      live: liveOf({
+        health: {
+          status: 'HEALTH_WARN',
+          checks: [{ name: 'OSDMAP_FLAGS', severity: 'HEALTH_WARN', summary: 'noout flag(s) set', detail: [] }]
+        }
+      })
     }
     renderCockpit()
 
@@ -445,7 +576,12 @@ describe('CephCockpit', () => {
   it('sends a PG health check to the Performance tab through the URL', () => {
     liveState = {
       ...liveState,
-      live: liveOf({ health: { status: 'HEALTH_WARN', checks: [{ name: 'PG_DEGRADED', severity: 'HEALTH_WARN', summary: '3 pgs degraded', detail: [] }] } }),
+      live: liveOf({
+        health: {
+          status: 'HEALTH_WARN',
+          checks: [{ name: 'PG_DEGRADED', severity: 'HEALTH_WARN', summary: '3 pgs degraded', detail: [] }]
+        }
+      })
     }
     renderCockpit()
 
@@ -454,38 +590,94 @@ describe('CephCockpit', () => {
     expect(push).toHaveBeenCalledWith('/storage/ceph?conn=c1&tab=perf')
   })
 
-  it('does not scroll the overview again after a tab picked by hand', () => {
+  it.each([
+    ['hosts=problem', 'hosts'],
+    ['map=dense', 'hosts'],
+    ['filter=down', 'osd']
+  ])('follows a direct view query %s', (query, id) => {
     const scroll = vi.fn()
-
     Element.prototype.scrollIntoView = scroll
-    liveState = {
-      ...liveState,
-      live: liveOf({ health: { status: 'HEALTH_WARN', checks: [{ name: 'OSDMAP_FLAGS', severity: 'HEALTH_WARN', summary: 'noout flag(s) set', detail: [] }] } }),
-    }
+    search = 'conn=c1&' + query
+    renderCockpit()
+    expect(scroll.mock.instances).toContain(document.getElementById('ceph-' + id))
+  })
+
+  it('does not scroll again on a live refresh', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    search = 'conn=c1&tab=perf'
     const view = renderCockpit()
-
-    unfoldRail()
-    fireEvent.click(within(screen.getByTestId('rail-check')).getByTestId('rail-link'))
-    expect(scroll).toHaveBeenCalledTimes(1)
-
-    fireEvent.click(screen.getByRole('tab', { name: en.cephCockpit.tabs.crush }))
-    search = 'conn=c1&tab=crush'
-    view.rerender(cockpitTree())
-    search = 'conn=c1&tab=overview'
+    liveState = { ...liveState, live: liveOf({ at: 2 }) }
     view.rerender(cockpitTree())
     expect(scroll).toHaveBeenCalledTimes(1)
   })
 
+  it('uses exact active+clean for the summary and raw capacity for free space', () => {
+    liveState = {
+      ...liveState,
+      live: liveOf({
+        pg: {
+          total: 8,
+          clean: 8,
+          byState: [
+            { state: 'active+clean', count: 7 },
+            { state: 'active+clean+scrubbing', count: 1 }
+          ]
+        }
+      })
+    }
+    renderCockpit()
+    expect(screen.getByTestId('ceph-summary')).toHaveTextContent('87.5%')
+    expect(screen.getByTestId('ceph-summary')).toHaveTextContent('90 B free')
+    fireEvent.click(screen.getByText(en.cephCockpit.glance.pg))
+    expect(screen.getByRole('dialog')).toHaveTextContent('active+clean+scrubbing')
+  })
+
+  it('switches performance metrics from the summary and shows latency collection without zeroes', () => {
+    renderCockpit()
+    fireEvent.click(screen.getByText(en.cephCockpit.glance.mean))
+    expect(screen.getByRole('button', { name: en.cephCockpit.glance.latency })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(en.cephCockpit.glance.collecting)).toBeInTheDocument()
+  })
+
   it('Community: the session latency points keep accumulating on another tab and are there when the OSD tab comes back', () => {
     license = { enterprise: false, resolved: true }
-    const osd = (id: number, ms: number) => ({ id, name: `osd.${id}`, host: 'pve1', status: 'up', up: true, in: true, deviceClass: 'hdd', totalBytes: 1, usedBytes: 0, availBytes: 0, usedPct: 10, commitLatencyMs: ms, applyLatencyMs: ms, reweight: 1, pgs: 1, version: '20' })
-    const inventoryAt = (at: number, ms: number) => ({
-      hasCeph: true, health: { status: 'HEALTH_OK', checks: [], numChecks: 0 },
-      osds: { total: 1, up: 1, in: 1, down: 0, out: 0, list: [osd(0, ms)] },
-      monitors: { total: 0, inQuorum: 0, quorumNames: [], list: [] }, managers: { active: null, standbys: [] }, mds: { total: 0, list: [] },
-      pools: { total: 0, list: [] }, crushTree: [], crushRules: [], pveNodes: ['pve1'], capacity: {}, performance: {}, pgs: { total: 0, states: [] },
+    const osd = (id: number, ms: number) => ({
+      id,
+      name: `osd.${id}`,
+      host: 'pve1',
+      status: 'up',
+      up: true,
+      in: true,
+      deviceClass: 'hdd',
+      totalBytes: 1,
+      usedBytes: 0,
+      availBytes: 0,
+      usedPct: 10,
+      commitLatencyMs: ms,
+      applyLatencyMs: ms,
+      reweight: 1,
+      pgs: 1,
+      version: '20'
     })
-    const read = (at: number, ms: number) => { inventoryState = { ...inventoryState, inventory: inventoryAt(at, ms), lastOkAt: at } }
+    const inventoryAt = (at: number, ms: number) => ({
+      hasCeph: true,
+      health: { status: 'HEALTH_OK', checks: [], numChecks: 0 },
+      osds: { total: 1, up: 1, in: 1, down: 0, out: 0, list: [osd(0, ms)] },
+      monitors: { total: 0, inQuorum: 0, quorumNames: [], list: [] },
+      managers: { active: null, standbys: [] },
+      mds: { total: 0, list: [] },
+      pools: { total: 0, list: [] },
+      crushTree: [],
+      crushRules: [],
+      pveNodes: ['pve1'],
+      capacity: {},
+      performance: {},
+      pgs: { total: 0, states: [] }
+    })
+    const read = (at: number, ms: number) => {
+      inventoryState = { ...inventoryState, inventory: inventoryAt(at, ms), lastOkAt: at }
+    }
 
     search = 'conn=c1&tab=osd'
     read(1, 2)
@@ -504,12 +696,44 @@ describe('CephCockpit', () => {
 
   it('no latency point is accumulated while the licence is not resolved', () => {
     license = { enterprise: false, resolved: false }
-    const list = [{ id: 0, name: 'osd.0', host: 'pve1', status: 'up', up: true, in: true, deviceClass: 'hdd', totalBytes: 1, usedBytes: 0, availBytes: 0, usedPct: 10, commitLatencyMs: 2, applyLatencyMs: 2, reweight: 1, pgs: 1, version: '20' }]
-    const inventoryAt = (at: number) => ({ inventory: {
-      hasCeph: true, health: { status: 'HEALTH_OK', checks: [], numChecks: 0 }, osds: { total: 1, up: 1, in: 1, down: 0, out: 0, list },
-      monitors: { total: 0, inQuorum: 0, quorumNames: [], list: [] }, managers: { active: null, standbys: [] }, mds: { total: 0, list: [] },
-      pools: { total: 0, list: [] }, crushTree: [], crushRules: [], pveNodes: ['pve1'], capacity: {}, performance: {}, pgs: { total: 0, states: [] },
-    }, lastOkAt: at })
+    const list = [
+      {
+        id: 0,
+        name: 'osd.0',
+        host: 'pve1',
+        status: 'up',
+        up: true,
+        in: true,
+        deviceClass: 'hdd',
+        totalBytes: 1,
+        usedBytes: 0,
+        availBytes: 0,
+        usedPct: 10,
+        commitLatencyMs: 2,
+        applyLatencyMs: 2,
+        reweight: 1,
+        pgs: 1,
+        version: '20'
+      }
+    ]
+    const inventoryAt = (at: number) => ({
+      inventory: {
+        hasCeph: true,
+        health: { status: 'HEALTH_OK', checks: [], numChecks: 0 },
+        osds: { total: 1, up: 1, in: 1, down: 0, out: 0, list },
+        monitors: { total: 0, inQuorum: 0, quorumNames: [], list: [] },
+        managers: { active: null, standbys: [] },
+        mds: { total: 0, list: [] },
+        pools: { total: 0, list: [] },
+        crushTree: [],
+        crushRules: [],
+        pveNodes: ['pve1'],
+        capacity: {},
+        performance: {},
+        pgs: { total: 0, states: [] }
+      },
+      lastOkAt: at
+    })
 
     search = 'conn=c1&tab=osd'
     inventoryState = { ...inventoryState, ...inventoryAt(1) }
@@ -538,7 +762,10 @@ describe('Ceph deploy entry points (ui#1450)', () => {
   )
 
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { nodes: [], releases: ['tentacle'] } }) })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { nodes: [], releases: ['tentacle'] } }) }))
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -578,7 +805,11 @@ describe('Ceph deploy entry points (ui#1450)', () => {
   })
 
   it('keeps the wizard open, and its progress, when the cluster it initialized joins the cockpit', () => {
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { nodes: [], releases: ['tentacle'] } }) }))
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { nodes: [], releases: ['tentacle'] } })
+    }))
     vi.stubGlobal('fetch', fetchMock)
     const view = render(tree([]))
     fireEvent.click(within(screen.getByTestId('cockpit-empty')).getByRole('button', { name: 'Deploy Ceph' }))
@@ -597,24 +828,54 @@ describe('Ceph deploy entry points (ui#1450)', () => {
 })
 
 describe('Finish the setup of a Ceph cluster without OSD or pool (ui#1450)', () => {
-  const osd = (id: number, host: string) => ({ id, name: `osd.${id}`, host, status: 'up', up: true, in: true, deviceClass: 'hdd', totalBytes: 1, usedBytes: 0, availBytes: 0, usedPct: 0, commitLatencyMs: 0, applyLatencyMs: 0, version: '20' })
+  const osd = (id: number, host: string) => ({
+    id,
+    name: `osd.${id}`,
+    host,
+    status: 'up',
+    up: true,
+    in: true,
+    deviceClass: 'hdd',
+    totalBytes: 1,
+    usedBytes: 0,
+    availBytes: 0,
+    usedPct: 0,
+    commitLatencyMs: 0,
+    applyLatencyMs: 0,
+    version: '20'
+  })
   const withSetup = (osds: ReturnType<typeof osd>[], pools: string[], pveNodes = ['pve1', 'pve2', 'pve3']) => {
     inventoryState = {
       ...inventoryState,
       lastOkAt: 1,
       inventory: {
-        hasCeph: true, health: { status: 'HEALTH_WARN', checks: [], numChecks: 0 },
+        hasCeph: true,
+        health: { status: 'HEALTH_WARN', checks: [], numChecks: 0 },
         osds: { total: osds.length, up: osds.length, in: osds.length, down: 0, out: 0, list: osds },
-        monitors: { total: 3, inQuorum: 3, quorumNames: [], list: [] }, managers: { active: null, standbys: [] }, mds: { total: 0, list: [] },
+        monitors: { total: 3, inQuorum: 3, quorumNames: [], list: [] },
+        managers: { active: null, standbys: [] },
+        mds: { total: 0, list: [] },
         pools: { total: pools.length, list: pools.map((name, id) => ({ id, name, size: 3, minSize: 2 })) },
-        crushTree: [], crushRules: [], pveNodes, capacity: {}, performance: {}, pgs: { total: 0, states: [] },
-      },
+        crushTree: [],
+        crushRules: [],
+        pveNodes,
+        capacity: {},
+        performance: {},
+        pgs: { total: 0, states: [] }
+      }
     }
   }
 
   beforeEach(() => {
     permissions = ['storage.admin']
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { disks: [], journalDisks: [], ssh: 'ok' } }) })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { disks: [], journalDisks: [], ssh: 'ok' } })
+      }))
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -627,7 +888,11 @@ describe('Finish the setup of a Ceph cluster without OSD or pool (ui#1450)', () 
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('Finish the Ceph setup on PVE-PROD')
     expect(await within(dialog).findByTestId('osd-node-pve10')).toBeInTheDocument()
-    expect(within(dialog).getAllByTestId(/^osd-node-/).map(e => e.dataset.testid)).toEqual(['osd-node-pve1', 'osd-node-pve2', 'osd-node-pve10'])
+    expect(
+      within(dialog)
+        .getAllByTestId(/^osd-node-/)
+        .map(e => e.dataset.testid)
+    ).toEqual(['osd-node-pve1', 'osd-node-pve2', 'osd-node-pve10'])
   })
 
   it('opens it on the pool step when only the pools Ceph makes for itself exist', () => {
@@ -650,4 +915,3 @@ describe('Finish the setup of a Ceph cluster without OSD or pool (ui#1450)', () 
     expect(screen.queryByTestId('setup-banner')).toBeNull()
   })
 })
-

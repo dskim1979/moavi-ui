@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Alert, Box, Card, InputAdornment, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Alert, Box, Card, InputAdornment, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import { useTheme } from '@mui/material/styles'
 import { useTranslations } from 'next-intl'
@@ -57,18 +57,22 @@ export default function LogsTab({ conn }: Readonly<{ conn: string }>) {
   const [search, setSearch] = useState('')
   const { read, error, loading } = useCephLog(conn, node)
 
+  const compact = useMediaQuery('(max-width: 960px)')
   const columns = useMemo<GridColDef<CephLogEntry>[]>(() => [
+    ...(compact ? [] : [
     { field: 'time', headerName: t('columns.time'), width: 170, sortable: false, valueGetter: (_v, row) => shownTime(row.time) },
     { field: 'level', headerName: t('columns.level'), width: 80, sortable: false, renderCell: p => <LevelChip level={p.row.level} /> },
     { field: 'daemon', headerName: t('columns.daemon'), width: 170, sortable: false },
+    ] as GridColDef<CephLogEntry>[]),
     {
       field: 'message',
       headerName: t('columns.message'),
       flex: 1,
-      minWidth: 240,
+      minWidth: compact ? 0 : 240,
       sortable: false,
       renderCell: p => (
-        <Box component='span' sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.row.message}>
+        <Box component='span' sx={compact ? { display: 'block', whiteSpace: 'normal', overflowWrap: 'anywhere', py: 1 } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.row.message}>
+          {compact && <Box component='span' sx={{ display: 'block', mb: 0.5 }}>{shownTime(p.row.time)} <LevelChip level={p.row.level} /> {p.row.daemon}</Box>}
           {p.row.channel === 'audit' && (
             <Box component='span' sx={{ mr: 1, px: 0.5, borderRadius: 0.5, fontSize: 10.5, bgcolor: 'action.selected', color: 'text.secondary' }}>audit</Box>
           )}
@@ -76,7 +80,7 @@ export default function LogsTab({ conn }: Readonly<{ conn: string }>) {
         </Box>
       ),
     },
-  ], [t])
+  ], [t, compact])
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -129,9 +133,11 @@ export default function LogsTab({ conn }: Readonly<{ conn: string }>) {
           )}
         </Box>
         {error && !read && <Box sx={{ px: 2, pb: 2 }}><Alert severity='error'>{t('error')}</Alert></Box>}
-        <Box data-testid='logs-grid-slot' sx={theme => ({ position: 'relative', flex: '1 1 auto', minHeight: 0, height: 560, [theme.breakpoints.up('lg')]: { height: 'auto' } })}>
-          <Box data-testid='logs-grid' sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+        <Box data-testid='logs-grid-slot'>
+          <Box data-testid='logs-grid'>
             <DataGrid
+              autoHeight
+              getRowHeight={compact ? () => 'auto' : undefined}
               rows={shown}
               columns={columns}
               getRowId={row => row.n}

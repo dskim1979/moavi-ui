@@ -375,7 +375,7 @@ export default function HealthRail({ health, flags, onNavigate, onEditFlags, col
           {top}
         </ButtonBase>
       ) : top}
-      {fill && facts && <FactsBlock facts={facts} />}
+      {facts && <FactsBlock facts={facts} />}
       {collapsible ? <Collapse in={open} unmountOnExit>{groups}</Collapse> : groups}
       <FlagsFoot flags={flags} onEditFlags={onEditFlags} pulse={flagsPulse} />
     </Card>
