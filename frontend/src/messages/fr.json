@@ -11092,6 +11092,7 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "removedPath": "Autorisations à supprimer dans le brouillon",
     "src": "Source",
     "dst": "Destination",
     "service": "Service",

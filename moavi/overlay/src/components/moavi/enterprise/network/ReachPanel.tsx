@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Alert, Box, Button, Chip, IconButton } from '@mui/material'
+import { Alert, Box, Button, Chip, IconButton, useTheme } from '@mui/material'
 import { useTranslations } from 'next-intl'
 import type { MicrosegFlow } from '@/lib/microseg/types'
 import { useMicrosegWrite } from '@/app/(dashboard)/automation/network/components/microseg/microsegAccess'
@@ -17,6 +17,7 @@ type Props = {
   result: BlastResult | null
   before: BlastResult | null
   after: BlastResult | null
+  removed: MicrosegFlow[]
   pending: boolean
   draft: boolean
   known: boolean
@@ -26,18 +27,22 @@ type Props = {
   plan: () => void
   cut: (flow: MicrosegFlow) => Promise<void>
 }
-export default function ReachPanel({ map, result: r, before, after, pending, draft, known, links, close, open, plan, cut }: Props) {
+export default function ReachPanel({ map, result: r, before, after, pending, removed, draft, known, links, close, open, plan, cut }: Props) {
   const t = useTranslations('networkAdmin')
   const n = useTranslations('networkLayout')
   const [help, setHelp] = useState(false)
   const [confirm, setConfirm] = useState<MicrosegFlow | null>(null)
   const removal = useDialogAction()
   const { canWrite } = useMicrosegWrite()
+  const dark = useTheme().palette.mode === 'dark'
   const best = useMemo(() => (r && known && (!pending || draft) ? priorityPath(map, r) : null), [map, r, known, pending, draft])
   const names = new Map(map.nodes.map((z) => [z.id, z.name]))
   const rule = (f: MicrosegFlow) => names.get(f.src_zone_id) + ' → ' + names.get(f.dst_zone_id) + ' · ' + flowService(f).toUpperCase()
   const compare = !!(pending && before && after)
   const lost = compare ? before!.steps.filter((s) => !after!.steps.some((a) => a.zone.id === s.zone.id)) : []
+  // Only name removed rules on previously reachable paths. The totals include all draft edits.
+  const previous = new Map(before ? [before.start, ...before.steps.map(s => s.zone)].map(z => [z.id, z.name]) : [])
+  const removedPaths = removed.filter(f => previous.has(f.src_zone_id) && previous.has(f.dst_zone_id))
   const total = Math.max(1, before?.reachedZones ?? 0, after?.reachedZones ?? 0)
   const metric = (title: string, key: 'reachedZones' | 'reachedVms') => {
     const available = key === 'reachedZones' || known
@@ -47,7 +52,10 @@ export default function ReachPanel({ map, result: r, before, after, pending, dra
         <Box sx={{ ...netRow, justifyContent: 'space-between' }}>
           <strong>{title}</strong>
           {available && compare && (
-            <Box color={delta < 0 ? 'success.main' : delta > 0 ? 'error.main' : 'text.secondary'}>
+            <Box sx={{
+              px: 1, borderRadius: 1, fontWeight: 750, bgcolor: 'action.hover',
+              color: delta < 0 ? (dark ? '#73e4c1' : '#08624a') : delta > 0 ? (dark ? '#ffa8b8' : '#ac1236') : 'text.secondary'
+            }}>
               {delta > 0 ? '+' : ''}
               {delta}
             </Box>
@@ -116,6 +124,16 @@ export default function ReachPanel({ map, result: r, before, after, pending, dra
                 </Box>
               )
             })}
+            {removedPaths.length > 0 && (
+              <Box sx={{ ...netCard, p: 2, display: 'grid', gap: 1.5 }}>
+                <strong><i className='ri-scissors-cut-line' /> {t('removedPath')}</strong>
+                {removedPaths.map(f => (
+                  <Box key={f.id}>
+                    {previous.get(f.src_zone_id)} → {previous.get(f.dst_zone_id)} · {flowService(f).toUpperCase()}
+                  </Box>
+                ))}
+              </Box>
+            )}
             {lost.length > 0 && (
               <Box sx={{ ...netCard, p: 1.5 }}>
                 <b>{t('lost')}</b>

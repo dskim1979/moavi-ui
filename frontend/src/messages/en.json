@@ -11207,6 +11207,7 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "removedPath": "Allow rules pending removal",
     "src": "Source",
     "dst": "Destination",
     "service": "Service",

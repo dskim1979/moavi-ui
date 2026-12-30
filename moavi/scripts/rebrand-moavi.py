@@ -9985,6 +9985,39 @@ n7("src/app/(dashboard)/automation/network/components/microseg/sankeyModel.ts", 
      'export function buildSankey(model: MatrixModel, filters: FlowFilters, size?: SankeySize | null, volume: SankeyVolume | null = null, measuredOnly = false): SankeyLayout {'),
 ])
 
+
+# 네트워크 보안 A안 — 적용 전후 수치 옆에 삭제할 허용 규칙 표시
+n7("src/messages/de.json", [
+    ('    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "src": "Quelle",\n    "dst": "Ziel",\n    "service": "Dienst",\n    "inventory": "Passende VMs",\n',
+     '    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "removedPath": "Zur Löschung vorgemerkte Freigaben",\n    "src": "Quelle",\n    "dst": "Ziel",\n    "service": "Dienst",\n    "inventory": "Passende VMs",\n',
+     '    "removedPath": "Zur Löschung vorgemerkte Freigaben",'),
+])
+n7("src/messages/en.json", [
+    ('    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "src": "Source",\n    "dst": "Destination",\n    "service": "Service",\n    "inventory": "Matching VMs",\n',
+     '    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "removedPath": "Allow rules pending removal",\n    "src": "Source",\n    "dst": "Destination",\n    "service": "Service",\n    "inventory": "Matching VMs",\n',
+     '    "removedPath": "Allow rules pending removal",'),
+])
+n7("src/messages/es.json", [
+    ('    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "src": "Origen",\n    "dst": "Destino",\n    "service": "Servicio",\n    "inventory": "VM coincidentes",\n',
+     '    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "removedPath": "Reglas de permiso pendientes de eliminación",\n    "src": "Origen",\n    "dst": "Destino",\n    "service": "Servicio",\n    "inventory": "VM coincidentes",\n',
+     '    "removedPath": "Reglas de permiso pendientes de eliminación",'),
+])
+n7("src/messages/fr.json", [
+    ('    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "src": "Source",\n    "dst": "Destination",\n    "service": "Service",\n    "inventory": "VM correspondantes",\n',
+     '    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "removedPath": "Autorisations à supprimer dans le brouillon",\n    "src": "Source",\n    "dst": "Destination",\n    "service": "Service",\n    "inventory": "VM correspondantes",\n',
+     '    "removedPath": "Autorisations à supprimer dans le brouillon",'),
+])
+n7("src/messages/ko.json", [
+    ('    "spike": "급증",\n    "drop": "급감"\n  },\n  "networkAdmin": {\n    "src": "출발",\n    "dst": "도착",\n    "service": "서비스",\n    "inventory": "조건에 맞는 VM",\n',
+     '    "spike": "급증",\n    "drop": "급감"\n  },\n  "networkAdmin": {\n    "removedPath": "삭제 초안에 담긴 허용 규칙",\n    "src": "출발",\n    "dst": "도착",\n    "service": "서비스",\n    "inventory": "조건에 맞는 VM",\n',
+     '    "removedPath": "삭제 초안에 담긴 허용 규칙",'),
+])
+n7("src/messages/zh-CN.json", [
+    ('    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "src": "来源",\n    "dst": "目标",\n    "service": "服务",\n    "inventory": "匹配的虚拟机",\n',
+     '    "spike": "Spike",\n    "drop": "Drop"\n  },\n  "networkAdmin": {\n    "removedPath": "草稿中待删除的允许规则",\n    "src": "来源",\n    "dst": "目标",\n    "service": "服务",\n    "inventory": "匹配的虚拟机",\n',
+     '    "removedPath": "草稿中待删除的允许规则",'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

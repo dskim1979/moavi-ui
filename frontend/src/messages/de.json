@@ -11052,6 +11052,7 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "removedPath": "Zur Löschung vorgemerkte Freigaben",
     "src": "Quelle",
     "dst": "Ziel",
     "service": "Dienst",

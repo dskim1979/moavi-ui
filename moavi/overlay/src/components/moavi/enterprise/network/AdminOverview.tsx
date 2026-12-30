@@ -449,6 +449,7 @@ export default function AdminOverview(props: Props) {
               map={currentMap}
               result={result}
               pending={pending}
+              removed={edits.pendingChanges.diff?.removedFlows ?? []}
               before={before}
               after={after}
               draft={draft}

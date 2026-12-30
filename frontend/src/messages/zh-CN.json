@@ -11092,6 +11092,7 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "removedPath": "草稿中待删除的允许规则",
     "src": "来源",
     "dst": "目标",
     "service": "服务",

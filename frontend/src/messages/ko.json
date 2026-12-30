@@ -11226,6 +11226,7 @@
     "drop": "급감"
   },
   "networkAdmin": {
+    "removedPath": "삭제 초안에 담긴 허용 규칙",
     "src": "출발",
     "dst": "도착",
     "service": "서비스",

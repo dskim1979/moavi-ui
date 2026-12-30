@@ -11092,6 +11092,7 @@
     "drop": "Drop"
   },
   "networkAdmin": {
+    "removedPath": "Reglas de permiso pendientes de eliminación",
     "src": "Origen",
     "dst": "Destino",
     "service": "Servicio",
