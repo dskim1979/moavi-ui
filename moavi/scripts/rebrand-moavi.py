@@ -10238,7 +10238,7 @@ n7("src/app/(dashboard)/automation/drs/page.tsx", [
      '                    domains={inMapCluster(balancingDomains)}\n                    onConstraints={() => setConstraintCluster(mapCluster.id)}',
      'onConstraints={() => setConstraintCluster'),
     ('                  <Box id="drs-placement" tabIndex={-1} sx={{ scrollMarginTop: 80 }}>\n                    <PlacementConstraintsCard\n                      pinnedGuests={inMapCluster(pinnedGuests)}\n                      balancingDomains={inMapCluster(balancingDomains)}\n                      restrictedGuests={inMapCluster(restrictedGuests)}\n                      excludedGuests={inMapCluster(excludedGuests)}\n                      connectionNames={connectionNames}\n                      vmStatus={historyVmStatus}\n                      nodeStatus={historyNodeStatus}\n                    />\n                  </Box>\n                  {/* MOAVI: 비교표 진입은 지도 아래에 유지 */}\n',
-     "                  <DrsPlacement key={mapCluster.id}\n                    rules={affinityRules.filter(r => r.connectionId === mapCluster.id)}\n                    vms={allVMs.filter(v => v.connectionId === mapCluster.id)}\n                    checked={checks.result}\n                    loading={statusLoading || (!affinityRulesRaw && !rulesError)}\n                    error={!!statusError || !!rulesError}\n                    open={constraintCluster === mapCluster.id}\n                    onOpen={open => setConstraintCluster(open ? mapCluster.id : null)}\n                    onRules={() => { setSelectedCluster(mapCluster.id); sections.jump('rules') }}\n                    pinnedGuests={inMapCluster(pinnedGuests)}\n                    balancingDomains={inMapCluster(balancingDomains)}\n                    restrictedGuests={inMapCluster(restrictedGuests)}\n                    excludedGuests={inMapCluster(excludedGuests)}\n                    connectionNames={connectionNames}\n                    vmStatus={historyVmStatus}\n                    nodeStatus={historyNodeStatus}\n                  />\n",
+     "                  {/* MOAVI: 비교표 진입은 지도 아래에 유지 */}\n                  <DrsPlacement key={mapCluster.id}\n                    rules={affinityRules.filter(r => r.connectionId === mapCluster.id)}\n                    vms={allVMs.filter(v => v.connectionId === mapCluster.id)}\n                    checked={checks.result}\n                    loading={statusLoading || (!affinityRulesRaw && !rulesError)}\n                    error={!!statusError || !!rulesError}\n                    open={constraintCluster === mapCluster.id}\n                    onOpen={open => setConstraintCluster(open ? mapCluster.id : null)}\n                    onRules={() => { setSelectedCluster(mapCluster.id); sections.jump('rules') }}\n                    pinnedGuests={inMapCluster(pinnedGuests)}\n                    balancingDomains={inMapCluster(balancingDomains)}\n                    restrictedGuests={inMapCluster(restrictedGuests)}\n                    excludedGuests={inMapCluster(excludedGuests)}\n                    connectionNames={connectionNames}\n                    vmStatus={historyVmStatus}\n                    nodeStatus={historyNodeStatus}\n                  />\n",
      '<DrsPlacement key={mapCluster.id}'),
     ('            onEnforceRule={handleEnforceRule}',
      '            onEnforceRule={handleEnforceRule}\n            onAnalysis={checks.record}',
@@ -10280,6 +10280,44 @@ n7("src/components/automation/drs/PlacementConstraintsCard.tsx", [
     ('          page={page}',
      '          page={currentPage}',
      'page={currentPage}'),
+])
+
+# DRS 노드 상세 A — 이동 기록의 날짜와 시각을 서버 시간대로 통일
+n7("src/app/(dashboard)/automation/drs/page.tsx", [
+    ('        <MigrationHistoryTab\n',
+     '        <MigrationHistoryTab\n          timeZone={timeZone}\n',
+     '<MigrationHistoryTab\n          timeZone={timeZone}'),
+])
+n7("src/components/automation/drs/MigrationHistoryTab.tsx", [
+    ('interface Props {\n  /** Every migration',
+     'interface Props {\n  timeZone?: string\n  /** Every migration',
+     'timeZone?: string'),
+    ('const MigrationHistoryTab = ({ migrations,',
+     'const MigrationHistoryTab = ({ timeZone, migrations,',
+     'MigrationHistoryTab = ({ timeZone,'),
+    ('groupByDay(pageRows), [pageRows]',
+     'groupByDay(pageRows, timeZone), [pageRows, timeZone]',
+     'groupByDay(pageRows, timeZone)'),
+    ('formatDate(day.date, locale, { weekday:',
+     'formatDate(day.date, locale, { timeZone, weekday:',
+     'formatDate(day.date, locale, { timeZone,'),
+    ('formatTime(new Date(entry.started_at), locale, { hour:',
+     'formatTime(new Date(entry.started_at), locale, { timeZone, hour:',
+     'formatTime(new Date(entry.started_at), locale, { timeZone,'),
+])
+n7("src/components/automation/drs/migrationHistory.ts", [
+    ('/** Midnight of that day, local time, for the day header. */',
+     '/** A timestamp in the group for server-time headers, local midnight otherwise. */',
+     'A timestamp in the group for server-time'),
+    ('export function groupByDay(entries: MigrationHistoryEntry[]): HistoryDay[] {',
+     "export function groupByDay(entries: MigrationHistoryEntry[], timeZone?: string): HistoryDay[] {\n  const serverDay = timeZone ? new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }) : null",
+     'const serverDay = timeZone'),
+    ("    const key = t === null ? 'unknown' : dayKeyOf(date)",
+     "    const key = t === null ? 'unknown' : serverDay?.format(date) ?? dayKeyOf(date)",
+     'serverDay?.format(date)'),
+    ('day = { key, date: new Date(date.getFullYear(),',
+     'day = { key, date: serverDay ? date : new Date(date.getFullYear(),',
+     'date: serverDay ? date :'),
 ])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")

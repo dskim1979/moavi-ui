@@ -150,3 +150,13 @@ describe('DRS single-page sections', () => {
     }
   })
 })
+
+it('groups the same moves by the server calendar day across midnight', async () => {
+  const { groupByDay } = await import('@/components/automation/drs/migrationHistory')
+  const history = ['14:59', '15:01'].map(time => ({
+    id: time, connection_id: 'a', vmid: 1, vm_name: 'db', source_node: 'a', target_node: 'b',
+    started_at: '2026-12-29T' + time + ':00Z', status: 'completed' as const,
+  }))
+  expect(groupByDay(history, 'UTC')).toHaveLength(1)
+  expect(groupByDay(history, 'Asia/Seoul').map(day => day.key)).toEqual(['2026-12-29', '2026-12-30'])
+})

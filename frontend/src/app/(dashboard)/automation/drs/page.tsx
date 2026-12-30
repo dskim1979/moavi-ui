@@ -1621,6 +1621,7 @@ return Object.entries(metricsData as any)
                   />
                   <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id}
                     cluster={mapCluster.metrics as any} migrations={Array.isArray(allMigrationsRaw) ? historyMigrations : undefined} />
+                  {/* MOAVI: 비교표 진입은 지도 아래에 유지 */}
                   <DrsPlacement key={mapCluster.id}
                     rules={affinityRules.filter(r => r.connectionId === mapCluster.id)}
                     vms={allVMs.filter(v => v.connectionId === mapCluster.id)}
@@ -1662,6 +1663,7 @@ return Object.entries(metricsData as any)
       </>}
       {sections.view === 'history' && <DrsFold {...sections.fold('history')} expanded hint={Array.isArray(allMigrationsRaw) && overview('total', { n: historyMigrations.length })}>
         <MigrationHistoryTab
+          timeZone={timeZone}
           migrations={historyMigrations}
           connectionNames={connectionNames}
           vmStatus={historyVmStatus}
