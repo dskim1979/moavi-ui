@@ -6,13 +6,12 @@ import { useTranslations } from 'next-intl'
 
 import {
   Alert,
-  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
+
   Slider,
   Tooltip,
   Typography
@@ -34,6 +33,8 @@ import { CHANGES_MAX_RECORDS, useAllChanges } from '@/hooks/useChanges'
 import { useGuestStatus } from '@/hooks/useGuestStatus'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
 
+import { Header, Overview } from '@/components/moavi/operations/Overview'
+import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 import ChangeJournal from '@/components/changes/ChangeJournal'
 import EmptyState from '@/components/EmptyState'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
@@ -43,6 +44,8 @@ import { CardsSkeleton } from '@/components/skeletons'
 export default function ChangesPage() {
   const t = useTranslations()
   const toast = useToast()
+  const tr = useTranslations('opsOverview')
+  const interval = useRefreshInterval(30000)
   const { hasFeature, loading: licenseLoading } = useLicense()
 
   const { setPageInfo } = usePageTitle()
@@ -65,7 +68,7 @@ export default function ChangesPage() {
   const { currentTenant } = useTenant()
   const canManage = currentTenant?.id === 'default' && hasPermission('admin.settings')
 
-  const { data: response, isLoading, error, mutate } = useAllChanges()
+  const { data: response, isLoading, isValidating, error, mutate } = useAllChanges()
   const { data: settingsData, mutate: mutateSettings } = useSWRFetch('/api/v1/changes/settings')
   const guestStatus = useGuestStatus()
 
@@ -144,62 +147,34 @@ export default function ChangesPage() {
 
   if (isLoading) return <CardsSkeleton count={3} />
 
-  // Icon-only actions, pinned right. Each carries its own aria-label: with no
-  // visible text, a disabled button wrapped in the tooltip's <span> would
-  // otherwise have no accessible name.
-  const toolbar = (filtered: JournalChange[]) => (
-    <>
-      {canManage && (
-        <Tooltip title={`${t('changes.settings')} · ${t('changes.retentionInfo', { days: currentRetention })}`}>
-          <IconButton size='small' aria-label={t('changes.settings')} onClick={handleOpenSettings}>
-            <i className='ri-settings-3-line' style={{ fontSize: 18 }} />
-          </IconButton>
+  const toolbar = (filtered: JournalChange[], period = '30d') => (
+    <Header title={t('changes.title')} badge={t('changes.period.' + period)} interval={interval} refresh={() => mutate()} busy={isValidating}>
+      {canManage && <>
+        <Tooltip describeChild title={t('changes.retentionInfo', { days: currentRetention })}>
+          <Button size='small' variant='outlined' startIcon={<i className='ri-settings-3-line' />} onClick={handleOpenSettings}>
+            {tr('retention')}
+          </Button>
         </Tooltip>
-      )}
-      <Tooltip title={`${t('common.export')} CSV`}>
-        <span>
-          <IconButton
-            size='small'
-            aria-label={`${t('common.export')} CSV`}
-            onClick={() => exportCsv(filtered)}
-            disabled={filtered.length === 0}
-          >
-            <i className='ri-download-line' style={{ fontSize: 18 }} />
-          </IconButton>
-        </span>
-      </Tooltip>
-      <Tooltip title={t('common.refresh')}>
-        <span>
-          <IconButton size='small' aria-label={t('common.refresh')} onClick={() => mutate()} disabled={isLoading}>
-            <i className='ri-refresh-line' style={{ fontSize: 18 }} />
-          </IconButton>
-        </span>
-      </Tooltip>
-      {canManage && (
-        <Tooltip title={t('changes.purge')}>
-          <span>
-            <IconButton
-              size='small'
-              color='error'
-              aria-label={t('changes.purge')}
-              onClick={() => setPurgeOpen(true)}
-              disabled={totalRecords === 0}
-            >
-              <i className='ri-delete-bin-line' style={{ fontSize: 18 }} />
-            </IconButton>
-          </span>
-        </Tooltip>
-      )}
-    </>
+        <Button size='small' color='error' variant='outlined' startIcon={<i className='ri-delete-bin-line' />}
+          disabled={!totalRecords || !!error} onClick={() => setPurgeOpen(true)}>
+          {tr('purge')}
+        </Button>
+      </>}
+      <Button size='small' variant='contained' startIcon={<i className='ri-download-line' />}
+        onClick={() => exportCsv(filtered)} disabled={!filtered.length}>
+        {tr('csv')}
+      </Button>
+    </Header>
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', minHeight: 0 }}>
+    <Overview>
       {error && <Alert severity='error'>{t('common.error')}</Alert>}
       {response?.truncated && (
         <Alert severity='info'>{t('changes.truncated', { shown: CHANGES_MAX_RECORDS, total: response.total })}</Alert>
       )}
 
+      {changes.length === 0 && toolbar([])}
       {changes.length === 0 ? (
         <EmptyState
           icon='ri-git-commit-line'
@@ -207,22 +182,25 @@ export default function ChangesPage() {
           description={t('changes.emptyDescription')}
         />
       ) : (
-        <ChangeJournal changes={changes} guestStatus={guestStatus} toolbar={toolbar} fill timeline />
+        <ChangeJournal changes={changes} guestStatus={guestStatus} toolbar={toolbar} timeline />
       )}
 
-      <Dialog open={purgeOpen} onClose={() => setPurgeOpen(false)} maxWidth='xs' fullWidth>
+      <Dialog open={purgeOpen && canManage} onClose={() => !purging && setPurgeOpen(false)} maxWidth='xs' fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <i className='ri-delete-bin-line' style={{ color: 'var(--mui-palette-error-main)' }} />
           {t('changes.purgeTitle')}
         </DialogTitle>
         <DialogContent>
           <Typography variant='body2'>
+            {tr('scope')}
+          </Typography>
+          <Typography sx={{ mt: 2, fontWeight: 600 }} color='error'>
             {t('changes.purgeDescription', { count: totalRecords })}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setPurgeOpen(false)}>{t('common.cancel')}</Button>
-          <Button color='error' variant='contained' onClick={handlePurge} disabled={purging}>
+          <Button disabled={purging} onClick={() => setPurgeOpen(false)}>{t('common.cancel')}</Button>
+          <Button color='error' variant='contained' onClick={handlePurge} disabled={purging || !totalRecords || !!error}>
             {purging ? t('common.loading') : t('changes.purgeConfirm')}
           </Button>
         </DialogActions>
@@ -264,6 +242,6 @@ export default function ChangesPage() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Overview>
   )
 }

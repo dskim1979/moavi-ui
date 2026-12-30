@@ -20,7 +20,8 @@ import {
 import { useTheme } from '@mui/material/styles'
 
 import { GuestGlyph, NodeGlyph } from '@/components/ui/glyphs'
-import ActivityTimeline from '@/components/changes/ActivityTimeline'
+import { CardHeading, Choice, Filters, Highlights, Search, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import ActivityTimeline, { bucketLabel } from '@/components/changes/ActivityTimeline'
 import { AuthorCell, AuthorEvidence } from '@/components/changes/AuthorCell'
 import ChangeDetails, { FieldDiff } from '@/components/changes/ChangeDetails'
 import { attributionOf } from '@/lib/changes/attribution'
@@ -69,16 +70,19 @@ interface ChangeJournalProps {
   showResource?: boolean
   filters?: FilterKind[]
   /** Icon actions pinned right of the filters, given the rows the filters keep */
-  toolbar?: (filtered: JournalChange[]) => ReactNode
+  toolbar?: (filtered: JournalChange[], period?: Period) => ReactNode
   /** Grow to the bottom of the page, the rows scrolling inside */
   fill?: boolean
   /** The activity chart and its period above the rows */
   timeline?: boolean
 }
 
+const resourceKey = (c: JournalChange) => JSON.stringify([c.connectionId || c.connectionName, c.resourceType, c.resourceId])
+const resourceCount = (rows: JournalChange[]) => new Set(rows.map(resourceKey)).size
+
 const DAY = 24 * 3600 * 1000
 
-const clock = (ts: string, locale: string) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+const clock = (ts: string, locale: string) => new Date(ts).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })
 
 /** One line per change: action, resource, what changed, author, where, when. */
 export default function ChangeJournal({
@@ -96,6 +100,9 @@ export default function ChangeJournal({
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
 
+  const tr = useTranslations('opsOverview')
+  const [confidence, setConfidence] = useState('')
+  const [group, setGroup] = useState('burst')
   const [search, setSearch] = useState('')
   const [family, setFamily] = useState<Family | ''>('')
   const [resourceType, setResourceType] = useState('')
@@ -138,8 +145,9 @@ export default function ChangeJournal({
   // The chart counts what the other filters keep over the whole period; the
   // rows narrow further to the slot picked on the chart.
   const base = useMemo(
-    () => filterJournal(changes, { search, family, resourceType, user, from: periodStart(period, now) }),
-    [changes, search, family, resourceType, user, period, now]
+    () => filterJournal(changes, { search, family, resourceType, user, from: periodStart(period, now) })
+      .filter(c => !confidence || confidence === c.attribution),
+    [changes, search, family, resourceType, user, period, now, confidence]
   )
 
   const buckets = useMemo(() => (timeline ? bucketize(base, period, now) : []), [timeline, base, period, now])
@@ -149,7 +157,18 @@ export default function ChangeJournal({
     [base, slot]
   )
 
-  const entries = useMemo(() => groupBursts(filtered), [filtered])
+  const entries = useMemo(() => {
+    const list = groupBursts(filtered, group === 'none' ? -1 : undefined)
+    if (group !== 'resource') return list
+
+    const grouped = new Map<string, JournalEntry[]>()
+    for (const entry of list) {
+      const key = resourceKey(entry.latest)
+      if (!grouped.has(key)) grouped.set(key, [])
+      grouped.get(key)!.push(entry)
+    }
+    return Array.from(grouped.values()).flat()
+  }, [filtered, group])
 
   const { rows, page: current } = pageOf(entries, page, perPage)
 
@@ -179,7 +198,9 @@ export default function ChangeJournal({
 
   const units = { h: t('drsPage.historyUnitHours'), min: t('drsPage.historyUnitMinutes'), s: t('drsPage.historyUnitSeconds') }
 
-  const columns = showResource
+  const columns = timeline
+    ? '1.25fr 1.2fr 1.8fr 1fr 0.85fr 108px 24px'
+    : showResource
     ? '190px minmax(150px, 240px) minmax(0, 1fr) minmax(90px, 150px) minmax(120px, 200px) 110px 24px'
     : '190px minmax(0, 1fr) minmax(90px, 150px) minmax(120px, 200px) 110px 24px'
 
@@ -201,6 +222,21 @@ export default function ChangeJournal({
   }
 
   const resourceCell = (c: JournalChange) => {
+    if (timeline) {
+      const type = c.resourceType || ''
+      const name = c.resourceName || String(c.resourceId ?? '—')
+      return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+          {INFRA_TYPES.has(type) ? <i className={INFRA_ICONS[type]} /> : type === 'node'
+            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />
+            : <GuestGlyph type={type === 'ct' ? 'lxc' : 'qemu'} status={guestStatus[String(c.connectionId) + ':' + c.resourceId]} dotBorder={dotBorder} />}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap title={name} sx={{ fontWeight: 600, fontSize: 13 }}>{name}</Typography>
+            <small>{RESOURCE_LABELS[type] || type} {['vm', 'ct'].includes(type) && c.resourceId}</small>
+          </Box>
+        </Box>
+      )
+    }
     if (INFRA_TYPES.has(c.resourceType || '')) {
       const name = String(c.resourceName || c.resourceId || '')
 
@@ -247,8 +283,8 @@ export default function ChangeJournal({
           />
           {b.start && (
             <Typography variant='caption' sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {b.start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
-              {b.end && ` → ${b.end.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`}
+              {b.start.toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })}
+              {b.end && ` → ${b.end.toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })}`}
               {b.durationSec !== undefined && ` · ${formatDuration(b.durationSec, units)}`}
             </Typography>
           )}
@@ -280,7 +316,7 @@ export default function ChangeJournal({
   const backupDetails = (c: JournalChange) => {
     const b = backupSummary(c)
     const raw = c.fields || []
-    const at = (d?: Date) => (d ? d.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'medium' }) : '')
+    const at = (d?: Date) => (d ? d.toLocaleString(locale, { ...clockOptions(locale), dateStyle: 'short', timeStyle: 'medium' }) : '')
     // A row recorded before the task times were kept has none: only what is
     // known is listed
     const facts = ([
@@ -352,7 +388,12 @@ export default function ChangeJournal({
     )
   }
 
-  const locationCell = (c: JournalChange) => (
+  const locationCell = (c: JournalChange) => timeline ? (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{c.connectionName || c.connectionId}</Typography>
+      <Typography variant='caption' display='block' noWrap>{c.node}</Typography>
+    </Box>
+  ) : (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
       <i className='ri-server-line' style={{ fontSize: '0.9286rem', opacity: 0.6, flexShrink: 0 }} />
       <Typography variant='caption' sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -376,7 +417,8 @@ export default function ChangeJournal({
 
   const rowSx = (clickable: boolean) => ({
     display: 'grid',
-    gridTemplateColumns: columns,
+    gridTemplateColumns: timeline ? { xs: 'repeat(2, minmax(0,1fr))', lg: columns } : columns,
+    minHeight: timeline ? 52 : undefined,
     columnGap: 2,
     alignItems: 'center',
     py: 1,
@@ -396,7 +438,8 @@ export default function ChangeJournal({
   // A burst's details: its net effect, then each change of it, newest first,
   // its own table a click away
   const burstDetails = (e: JournalEntry, net: JournalChange['fields']) => (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={timeline ? { display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1fr) minmax(0,1fr)' }, gap: 2 }
+      : { display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box>
         {sectionTitle('ri-contrast-2-line', t('changes.netEffect'))}
         {net && net.length > 0
@@ -425,7 +468,7 @@ export default function ChangeJournal({
               onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') toggle() }}
               sx={{
                 display: 'grid',
-                gridTemplateColumns: '48px 20px minmax(110px, 160px) minmax(0, 1fr) minmax(80px, 140px) 18px',
+                gridTemplateColumns: timeline ? { xs: '1fr 1fr', lg: '64px 20px 1fr 1.2fr 1fr 18px' } : '48px 20px minmax(110px, 160px) minmax(0, 1fr) minmax(80px, 140px) 18px',
                 columnGap: 1.5,
                 alignItems: 'center',
                 py: 0.5,
@@ -458,7 +501,7 @@ export default function ChangeJournal({
   // A burst of failed logins reads as who was tried, from where, how often
   const loginDetails = (c: JournalChange) => {
     const v = Object.fromEntries((c.fields || []).map(f => [f.field, f.newValue || '']))
-    const at = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'medium' }) : '')
+    const at = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale, { ...clockOptions(locale), dateStyle: 'short', timeStyle: 'medium' }) : '')
     const facts = ([
       [t('changes.loginAccount'), v.user],
       [t('changes.loginAddress'), v.rhost],
@@ -506,7 +549,8 @@ export default function ChangeJournal({
     const net = burst ? netFields([...e.changes].reverse()) : undefined
 
     return (
-      <Box key={e.key} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+      <Box key={e.key} id={timeline ? 'change-' + c.id : undefined}
+        sx={timeline ? { borderBottom: '1px solid', borderColor: 'divider', scrollMarginTop: 80 } : { border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
         <Box onClick={toggle} sx={rowSx(details)}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
             {actionIcon(c.action)}
@@ -527,11 +571,12 @@ export default function ChangeJournal({
 
           {burst ? <FactSummary fields={net} empty={t('changes.burstNoNet')} /> : detailCell(c)}
 
-          <AuthorCell changes={e.changes} />
+          <AuthorCell changes={e.changes} stacked={timeline} />
 
           {locationCell(c)}
 
           <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+            {group === 'resource' && <small style={{ display: 'block' }}>{dayLabel(startOfDay(Date.parse(c.timestamp)))}</small>}
             {burst ? `${clock(e.earliest.timestamp, locale)} → ${clock(c.timestamp, locale)}` : clock(c.timestamp, locale)}
           </Typography>
 
@@ -549,8 +594,90 @@ export default function ChangeJournal({
     )
   }
 
+  const selectConfidence = (value: string) => {
+    onFilter(setConfidence)(value === confidence ? '' : value)
+    reveal('journal-list')
+  }
+
+  const distribution = ['verified', 'inferred', 'unknown'].map((key, i) => ({
+    label: tr(key), value: filtered.filter(c => c.attribution === key).length,
+    icon: ['ri-shield-check-line', 'ri-search-eye-line', 'ri-question-line'][i],
+    tone: ['green', 'purple', 'amber'][i], active: confidence === key,
+    hint: tr('only', { level: tr(key) }), onClick: () => selectConfidence(key)
+  }))
+
+  const review = [
+    filtered.find(c => c.action === 'login_failed' && hasDetails(c)),
+    filtered.find(c => c.resourceType === 'firewall' && hasDetails(c)),
+    filtered.find(c => c.action === 'backup' && backupSummary(c).state === 'failed')
+  ].flatMap((c, i) => {
+    if (!c) return []
+    const index = entries.findIndex(entry => entry.changes.includes(c))
+    if (index === -1) return []
+    const id = entries[index].latest.id
+
+    return [{
+      title: [c.resourceName || c.resourceId, t(actionMeta(c.action).label), i === 2 && t('changes.backupState.failed')].filter(Boolean).join(' · '),
+      detail: [c.connectionName, c.node, i === 0 && infraSummary(c.action, c.fields, infraWords)].filter(Boolean).join(' · '),
+      icon: actionMeta(c.action).icon, tone: i === 1 ? 'amber' : 'red',
+      label: tr(['login', 'compare', 'result'][i]),
+      onClick: () => {
+        setPage(Math.floor(index / perPage))
+        setExpanded(prev => ({ ...prev, [id]: true }))
+        reveal('change-' + id)
+      }
+    }]
+  })
+
+  const reset = () => {
+    setSearch('')
+    setFamily('')
+    setUser('')
+    setResourceType('')
+    setConfidence('')
+    setSlot(null)
+    setPage(0)
+    setGroup('burst')
+  }
+
   return (
-    <Card variant='outlined' sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined }}>
+    <>
+      {timeline && <>
+        {toolbar?.(filtered, period)}
+        <Summary segments={distribution} items={[
+          { label: tr('records'), value: filtered.length, tone: 'blue', icon: 'ri-git-commit-line',
+            hint: tr('rows', { count: entries.length }), onClick: () => selectConfidence('') },
+          { label: tr('resources'), value: resourceCount(filtered), tone: 'teal', icon: 'ri-stack-line', unit: tr('objects'),
+            hint: tr('resource'), onClick: () => { onFilter(setGroup)('resource'); reveal('journal-list') } },
+          ...distribution
+        ]} />
+        <Highlights actions={review}>
+          <ActivityTimeline buckets={buckets} period={period} onPeriod={filterPeriod} selected={slot?.from ?? null}
+            onSelect={filterSlot} family={family} onFamily={f => filterFamily(family === f ? '' : f)}
+            summary={{ changes: base.length, resources: resourceCount(base) }} />
+        </Highlights>
+      </>}
+      <Card variant='outlined' id={timeline ? 'journal-list' : undefined} className={timeline ? 'ops-card' : undefined}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined }}>
+      {timeline ? <>
+        <CardHeading title={tr('journal')} icon='ri-git-commit-line' count={filtered.length} extra={<>
+          {slot && <Chip size='small' label={bucketLabel(slot, locale)} onDelete={() => filterSlot(null)} />}
+          {confidence && <Chip size='small' label={tr(confidence)} onDelete={() => selectConfidence('')} />}
+          <small>{tr('journalHint')}</small>
+        </>} />
+        <Filters reset={reset}>
+          <Search value={search} set={filterSearch} label={t('changes.search')} />
+          <Choice value={group} label={tr('group')} set={onFilter(setGroup)}
+            options={{ burst: tr('burst'), none: tr('none'), resource: tr('resource') }} />
+          <Choice value={family} label={t('changes.colAction')} set={f => filterFamily(f as Family | '')}
+            options={{ '': t('changes.familyAll'), ...Object.fromEntries(FAMILIES.map(f => [f, t(FAMILY_LABELS[f])])) }} />
+          <Choice value={resourceType} label={t('changes.colResource')} set={filterResourceType}
+            options={{ '': t('changes.allTypes'), ...Object.fromEntries(resourceTypes.map(rt => [rt, RESOURCE_LABELS[rt] || rt])) }} />
+          <Choice value={user} label={t('changes.colAuthor')} set={filterUser}
+            options={{ '': t('changes.authorAll'), ...Object.fromEntries(users.map(u => [u, u])) }} />
+        </Filters>
+      </> : <>
+
       {/* A flex box rather than a Stack: Stack spaces with margins, which
           beats the `ml: auto` that pins the actions to the right. */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, p: 2, pb: 1.5 }}>
@@ -616,26 +743,14 @@ export default function ChangeJournal({
         )}
       </Box>
 
-      {timeline && (
-        <Box sx={{ borderTop: '1px solid', borderBottom: '1px solid', borderColor: 'divider', mb: 1 }}>
-          <ActivityTimeline
-            buckets={buckets}
-            period={period}
-            onPeriod={filterPeriod}
-            selected={slot?.from ?? null}
-            onSelect={filterSlot}
-            family={family}
-            onFamily={f => filterFamily(family === f ? '' : f)}
-            summary={{ changes: base.length, resources: new Set(base.map(c => `${c.connectionId}|${c.resourceType}|${c.resourceId}`)).size }}
-          />
-        </Box>
-      )}
+      </>}
 
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: 2 }}>
+      <Box sx={timeline ? {} : { flex: 1, minHeight: 0, overflow: 'auto', px: 2 }}>
         <Box
           sx={{
             display: 'grid',
             gridTemplateColumns: columns,
+            ...(timeline && { display: { xs: 'none', lg: 'grid' }, alignItems: 'center', bgcolor: 'var(--wash)', pt: 1, minHeight: 36 }),
             columnGap: 2,
             px: 2,
             pb: 0.75,
@@ -656,15 +771,20 @@ export default function ChangeJournal({
             {t('changes.noMatch')}
           </Typography>
         ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, py: 1 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: timeline ? 0 : 0.75, py: timeline ? 0 : 1 }}>
             {rows.map((e, i) => {
               const day = startOfDay(new Date(e.latest.timestamp).getTime())
               const prev = i > 0 ? startOfDay(new Date(rows[i - 1].latest.timestamp).getTime()) : undefined
 
               return (
                 <Fragment key={e.key}>
-                  {day !== prev && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: i > 0 ? 1.25 : 0.25, pb: 0.25, px: 0.5 }}>
+                  {group === 'resource' ? (
+                    (!i || resourceKey(rows[i - 1].latest) !== resourceKey(e.latest)) &&
+                    <Box sx={{ bgcolor: 'var(--wash)', px: 2, py: 1, fontWeight: 600 }}>
+                      {e.latest.connectionName || e.latest.connectionId} · {e.latest.resourceName || e.latest.resourceId}
+                    </Box>
+                  ) : day !== prev && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: timeline ? 0.75 : i > 0 ? 1.25 : 0.25, pb: timeline ? 0.75 : 0.25, px: timeline ? 2 : 0.5, bgcolor: timeline ? 'var(--wash)' : undefined }}>
                       <Typography variant='caption' sx={{ fontWeight: 700, letterSpacing: 0.2 }}>{dayLabel(day)}</Typography>
                       <Typography variant='caption' sx={{ color: 'text.secondary' }}>{perDay.get(day)}</Typography>
                       <Box sx={{ flex: 1, borderBottom: '1px solid', borderColor: 'divider' }} />
@@ -689,9 +809,10 @@ export default function ChangeJournal({
           rowsPerPageOptions={PAGE_SIZES}
           labelRowsPerPage={t('common.rowsPerPage')}
           labelDisplayedRows={({ from, to, count }) => t('changes.displayedRows', { from, to, count })}
-          sx={STICKY_PAGER_SX}
+          sx={timeline ? undefined : STICKY_PAGER_SX}
         />
       )}
     </Card>
+    </>
   )
 }

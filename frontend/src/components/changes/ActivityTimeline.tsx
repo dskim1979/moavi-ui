@@ -1,8 +1,10 @@
 'use client'
 
+import { useId } from 'react'
+import { CardHeading, clockOptions } from '@/components/moavi/operations/Overview'
 import { useLocale, useTranslations } from 'next-intl'
 
-import { Box, Chip, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Chip, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import { Bar, BarChart, CartesianGrid, Rectangle, Tooltip, XAxis, YAxis } from 'recharts'
 
@@ -31,7 +33,7 @@ interface ActivityTimelineProps {
 export function bucketLabel(b: { from: number; to: number }, locale: string): string {
   const step = b.to - b.from
   const day = (ms: number) => new Date(ms).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })
-  const hour = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const hour = (ms: number) => new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })
 
   if (step < DAY) return `${day(b.from)} ${hour(b.from)} → ${hour(b.to)}`
   if (step === DAY) return day(b.from)
@@ -112,6 +114,7 @@ export default function ActivityTimeline({
   const t = useTranslations()
   const locale = useLocale()
   const theme = useTheme()
+  const gradient = useId()
   const mode = theme.palette.mode === 'dark' ? 'dark' : 'light'
   const colors = Object.fromEntries(FAMILIES.map(f => [f, FAMILY_COLORS[f][mode]])) as Record<Family, string>
   const surface = theme.palette.background.paper
@@ -129,55 +132,44 @@ export default function ActivityTimeline({
   const tick = (ms: number) => {
     const d = new Date(ms)
 
-    if (step < DAY && step <= HOUR) return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    if (step < DAY && step <= HOUR) return d.toLocaleTimeString(locale, { ...clockOptions(locale), hour: '2-digit', minute: '2-digit' })
 
     return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   }
 
-  const selectedBucket = selected === null ? undefined : buckets.find(b => b.from === selected)
-  const present = FAMILIES.filter(f => buckets.some(b => b.counts[f] > 0))
+  const present = FAMILIES.filter(f => family === f || buckets.some(b => b.counts[f] > 0))
 
   return (
-    <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 1 }}>
-        <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>{t('changes.activity')}</Typography>
-        <Typography variant='caption' color='text.secondary'>
-          {t('changes.activitySummary', summary)}
-        </Typography>
-        {selectedBucket && (
-          <Chip
-            size='small'
-            icon={<i className='ri-time-line' style={{ fontSize: 14 }} />}
-            label={bucketLabel(selectedBucket, locale)}
-            onDelete={() => onSelect(null)}
-            sx={{ height: 22 }}
-          />
-        )}
-        <ToggleButtonGroup
-          exclusive
-          size='small'
-          value={period}
-          onChange={(_e, p: Period | null) => p && onPeriod(p)}
-          sx={{ ml: 'auto', '& .MuiToggleButton-root': { py: 0.25, px: 1.25, fontSize: '0.75rem', textTransform: 'none' } }}
-        >
-          {PERIODS.map(p => <ToggleButton key={p} value={p}>{t(`changes.period.${p}`)}</ToggleButton>)}
-        </ToggleButtonGroup>
-      </Box>
+    <Box className='ops-card'>
+      <CardHeading title={t('changes.activity')} icon='ri-bar-chart-2-line' extra={<>
+        <small style={{ marginLeft: 0 }}>{t('changes.activitySummary', summary)}</small>
+        <div className='ops-segments'>
+          {PERIODS.map(p => <button type='button' key={p} aria-pressed={period === p} onClick={() => onPeriod(p)}>{t('changes.period.' + p)}</button>)}
+        </div>
+      </>} />
 
       {/* The chart keeps its keyboard layer: the focus ring shows for the
           keyboard only, not after a click on a bar */}
-      <ChartContainer height={110} sx={{ '& :focus:not(:focus-visible)': { outline: 'none' } }}>
+      <ChartContainer height={146} sx={{ mt: 1.5, '& :focus:not(:focus-visible)': { outline: 'none' } }}>
         <BarChart
           data={data}
-          margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
+          margin={{ top: 16, right: 26, left: 12, bottom: 6 }}
           barCategoryGap={2}
           onClick={state => {
             const b = buckets[Number(state?.activeTooltipIndex)]
 
-            if (b) onSelect(b.total === 0 || b.from === selected ? null : b)
+            if (b?.total) onSelect(b.from === selected ? null : b)
           }}
           style={{ cursor: 'pointer' }}
         >
+          <defs>
+            {FAMILIES.map(f => (
+              <linearGradient id={gradient + f} key={f} x2='0' y2='1'>
+                <stop stopColor={colors[f]} stopOpacity={0.65} />
+                <stop offset='1' stopColor={colors[f]} />
+              </linearGradient>
+            ))}
+          </defs>
           <CartesianGrid vertical={false} stroke={theme.palette.divider} strokeDasharray='3 3' />
           <XAxis
             dataKey='from'
@@ -187,7 +179,7 @@ export default function ActivityTimeline({
             tickLine={false}
             minTickGap={28}
           />
-          <YAxis width={28} allowDecimals={false} tick={{ fontSize: 11, fill: ink }} axisLine={false} tickLine={false} />
+          <YAxis width={40} allowDecimals={false} tick={{ fontSize: 11, fill: ink }} axisLine={false} tickLine={false} />
           <Tooltip
             cursor={{ fill: theme.palette.action.hover }}
             isAnimationActive={false}
@@ -198,7 +190,7 @@ export default function ActivityTimeline({
               key={f}
               dataKey={f}
               stackId='activity'
-              fill={colors[f]}
+              fill={'url(#' + gradient + f + ')'}
               stroke={surface}
               strokeWidth={1}
               isAnimationActive={false}
@@ -209,7 +201,7 @@ export default function ActivityTimeline({
       </ChartContainer>
 
       {present.length > 0 && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25, mt: 0.5, justifyContent: 'center', pb: 1 }}>
           {present.map(f => (
             <Chip
               key={f}
@@ -218,7 +210,7 @@ export default function ActivityTimeline({
               onClick={() => onFamily(f)}
               label={t(FAMILY_LABELS[f])}
               avatar={<Box component='span' sx={{ width: '8px !important', height: '8px !important', borderRadius: '2px', bgcolor: colors[f], ml: '8px !important' }} />}
-              sx={{ height: 22, fontSize: '0.75rem', borderColor: 'divider' }}
+              sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { px: 0.5 } }}
             />
           ))}
         </Box>

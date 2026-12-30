@@ -126,6 +126,25 @@ const toggleRow = (name: string) => {
 describe('ChangeJournal', () => {
   afterEach(cleanup)
 
+  it('keeps CSV on raw records and opens a review item on its page', () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({
+      ...base, id: 900 + i, timestamp: ago((i + 1) * MIN), resourceId: '600',
+      action: 'config_changed', fields: [f('cores', '1', '2')], attribution: 'verified'
+    }))
+    const login = { ...base, id: 950, timestamp: ago(28 * MIN), resourceType: 'access', resourceId: 'login:user',
+      action: 'login_failed', fields: [f('rhost', '', '10.0.0.1')], attribution: 'unknown' }
+
+    renderWithProviders(<ChangeJournal changes={[...many, login]} timeline toolbar={rows => <span>{rows.length} raw</span>} />)
+    expect(screen.getByText('×21')).toBeVisible()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: 'none' } })
+    expect(screen.getByText('1-20 of 22')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Login details/ }))
+    expect(screen.getByText('Source address')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Verified author/ }))
+    expect(screen.getByText('21 raw')).toBeVisible()
+    expect(screen.getByText('1-20 of 21')).toBeVisible()
+  })
+
   it('reads each row in one line: a fact, a summary, a size, a backup task', () => {
     renderWithProviders(<ChangeJournal changes={CHANGES} guestStatus={{ 'c1:100': 'running' }} timeline />)
 

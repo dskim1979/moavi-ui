@@ -7983,6 +7983,339 @@ if 'eventsPage.archive.total 45' not in fe_path(FE / "src/components/events/Task
     expect(screen.getByText('eventsPage.statusRunning 1')).toBeInTheDocument()""", None),
     ])
 
+# MOAVI app/(dashboard)/operations/changes/page.tsx — 한눈에
+if "tr('purge')" not in fe_path(FE / "src/app/(dashboard)/operations/changes/page.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/app/(dashboard)/operations/changes/page.tsx", [
+        (re.escape('  IconButton,'), '', None),
+        (re.escape('import ChangeJournal'), """import { Header, Overview } from '@/components/moavi/operations/Overview'
+import { useRefreshInterval } from '@/hooks/useRefreshInterval'
+import ChangeJournal""", None),
+        (re.escape('  const toast = useToast()'), """  const toast = useToast()
+  const tr = useTranslations('opsOverview')
+  const interval = useRefreshInterval(30000)""", None),
+        (re.escape('data: response, isLoading, error'), 'data: response, isLoading, isValidating, error', None),
+        (re.escape('  // Icon-only actions, pinned right. Each carries its own aria-label: with no') + r"[\s\S]*?" + re.escape("     )}\n    </>\n  )\n\n  return (\n    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', minHeight: 0 }}>\n") + r"(?=" + re.escape("      {error && <Alert severity='error'>{t('common.error')}</Alert>}\n      {response?.truncated && (\n        <") + ")", """  const toolbar = (filtered: JournalChange[], period = '30d') => (
+    <Header title={t('changes.title')} badge={t('changes.period.' + period)} interval={interval} refresh={() => mutate()} busy={isValidating}>
+      {canManage && <>
+        <Tooltip describeChild title={t('changes.retentionInfo', { days: currentRetention })}>
+          <Button size='small' variant='outlined' startIcon={<i className='ri-settings-3-line' />} onClick={handleOpenSettings}>
+            {tr('retention')}
+          </Button>
+        </Tooltip>
+        <Button size='small' color='error' variant='outlined' startIcon={<i className='ri-delete-bin-line' />}
+          disabled={!totalRecords || !!error} onClick={() => setPurgeOpen(true)}>
+          {tr('purge')}
+        </Button>
+      </>}
+      <Button size='small' variant='contained' startIcon={<i className='ri-download-line' />}
+        onClick={() => exportCsv(filtered)} disabled={!filtered.length}>
+        {tr('csv')}
+      </Button>
+    </Header>
+  )
+
+  return (
+    <Overview>
+""", None),
+        (re.escape('      {changes.length === 0 ? ('), """      {changes.length === 0 && toolbar([])}
+      {changes.length === 0 ? (""", None),
+        (re.escape('toolbar={toolbar} fill timeline'), 'toolbar={toolbar} timeline', None),
+        (re.escape('<Dialog open={purgeOpen} onClose={() => setPurgeOpen(false)}'), '<Dialog open={purgeOpen && canManage} onClose={() => !purging && setPurgeOpen(false)}', None),
+        (re.escape("            {t('changes.purgeDescription', { count: totalRecords })}"), """            {tr('scope')}
+          </Typography>
+          <Typography sx={{ mt: 2, fontWeight: 600 }} color='error'>
+            {t('changes.purgeDescription', { count: totalRecords })}""", None),
+        (re.escape('onClick={handlePurge} disabled={purging}'), 'onClick={handlePurge} disabled={purging || !totalRecords || !!error}', None),
+        (re.escape('<Button onClick={() => setPurgeOpen(false)}>'), '<Button disabled={purging} onClick={() => setPurgeOpen(false)}>', None),
+        (re.escape('    </Box>\n  )'), """    </Overview>
+  )""", None),
+        (re.escape('  Box,\n'), '', None),
+    ])
+
+# MOAVI app/(dashboard)/operations/changes/page.test.tsx — 한눈에
+if 'Clear history' not in fe_path(FE / "src/app/(dashboard)/operations/changes/page.test.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/app/(dashboard)/operations/changes/page.test.tsx", [
+        (re.escape("vi.mock('@/hooks/useChanges'"), """vi.mock('@/hooks/useRefreshInterval', () => ({ useRefreshInterval: () => 30000 }))
+vi.mock('@/hooks/useChanges'""", None),
+        (re.escape("  await userEvent.click(screen.getByRole('button', { name: 'Purge all changes' }))"), "  await userEvent.click(screen.getByRole('button', { name: 'Clear history' }))", None),
+        (re.escape("acme'\n    renderWithProviders(<ChangesPage />)\n\n    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()"), """acme'
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument()""", None),
+        (re.escape("    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()"), "    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument()", None),
+        (re.escape("  await userEvent.click(screen.getByRole('button', { name: 'Settings' }))"), "  await userEvent.click(screen.getByRole('button', { name: 'Retention' }))", None),
+        (re.escape("it('hides settings and purge outside the provider tenant', () => {\n    state.tenant = 'acme'\n    renderWithProviders(<ChangesPage />)\n\n    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()"), """it('hides settings and purge outside the provider tenant', () => {
+    state.tenant = 'acme'
+    renderWithProviders(<ChangesPage />)
+
+    expect(screen.queryByRole('button', { name: 'Retention' })).not.toBeInTheDocument()""", None),
+        (re.escape("    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()"), "    expect(screen.queryByRole('button', { name: 'Retention' })).not.toBeInTheDocument()", None),
+        (re.escape('    expect(dialog.getByText(/7,?321/))'), """    expect(dialog.getByText(/all tenants/)).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(dialog.getByText(/7,?321/))""", None),
+    ])
+
+# MOAVI components/changes/ActivityTimeline.tsx — 한눈에
+if 'ops-segments' not in fe_path(FE / "src/components/changes/ActivityTimeline.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/changes/ActivityTimeline.tsx", [
+        (re.escape('import { useLocale'), """import { useId } from 'react'
+import { CardHeading, clockOptions } from '@/components/moavi/operations/Overview'
+import { useLocale""", None),
+        (re.escape('import { Box, Chip, ToggleButton, ToggleButtonGroup, Typography }'), 'import { Box, Chip, Typography }', None),
+        (re.escape('  const theme = useTheme()'), """  const theme = useTheme()
+  const gradient = useId()""", None),
+        (re.escape('new Date(ms).toLocaleTimeString(locale, { hour:'), 'new Date(ms).toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('d.toLocaleTimeString(locale, { hour:'), 'd.toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('  const selectedBucket = selected === null ? undefined : buckets.find(b => b.from === selected)') + r"[\s\S]*?" + re.escape('S.map(p => <ToggleButton key={p} value={p}>{t(`changes.period.${p}`)}</ToggleButton>)}\n        </ToggleButtonGroup>\n      </Box>\n\n') + r"(?=" + re.escape('      {/* The chart keeps its keyboard layer: the focus ring shows for the\n          keyboard only, not after ') + ")", """  const present = FAMILIES.filter(f => family === f || buckets.some(b => b.counts[f] > 0))
+
+  return (
+    <Box className='ops-card'>
+      <CardHeading title={t('changes.activity')} icon='ri-bar-chart-2-line' extra={<>
+        <small style={{ marginLeft: 0 }}>{t('changes.activitySummary', summary)}</small>
+        <div className='ops-segments'>
+          {PERIODS.map(p => <button type='button' key={p} aria-pressed={period === p} onClick={() => onPeriod(p)}>{t('changes.period.' + p)}</button>)}
+        </div>
+      </>} />
+
+""", None),
+        (re.escape('height={110} sx={{'), 'height={146} sx={{ mt: 1.5,', None),
+        (re.escape('top: 4, right: 4, left: 0, bottom: 0'), 'top: 16, right: 26, left: 12, bottom: 6', None),
+        (re.escape('if (b) onSelect(b.total === 0 || b.from === selected ? null : b)'), 'if (b?.total) onSelect(b.from === selected ? null : b)', None),
+        (re.escape('          <CartesianGrid'), """          <defs>
+            {FAMILIES.map(f => (
+              <linearGradient id={gradient + f} key={f} x2='0' y2='1'>
+                <stop stopColor={colors[f]} stopOpacity={0.65} />
+                <stop offset='1' stopColor={colors[f]} />
+              </linearGradient>
+            ))}
+          </defs>
+          <CartesianGrid""", None),
+        (re.escape('<YAxis width={28}'), '<YAxis width={40}', None),
+        (re.escape('              fill={colors[f]}'), "              fill={'url(#' + gradient + f + ')'}", None),
+        (re.escape('gap: 0.5, mt: 0.5'), "gap: 0.25, mt: 0.5, justifyContent: 'center', pb: 1", None),
+        (re.escape("sx={{ height: 22, fontSize: '0.75rem', borderColor: 'divider' }}"), "sx={{ height: 22, fontSize: 12, border: 0, '& .MuiChip-label': { px: 0.5 } }}", None),
+    ])
+
+# MOAVI components/changes/AuthorCell.tsx — 한눈에
+if 'stacked?: boolean' not in fe_path(FE / "src/components/changes/AuthorCell.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/changes/AuthorCell.tsx", [
+        (re.escape('import TaskLogButton'), """import { clockOptions } from '@/components/moavi/operations/Overview'
+import TaskLogButton""", None),
+        (re.escape('function AuthorCell({ changes }: Readonly<{ changes: readonly JournalChange[] }>)'), 'function AuthorCell({ changes, stacked }: Readonly<{ changes: readonly JournalChange[]; stacked?: boolean }>)', None),
+        (re.escape("      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>\n        <AttributionIcon level={level} />"), """      <Box sx={{ display: 'flex', flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'start' : 'center', gap: 0.5, minWidth: 0 }}>
+        {!stacked && <AttributionIcon level={level} />}""", None),
+        (re.escape('fontStyle: unnamed'), "maxWidth: '100%', fontWeight: stacked ? 600 : 400, fontStyle: unnamed", None),
+        (re.escape('          {text}\n        </Typography>'), """          {text}
+        </Typography>
+        {stacked && <Box component='small' sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <AttributionIcon level={level} />{t(meta.label)}
+        </Box>}""", None),
+        (re.escape('toLocaleTimeString(locale, { hour:'), 'toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+    ])
+
+# MOAVI components/changes/ChangeJournal.tsx — 한눈에
+if 'journal-list' not in fe_path(FE / "src/components/changes/ChangeJournal.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/changes/ChangeJournal.tsx", [
+        (re.escape('import ActivityTimeline from'), """import { CardHeading, Choice, Filters, Highlights, Search, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import ActivityTimeline, { bucketLabel } from""", None),
+        (re.escape('toolbar?: (filtered: JournalChange[])'), 'toolbar?: (filtered: JournalChange[], period?: Period)', None),
+        (re.escape('const DAY ='), """const resourceKey = (c: JournalChange) => JSON.stringify([c.connectionId || c.connectionName, c.resourceType, c.resourceId])
+const resourceCount = (rows: JournalChange[]) => new Set(rows.map(resourceKey)).size
+
+const DAY =""", None),
+        (re.escape('new Date(ts).toLocaleTimeString(locale, { hour:'), 'new Date(ts).toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('b.start.toLocaleTimeString(locale, { hour:'), 'b.start.toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('b.end.toLocaleTimeString(locale, { hour:'), 'b.end.toLocaleTimeString(locale, { ...clockOptions(locale), hour:', None),
+        (re.escape('d.toLocaleString(locale, { dateStyle:'), 'd.toLocaleString(locale, { ...clockOptions(locale), dateStyle:', None),
+        (re.escape('new Date(iso).toLocaleString(locale, { dateStyle:'), 'new Date(iso).toLocaleString(locale, { ...clockOptions(locale), dateStyle:', None),
+        (re.escape('  const [search, setSearch]'), """  const tr = useTranslations('opsOverview')
+  const [confidence, setConfidence] = useState('')
+  const [group, setGroup] = useState('burst')
+  const [search, setSearch]""", None),
+        (re.escape('() => filterJournal(changes, { search, family, resourceType, user, from: periodStart(period, now) }),\n    [changes, search, family, resourceType, user, period, now]'), """() => filterJournal(changes, { search, family, resourceType, user, from: periodStart(period, now) })
+      .filter(c => !confidence || confidence === c.attribution),
+    [changes, search, family, resourceType, user, period, now, confidence]""", None),
+        (re.escape('  const entries = useMemo(() => groupBursts(filtered), [filtered])'), """  const entries = useMemo(() => {
+    const list = groupBursts(filtered, group === 'none' ? -1 : undefined)
+    if (group !== 'resource') return list
+
+    const grouped = new Map<string, JournalEntry[]>()
+    for (const entry of list) {
+      const key = resourceKey(entry.latest)
+      if (!grouped.has(key)) grouped.set(key, [])
+      grouped.get(key)!.push(entry)
+    }
+    return Array.from(grouped.values()).flat()
+  }, [filtered, group])""", None),
+        (re.escape('  const columns = showResource'), """  const columns = timeline
+    ? '1.25fr 1.2fr 1.8fr 1fr 0.85fr 108px 24px'
+    : showResource""", None),
+        (re.escape("    if (INFRA_TYPES.has(c.resourceType || '')) {\n      const name"), """    if (timeline) {
+      const type = c.resourceType || ''
+      const name = c.resourceName || String(c.resourceId ?? '—')
+      return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+          {INFRA_TYPES.has(type) ? <i className={INFRA_ICONS[type]} /> : type === 'node'
+            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />
+            : <GuestGlyph type={type === 'ct' ? 'lxc' : 'qemu'} status={guestStatus[String(c.connectionId) + ':' + c.resourceId]} dotBorder={dotBorder} />}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap title={name} sx={{ fontWeight: 600, fontSize: 13 }}>{name}</Typography>
+            <small>{RESOURCE_LABELS[type] || type} {['vm', 'ct'].includes(type) && c.resourceId}</small>
+          </Box>
+        </Box>
+      )
+    }
+    if (INFRA_TYPES.has(c.resourceType || '')) {
+      const name""", None),
+        (re.escape('  const locationCell = (c: JournalChange) => ('), """  const locationCell = (c: JournalChange) => timeline ? (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{c.connectionName || c.connectionId}</Typography>
+      <Typography variant='caption' display='block' noWrap>{c.node}</Typography>
+    </Box>
+  ) : (""", None),
+        (re.escape('    gridTemplateColumns: columns,\n    columnGap'), """    gridTemplateColumns: timeline ? { xs: 'repeat(2, minmax(0,1fr))', lg: columns } : columns,
+    minHeight: timeline ? 52 : undefined,
+    columnGap""", None),
+        (re.escape("    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>\n      <Box>\n        {sectionTitle"), """    <Box sx={timeline ? { display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1fr) minmax(0,1fr)' }, gap: 2 }
+      : { display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box>
+        {sectionTitle""", None),
+        (re.escape("gridTemplateColumns: '48px 20px minmax(110px, 160px) minmax(0, 1fr) minmax(80px, 140px) 18px',"), "gridTemplateColumns: timeline ? { xs: '1fr 1fr', lg: '64px 20px 1fr 1.2fr 1fr 18px' } : '48px 20px minmax(110px, 160px) minmax(0, 1fr) minmax(80px, 140px) 18px',", None),
+        (re.escape("<Box key={e.key} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>"), """<Box key={e.key} id={timeline ? 'change-' + c.id : undefined}
+        sx={timeline ? { borderBottom: '1px solid', borderColor: 'divider', scrollMarginTop: 80 } : { border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>""", None),
+        (re.escape('<AuthorCell changes={e.changes} />'), '<AuthorCell changes={e.changes} stacked={timeline} />', None),
+        (re.escape('            {burst ? `${clock(e.earliest.timestamp, locale)}'), """            {group === 'resource' && <small style={{ display: 'block' }}>{dayLabel(startOfDay(Date.parse(c.timestamp)))}</small>}
+            {burst ? `${clock(e.earliest.timestamp, locale)}""", None),
+        (re.escape("  return (\n    <Card variant='outlined' sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined }}>"), """  const selectConfidence = (value: string) => {
+    onFilter(setConfidence)(value === confidence ? '' : value)
+    reveal('journal-list')
+  }
+
+  const distribution = ['verified', 'inferred', 'unknown'].map((key, i) => ({
+    label: tr(key), value: filtered.filter(c => c.attribution === key).length,
+    icon: ['ri-shield-check-line', 'ri-search-eye-line', 'ri-question-line'][i],
+    tone: ['green', 'purple', 'amber'][i], active: confidence === key,
+    hint: tr('only', { level: tr(key) }), onClick: () => selectConfidence(key)
+  }))
+
+  const review = [
+    filtered.find(c => c.action === 'login_failed' && hasDetails(c)),
+    filtered.find(c => c.resourceType === 'firewall' && hasDetails(c)),
+    filtered.find(c => c.action === 'backup' && backupSummary(c).state === 'failed')
+  ].flatMap((c, i) => {
+    if (!c) return []
+    const index = entries.findIndex(entry => entry.changes.includes(c))
+    if (index === -1) return []
+    const id = entries[index].latest.id
+
+    return [{
+      title: [c.resourceName || c.resourceId, t(actionMeta(c.action).label), i === 2 && t('changes.backupState.failed')].filter(Boolean).join(' · '),
+      detail: [c.connectionName, c.node, i === 0 && infraSummary(c.action, c.fields, infraWords)].filter(Boolean).join(' · '),
+      icon: actionMeta(c.action).icon, tone: i === 1 ? 'amber' : 'red',
+      label: tr(['login', 'compare', 'result'][i]),
+      onClick: () => {
+        setPage(Math.floor(index / perPage))
+        setExpanded(prev => ({ ...prev, [id]: true }))
+        reveal('change-' + id)
+      }
+    }]
+  })
+
+  const reset = () => {
+    setSearch('')
+    setFamily('')
+    setUser('')
+    setResourceType('')
+    setConfidence('')
+    setSlot(null)
+    setPage(0)
+    setGroup('burst')
+  }
+
+  return (
+    <>
+      {timeline && <>
+        {toolbar?.(filtered, period)}
+        <Summary segments={distribution} items={[
+          { label: tr('records'), value: filtered.length, tone: 'blue', icon: 'ri-git-commit-line',
+            hint: tr('rows', { count: entries.length }), onClick: () => selectConfidence('') },
+          { label: tr('resources'), value: resourceCount(filtered), tone: 'teal', icon: 'ri-stack-line', unit: tr('objects'),
+            hint: tr('resource'), onClick: () => { onFilter(setGroup)('resource'); reveal('journal-list') } },
+          ...distribution
+        ]} />
+        <Highlights actions={review}>
+          <ActivityTimeline buckets={buckets} period={period} onPeriod={filterPeriod} selected={slot?.from ?? null}
+            onSelect={filterSlot} family={family} onFamily={f => filterFamily(family === f ? '' : f)}
+            summary={{ changes: base.length, resources: resourceCount(base) }} />
+        </Highlights>
+      </>}
+      <Card variant='outlined' id={timeline ? 'journal-list' : undefined} className={timeline ? 'ops-card' : undefined}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined }}>
+      {timeline ? <>
+        <CardHeading title={tr('journal')} icon='ri-git-commit-line' count={filtered.length} extra={<>
+          {slot && <Chip size='small' label={bucketLabel(slot, locale)} onDelete={() => filterSlot(null)} />}
+          {confidence && <Chip size='small' label={tr(confidence)} onDelete={() => selectConfidence('')} />}
+          <small>{tr('journalHint')}</small>
+        </>} />
+        <Filters reset={reset}>
+          <Search value={search} set={filterSearch} label={t('changes.search')} />
+          <Choice value={group} label={tr('group')} set={onFilter(setGroup)}
+            options={{ burst: tr('burst'), none: tr('none'), resource: tr('resource') }} />
+          <Choice value={family} label={t('changes.colAction')} set={f => filterFamily(f as Family | '')}
+            options={{ '': t('changes.familyAll'), ...Object.fromEntries(FAMILIES.map(f => [f, t(FAMILY_LABELS[f])])) }} />
+          <Choice value={resourceType} label={t('changes.colResource')} set={filterResourceType}
+            options={{ '': t('changes.allTypes'), ...Object.fromEntries(resourceTypes.map(rt => [rt, RESOURCE_LABELS[rt] || rt])) }} />
+          <Choice value={user} label={t('changes.colAuthor')} set={filterUser}
+            options={{ '': t('changes.authorAll'), ...Object.fromEntries(users.map(u => [u, u])) }} />
+        </Filters>
+      </> : <>
+""", None),
+        (re.escape('      {timeline && (') + r"[\s\S]*?" + re.escape(".resourceId}`)).size }}\n          />\n        </Box>\n      )}\n\n      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: 2 }}>\n") + r"(?=" + re.escape("        <Box\n          sx={{\n            display: 'grid',\n            gridTemplateColumns: columns,\n          ") + ")", """      </>}
+
+      <Box sx={timeline ? {} : { flex: 1, minHeight: 0, overflow: 'auto', px: 2 }}>
+""", None),
+        (re.escape('            gridTemplateColumns: columns,'), """            gridTemplateColumns: columns,
+            ...(timeline && { display: { xs: 'none', lg: 'grid' }, alignItems: 'center', bgcolor: 'var(--wash)', pt: 1, minHeight: 36 }),""", None),
+        (re.escape('gap: 0.75, py: 1 }}>'), 'gap: timeline ? 0 : 0.75, py: timeline ? 0 : 1 }}>', None),
+        (re.escape('                  {day !== prev && ('), """                  {group === 'resource' ? (
+                    (!i || resourceKey(rows[i - 1].latest) !== resourceKey(e.latest)) &&
+                    <Box sx={{ bgcolor: 'var(--wash)', px: 2, py: 1, fontWeight: 600 }}>
+                      {e.latest.connectionName || e.latest.connectionId} · {e.latest.resourceName || e.latest.resourceId}
+                    </Box>
+                  ) : day !== prev && (""", None),
+        (re.escape('pt: i > 0 ? 1.25 : 0.25, pb: 0.25, px: 0.5'), "pt: timeline ? 0.75 : i > 0 ? 1.25 : 0.25, pb: timeline ? 0.75 : 0.25, px: timeline ? 2 : 0.5, bgcolor: timeline ? 'var(--wash)' : undefined", None),
+        (re.escape('sx={STICKY_PAGER_SX}'), 'sx={timeline ? undefined : STICKY_PAGER_SX}', None),
+        (re.escape('    </Card>\n  )'), """    </Card>
+    </>
+  )""", None),
+    ])
+
+# MOAVI components/changes/ChangeJournal.test.tsx — 한눈에
+if 'keeps CSV on raw records' not in fe_path(FE / "src/components/changes/ChangeJournal.test.tsx").read_text(encoding="utf-8"):
+    patch(FE / "src/components/changes/ChangeJournal.test.tsx", [
+        (re.escape("  it('reads each row"), """  it('keeps CSV on raw records and opens a review item on its page', () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({
+      ...base, id: 900 + i, timestamp: ago((i + 1) * MIN), resourceId: '600',
+      action: 'config_changed', fields: [f('cores', '1', '2')], attribution: 'verified'
+    }))
+    const login = { ...base, id: 950, timestamp: ago(28 * MIN), resourceType: 'access', resourceId: 'login:user',
+      action: 'login_failed', fields: [f('rhost', '', '10.0.0.1')], attribution: 'unknown' }
+
+    renderWithProviders(<ChangeJournal changes={[...many, login]} timeline toolbar={rows => <span>{rows.length} raw</span>} />)
+    expect(screen.getByText('×21')).toBeVisible()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: 'none' } })
+    expect(screen.getByText('1-20 of 22')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Login details/ }))
+    expect(screen.getByText('Source address')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Verified author/ }))
+    expect(screen.getByText('21 raw')).toBeVisible()
+    expect(screen.getByText('1-20 of 21')).toBeVisible()
+  })
+
+  it('reads each row""", None),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
