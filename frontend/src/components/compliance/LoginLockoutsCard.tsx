@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react'
 
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider,
   Table, TableBody, TableCell, TableHead, TablePagination, TableRow, Typography,
@@ -41,6 +41,7 @@ const KIND_LABEL_KEY: Record<ActiveLockKind, string> = {
 // second factor is throttled by the always-on floor, with the admin unlock.
 export default function LoginLockoutsCard() {
   const t = useTranslations()
+  const format = useFormatter()
   const { data, isLoading, mutate } = useSWRFetch('/api/v1/compliance/login-lockouts', { refreshInterval: 30_000 })
   const locks: ActiveLock[] = data?.data ?? []
 
@@ -128,7 +129,7 @@ export default function LoginLockoutsCard() {
                         />
                       </TableCell>
                       <TableCell align="right">{lock.failedCount}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{new Date(lock.lockedUntil).toLocaleString()}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{format.dateTime(new Date(lock.lockedUntil), { dateStyle: 'medium', timeStyle: 'medium' })}</TableCell>
                       <TableCell align="right">
                         <Button
                           size="small"

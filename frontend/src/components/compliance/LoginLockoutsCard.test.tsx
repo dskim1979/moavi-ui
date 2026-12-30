@@ -6,6 +6,7 @@ import LoginLockoutsCard from './LoginLockoutsCard'
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
+  useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
 }))
 
 const mutate = vi.fn(async () => undefined)
