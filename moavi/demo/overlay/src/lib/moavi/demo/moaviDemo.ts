@@ -836,7 +836,7 @@ function greenMetrics(data: any) {
 }
 
 // 기본 overview 에 데모 VM 목록으로 계산한 절감 자료를 얹음 (화면·예측·계획·PDF 가 같은 자료를 씀)
-function overviewData() {
+function overviewData(en = false) {
   const data = (EXTRA_MOCKS['GET:/api/v1/resources/overview'] as any).data
   const guests = demoVms().filter((v: any) => !v.template)
   const running = guests.filter((v: any) => v.status === 'running').length
@@ -847,20 +847,21 @@ function overviewData() {
     kpis: { ...data.kpis, vms: { total: guests.length, running, stopped: guests.length - running } },
     // 기본 자료는 하루치 시각이라 날짜가 이틀뿐 → 점마다 하루씩 (오늘까지)
     trends: trends.map((p: any, i: number) => {
-      const day = new Date(Date.now() - (trends.length - 1 - i) * DAY).toISOString().slice(0, 10)
-      return { ...p, t: day, d: day }
+      // 제품(overviewBuilder)과 같은 모양: d 는 한국 날짜, t 는 화면에 쓰는 이름('12월 31일')
+      const at = new Date(Date.now() + 9 * H - (trends.length - 1 - i) * DAY)
+      return { ...p, d: at.toISOString().slice(0, 10), t: at.toLocaleDateString(en ? 'en-US' : 'ko-KR', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
     }),
   }
 }
 
-function resourcesOverview() {
-  const data = overviewData()
+function resourcesOverview(req: Request) {
+  const data = overviewData(isEn(req))
   return json({ data: { ...data, green: greenMetrics(data), greenConfigured: true } })
 }
 
 function forecastInsights(req: Request) {
   const en = isEn(req)
-  const data = overviewData()
+  const data = overviewData(en)
   const windowDays = DEFAULT_HISTORY_WINDOW_DAYS
   const trends = data.trends ?? []
   const { alerts } = calculateImprovedPredictions(data.kpis, trends.slice(-windowDays), data.thresholds, undefined, en ? 'en-US' : 'ko-KR')
@@ -891,7 +892,7 @@ function forecastInsights(req: Request) {
 
 function optimizationPlan(req: Request) {
   const en = isEn(req)
-  const data = overviewData()
+  const data = overviewData(en)
   const levers = buildPlanLevers({
     overprovisioning: data.overprovisioning,
     stopped: data.stoppedAllocation ?? null,
@@ -1626,8 +1627,8 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   const mail = emailLinkDemo(req, path, method)
   if (mail) return mail
   if (method === 'POST' && path === '/api/v1/resources/analyze') return resourcesAnalyze(req)
-  if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview()
-  if (method === 'GET' && path === '/api/v1/resources/report') return resourceReport(req, overviewData(), isEn(req))
+  if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview(req)
+  if (method === 'GET' && path === '/api/v1/resources/report') return resourceReport(req, overviewData(isEn(req)), isEn(req))
   if (method === 'GET' && path === '/api/v1/resources/forecast-insights') return forecastInsights(req)
   if (method === 'GET' && path === '/api/v1/resources/optimization-plan') return optimizationPlan(req)
   if (method === 'GET' && /^\/api\/v1\/pbs\/[^/]+\/backups\/trends$/.test(path)) return json(pbsTrends(new URL(req.url)))

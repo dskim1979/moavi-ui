@@ -308,7 +308,9 @@ export default function MoaviAlarm({ items = [] }) {
             animation: 'moaviAlarmPulse 1s ease-in-out infinite',
             '@keyframes moaviAlarmPulse': { '0%,100%': { transform: 'scale(1)' }, '50%': { transform: 'scale(1.18)' } },
           } : undefined}>
-          <Badge badgeContent={alarming ? active.length : 0} color={worst === 'crit' ? 'error' : 'warning'} invisible={!alarming}>
+          <Badge badgeContent={alarming ? active.length : 0} color={worst === 'crit' ? 'error' : 'warning'} invisible={!alarming}
+            // 머리줄 아이콘을 가리지 않게 — 테마 기본(22px)보다 작은 배지
+            sx={{ '& .MuiBadge-badge': { fontSize: '0.65rem', height: 16, minWidth: 16, padding: '0 4px' } }}>
             <i className={icon} />
           </Badge>
         </IconButton>

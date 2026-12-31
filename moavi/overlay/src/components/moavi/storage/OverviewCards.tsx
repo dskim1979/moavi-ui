@@ -10,7 +10,10 @@ type Issue = {
   critical: boolean
   row: StorageRow
   failed?: number
+  usage?: Usage
 }
+
+type Usage = { rate: number; free: number; node?: string; others?: number }
 
 type Lun = {
   name: string
@@ -20,12 +23,27 @@ type Lun = {
   nodes: Record<string, { active: number; failed: number }>
 }
 
+// A local storage exists once per node, so the average can hide a full node:
+// judge it by its fullest node. A shared storage is one pool, use its own rate.
+export function worstUsage(row: StorageRow): Usage | null {
+  if (row.unlimited) return null
+  const full = row.shared
+    ? []
+    : row.observations
+        .filter(o => o.total > 0)
+        .map(o => ({ node: o.node, rate: (o.used / o.total) * 100, free: Math.max(0, o.total - o.used) }))
+        .sort((a, b) => b.rate - a.rate)
+  if (full.length > 1) return { ...full[0], others: full.filter(o => o.rate >= 75).length - 1 }
+  return row.rate == null ? null : { rate: row.rate, free: row.free }
+}
+
 export function issuesFor(rows: StorageRow[], connId: string, luns: Lun[]): Issue[] {
   const issues: Issue[] = []
   for (const row of rows) {
     if (row.enabled && ['offline', 'unavailable', 'inactive', 'disconnected'].includes(row.status))
       issues.push({ row, kind: 'offline', critical: true })
-    if (row.rate >= 75) issues.push({ row, kind: 'usage', critical: row.rate >= 90 })
+    const usage = worstUsage(row)
+    if (usage && usage.rate >= 75) issues.push({ row, kind: 'usage', usage, critical: usage.rate >= 90 })
     if (row.inferred) issues.push({ row, kind: 'missing', critical: false })
     if (row.connId !== connId || row.type !== 'lvm') continue
     const failed = luns
@@ -45,11 +63,12 @@ export function Tasks({ issues, detail, san }: { issues: Issue[]; detail: Action
   return (
     <div className='st-tasks'>
       {!issues.length && <p>{t('noIssues')}</p>}
-      {issues.map(({ kind, row: r, failed, critical }) => {
+      {issues.map(({ kind, row: r, failed, usage, critical }) => {
+        const node = usage?.node && usage.node + (usage.others > 0 ? ' +' + usage.others : '') + ' · '
         const [icon, info, action] = {
           offline: ['link-unlink', r.status, 'details'],
           missing: ['error-warning', t('matched', { n: r.observations.length }), 'why'],
-          usage: ['hard-drive-2', t('remaining', { size: size(r.free) }), 'capacity'],
+          usage: ['hard-drive-2', (node || '') + t('remaining', { size: size(usage?.free ?? r.free) }), 'capacity'],
           pathLoss: ['git-merge', t('failed', { n: failed || 0 }), 'inspect']
         }[kind]
         return (
@@ -58,7 +77,7 @@ export function Tasks({ issues, detail, san }: { issues: Issue[]; detail: Action
               <Icon name={icon} />
             </span>
             <strong>
-              {t(kind)} {kind === 'usage' && percent(r.rate)}
+              {t(kind)} {kind === 'usage' && percent(usage?.rate ?? r.rate)}
             </strong>
             <span>
               <b>{r.storage}</b> <small>{r.connName}</small>
