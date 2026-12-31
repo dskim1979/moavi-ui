@@ -3993,7 +3993,7 @@ for _f in sorted(list((FE / "src").rglob("*.jsx")) + list((FE / "src").rglob("*.
     sub_file(_f, r"""d=(['"])M 0\.03 164\.75[^'"]*\1""", "d='M 0 0'")
 # 원제작자 주황 그림자·바탕 → MOAVI 파랑
 for _rel in ("src/app/(dashboard)/infrastructure/topology/components/nodes/ProxCenterNode.tsx", "src/app/global-error.jsx"):
-    if (FE / _rel).exists():
+    if fe_path(FE / _rel).exists():  # global-error 는 upstream 에서 .tsx 로 바뀜 — 예전엔 .jsx 만 찾아 오류 화면이 주황색으로 남았음
         sub_file(FE / _rel, r"rgba\(242, ?146, ?33,", "rgba(22, 104, 227,")
 
 # 토폴로지: 최상위(MOAVI) 노드의 개수 표시 한/영, 클러스터·호스트·VM 요약 노드의 제품 로고 → 종류 아이콘
@@ -13056,6 +13056,13 @@ n7('src/app/(dashboard)/operations/task-center/page.jsx', [
      "complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial(['실패·취소 구분 못 함', 'failed and cancelled not split']),"),
 ])
 
+
+# 치명 오류 화면(global-error): 기본 한국어, 언어 쿠키가 en 일 때만 영어 — 원래는 쿠키가 없거나 ko 면 프랑스어로 나옴 (2026-12-31)
+n7('src/app/global-error.tsx', [
+    ('\nconst translations = {\n  en: { title: \'Critical error\', description: \'A critical error occurred. The application encountered an unexpected problem.\', retry: \'Retry\', home: \'Home\' },\n  fr: { title: \'Erreur critique\', description: "Une erreur critique s\'est produite. L\'application a rencontré un problème inattendu.", retry: \'Réessayer\', home: \'Accueil\' },\n}\n\nfunction getLocale() {\n  if (typeof document === \'undefined\') return \'fr\'\n  const match = document.cookie.match(/NEXT_LOCALE=(\\w+)/)\n  return match?.[1] === \'en\' ? \'en\' : \'fr\'\n}\n',
+     "\n// MOAVI: 화면 언어는 한국어·영어만 — 기본은 한국어, 언어 쿠키가 en 일 때만 영어\nconst translations = {\n  ko: { title: '심각한 오류', description: '예기치 않은 문제로 화면을 표시하지 못했습니다. 다시 시도하거나 홈으로 이동하세요.', retry: '다시 시도', home: '홈으로' },\n  en: { title: 'Critical error', description: 'A critical error occurred. The application encountered an unexpected problem.', retry: 'Retry', home: 'Home' },\n}\n\nfunction getLocale(): 'ko' | 'en' {\n  if (typeof document === 'undefined') return 'ko'\n  const match = document.cookie.match(/NEXT_LOCALE=(\\w+)/)\n  return match?.[1] === 'en' ? 'en' : 'ko'\n}\n",
+     "ko: { title: '심각한 오류', description: '예기치 않은 문제로 화면을 표시하지 못했습니다. 다시 시도하거나 홈으로 이동하세요.', retry: '다시 시도', home: '홈으로' },"),
+])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
