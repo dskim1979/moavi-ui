@@ -57,6 +57,7 @@
 - 알림 임계값(CPU·메모리·스토리지 등)과 알림 규칙으로 생긴 Proxmox 알림
 - 하드웨어(BMC) 이상
 - 연결한 다른 하이퍼바이저(vCenter·Hyper-V·Nutanix·Citrix XenServer)의 경보
+- **연결 끊김**(위험): 등록한 연결(Proxmox·PBS·VMware·Hyper-V·Nutanix·Citrix XenServer)의 주소에 3분(1분마다 3번) 이어서 닿지 않을 때. 로그인 없이 주소·포트에 연결되는지만 봅니다. 다시 닿으면 저절로 풀리고 복구 통지가 갑니다. 라이선스에서 뺀 Proxmox 연결은 보지 않습니다.
 - Proxmox 로 복제의 실패·지연
 - 네트워크 보안의 이상 트래픽 (Enterprise)
 
