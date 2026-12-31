@@ -427,8 +427,8 @@ const NavbarContent = ({ targetLayout } = {}) => {
     ...(connectionClonedNotif ? [connectionClonedNotif] : []),
     ...(leaseNotif ? [leaseNotif] : []),
     ...drsNotifications,
-    ...bmcNotifications, // MOAVI
-    ...notifications
+    // MOAVI: 하드웨어·VM 상태·디스크 알림과 엔진 경보를 합쳐 가장 최근에 생긴 것부터
+    ...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))
   ]
 
   // 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.
