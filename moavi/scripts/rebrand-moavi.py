@@ -13515,6 +13515,16 @@ n7('src/components/layout/vertical/NavbarContent.jsx', [
      '...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))'),
 ])
 
+# MOAVI: 변경 추적 — 방화벽·접근 등 아이콘을 VM 그림과 같은 크기로, 백업 결과 칩은 테두리 없이
+n7('src/components/changes/ChangeJournal.tsx', [
+    ("        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>\n          {INFRA_TYPES.has(type) ? <i className={INFRA_ICONS[type]} /> : type === 'node'\n            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />\n",
+     "        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>\n          {INFRA_TYPES.has(type) ? <Box component='i' className={INFRA_ICONS[type]} sx={{ width: 16, flexShrink: 0, textAlign: 'center', fontSize: '0.9286rem', opacity: 0.8 }} /> /* MOAVI: VM·노드 그림과 같은 크기 */ : type === 'node'\n            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />\n",
+     "{INFRA_TYPES.has(type) ? <Box component='i' className={INFRA_ICONS[type]} sx={{ width: 16, flexShrink: 0, textAlign: 'center', fontSize: '0.9286rem', opacity: 0.8 }} /> /* MOAVI: VM·노드 그림과 같은 크기 */ : type === 'node'"),
+    ("            label={b.state === 'failed' && b.status ? b.status : t(`changes.backupState.${b.state}`)}\n            sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0, maxWidth: 160 }}\n          />\n",
+     "            label={b.state === 'failed' && b.status ? b.status : t(`changes.backupState.${b.state}`)}\n            // MOAVI: 표의 다른 칩처럼 테두리 없이 옅은 바탕\n            sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0, maxWidth: 160, border: 0, fontWeight: 600,\n              bgcolor: BACKUP_STATE_COLORS[b.state] === 'default' ? 'action.hover' : `rgb(var(--mui-palette-${BACKUP_STATE_COLORS[b.state]}-mainChannel) / 0.12)` }}\n          />\n",
+     "bgcolor: BACKUP_STATE_COLORS[b.state] === 'default' ? 'action.hover' : `rgb(var(--mui-palette-${BACKUP_STATE_COLORS[b.state]}-mainChannel) / 0.12)` }}"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
