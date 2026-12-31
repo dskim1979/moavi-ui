@@ -1584,16 +1584,67 @@ function drDemo(url: URL, en: boolean): any {
       { cluster_id: 'demo-pve-cluster-001', name: en ? 'DC1 Production' : 'DC1 운영 클러스터', platform: 'proxmox', role: 'dr', status: 'online', node_count: 8, vm_count: 2 },
     ],
     jobs: [job(r103, 'synced'), job(r101, 'error')], connectivity: 'connected',
-    kpis: { protected_vms: 2, unprotected_vms: 36, avg_rpo_seconds: 175 * 60, last_sync: r103.lastSyncAt, replicated_bytes: 31_457_280_000, error_count: 1, total_jobs: 2, rpo_compliance: 50, concurrent_jobs: 0, max_concurrent_jobs: 0 },
+    kpis: { protected_vms: 2, unprotected_vms: 36, avg_rpo_seconds: 175 * 60, last_sync: r103.lastSyncAt, replicated_bytes: Math.round((31.2 * 2 + 4.1 * 5) * 1024 ** 3), error_count: 1, total_jobs: 2, rpo_compliance: 50, concurrent_jobs: 0, max_concurrent_jobs: 0 },
     summary: { synced: 1, syncing: 0, pending: 0, error: 1, paused: 0, no_match: 0, partial: 0 },
     activity: [
       { timestamp: ago(12), type: 'error', severity: 'error', message: en ? 'legacy-erp-01: sync failed — Lost the connection to ESXi port 902 (NBD) during the copy' : 'legacy-erp-01: 복제 실패 — 복사 중 ESXi 902 포트(NBD) 연결이 끊어졌습니다' },
-      { timestamp: ago(38), type: 'sync', severity: 'success', message: en ? 'legacy-oracle-db: sync done (12.40 GB)' : 'legacy-oracle-db: 복제 완료 (12.40 GB)' },
+      { timestamp: ago(38), type: 'sync', severity: 'success', message: en ? 'legacy-oracle-db: sync done (31.20 GB)' : 'legacy-oracle-db: 복제 완료 (31.20 GB)' },
       { timestamp: ago(100), type: 'job_created', severity: 'info', message: en ? 'Test VM 9203 legacy-oracle-db-test-1204 — ready' : '테스트 VM 9203 legacy-oracle-db-test-1204 — 만듦' },
       { timestamp: drills[0].finishedAt, type: 'plan_tested', severity: 'success', message: en ? 'DR drill passed — ERP (2 of 2)' : 'DR 훈련 통과 — ERP 업무계 (2대 중 2대)' },
     ],
   }
   return { data: { licensed: true, kpis, dashboard, groups: [group], replicas: [{ ...r103, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-103' }, { ...r101, sourceConnectionId: 'demo-esxi-001', sourceVmId: 'vm-101' }], tests, drills } }
+}
+
+// VMware → Proxmox 복제 회차별 속도 (GET /api/v1/moavi/replicas/{id}/throughput?window=) — 없으면 현황에 '일부 기록 조회 실패'.
+// 회차 시각은 drDemo 의 마지막 복제 · 주기와 같음 (103: 12시간마다, 101: 4시간마다)
+function replicaThroughput(id: string, win: string | null) {
+  const run = ({ 'demo-replica-103': [38, 12 * 60, 31.2, 182], 'demo-replica-101': [312, 4 * 60, 4.1, 96] } as Record<string, number[]>)[id]
+  if (!run) return null
+  const [last, every, gib, sec] = run
+  const span = ({ '7d': 7, '30d': 30 } as Record<string, number>)[win ?? ''] ?? 1
+  const n = Math.floor((span * 24 * 60 - last) / every) + 1
+  return Array.from({ length: n }, (_, k) => {
+    const i = n - 1 - k
+    return {
+      timestamp: new Date(Date.now() - (last + i * every) * 60_000).toISOString(),
+      bytes_per_sec: Math.round((gib * 1024 ** 3 / sec) * (i ? 0.82 + 0.13 * Math.sin(i * 1.7) : 1)),
+    }
+  })
+}
+
+// 보안 그룹과 규칙 (GET /api/v1/firewall/groups/{connectionId}) — 기존 데모는 이름만 있어 규칙이 0개로 보임.
+// 출발지는 데모의 IP 집합(+management · +web-clients)과 별칭(mgmt-net)을 씀
+function securityGroups(en: boolean) {
+  const t = (ko: string, e: string) => (en ? e : ko)
+  const g = (group: string, comment: string, rules: Record<string, unknown>[]) => ({
+    group, comment, rules: rules.map((x, pos) => ({ pos, type: 'in', action: 'ACCEPT', proto: 'tcp', enable: 1, ...x })),
+  })
+  return [
+    g('web-servers', t('웹 서버 공통', 'Common to web servers'), [
+      { dport: '443', source: '+web-clients', comment: t('프록시에서 오는 HTTPS', 'HTTPS from the proxies') },
+      { dport: '80', source: '+web-clients', comment: t('HTTP (HTTPS 로 넘김)', 'HTTP (redirected to HTTPS)') },
+      { dport: '22', source: '+management', comment: t('관리자 SSH', 'SSH for operators') },
+      { action: 'DROP', dport: '3389', log: 'info', comment: t('원격 데스크톱 막기', 'No RDP') },
+    ]),
+    g('db-servers', t('데이터베이스 서버 공통', 'Common to database servers'), [
+      { dport: '3306', source: '10.20.20.0/24', comment: t('앱 서버에서 MySQL', 'MySQL from the application servers') },
+      { dport: '5432', source: '10.20.20.0/24', comment: t('앱 서버에서 PostgreSQL', 'PostgreSQL from the application servers') },
+      { dport: '22', source: '+management', comment: t('관리자 SSH', 'SSH for operators') },
+    ]),
+    g('monitoring', t('모니터링 수집', 'Metrics collection'), [
+      { dport: '9100', source: 'mgmt-net', comment: 'node_exporter' },
+      { proto: 'udp', dport: '161', source: 'mgmt-net', comment: 'SNMP' },
+    ]),
+    g('management', t('관리 접속', 'Operator access'), [
+      { dport: '22', source: '+management', comment: 'SSH' },
+      { proto: 'icmp', source: 'mgmt-net', comment: 'Ping' },
+    ]),
+    g('dmz', t('외부 공개 구역', 'Public facing zone'), [
+      { dport: '443', comment: t('외부 HTTPS', 'Public HTTPS') },
+      { type: 'out', action: 'DROP', dest: 'mgmt-net', proto: undefined, log: 'info', comment: t('관리망으로 나가는 통신 막기', 'No traffic to the management network') },
+    ]),
+  ]
 }
 
 // 사용자 초대 · 비밀번호 재설정 링크: 데모는 메일을 보내지 않고 보낸 것처럼 답함. 링크 화면은 /invite/demo · /reset-password/reset-demo 로 볼 수 있음
@@ -1626,6 +1677,12 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   if (method === 'GET' && path === '/api/v1/moavi/auth/reauth') return json({ ask: 'password' })
   const mail = emailLinkDemo(req, path, method)
   if (mail) return mail
+  if (method === 'GET' && /^\/api\/v1\/firewall\/groups\/[^/]+$/.test(path)) return json(securityGroups(isEn(req)))
+  const throughput = method === 'GET' ? /^\/api\/v1\/moavi\/replicas\/([^/]+)\/throughput$/.exec(path) : null
+  if (throughput) {
+    const runs = replicaThroughput(decodeURIComponent(throughput[1]), new URL(req.url).searchParams.get('window'))
+    return runs ? json(runs) : json({ error: 'Replica not found' }, 404)
+  }
   if (method === 'POST' && path === '/api/v1/resources/analyze') return resourcesAnalyze(req)
   if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview(req)
   if (method === 'GET' && path === '/api/v1/resources/report') return resourceReport(req, overviewData(isEn(req)), isEn(req))

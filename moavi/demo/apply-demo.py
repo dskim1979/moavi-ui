@@ -209,6 +209,23 @@ for old, new in (
 write(api, s)
 print("  ~  frontend/src/lib/demo/demo-api.ts (여러 하이퍼바이저 · VM MAC·IP)")
 
+# 데모에 보이는 제품 버전: 글자로 박힌 번호 대신 이 이미지의 버전 (빌드의 APP_VERSION → MOAVI_APP_VERSION)
+_VER = "(process.env.MOAVI_APP_VERSION || process.env.NEXT_PUBLIC_APP_VERSION || 'dev')"
+for rel, pairs in (
+    ("lib/demo/demo-api.ts", (("const DEMO_APP_VERSION = '1.4.9'", f"const DEMO_APP_VERSION = {_VER} // MOAVI 데모", 1),
+                              ("{ from: '1.4.8', to: '1.4.9', restartSec: 12 }", "{ from: '1.1.0', to: DEMO_APP_VERSION, restartSec: 12 }", 1))),
+    ("lib/demo/mocks/settings.ts", (("version: '1.1.0'", f"version: {_VER}", 4),)),
+):
+    s = read(SRC / rel)
+    for old, new, n in pairs:
+        if new in s:
+            continue
+        if s.count(old) != n:
+            fail(f"{rel} 에서 데모 버전 자리를 찾지 못함: {old}")
+        s = s.replace(old, new)
+    write(SRC / rel, s)
+print("  ~  frontend/src/lib/demo (제품 버전: 이미지 버전)")
+
 # 데모 가짜 자료의 원제품 이름 (계정·토큰·주소·메일) — 나중에 추가된 mocks/ 도 빠지지 않게 lib/demo 전체
 DEMO_BRAND = [
     (r"\bproxcenter(?=@p(?:ve|bs)\b)", "moavi"),
