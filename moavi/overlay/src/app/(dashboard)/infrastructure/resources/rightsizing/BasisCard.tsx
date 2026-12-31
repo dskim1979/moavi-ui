@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { Box, Button, Card, Stack, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material'
+import { Box, Button, Card, Stack, ToggleButton, ToggleButtonGroup, Tooltip as MuiTooltip, Typography, useTheme } from '@mui/material'
 import { Area, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 
 import ChartContainer from '@/components/ChartContainer'
@@ -14,12 +14,14 @@ import { cpuPctText, GiB, statName, type RsPolicy, type RsVm } from '@/lib/moavi
 
 type Point = { t: number; cpuAvg: number | null; cpuMax: number | null; memAvg: number | null; memMax: number | null }
 
-export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
+export default function BasisCard({ vm, policy, history, en, onOpenVm, emptyText }: {
   vm: RsVm | null
   policy: RsPolicy | null
   history: boolean
   en: boolean
   onOpenVm: (vm: RsVm) => void
+  /** 지금 탭에 VM 이 없을 때 안내 */
+  emptyText?: string
 }) {
   const theme = useTheme()
   const lbl = (ko: string, eng: string) => (en ? eng : ko)
@@ -44,7 +46,7 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
   const chart = useMemo(() => points.map(p => ({ t: p.t, avg: pct(mem ? p.memAvg : p.cpuAvg), max: pct(mem ? p.memMax : p.cpuMax) })), [points, mem, alloc]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!vm || !policy) {
-    return <Card variant="outlined" sx={{ p: 3, borderRadius: 1.5, color: 'text.secondary', textAlign: 'center' }}>{lbl('VM 을 고르면 판단 근거가 나옵니다.', 'Pick a VM to see why.')}</Card>
+    return <Card variant="outlined" sx={{ p: 3, borderRadius: 1.5, color: 'text.secondary', textAlign: 'center' }}>{emptyText || lbl('VM 을 고르면 판단 근거가 나옵니다.', 'Pick a VM to see why.')}</Card>
   }
 
   const used = mem ? vm.memUsed : vm.cpuUsed
@@ -69,7 +71,8 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
   const amber = dark ? '#fbbf24' : '#d97706'
   // 판단 보류·제외는 권장량을 계산하지 않음 — 권장 선·계산식 대신 사유를 보임
   const judged = vm.status === 'adjust' || vm.status === 'keep'
-  const peakText = peakPct === null ? '' : !mem && peakPct > 100 ? `${cpuPctText(peakPct)} (${lbl('Proxmox 측정', 'Proxmox reading')} ${Math.round(peakPct)}%)` : `${peakPct}%`
+  // CPU 는 순간 부하가 할당을 넘으면 100% 초과 → 100%+, 메모리는 Proxmox 가 할당보다 조금 크게 줄 때가 있어 100% 로
+  const peakText = peakPct === null ? '' : !mem && peakPct > 100 ? `${cpuPctText(peakPct)} (${lbl('Proxmox 측정', 'Proxmox reading')} ${Math.round(peakPct)}%)` : `${Math.min(100, peakPct)}%`
   const over = peak !== null && peak > (mem ? vm.recMemGiB * GiB : vm.recCpu)
 
   return (
@@ -117,7 +120,11 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
               <Stack direction="row" sx={{ mt: 0.5, fontSize: 12 }}>
                 <span>{lbl('최대', 'Peak')} <b>{peakText}</b> · {when(peakAt)}</span>
                 <Box sx={{ flex: 1 }} />
-                {over && vm.status === 'adjust' && <Typography variant="caption" sx={{ color: 'warning.main' }}><i className="ri-alert-line" /> {lbl('최대 부하가 권장량을 넘음 — 줄이기 전에 확인', 'Peak exceeds the advised size — check before resizing')}</Typography>}
+                {over && vm.status === 'adjust' && policy.stat !== 'max' && (
+                  <MuiTooltip arrow title={lbl(`${statName(policy.stat, false)} 기준은 짧은 순간 부하를 판단에서 뺍니다. 순간 부하도 버텨야 하는 VM 은 보수적(최대) 정책을 쓰거나 제외하세요.`, `The ${statName(policy.stat, true)} basis leaves out short bursts. For a VM that must absorb bursts, use the Conservative (peak) policy or exclude it.`)}>
+                    <Typography variant="caption" color="text.secondary" tabIndex={0}><i className="ri-information-line" /> {lbl('순간 최대는 권장보다 큼 ⓘ', 'Burst peak above advised ⓘ')}</Typography>
+                  </MuiTooltip>
+                )}
               </Stack>
             )}
           </>

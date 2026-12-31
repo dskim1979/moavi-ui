@@ -22,7 +22,7 @@ import { Features } from '@/contexts/LicenseContext'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import {
-  cpuPctText, GiB, overprovisioningFromPolicy, peakOver, presetName, statName, summarize, usageColLabel,
+  cpuPctText, GiB, overprovisioningFromPolicy, presetName, statName, summarize, usageColLabel,
   type RsResult, type RsStatus, type RsVm,
 } from '@/lib/moavi/rightsizing/model'
 
@@ -108,7 +108,8 @@ export default function RightsizingPage() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE))
   const shown = list.slice(page * PAGE, page * PAGE + PAGE)
   const keyOf = (v: RsVm) => `${v.connId}:${v.vmid}`
-  const selected = rows.find(v => keyOf(v) === pick) ?? list[0] ?? null
+  // 고른 VM 이 지금 탭에 없으면(탭을 바꾼 경우) 그 탭의 첫 VM
+  const selected = list.find(v => keyOf(v) === pick) ?? list[0] ?? null
   const overAfter = useMemo(() => (over ? overprovisioningFromPolicy(over, rows) : null), [over, rows])
   const recoverable = useMemo(() => computeRecoverable(overAfter), [overAfter])
 
@@ -210,7 +211,6 @@ export default function RightsizingPage() {
                     <TableBody>
                       {shown.map(v => {
                         const on = selected && keyOf(v) === keyOf(selected)
-                        const risk = v.status === 'adjust' ? peakOver(v) : { cpu: false, mem: false }
                         const counted = v.status === 'adjust'
                         return (
                           <TableRow key={keyOf(v)} hover selected={!!on} onClick={() => setPick(keyOf(v))} sx={{ cursor: 'pointer' }}
@@ -219,11 +219,6 @@ export default function RightsizingPage() {
                               <Stack direction="row" alignItems="center" gap={0.5}>
                                 <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{v.name}</Typography>
                                 <Typography variant="caption" color="text.secondary">#{v.vmid}</Typography>
-                                {(risk.cpu || risk.mem) && (
-                                  <Tooltip arrow title={lbl(`기간 중 최대 부하가 권장량을 넘습니다(${[risk.mem && '메모리', risk.cpu && 'CPU'].filter(Boolean).join('·')}) — 줄이기 전에 확인`, `Peak exceeds the advised size (${[risk.mem && 'memory', risk.cpu && 'CPU'].filter(Boolean).join(' · ')}) — check before resizing`)}>
-                                    <i className="ri-alert-line" style={{ color: 'var(--mui-palette-warning-main)', fontSize: 15 }} aria-label={lbl('최대 부하 주의', 'Peak warning')} />
-                                  </Tooltip>
-                                )}
                               </Stack>
                               <Typography variant="caption" color="text.secondary">{v.node}{v.connName ? ` · ${v.connName}` : ''}</Typography>
                             </TableCell>
@@ -250,7 +245,7 @@ export default function RightsizingPage() {
               <Stack direction="row" alignItems="center" gap={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', fontSize: 12 }}>
                 <Typography variant="caption" color="text.secondary">{lbl('할당 → 권장', 'allocated → advised')}</Typography>
                 {tab === 'keep' && p && <Typography variant="caption" color="text.secondary">{lbl(`줄일 양이 최소 절감량(vCPU ${p.minCpu}개 · ${p.minMemGiB} GB)보다 작아 그대로 둠`, `Saving below the minimum (${p.minCpu} vCPU · ${p.minMemGiB} GB), kept as is`)}</Typography>}
-                {tab === 'adjust' && <Typography variant="caption">{lbl('전체 합계', 'Total')} <b style={{ color: '#7c4dff' }}>{sum.saveMemGiB} GB</b> · <b style={{ color: '#2563eb' }}>vCPU {sum.saveCpu}{lbl('개', '')}</b></Typography>}
+                {tab === 'adjust' && data && <Typography variant="caption">{lbl('전체 합계', 'Total')} <b style={{ color: '#7c4dff' }}>{sum.saveMemGiB} GB</b> · <b style={{ color: '#2563eb' }}>vCPU {sum.saveCpu}{lbl('개', '')}</b></Typography>}
                 <Box sx={{ flex: 1 }} />
                 <Typography variant="caption" color="text.secondary">{list.length ? `${page * PAGE + 1}–${Math.min(list.length, page * PAGE + PAGE)} / ${list.length}` : ''}</Typography>
                 <Button size="small" sx={{ minWidth: 0 }} disabled={page === 0} onClick={() => setPage(page - 1)} aria-label={lbl('이전', 'Previous')}><i className="ri-arrow-left-s-line" /></Button>
@@ -259,7 +254,7 @@ export default function RightsizingPage() {
             </Card>
 
             <Stack gap="14px" sx={{ minWidth: 0 }}>
-              <BasisCard vm={selected} policy={p ?? null} history={history} en={en}
+              <BasisCard vm={selected} policy={p ?? null} history={history} en={en} emptyText={data && !list.length ? lbl(`${tabName[tab]} VM 이 없습니다.${tab === 'excluded' ? ' 정책 편집에서 태그나 VM 으로 제외할 수 있습니다.' : ''}`, `No VM in ${tabName[tab]}.${tab === 'excluded' ? ' Exclude by tag or VM in Edit policy.' : ''}`) : undefined}
                 onOpenVm={v => setDrawerVm({ id: `${v.connId}:${v.type || 'qemu'}:${v.node}:${v.vmid}`, name: v.name, node: v.node, connId: v.connId, type: v.type || 'qemu', vmid: v.vmid })} />
               {(overLoading || overAfter) && <AllocationCard data={overAfter} recoverable={recoverable} loading={overLoading} />}
             </Stack>
