@@ -13486,6 +13486,28 @@ n7('src/app/(dashboard)/operations/alerts/page.tsx', [
      '// eslint-disable-next-line react-hooks/exhaustive-deps'),
 ])
 
+# MOAVI: 상단 종 알림 — 가장 최근에 생긴 것부터 (엔진 sort=newest)
+n7('src/hooks/useNavbarNotifications.ts', [
+    ("  return useSWRFetch(\n    isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10' : null,\n    { refreshInterval }\n",
+     "  return useSWRFetch(\n    isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10&sort=newest' /* MOAVI: 가장 최근에 생긴 것부터 */ : null,\n    { refreshInterval }\n",
+     "isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10&sort=newest' /* MOAVI: 가장 최근에 생긴 것부터 */ : null,"),
+])
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('      occurrences: a.occurrences || 1\n    // MOAVI: 심각도순, 같은 등급은 가장 최근에 생긴 것부터 (알림 화면과 같은 순서)\n    })).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])\n      || (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  }, [alertsResponse])\n',
+     '      occurrences: a.occurrences || 1\n    // MOAVI: 가장 최근에 생긴 것부터 (엔진도 sort=newest 로 최근 10건을 줌)\n    })).sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  }, [alertsResponse])\n',
+     '})).sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))'),
+])
+
+# MOAVI: 알림 중계 — sort=newest 면 처음 생긴 시각 최근 순
+n7('src/app/api/v1/orchestrator/alerts/route.ts', [
+    ("    const offset = searchParams.get('offset') ? Number.parseInt(searchParams.get('offset')!) : 0\n\n",
+     "    const offset = searchParams.get('offset') ? Number.parseInt(searchParams.get('offset')!) : 0\n    const newest = searchParams.get('sort') === 'newest'\n\n",
+     "const newest = searchParams.get('sort') === 'newest'"),
+    ('          isResolved(a) - isResolved(b) ||\n          new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime())\n',
+     '          isResolved(a) - isResolved(b) ||\n          // MOAVI: sort=newest 이면 처음 생긴 시각 기준 최근 것부터 (상단 종 목록). 열린 경보는 매분 last_seen 이 갱신돼 순서가 뒤섞임\n          (newest ? new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime() : 0) ||\n          new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime())\n',
+     '(newest ? new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime() : 0) ||'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
