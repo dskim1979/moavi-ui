@@ -238,7 +238,7 @@ export default function ChangeJournal({
       const name = c.resourceName || String(c.resourceId ?? '—')
       return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-          {INFRA_TYPES.has(type) ? <i className={INFRA_ICONS[type]} /> : type === 'node'
+          {INFRA_TYPES.has(type) ? <Box component='i' className={INFRA_ICONS[type]} sx={{ width: 16, flexShrink: 0, textAlign: 'center', fontSize: '0.9286rem', opacity: 0.8 }} /> /* MOAVI: VM·노드 그림과 같은 크기 */ : type === 'node'
             ? <NodeGlyph dark={dark} dotBorder={dotBorder} />
             : <GuestGlyph type={type === 'ct' ? 'lxc' : 'qemu'} status={guestStatus[String(c.connectionId) + ':' + c.resourceId]} dotBorder={dotBorder} />}
           <Box sx={{ minWidth: 0 }}>
@@ -290,7 +290,9 @@ export default function ChangeJournal({
             variant='outlined'
             color={BACKUP_STATE_COLORS[b.state]}
             label={b.state === 'failed' && b.status ? b.status : t(`changes.backupState.${b.state}`)}
-            sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0, maxWidth: 160 }}
+            // MOAVI: 표의 다른 칩처럼 테두리 없이 옅은 바탕
+            sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0, maxWidth: 160, border: 0, fontWeight: 600,
+              bgcolor: BACKUP_STATE_COLORS[b.state] === 'default' ? 'action.hover' : `rgb(var(--mui-palette-${BACKUP_STATE_COLORS[b.state]}-mainChannel) / 0.12)` }}
           />
           {b.start && (
             <Typography variant='caption' sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>
