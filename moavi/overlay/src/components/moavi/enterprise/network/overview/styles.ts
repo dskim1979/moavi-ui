@@ -276,6 +276,14 @@ export const overviewStyles = `
 .moavi-net .event{min-width:0;min-height:101px}
 .moavi-net .events{display:flex;flex-direction:column;flex:1}
 .moavi-net .events .event{flex:1;max-height:160px}
+.moavi-net .events .event.open{flex:none;max-height:none}
+.moavi-net .event .summary{position:relative;z-index:1;display:flex;flex-direction:column;gap:5px;margin-top:6px;padding-top:9px;border-top:1px solid var(--border);font-size:13px;line-height:1.45}
+.moavi-net .event .summary h4{font-size:12px;font-weight:700;color:var(--muted);margin-top:2px}
+.moavi-net .event .summary .flow{display:flex;justify-content:space-between;gap:10px}.moavi-net .event .summary .flow>span{min-width:0;overflow-wrap:anywhere}
+.moavi-net .event .summary .muted{color:var(--muted)}
+.moavi-net .event .summary ul{margin:0;padding-left:18px}
+.moavi-net .event .summary .ack{align-self:flex-start;margin-top:4px;min-height:34px;padding:0 14px;font-size:13.5px;color:var(--green);border-color:var(--green)}
+.moavi-net .event .summary .ack:hover{background:var(--greenbg)}
 .moavi-net .responses .row{flex-wrap:wrap}
 .moavi-net .responses .btn{white-space:normal}
 .moavi-net .legend{flex-wrap:wrap;gap:6px 12px;padding:7px 16px}

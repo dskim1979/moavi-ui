@@ -68,7 +68,14 @@ export function useAnomalyText() {
 }
 
 /** 탐지 결과마다 권고 · 바로 할 일 */
-export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, describe, onBlock, canBlock, onAck, ackBusy, onPick, onIsolate, onFirewall }: {
+function bytesText(b: number) {
+  const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+  let v = Math.max(0, b), i = 0
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
+  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+}
+
+export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, describe, onBlock, canBlock, onAck, ackBusy, onPick, onIsolate, onFirewall, rowsOf }: {
   targetId?: string
   targetRef?: React.Ref<HTMLDivElement>
   anomalies: Anomaly[]
@@ -78,6 +85,8 @@ export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, d
   canBlock: (a: Anomaly) => boolean
   onAck: (a: Anomaly) => void
   ackBusy?: boolean
+  /** 이 탐지에 걸린 통신 (출발 → 목적지 · 서비스 · 양) */
+  rowsOf?: (a: Anomaly) => Array<{ key: string; from: string; to: string; service: string; bytes: number }>
   onPick: (vmid: number) => void
   onIsolate?: () => void
   onFirewall?: () => void
@@ -106,6 +115,21 @@ export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, d
               <Box component='ul' sx={{ m: 0, pl: 2.25, '& li': { fontSize: '0.78rem', mb: 0.25 } }}>
                 {adv.reasons.map((r, i) => <li key={i}>{r}</li>)}
               </Box>
+              {(() => {
+                const rows = rowsOf?.(a) ?? []
+                if (!rows.length) return null
+                return (
+                  <Box data-testid={`advice-rows-${a.id}`} sx={{ mt: 0.75, px: 1.25, py: 0.5, borderRadius: 2, bgcolor: 'action.hover' }}>
+                    {rows.slice(0, 4).map(r => (
+                      <Box key={r.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, py: 0.25 }}>
+                        <Typography sx={{ fontSize: 13, minWidth: 0, wordBreak: 'break-word' }}>{r.from} → {r.to} <Box component='span' sx={{ color: 'text.secondary' }}>· {r.service}</Box></Typography>
+                        <Typography sx={{ fontSize: 13, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{bytesText(r.bytes)}</Typography>
+                      </Box>
+                    ))}
+                    {rows.length > 4 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{ko ? `그 외 ${rows.length - 4}개` : `${rows.length - 4} more`}</Typography>}
+                  </Box>
+                )
+              })()}
               <Box sx={{ display: 'flex', gap: 0.75, mt: 1, flexWrap: 'wrap' }}>
                 {adv.action === 'block' && canBlock(a) && <Button size='small' variant={adv.verdict === 'block' ? 'contained' : 'outlined'} color='error' disableElevation onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>}
                 {adv.action === 'restrict' && (canBlock(a)
