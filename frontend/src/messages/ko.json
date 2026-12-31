@@ -1654,6 +1654,7 @@
       "other": "기타"
     },
     "widgetNames": {
+      "moaviNetSecurity": "네트워크 보안",
       "moaviMap": "데이터센터 지도",
       "moaviHv": "하이퍼바이저 현황",
       "moaviDr": "VMware → Proxmox DR",
@@ -1697,6 +1698,7 @@
       "gpuCapacity": "GPU 용량"
     },
     "widgetDescs": {
+      "moaviNetSecurity": "연결마다 최근 1시간 이상 탐지(경로·근거·마지막 경보), 막힌 통신 누적, 설정 불일치, VM 방화벽, 적용 대기와 상위 막힌 경로",
       "moaviHv": "VMware · Hyper-V · Nutanix · Citrix XenServer 연결마다 호스트·VM·CPU·메모리·스토리지·경보 (모두 또는 한 종류)",
       "moaviDr": "VMware·Citrix XenServer 에서 Proxmox 로 복제한 VM 의 복구 시점(RPO)·DR 훈련·테스트 VM",
       "moaviVmHealth": "정상 운영·비정상(예기치 않은 종료·응답 없음)·주의·관리자 종료·점검 중을 신호등 숫자와 노드별 상태 지도, 이상 VM 표(경과 시간)로",

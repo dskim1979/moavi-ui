@@ -1654,6 +1654,7 @@
       "other": "Other"
     },
     "widgetNames": {
+      "moaviNetSecurity": "Network Security",
       "moaviMap": "Data Center Map",
       "moaviHv": "Hypervisors",
       "moaviDr": "VMware → Proxmox DR",
@@ -1697,6 +1698,7 @@
       "gpuCapacity": "GPU Capacity"
     },
     "widgetDescs": {
+      "moaviNetSecurity": "Per connection: anomalies of the last hour (paths, evidence, last alert), blocked traffic, drifts, VM firewalls, pending changes and top blocked paths",
       "moaviHv": "VMware, Hyper-V, Nutanix and Citrix XenServer: hosts, VMs, CPU, memory, storage and alarms per connection",
       "moaviDr": "VMware and Citrix XenServer VMs replicated to Proxmox: RPO, DR drills and test VMs",
       "moaviVmHealth": "Traffic-light counts, per-node status map and problem VM table (admin stop, unexpected stop, not responding, maintenance)",

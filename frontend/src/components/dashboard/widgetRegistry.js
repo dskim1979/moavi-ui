@@ -19,6 +19,7 @@ const CephStatusWidget = dynamic(() => import('./widgets/CephStatusWidget'), { s
 const MoaviGpuWidget = dynamic(() => import('./widgets/MoaviGpuWidget'), { ssr: false }) // MOAVI
 const MoaviHvWidget = dynamic(() => import('./widgets/MoaviHvWidget'), { ssr: false }) // MOAVI
 const MoaviDrWidget = dynamic(() => import('./widgets/MoaviDrWidget'), { ssr: false }) // MOAVI
+const MoaviNetSecurityWidget = dynamic(() => import('./widgets/MoaviNetSecurityWidget'), { ssr: false }) // MOAVI
 const MoaviHardwareWidget = dynamic(() => import('./widgets/MoaviHardwareWidget'), { ssr: false }) // MOAVI
 const MoaviVmHealthWidget = dynamic(() => import('./widgets/MoaviVmHealthWidget'), { ssr: false }) // MOAVI
 const MoaviMapWidget = dynamic(() => import('./widgets/MoaviMapWidget'), { ssr: false }) // MOAVI
@@ -528,6 +529,20 @@ export const WIDGET_REGISTRY = {
     noContainer: true,
     requiresInfraScope: true,
     component: DrsStatusWidget,
+  },
+  // MOAVI: 네트워크 보안 (이상 탐지 · 막힌 통신 · 설정 불일치 · VM 방화벽 · 적용 대기)
+  'moavi-net-security': {
+    type: 'moavi-net-security',
+    name: 'Network Security',
+    description: 'Anomalies of the last hour, blocked traffic, drifts, VM firewalls and pending changes of a connection',
+    icon: 'ri-shield-check-line',
+    category: 'monitoring',
+    defaultSize: { w: 7, h: 13 },
+    minSize: { w: 4, h: 8 },
+    maxSize: { w: 12, h: 24 },
+    noContainer: true,
+    requiresInfraScope: true,
+    component: MoaviNetSecurityWidget,
   },
   // MOAVI: 다른 하이퍼바이저 DR (VMware·XCP-ng → Proxmox 복제 · 테스트 VM · DR 훈련)
   'moavi-dr': {
