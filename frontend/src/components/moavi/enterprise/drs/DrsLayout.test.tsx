@@ -7,10 +7,6 @@ import { DrsFold, DrsHistoryTools, DrsRulesButton, DrsScope, useDrsSections } fr
 import { drsRecentMoves } from './drsModel'
 import ko from '@/messages/ko.json'
 import en from '@/messages/en.json'
-import de from '@/messages/de.json'
-import fr from '@/messages/fr.json'
-import es from '@/messages/es.json'
-import zh from '@/messages/zh-CN.json'
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -135,9 +131,9 @@ describe('DRS single-page sections', () => {
     expect(drsRecentMoves(Array(200).fill(move), 'se', now).limited).toBe(true)
   })
 
-  it('keeps keys and placeholders in sync and localizes node details in all six languages', () => {
+  it('keeps keys and placeholders in sync and localizes node details in Korean and English', () => {
     expect(Object.keys(ko.drsOverview).sort()).toEqual(Object.keys(en.drsOverview).sort())
-    for (const messages of [ko, de, fr, es, zh]) {
+    for (const messages of [ko]) {
       for (const name of ['drsOverview', 'drsDetail', 'drsTrend', 'drsPlacement'] as const) {
         expect(Object.keys(messages[name]).sort()).toEqual(Object.keys(en[name]).sort())
         for (const [key, value] of Object.entries(messages[name])) {

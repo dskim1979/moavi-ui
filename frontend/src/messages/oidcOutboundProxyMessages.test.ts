@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // The outbound proxy section of the OIDC tab and the discovery test messages
-// (roadmap#78). de.json has no English fallback: a missing key renders its path.
+// (roadmap#78). a locale file has no English fallback: a missing key renders its path.
 const requiredKeys = [
   'oidc.proxySection',
   'oidc.proxyDesc',

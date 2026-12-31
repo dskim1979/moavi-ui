@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { PBS_FINDING_CODES } from '@/lib/pbs/updateView'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 function flatten(obj: Record<string, any>, prefix = ''): Record<string, string> {
   return Object.entries(obj).reduce<Record<string, string>>((acc, [k, v]) => {

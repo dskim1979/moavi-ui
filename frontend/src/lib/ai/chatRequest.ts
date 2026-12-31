@@ -63,6 +63,7 @@ export async function openChatRequest(
 
   return {
     ok: true,
-    chat: { messages, timeZone, conversationId, uiLocale, lang: uiLocale === 'fr' ? 'fr' : 'en', settings: await getAISettings() },
+    // MOAVI: 화면 언어는 한국어·영어만 — 프롬프트 본문은 영어, 답하는 언어는 uiLocale 이 정함
+    chat: { messages, timeZone, conversationId, uiLocale, lang: 'en', settings: await getAISettings() },
   }
 }

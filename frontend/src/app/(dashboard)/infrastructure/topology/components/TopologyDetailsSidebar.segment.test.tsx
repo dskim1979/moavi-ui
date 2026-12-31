@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
-import frMessages from '@/messages/fr.json'
+import koMessages from '@/messages/ko.json'
 
 import type { SelectedNodeInfo, VlanContainerNodeData, VlanGroupNodeData } from '../types'
 import TopologyDetailsSidebar from './TopologyDetailsSidebar'
@@ -38,10 +38,10 @@ const vxlanContainer: VlanContainerNodeData = {
   height: 120,
 }
 
-function render(node: SelectedNodeInfo, french = false) {
+function render(node: SelectedNodeInfo, korean = false) {
   return renderWithProviders(
     <TopologyDetailsSidebar node={node} onClose={vi.fn()} connections={[]} />,
-    french ? { locale: 'fr', messages: frMessages as Record<string, unknown> } : undefined,
+    korean ? { locale: 'ko', messages: koMessages as Record<string, unknown> } : undefined,
   )
 }
 
@@ -86,7 +86,7 @@ describe('segment details of a VLAN group', () => {
       true,
     )
 
-    expect(screen.getByText('Sans VLAN')).toBeInTheDocument()
+    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()
     expect(screen.queryByText('No VLAN')).toBeNull()
   })
 

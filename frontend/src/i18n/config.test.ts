@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { locales, localeNames, localeFlags, localeCountryCodes, defaultLocale } from './config'
+import { allLocales, locales, localeNames, localeFlags, localeCountryCodes, defaultLocale } from './config'
 
 describe('i18n config', () => {
   it('includes Korean and English locales', () => {
@@ -7,12 +7,10 @@ describe('i18n config', () => {
     expect(locales).toContain('en')
   })
 
-  // MOAVI 리브랜드 가드: 아직 ProxCenter 문구가 남은 언어는 활성 목록에 없어야 한다.
-  // (해당 json 리브랜드 후 config.ts 의 UNREBRANDED_LOCALES 에서 빼면 여기도 통과)
-  it('does not expose un-rebranded locales to users', () => {
-    for (const loc of ['fr', 'de', 'zh-CN', 'es'] as const) {
-      expect(locales).not.toContain(loc)
-    }
+  // MOAVI: 화면 언어는 한국어·영어만 (다른 언어 파일은 지움)
+  it('offers Korean and English only', () => {
+    expect([...allLocales]).toEqual(['ko', 'en'])
+    expect([...locales]).toEqual(['ko', 'en'])
   })
 
   it('has names for all locales', () => {
@@ -20,7 +18,7 @@ describe('i18n config', () => {
       expect(localeNames[loc]).toBeTruthy()
     }
     expect(localeNames.ko).toBe('한국어')
-    expect(localeNames.es).toBe('Español')
+    expect(localeNames.en).toBe('English')
   })
 
   it('has flags for all locales', () => {
@@ -34,7 +32,7 @@ describe('i18n config', () => {
       expect(localeCountryCodes[loc]).toBeTruthy()
     }
     expect(localeCountryCodes.ko).toBe('KR')
-    expect(localeCountryCodes.es).toBe('ES')
+    expect(localeCountryCodes.en).toBe('GB')
   })
 
   it('default locale is ko', () => {

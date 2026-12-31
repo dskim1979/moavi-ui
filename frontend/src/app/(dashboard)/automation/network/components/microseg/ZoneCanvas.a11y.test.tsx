@@ -8,7 +8,6 @@ import type { Edge, Node } from '@xyflow/react'
 
 import { renderWithProviders } from '@/__tests__/setup/renderWithProviders'
 import en from '@/messages/en.json'
-import fr from '@/messages/fr.json'
 
 vi.mock('@xyflow/react/dist/style.css', () => ({}))
 
@@ -44,18 +43,5 @@ describe('zone map screen-reader texts', () => {
     expect(config['controls.zoomIn.ariaLabel']).toBe('Zoom in')
     expect(config['minimap.ariaLabel']).toBe('Overview of the map')
     expect(config['node.a11yDescription.ariaLiveMessage']({ direction: 'left', x: 1, y: 2 })).toContain('left')
-  })
-
-  it('has French texts, and none of the English defaults is left', () => {
-    const props = render('fr', fr as Record<string, unknown>)
-    const config = props.ariaLabelConfig
-    expect(config['node.a11yDescription.default']).toBe('Appuyez sur Entrée ou Espace pour ouvrir ses détails.')
-    expect(config['edge.a11yDescription.default']).toContain('flux')
-    for (const key of ['controls.ariaLabel', 'controls.zoomIn.ariaLabel', 'controls.zoomOut.ariaLabel', 'controls.fitView.ariaLabel', 'controls.interactive.ariaLabel', 'minimap.ariaLabel', 'handle.ariaLabel']) {
-      expect(typeof config[key], key).toBe('string')
-    }
-    expect(Object.keys(config).sort()).toEqual(Object.keys(ariaLabels((key: string) => key)).sort())
-    expect(props.nodes[0].domAttributes['aria-roledescription']).toBe('élément de la carte')
-    expect(props.edges[0].domAttributes['aria-roledescription']).toBe('flux')
   })
 })

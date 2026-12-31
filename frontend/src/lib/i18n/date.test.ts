@@ -2,32 +2,17 @@ import { describe, it, expect } from 'vitest'
 import { getDateLocale, formatDateTime, formatDate, formatTime } from './date'
 
 describe('getDateLocale', () => {
-  it('maps "fr" to "fr-FR"', () => {
-    expect(getDateLocale('fr')).toBe('fr-FR')
-  })
-
   it('maps "en" to "en-US"', () => {
     expect(getDateLocale('en')).toBe('en-US')
-  })
-
-  it('maps "de" to "de-DE"', () => {
-    expect(getDateLocale('de')).toBe('de-DE')
-  })
-
-  it('maps "zh-CN" to "zh-CN"', () => {
-    expect(getDateLocale('zh-CN')).toBe('zh-CN')
   })
 
   it('maps "ko" to "ko-KR"', () => {
     expect(getDateLocale('ko')).toBe('ko-KR')
   })
 
-  it('maps "es" to "es-ES"', () => {
-    expect(getDateLocale('es')).toBe('es-ES')
-  })
-
   it('falls back to "en-US" for unknown locale', () => {
     expect(getDateLocale('zh')).toBe('en-US')
+    expect(getDateLocale('fr')).toBe('en-US')
     expect(getDateLocale('')).toBe('en-US')
   })
 })
@@ -49,10 +34,10 @@ describe('formatDateTime', () => {
 
   it('produces different output for different locales', () => {
     const en = formatDateTime(date, 'en')
-    const fr = formatDateTime(date, 'fr')
+    const ko = formatDateTime(date, 'ko')
     // Locale formatting differs (month name, date order, etc.)
     expect(typeof en).toBe('string')
-    expect(typeof fr).toBe('string')
+    expect(typeof ko).toBe('string')
   })
 })
 
@@ -66,7 +51,7 @@ describe('formatDate', () => {
   })
 
   it('returns a string for timestamp input', () => {
-    const result = formatDate(date.getTime(), 'fr')
+    const result = formatDate(date.getTime(), 'ko')
     expect(typeof result).toBe('string')
     expect(result.length).toBeGreaterThan(0)
   })
@@ -82,7 +67,7 @@ describe('formatTime', () => {
   })
 
   it('returns a string for timestamp input', () => {
-    const result = formatTime(date.getTime(), 'fr')
+    const result = formatTime(date.getTime(), 'ko')
     expect(typeof result).toBe('string')
     expect(result.length).toBeGreaterThan(0)
   })

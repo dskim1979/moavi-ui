@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // The codes the orchestrator sends and the wizard translates. A code the
 // wizard claims to know but a locale does not declare renders as the key
@@ -61,7 +57,7 @@ describe('rolling update quorum pre-flight i18n parity across the 6 served local
       const label = messages?.updates?.minHealthyNodes as string
 
       expect(label, `${locale}: minHealthyNodes`).toBeTypeOf('string')
-      // "minimal healthy Nodes" shipped in de.json: half the label was left
+      // "minimal healthy Nodes" shipped in a locale file: half the label was left
       // in English on the very field operators were sent to.
       if (locale !== 'en') {
         expect(label, `${locale}: must not be left in English`).not.toContain('healthy')

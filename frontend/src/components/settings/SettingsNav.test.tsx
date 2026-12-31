@@ -3,12 +3,8 @@ import { cleanup } from '@testing-library/react'
 
 import { renderWithProviders, screen, fireEvent } from '@/__tests__/setup/renderWithProviders'
 
-import de from '@/messages/de.json'
 import en from '@/messages/en.json'
-import es from '@/messages/es.json'
-import fr from '@/messages/fr.json'
 import ko from '@/messages/ko.json'
-import zhCN from '@/messages/zh-CN.json'
 
 import SettingsNav, { SETTINGS_NAV_GROUPS, groupSettingsTabs } from './SettingsNav'
 
@@ -72,7 +68,7 @@ describe('SettingsNav', () => {
 })
 
 describe('settings nav messages', () => {
-  it.each(Object.entries({ en, fr, de, es, ko, 'zh-CN': zhCN }))('%s names every group', (_, messages) => {
+  it.each(Object.entries({ en, ko }))('%s names every group', (_, messages) => {
     const settings = (messages as { settings: { navGroups: Record<string, string>; navAriaLabel: string } }).settings
 
     for (const key of SETTINGS_NAV_GROUPS) expect(settings.navGroups[key]).toBeTruthy()

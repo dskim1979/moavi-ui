@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
 type Messages = Record<string, any>
 
@@ -20,7 +16,7 @@ const KEYS = [
 const get = (obj: Messages, path: string) => path.split('.').reduce<any>((o, k) => o?.[k], obj)
 
 const locales: Array<[string, Messages]> = [
-  ['en', en], ['fr', fr], ['de', de], ['es', es], ['ko', ko], ['zh-CN', zhCN],
+  ['en', en], ['ko', ko],
 ]
 
 describe('backup run history message keys (#1003)', () => {
@@ -43,8 +39,6 @@ describe('backup run history message keys (#1003)', () => {
   // rotated out (the index may simply not go back that far).
   it('words the window as a limit of the task index, not a rotation', () => {
     expect(get(en, 'backups.runs.window')).toBe('Last {days} days, as far as the Proxmox task index goes.')
-    expect(get(fr, 'backups.runs.window')).toBe("{days} derniers jours, dans la limite de l'index des tâches Proxmox.")
     expect(get(en, 'backups.runs.logLoadError')).toBe('Could not load the log')
-    expect(get(fr, 'backups.runs.logLoadError')).toBe('Impossible de charger le log')
   })
 })

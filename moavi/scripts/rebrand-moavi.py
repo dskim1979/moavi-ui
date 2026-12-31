@@ -30,6 +30,15 @@ if not (FE / "package.json").exists():
 
 changed = []
 
+# 화면 언어는 한국어·영어만 (2026-12-31). upstream 이 다른 언어 파일을 다시 들여와도 지운다 — 이 스크립트도 ko·en 파일만 고침
+DROPPED_LOCALES = ("de", "es", "fr", "zh-CN")
+for _loc in DROPPED_LOCALES:
+    for _name in (f"{_loc}.json", f"rolling-updates-{_loc}.json"):
+        _dropped = FE / "src/messages" / _name
+        if _dropped.exists():
+            _dropped.unlink()
+            changed.append(str(_dropped.relative_to(ROOT)) + " (삭제)")
+
 # upstream 기반 버전 (패턴이 버전마다 다른 곳에서 고름) — 예: (1, 4, 13)
 UP = tuple(int(x) for x in re.search(r'"version":\s*"(\d+)\.(\d+)\.(\d+)', (FE / "package.json").read_text(encoding="utf-8")).groups())
 
@@ -381,7 +390,7 @@ if _sr_test.exists() and 'drcards-view-cards' not in _sr_test.read_text(encoding
 
 # 사이트 복구 화면 문구 (기존 번역 파일의 다른 항목과 서식은 유지)
 _sr_labels = _json.loads((KIT / "i18n/site-recovery.json").read_text(encoding="utf-8"))
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _file = FE / f"src/messages/{_lang}.json"
     _before = _file.read_text(encoding="utf-8")
     _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _sr_labels.items()}
@@ -1132,13 +1141,21 @@ patch(FE / "src/@layouts/LayoutWrapper.jsx", [
      "{verticalLayout /* MOAVI: 세로 레이아웃만 (horizontalLayout 미사용) */}", "MOAVI: 세로 레이아웃만"),
 ])
 
-# 언어: 한국어·영어만 (Locale 타입은 전체 유지 — 다른 파일의 Record<Locale, …> 가 fr/de 키를 가짐)
+# 언어: 한국어·영어만 (2026-12-31 부터 Locale 타입도 ko·en 만 — 다른 언어 파일은 맨 앞에서 지움)
 patch(FE / "src/i18n/config.ts", [
     (r"export const locales = (\[[^\]]*\]) as const\nexport type Locale = \(typeof locales\)\[number\]",
      r"export const allLocales = \1 as const\nexport type Locale = (typeof allLocales)[number]\n"
      r"// MOAVI: 화면에서 고를 수 있는 언어는 한국어·영어만\nexport const locales: readonly Locale[] = ['ko', 'en']",
      "export const allLocales"),
+    (r"export const allLocales = \[[^\]]*\] as const", "export const allLocales = ['ko', 'en'] as const", "allLocales = ['ko', 'en'] as const"),
     (r"export const defaultLocale: Locale = 'en'", "export const defaultLocale: Locale = 'ko'", "defaultLocale: Locale = 'ko'"),
+])
+# 언어 이름·국기 표에서 지운 언어 줄을 뺌 (없으면 아무것도 안 함)
+sub_file(FE / "src/i18n/config.ts", r"\n  (?:fr|de|es|'zh-CN'): '[^'\n]*',(?=\n)", "")
+# 예전 커밋의 "리브랜드 안 된 언어" 가드(UNREBRANDED_LOCALES)는 그 언어를 지웠으므로 뺌 (없으면 아무것도 안 함)
+sub_file(FE / "src/i18n/config.ts", r"\n// MOAVI 리브랜드 가드.*?\n}\n\n", "\n", flags=re.S)
+patch(FE / "src/proxy.ts", [
+    (r"const locales = \[[^\]\n]*\]\n", "const locales = ['ko', 'en'] // MOAVI: 한국어·영어만\n", "const locales = ['ko', 'en'] // MOAVI"),
 ])
 
 # GPU 모니터링 위젯 등록 (API·위젯 파일은 overlay 로 복사됨: api/v1/moavi/gpu, widgets/MoaviGpuWidget.jsx)
@@ -2254,7 +2271,7 @@ _NAV_KEYS = {
     "ko.json": {"moaviResources": "자원 관리", "moaviProtection": "보호·복구", "moaviMonitoring": "모니터링·보고", "moaviAutomation": "자동화·최적화", "moaviHardware": "하드웨어 상태"},
     "en.json": {"moaviResources": "Resources", "moaviProtection": "Protection & Recovery", "moaviMonitoring": "Monitoring & Reports", "moaviAutomation": "Automation", "moaviHardware": "Hardware Health"},
 }
-for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+for _lang in ("ko.json", "en.json"):
     _keys = _NAV_KEYS.get(_lang, _NAV_KEYS["en.json"])
     _ins = "".join(f'"{k}": "{v}",\\n\\2' for k, v in _keys.items())
     patch(FE / "src/messages" / _lang, [
@@ -2425,7 +2442,7 @@ patch(FE / "src/app/(dashboard)/storage/overview/page.jsx", [
 ])
 
 _storage_text = _json.loads((KIT / 'i18n/storage-overview.json').read_text(encoding='utf-8'))
-for _lang in ('ko', 'en', 'fr', 'es', 'de', 'zh-CN'):
+for _lang in ('ko', 'en'):
     _labels = {k: pair[0 if _lang == 'ko' else 1] for k, pair in _storage_text.items()}
     _block = _json.dumps({'storageAtGlance': _labels}, indent=2, ensure_ascii=False)[2:-2] + ',\n'
     patch(FE / f'src/messages/{_lang}.json', [
@@ -2433,7 +2450,7 @@ for _lang in ('ko', 'en', 'fr', 'es', 'de', 'zh-CN'):
     ])
 
 # VM 배포 메뉴 이름 (overlay @menu/moaviMenu.js 의 '/automation/deploy')
-for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+for _lang in ("ko.json", "en.json"):
     _label = "VM 배포" if _lang == "ko.json" else "VM Deployment"
     patch(FE / "src/messages" / _lang, [
         (r'(\n  "navigation": \{\n)(\s*)', r"\1\2" + f'"moaviDeploy": "{_label}",\\n\\2', '"moaviDeploy": "'),
@@ -3061,7 +3078,7 @@ _GC_KEYS = {
     "en.json": {"moaviGcEnabled": "Automatic garbage collection",
                 "moaviGcHint": "GC removes unused chunks across the whole datastore to reclaim space. It frees space only after prune. The PBS token needs the Datastore.Modify privilege."},
 }
-for _lang in ("ko.json", "en.json", "de.json", "es.json", "fr.json", "zh-CN.json"):
+for _lang in ("ko.json", "en.json"):
     _keys = _GC_KEYS.get(_lang, _GC_KEYS["en.json"])
     _ins = "".join(f'"{k}": "{v}",\\n\\2' for k, v in _keys.items())
     patch(FE / "src/messages" / _lang, [
@@ -3616,7 +3633,7 @@ _DRS_OVERVIEW = {
         "ruleExample": "Example　DB cluster anti-affinity"
     },
 }
-for _locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _locale in ("ko", "en"):
     _overview = _DRS_OVERVIEW.get(_locale, _DRS_OVERVIEW["en"])
     _overview_json = _json.dumps({"drsOverview": _overview}, ensure_ascii=False, indent=2)[2:-2]
     patch(FE / f"src/messages/{_locale}.json", [
@@ -4081,7 +4098,7 @@ patch(_ceph / "LogsTab.test.tsx", [
 ])
 
 _ceph_labels = _json.loads((KIT / "i18n/ceph-glance.json").read_text(encoding="utf-8"))
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _file = FE / f"src/messages/{_lang}.json"
     _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _ceph_labels.items()}
     _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n    ")
@@ -4100,7 +4117,7 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
         sys.exit(f"{_file} Ceph 문구 위치를 확인하세요.")
 # 하드웨어 상태 한눈에 보기
 _hardware_labels = _json.loads((KIT / "i18n/hardware.json").read_text(encoding="utf-8"))
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _file = FE / f"src/messages/{_lang}.json"
     _before = _file.read_text(encoding="utf-8")
     _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _hardware_labels.items()}
@@ -4115,7 +4132,7 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
 
 # 리소스 한눈에 보기. 화면과 UI 시험은 6-1의 overlay에서 복사한다.
 _resource_labels = _json.loads((KIT / "i18n/resources.json").read_text(encoding="utf-8"))
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _file = FE / f"src/messages/{_lang}.json"
     _before = _file.read_text(encoding="utf-8")
     _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _resource_labels.items()}
@@ -6056,14 +6073,6 @@ for _lang, _missing, _denied in (
      "로그인이 거부되었습니다. 계정이 꺼져 있거나 MOAVI 사용이 허용되지 않았습니다. 관리자에게 문의하세요."),
     ("en", "This account has no e-mail address, so it cannot sign in. Ask your administrator to add one, or use another account.",
      "Sign-in refused: the account is disabled or not allowed to use MOAVI. Contact your administrator."),
-    ("de", "Dieses Konto hat keine E-Mail-Adresse und kann sich daher nicht anmelden. Bitten Sie Ihren Administrator, eine zu hinterlegen, oder verwenden Sie ein anderes Konto.",
-     "Anmeldung abgelehnt: Das Konto ist deaktiviert oder darf MOAVI nicht verwenden. Wenden Sie sich an Ihren Administrator."),
-    ("fr", "Ce compte n'a pas d'adresse e-mail et ne peut donc pas se connecter. Demandez à votre administrateur d'en ajouter une ou utilisez un autre compte.",
-     "Connexion refusée : le compte est désactivé ou n'est pas autorisé à utiliser MOAVI. Contactez votre administrateur."),
-    ("es", "Esta cuenta no tiene dirección de correo, por lo que no puede iniciar sesión. Pida a su administrador que añada una o use otra cuenta.",
-     "Inicio de sesión rechazado: la cuenta está desactivada o no está autorizada a usar MOAVI. Contacte con su administrador."),
-    ("zh-CN", "此账户没有电子邮件地址，无法登录。请联系管理员添加，或使用其他账户。",
-     "登录被拒绝：账户已停用或未获准使用 MOAVI。请联系管理员。"),
 ):
     patch(FE / f"src/messages/{_lang}.json", [
         (r'(\n    "oidcGroupRequired": "[^"\n]*",\n)',
@@ -6128,10 +6137,6 @@ patch(FE / "src/views/Login.tsx", [
 for _lang, _failed, _ip in (
     ("ko", "로그인하지 못했습니다. 입력한 정보를 확인하고, 계속되면 관리자에게 문의하세요.", "이 IP에서는 접속할 수 없습니다. 관리자에게 문의하세요."),
     ("en", "Could not sign in. Check what you entered; if it keeps happening, contact your administrator.", "Access from this IP address is not allowed. Contact your administrator."),
-    ("de", "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Eingaben und wenden Sie sich bei Bedarf an Ihren Administrator.", "Der Zugriff von dieser IP-Adresse ist nicht erlaubt. Wenden Sie sich an Ihren Administrator."),
-    ("fr", "Connexion impossible. Vérifiez votre saisie ; si le problème persiste, contactez votre administrateur.", "L'accès depuis cette adresse IP n'est pas autorisé. Contactez votre administrateur."),
-    ("es", "No se pudo iniciar sesión. Revise los datos introducidos; si continúa, contacte con su administrador.", "No se permite el acceso desde esta dirección IP. Contacte con su administrador."),
-    ("zh-CN", "无法登录。请检查输入的信息；如仍无法登录，请联系管理员。", "不允许从此 IP 地址访问。请联系管理员。"),
 ):
     patch(FE / f"src/messages/{_lang}.json", [
         (r'(\n    "oidcEmailMissing": "[^"\n]*",\n)', r"\1" f'    "signInFailed": "{_failed}",\n    "ipNotAllowed": "{_ip}",\n', '"signInFailed"'),
@@ -6758,12 +6763,12 @@ n7("src/app/(dashboard)/infrastructure/topology/page.tsx", [
      '      {network ? ('),
 ])
 _moaviGlance = {'tasks': ['지금 할 일', 'Next actions'], 'checked': ['마지막 확인 {time}', 'Last checked {time}'], 'refresh': ['새로 고침', 'Refresh'], 'noData': ['데이터 없음', 'No data'], 'reset': ['필터 초기화', 'Reset filters'], 'view': ['상세 보기', 'Details'], 'all': ['전체', 'All']}
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _words = {k: v[0 if _lang == "ko" else 1] for k, v in _moaviGlance.items()}
     _section = _json.dumps({"moaviGlance": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"moaviGlance": {')])
 _topologyGlance = {'map': ['구성도', 'Infrastructure'], 'network': ['네트워크별 VM', 'VMs by network'], 'ipam': ['IP·MAC 관리', 'IP & MAC'], 'overlap': ['주소 겹침', 'Address overlaps'], 'check': ['게스트 도구 확인 필요', 'Check guest tools'], 'compare': ['비교', 'Compare'], 'unknown': ['IP 미확인 VM {count}대', 'Unknown IP on {count} VM(s)'], 'list': ['목록 보기', 'View list'], 'unit': ['대', ''], 'count': ['개', ''], 'hosts': ['연결 {total}개 · 온라인 {online}대', '{total} connections · {online} online'], 'guests': ['가상 머신', 'Virtual machines'], 'status': ['상태', 'Status'], 'running': ['실행 중', 'Running'], 'stopped': ['중지', 'Stopped'], 'paused': ['일시 중지', 'Paused'], 'find': ['이름 · IP · MAC · 네트워크', 'Name, IP, MAC or network'], 'types': ['모든 종류', 'All types'], 'open': ['열기', 'Open'], 'vmGroup': ['노드별 VM', 'VMs by host']}
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _words = {k: v[0 if _lang == "ko" else 1] for k, v in _topologyGlance.items()}
     _section = _json.dumps({"topologyGlance": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"topologyGlance": {')])
@@ -6951,7 +6956,7 @@ n7("src/components/gpu/useGpuMetrics.ts", [
      'export const GpuReadings = createContext<(State<GpuLatest> & { refresh: () => void }) | null>(null)'),
 ])
 _gpuGlance = {'review': ['해제 검토', 'Review release'], 'physical': ['물리 GPU', 'Physical GPUs'], 'unit': ['개', ''], 'held': ['사용 중 {used} · 점유 {held} · 여유 {free}', 'Active {used} · Held {held} · Free {free}'], 'avg': ['평균 부하', 'Average load'], 'vram': ['메모리 사용', 'Memory used'], 'capacity': ['측정 용량 {size} GiB', 'Measured capacity {size} GiB'], 'power': ['소비 전력', 'Power'], 'sum': ['측정한 GPU 합계', 'Total measured power'], 'temp': ['최고 온도', 'Peak temperature'], 'hot': ['과열 {count}개 · 기준 {limit}°C', 'Hot {count} · Limit {limit}°C'], 'memoryAlert': ['메모리 {value}% 사용', 'Memory {value}% used'], 'idle': ['중지된 VM이 GPU 점유', 'Stopped VM holding a GPU'], 'busy': ['GPU 부하 {value}%', 'GPU load {value}%'], 'map': ['GPU 맵', 'GPU map'], 'saturated': ['고부하', 'High load'], 'memory-pressure': ['메모리 부족', 'Low memory'], 'throttled': ['과열 및 성능 제한', 'Heat or thermal slowdown'], 'nodes': ['노드별 묶기', 'Group by node'], 'models': ['모델별 묶기', 'Group by model'], 'find': ['GPU · VM · 노드 검색', 'Search GPU, VM or node'], 'util': ['평균 GPU 부하 (%)', 'Average GPU load (%)'], 'memory': ['사용 중인 GPU 메모리 (%)', 'GPU memory used (%)'], 'more': ['온도와 전력 추이', 'Temperature and power trends'], 'vgpu': ['vGPU 할당', 'vGPU allocations'], 'profiles': ['vGPU 프로필', 'vGPU profiles'], 'shared': ['공유 카드 {count}개', 'Shared cards {count}'], 'allocated': ['중지 · 점유', 'Stopped · Held'], 'pass': ['패스스루', 'Passthrough']}
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _words = {k: v[0 if _lang == "ko" else 1] for k, v in _gpuGlance.items()}
     _section = _json.dumps({"gpuGlance": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"gpuGlance": {')])
@@ -7271,7 +7276,7 @@ n7("src/components/templates/VolumeSourcePicker.tsx", [
      "        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>"),
 ])
 _templateGlance = {'unit': ['개', ''], 'count': ['건', ''], 'images': ['이미지', 'Images'], 'blueprint': ['블루프린트', 'Blueprints'], 'sources': ['기본 제공 {builtin} · 사용자 지정 {custom}', 'Built-in {builtin} · Custom {custom}'], 'saved': ['배포에 쓸 수 있는 구성', 'Saved VM configurations'], 'active': ['배포 중', 'In progress'], 'completed': ['배포 완료', 'Completed'], 'failed': ['배포 실패', 'Failed'], 'progress': ['진행 상황 확인', 'View progress'], 'recent': ['최근 기록 {count}건 기준', 'Latest {count} records'], 'check': ['오류 확인 필요', 'Check errors'], 'failure': ['{vm} 배포 실패', 'Deployment failed for {vm}'], 'deploying': ['{vm} 배포 중', 'Deploying {vm}'], 'retry': ['재시도', 'Retry'], 'list': ['목록 보기', 'View list'], 'resume': ['진행 보기', 'View progress'], 'manual': ['수동 설치 안내', 'Manual installation'], 'guide': ['설치 안내', 'Instructions'], 'install': ['ISO로 배포한 VM은 중지 상태로 만들어집니다. 설치가 필요하면 인벤토리에서 VM을 시작하고 콘솔을 열어 운영체제를 설치하세요. 예약한 IP와 MAC이 있다면 설치 과정에서 확인하세요.', 'VMs deployed from an ISO start in the stopped state. If installation is needed, start the VM in inventory and open its console to install the OS. Check any reserved IP and MAC during installation.'], 'useSaved': ['저장한 VM 구성으로 바로 배포', 'Deploy a saved VM configuration'], 'versions': ['{count}개 버전', '{count} versions'], 'vendor': ['모든 배포판', 'All distributions'], 'source': ['모든 출처', 'All sources'], 'builtin': ['기본 제공', 'Built-in'], 'custom': ['사용자 지정', 'Custom'], 'history': ['배포 기록', 'Deployment history'], 'states': ['모든 상태', 'All statuses'], 'sort': ['시간순 정렬', 'Sort by time'], 'latest': ['최신순', 'Newest first'], 'oldest': ['오래된순', 'Oldest first'], 'result': ['진행 상황 · 오류', 'Progress and errors'], 'failedRead': ['목록을 불러오지 못했습니다. 다시 시도하세요.', 'Unable to load this list. Try again.'], 'specs': ['카드에는 권장 CPU와 메모리, 기본 디스크 크기를 표시합니다.', 'Cards show recommended CPU and memory and default disk size.'], 'byColumn': ['열 정렬', 'Sort by column'], 'minimum': ['최소 사양', 'Minimum requirements']}
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _words = {k: v[0 if _lang == "ko" else 1] for k, v in _templateGlance.items()}
     _section = _json.dumps({"templateGlance": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"templateGlance": {')])
@@ -7298,13 +7303,13 @@ n7("src/app/(dashboard)/infrastructure/topology/page.tsx", [
      '        <NetworkCards actions={actions} connections={connections} filters={filters} hv={moaviHv} networkMap={networkMap}'),
 ])
 _networkCards = {'unknown': ['네트워크 미확인', 'Unknown network'], 'untagged': ['VLAN 없음', 'No VLAN'], 'count': ['VM {count}대', 'VMs {count}'], 'state': ['상태 미확인', 'Unknown status'], 'ip': ['IP 미확인', 'Unknown IP'], 'graph': ['그림 보기', 'Show diagram'], 'cards': ['카드 보기', 'Show cards'], 'empty': ['일치하는 VM이 없습니다.', 'No matching VMs.'], 'failed': ['PNG 저장에 실패했습니다.', 'Could not save PNG.']}
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _words = {k: v[0 if _lang == "ko" else 1] for k, v in _networkCards.items()}
     _section = _json.dumps({"networkCards": _words}, ensure_ascii=False, indent=2)[1:-2]
     n7("src/messages/" + _lang + ".json", [("{\n", "{" + _section + ",\n", '"networkCards": {')])
 # MOAVI operations/events · changes · task-center 공통 문구 — 한눈에
 import json as _ops_json
-for _ops_locale in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _ops_locale in ("ko", "en"):
     _ops_strings = {
         'confirmCount': ('저장된 변경 기록 {count, number}건을 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.', 'All {count, number} saved changes will be permanently deleted. This cannot be undone.'),
         'dayCount': ('{days}일', '{days}d'),
@@ -8283,7 +8288,7 @@ for _dir in ("app/(dashboard)/security", "components/moavi/security"):
             copy(_source, FE / _source.relative_to(KIT / "overlay"))
 
 _security_labels = _json.loads((KIT / "i18n/security-glance.json").read_text(encoding="utf-8"))
-for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
+for _lang in ("ko", "en"):
     _file = FE / f"src/messages/{_lang}.json"
     _labels = {k: pair[0 if _lang == "ko" else 1] for k, pair in _security_labels.items()}
     _block = _json.dumps(_labels, ensure_ascii=False, indent=2).replace("\n", "\n  ")
@@ -8291,31 +8296,6 @@ for _lang in ("ko", "en", "de", "es", "fr", "zh-CN"):
     # 다른 화면이 파일 첫 줄에 둔 블록을 밀지 않도록 navigation 앞에만 넣는다.
     _after = re.sub(r'^  "securityGlance": \{\n.*?^  \},\n', '', _before, flags=re.M | re.S)
     _after = _after.replace('  "navigation": {\n', '  "securityGlance": ' + _block + ',\n  "navigation": {\n', 1)
-    if _lang not in ("ko", "en"):
-        # 검색에서도 사용하는 기존 감사 작업 이름과 관리 창에 빠진 문구만 영문으로 채운다.
-        _en_security = _json.loads((FE / "src/messages/en.json").read_text(encoding="utf-8"))
-        _translated = _json.loads(_after)
-        for _section, _keys in (
-            ("sessions", ["adminRevokeChoose"]),
-            ("rbacPage", ["alreadyAssigned", "duplicateGlobalAssignment"]),
-            ("common", ["color", "deleteConfirmation", "saving", "view"]),
-            ("vdc", ["tenant"]),
-            ("usersPage", [k for k in _en_security["usersPage"] if k.startswith("tenants")]),
-            ("audit", ["actions"]),
-        ):
-            _source = _en_security[_section]
-            _dest = _translated[_section]
-            _anchor = f'\n  "{_section}": {{\n'
-            _indent = '    '
-            if _section == "audit":
-                _source, _dest = _source["actions"], _dest["actions"]
-                _keys = list(_source)
-                _anchor = '\n    "actions": {\n'
-                _indent = '      '
-            _pos = _after.index(_anchor, _after.index(f'\n  "{_section}": {{\n')) + len(_anchor)
-            _extra = ''.join(f'{_indent}"{k}": {_json.dumps(_source[k], ensure_ascii=False)},\n'
-                             for k in _keys if k not in _dest)
-            _after = _after[:_pos] + _extra + _after[_pos:]
     if _json.loads(_after)["securityGlance"] != _labels:
         sys.exit(f"{_file} 보안 화면 문구 위치를 확인하세요.")
     if _after != _before:
@@ -8414,22 +8394,6 @@ n7("src/messages/en.json", [
     ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
     ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
 ])
-n7("src/messages/de.json", [
-    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
-    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
-])
-n7("src/messages/es.json", [
-    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
-    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
-])
-n7("src/messages/fr.json", [
-    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
-    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
-])
-n7("src/messages/zh-CN.json", [
-    ('"topologyGlance": {\n    "map": "Infrastructure",\n', '"topologyGlance": {\n    "map": "Infrastructure",\n    "whole": "Whole infrastructure",\n', '"whole": "Whole infrastructure"'),
-    ('"networkCards": {\n', '"networkCards": {\n    "more": "{count} more",\n', '"more": "{count} more"'),
-])
 
 # 변경 추적 변경 활동: 범례 색 네모가 글자를 덮던 것, 세로축 눈금을 1·2·5 단위로 (2026-12-30 사용자 지적)
 n7("src/components/changes/ActivityTimeline.tsx", [
@@ -8490,38 +8454,6 @@ n7("src/messages/en.json", [
      '  "drsDetail": {\n    "map": "Host map",\n    "hint": "Larger blocks use more {metric} within a host",\n    "play": "Play moves",\n    "pause": "Pause moves",\n    "counts": "VMs {n} · running {running}",\n    "online": "Online",\n    "offline": "Offline",\n    "maint": "Maintenance",\n    "excluded": "Excluded from DRS",\n    "empty": "No VMs placed",\n    "missing": "No data collected",\n    "cores": "{n} cores",\n    "off": "Off",\n    "after": "{metric} after moves",\n    "ghost": "Dashed blocks show destinations",\n    "incoming": "Coming from {from}",\n    "moving": "Move to {to}",\n    "recommendations": "View recommendations ({n})",\n    "average": "Average memory {memory} · CPU {cpu}",\n    "stats": "Online hosts {online} · running VMs {running}",\n    "role": "Role",\n    "source": "Possible source",\n    "target": "Possible target",\n    "roleHint": "Sorted by memory use. Hosts more than 5 pp above or below average are possible sources or targets. Check recommendations separately.",\n    "ratio": "Running / total",\n    "remaining": "{node} · {n} VMs remaining · {moves} recommended to move",\n    "scoreInfo": "Score details",\n    "limits": "View constraints",\n    "domains": "Balancing domains {count} · restricted VMs {restricted}"\n  },\n  "drsOverview": {',
      '  "drsDetail": {'),
 ])
-n7("src/messages/de.json", [
-    ('  "drsOverview": {',
-     '  "drsDetail": {\n    "map": "VM-Verteilung",\n    "hint": "Größere Blöcke nutzen mehr {metric} je Host",\n    "play": "Verschiebungen abspielen",\n    "pause": "Anhalten",\n    "counts": "VMs {n} · aktiv {running}",\n    "online": "Online",\n    "offline": "Offline",\n    "maint": "Wartung",\n    "excluded": "Von DRS ausgeschlossen",\n    "empty": "Keine VMs",\n    "missing": "Keine Daten erfasst",\n    "cores": "{n} Kerne",\n    "off": "Aus",\n    "after": "{metric} nach Verschiebung",\n    "ghost": "Gestrichelt zeigt das Ziel",\n    "incoming": "Von {from}",\n    "moving": "Nach {to} verschieben",\n    "recommendations": "Empfehlungen anzeigen ({n})",\n    "average": "Durchschnitt Speicher {memory} · CPU {cpu}",\n    "stats": "Hosts online {online} · aktive VMs {running}",\n    "role": "Rolle",\n    "source": "Mögliche Quelle",\n    "target": "Mögliches Ziel",\n    "roleHint": "Nach Speichernutzung sortiert. Über 5 Prozentpunkte über bzw. unter dem Mittel kennzeichnen mögliche Quellen bzw. Ziele. Empfehlungen separat prüfen.",\n    "ratio": "Aktiv / gesamt",\n    "remaining": "{node} · {n} VMs verbleiben · {moves} zur Migration empfohlen",\n    "scoreInfo": "Bewertung",\n    "limits": "Einschränkungen anzeigen",\n    "domains": "Ausgleichsbereiche {count} · eingeschränkte VMs {restricted}"\n  },\n  "drsOverview": {',
-     '  "drsDetail": {'),
-    ('  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manual",\n    "partial": "Partial",\n    "automatic": "Automatic",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Memory",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Node details",\n    "detailsHint": "Host map · balance trend · placement constraints · host details",\n    "rules": "Placement rules",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Move history",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} nodes",\n    "guests": "{n} VMs",\n    "maintenance": "To drain a host, right-click the node in Resource management > Inventory and choose Start maintenance mode or Migrate all VMs. Check the results in Task center.",\n    "detailTitle": "Move recommendation",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Balance score trend",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "This cluster is excluded from DRS.",\n    "pp": "pp",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Cluster balance score",\n    "scoreHint": "A score closer to 100 means a more even load.",\n    "factor": "Factor",\n    "value": "Value",\n    "penalty": "Penalty",\n    "memSpread": "Memory spread",\n    "cpuSpread": "CPU spread",\n    "memAvg": "Average memory",\n    "cpuAvg": "Average CPU",\n    "imbalance": "Imbalance",\n    "seeTrend": "View 24-hour trend",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Metric",\n    "after": "After selected moves",\n    "servers": "Host details",\n    "maintenanceLink": "Maintenance guide",\n    "drain": "Drain a host before maintenance",\n    "drainMode": "Start maintenance mode blocks new placements and drains the node. SSH must be configured. Turning off guest evacuation moves only HA-managed guests. Migrate all VMs allows new placements.",\n    "drainSteps": "Choose automatic distribution or a single destination, concurrency, a memory limit and whether to include stopped guests. Override individual destinations or keep guests in place. Review the projected load before starting the drain. End maintenance mode in Inventory after the work is complete.",\n    "constraints": "Placement constraints",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manuell",\n    "partial": "Teilautomatisch",\n    "automatic": "Automatisch",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Speicher",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Knotendetails",\n    "detailsHint": "VM-Verteilung · Bewertung · Einschränkungen · Hostvergleich",\n    "rules": "Platzierungsregeln",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Migrationsverlauf",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} Knoten",\n    "guests": "{n} VMs",\n    "maintenance": "Unter Ressourcenverwaltung > Inventar mit der rechten Maustaste auf den Knoten klicken und Wartungsmodus starten oder Alle VMs migrieren wählen. Ergebnisse im Aufgabencenter prüfen.",\n    "detailTitle": "Migrationsempfehlung",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Verlauf der Balancebewertung",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "Dieser Cluster ist von DRS ausgeschlossen.",\n    "pp": " Pp.",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Balancebewertung des Clusters",\n    "scoreHint": "Je näher an 100, desto gleichmäßiger die Last.",\n    "factor": "Faktor",\n    "value": "Messwert",\n    "penalty": "Abzug",\n    "memSpread": "Speicherspanne",\n    "cpuSpread": "CPU-Spanne",\n    "memAvg": "Mittlere Speichernutzung",\n    "cpuAvg": "Mittlere CPU-Last",\n    "imbalance": "Ungleichgewicht",\n    "seeTrend": "24-Stunden-Verlauf",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Ressource",\n    "after": "After selected moves",\n    "servers": "Hostdetails",\n    "maintenanceLink": "Wartungshinweise",\n    "drain": "Host vor Wartung leeren",\n    "drainMode": "Der Wartungsmodus sperrt neue Platzierungen und leert den Knoten. SSH muss eingerichtet sein. Ohne Gastevakuierung werden nur HA-Gäste verschoben. Alle VMs migrieren erlaubt neue Platzierungen.",\n    "drainSteps": "Automatische Verteilung oder ein Ziel, Parallelität, Speichergrenze und Einbeziehung gestoppter Gäste festlegen. Ziele einzeln ändern oder Gäste belassen. Vor dem Start die erwartete Last prüfen. Danach den Wartungsmodus im Inventar beenden.",\n    "constraints": "Platzierungsbeschränkungen",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '    "detailsHint": "VM-Verteilung · Bewertung · Einschränkungen · Hostvergleich"'),
-])
-n7("src/messages/es.json", [
-    ('  "drsOverview": {',
-     '  "drsDetail": {\n    "map": "Mapa de máquinas virtuales",\n    "hint": "En cada nodo, a mayor uso de {metric}, mayor bloque",\n    "play": "Reproducir movimientos",\n    "pause": "Pausar",\n    "counts": "VM {n} · en ejecución {running}",\n    "online": "En línea",\n    "offline": "Sin conexión",\n    "maint": "Mantenimiento",\n    "excluded": "Fuera de DRS",\n    "empty": "Sin VM",\n    "missing": "Sin datos recopilados",\n    "cores": "{n} núcleos",\n    "off": "Apagada",\n    "after": "{metric} tras mover",\n    "ghost": "Los bloques discontinuos indican el destino",\n    "incoming": "Desde {from}",\n    "moving": "Mover a {to}",\n    "recommendations": "Ver recomendaciones ({n})",\n    "average": "Media de memoria {memory} · CPU {cpu}",\n    "stats": "Nodos en línea {online} · VM activas {running}",\n    "role": "Función",\n    "source": "Posible origen",\n    "target": "Posible destino",\n    "roleHint": "Orden por uso de memoria. Más de 5 puntos por encima o debajo de la media indica posibles orígenes o destinos. Consulte las recomendaciones aparte.",\n    "ratio": "Activas / total",\n    "remaining": "{node} · quedan {n} VM · se recomienda mover {moves}",\n    "scoreInfo": "Detalle de puntuación",\n    "limits": "Ver restricciones",\n    "domains": "Dominios de equilibrio {count} · VM restringidas {restricted}"\n  },\n  "drsOverview": {',
-     '  "drsDetail": {'),
-    ('  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manual",\n    "partial": "Partial",\n    "automatic": "Automatic",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Memory",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Node details",\n    "detailsHint": "Host map · balance trend · placement constraints · host details",\n    "rules": "Placement rules",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Move history",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} nodes",\n    "guests": "{n} VMs",\n    "maintenance": "To drain a host, right-click the node in Resource management > Inventory and choose Start maintenance mode or Migrate all VMs. Check the results in Task center.",\n    "detailTitle": "Move recommendation",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Balance score trend",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "This cluster is excluded from DRS.",\n    "pp": "pp",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Cluster balance score",\n    "scoreHint": "A score closer to 100 means a more even load.",\n    "factor": "Factor",\n    "value": "Value",\n    "penalty": "Penalty",\n    "memSpread": "Memory spread",\n    "cpuSpread": "CPU spread",\n    "memAvg": "Average memory",\n    "cpuAvg": "Average CPU",\n    "imbalance": "Imbalance",\n    "seeTrend": "View 24-hour trend",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Metric",\n    "after": "After selected moves",\n    "servers": "Host details",\n    "maintenanceLink": "Maintenance guide",\n    "drain": "Drain a host before maintenance",\n    "drainMode": "Start maintenance mode blocks new placements and drains the node. SSH must be configured. Turning off guest evacuation moves only HA-managed guests. Migrate all VMs allows new placements.",\n    "drainSteps": "Choose automatic distribution or a single destination, concurrency, a memory limit and whether to include stopped guests. Override individual destinations or keep guests in place. Review the projected load before starting the drain. End maintenance mode in Inventory after the work is complete.",\n    "constraints": "Placement constraints",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manual",\n    "partial": "Parcial",\n    "automatic": "Automático",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Memoria",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Detalle de nodos",\n    "detailsHint": "Mapa de VM · puntuación · restricciones · comparación",\n    "rules": "Reglas de ubicación",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Historial de movimientos",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} nodos",\n    "guests": "{n} VM",\n    "maintenance": "En Gestión de recursos > Inventario, haga clic derecho en el nodo y seleccione Iniciar modo de mantenimiento o Migrar todas las VM. Consulte el Centro de tareas.",\n    "detailTitle": "Recomendación de migración",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Tendencia del equilibrio",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "Clúster excluido de DRS.",\n    "pp": " pp",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Puntuación de equilibrio",\n    "scoreHint": "Cuanto más cerca de 100, más uniforme es la carga.",\n    "factor": "Factor",\n    "value": "Valor",\n    "penalty": "Penalización",\n    "memSpread": "Diferencia de memoria",\n    "cpuSpread": "Diferencia de CPU",\n    "memAvg": "Memoria media",\n    "cpuAvg": "CPU media",\n    "imbalance": "Desequilibrio",\n    "seeTrend": "Ver últimas 24 horas",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Recurso",\n    "after": "After selected moves",\n    "servers": "Detalle de servidores",\n    "maintenanceLink": "Guía de mantenimiento",\n    "drain": "Vaciar el nodo antes del mantenimiento",\n    "drainMode": "El modo de mantenimiento bloquea nuevas ubicaciones y vacía el nodo. Requiere SSH. Sin evacuación solo se mueven los invitados de HA. Migrar todas las VM permite nuevas ubicaciones.",\n    "drainSteps": "Elija reparto automático o destino único, concurrencia, límite de memoria e inclusión de invitados apagados. Puede cambiar cada destino o mantener el invitado. Revise la carga prevista y al terminar salga del modo de mantenimiento en Inventario.",\n    "constraints": "Restricciones de ubicación",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '    "detailsHint": "Mapa de VM · puntuación · restricciones · comparación"'),
-])
-n7("src/messages/fr.json", [
-    ('  "drsOverview": {',
-     '  "drsDetail": {\n    "map": "Carte des VM",\n    "hint": "Par hôte, la taille indique la consommation de {metric}",\n    "play": "Lire les migrations",\n    "pause": "Suspendre",\n    "counts": "VM {n} · actives {running}",\n    "online": "En ligne",\n    "offline": "Hors ligne",\n    "maint": "Maintenance",\n    "excluded": "Exclu du DRS",\n    "empty": "Aucune VM",\n    "missing": "Aucune donnée collectée",\n    "cores": "{n} cœurs",\n    "off": "Arrêtée",\n    "after": "{metric} après migration",\n    "ghost": "Les pointillés indiquent la destination",\n    "incoming": "Depuis {from}",\n    "moving": "Migrer vers {to}",\n    "recommendations": "Voir les recommandations ({n})",\n    "average": "Moyenne mémoire {memory} · CPU {cpu}",\n    "stats": "Hôtes en ligne {online} · VM actives {running}",\n    "role": "Rôle",\n    "source": "Source possible",\n    "target": "Destination possible",\n    "roleHint": "Tri par utilisation mémoire. Un écart supérieur à 5 points au-dessus ou en dessous de la moyenne indique une source ou une destination possible. Consultez les recommandations séparément.",\n    "ratio": "Actives / total",\n    "remaining": "{node} · {n} VM restantes · {moves} migrations recommandées",\n    "scoreInfo": "Détail du score",\n    "limits": "Voir les contraintes",\n    "domains": "Domaines d’équilibrage {count} · VM limitées {restricted}"\n  },\n  "drsOverview": {',
-     '  "drsDetail": {'),
-    ('  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manual",\n    "partial": "Partial",\n    "automatic": "Automatic",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Memory",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Node details",\n    "detailsHint": "Host map · balance trend · placement constraints · host details",\n    "rules": "Placement rules",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Move history",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} nodes",\n    "guests": "{n} VMs",\n    "maintenance": "To drain a host, right-click the node in Resource management > Inventory and choose Start maintenance mode or Migrate all VMs. Check the results in Task center.",\n    "detailTitle": "Move recommendation",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Balance score trend",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "This cluster is excluded from DRS.",\n    "pp": "pp",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Cluster balance score",\n    "scoreHint": "A score closer to 100 means a more even load.",\n    "factor": "Factor",\n    "value": "Value",\n    "penalty": "Penalty",\n    "memSpread": "Memory spread",\n    "cpuSpread": "CPU spread",\n    "memAvg": "Average memory",\n    "cpuAvg": "Average CPU",\n    "imbalance": "Imbalance",\n    "seeTrend": "View 24-hour trend",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Metric",\n    "after": "After selected moves",\n    "servers": "Host details",\n    "maintenanceLink": "Maintenance guide",\n    "drain": "Drain a host before maintenance",\n    "drainMode": "Start maintenance mode blocks new placements and drains the node. SSH must be configured. Turning off guest evacuation moves only HA-managed guests. Migrate all VMs allows new placements.",\n    "drainSteps": "Choose automatic distribution or a single destination, concurrency, a memory limit and whether to include stopped guests. Override individual destinations or keep guests in place. Review the projected load before starting the drain. End maintenance mode in Inventory after the work is complete.",\n    "constraints": "Placement constraints",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manuel",\n    "partial": "Partiel",\n    "automatic": "Automatique",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Mémoire",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Détail des nœuds",\n    "detailsHint": "Carte des VM · score · contraintes · comparaison",\n    "rules": "Règles de placement",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Historique des migrations",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} nœuds",\n    "guests": "{n} VM",\n    "maintenance": "Dans Gestion des ressources > Inventaire, faites un clic droit sur le nœud et choisissez Démarrer la maintenance ou Migrer toutes les VM. Consultez le centre des tâches.",\n    "detailTitle": "Recommandation de migration",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Évolution du score d’équilibre",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "Ce cluster est exclu du DRS.",\n    "pp": " pts",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Score d’équilibre du cluster",\n    "scoreHint": "Plus le score est proche de 100, plus la charge est équilibrée.",\n    "factor": "Facteur",\n    "value": "Mesure",\n    "penalty": "Pénalité",\n    "memSpread": "Écart mémoire",\n    "cpuSpread": "Écart CPU",\n    "memAvg": "Mémoire moyenne",\n    "cpuAvg": "CPU moyen",\n    "imbalance": "Déséquilibre",\n    "seeTrend": "Voir les dernières 24 h",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Ressource",\n    "after": "After selected moves",\n    "servers": "Détail des serveurs",\n    "maintenanceLink": "Guide de maintenance",\n    "drain": "Vider un hôte avant maintenance",\n    "drainMode": "La maintenance bloque les nouveaux placements et vide le nœud. SSH doit être configuré. Sans évacuation, seuls les invités HA migrent. Migrer toutes les VM autorise de nouveaux placements.",\n    "drainSteps": "Choisissez la répartition automatique ou une destination, le parallélisme, la limite mémoire et les invités arrêtés à inclure. Ajustez les destinations ou gardez certains invités sur place. Vérifiez la charge prévue puis quittez la maintenance dans Inventaire après intervention.",\n    "constraints": "Contraintes de placement",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '    "detailsHint": "Carte des VM · score · contraintes · comparaison"'),
-])
-n7("src/messages/zh-CN.json", [
-    ('  "drsOverview": {',
-     '  "drsDetail": {\n    "map": "虚拟机分布图",\n    "hint": "同一节点内，{metric} 用量越大，方块越大",\n    "play": "播放迁移",\n    "pause": "暂停",\n    "counts": "虚拟机 {n} 台 · 运行中 {running} 台",\n    "online": "在线",\n    "offline": "离线",\n    "maint": "维护中",\n    "excluded": "已从 DRS 排除",\n    "empty": "未放置虚拟机",\n    "missing": "暂无采集数据",\n    "cores": "{n} 核",\n    "off": "已关机",\n    "after": "迁移后{metric}",\n    "ghost": "虚线表示迁移后的位置",\n    "incoming": "来自 {from}",\n    "moving": "建议移至 {to}",\n    "recommendations": "查看 {n} 条建议",\n    "average": "平均内存 {memory} · CPU {cpu}",\n    "stats": "在线节点 {online} 台 · 运行中虚拟机 {running} 台",\n    "role": "角色",\n    "source": "候选源节点",\n    "target": "候选目标节点",\n    "roleHint": "按内存使用率降序排列。高于或低于平均值超过 5 个百分点时，分别标为候选源或目标。请另行查看迁移建议。",\n    "ratio": "运行中 / 总数",\n    "remaining": "{node} 剩余 {n} 台虚拟机，建议迁移 {moves} 台",\n    "scoreInfo": "评分依据",\n    "limits": "查看限制详情",\n    "domains": "均衡域 {count} 个 · 受限虚拟机 {restricted} 台"\n  },\n  "drsOverview": {',
-     '  "drsDetail": {'),
-    ('  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "Manual",\n    "partial": "Partial",\n    "automatic": "Automatic",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "Memory",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "Node details",\n    "detailsHint": "Host map · balance trend · placement constraints · host details",\n    "rules": "Placement rules",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "Move history",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} nodes",\n    "guests": "{n} VMs",\n    "maintenance": "To drain a host, right-click the node in Resource management > Inventory and choose Start maintenance mode or Migrate all VMs. Check the results in Task center.",\n    "detailTitle": "Move recommendation",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "Balance score trend",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "This cluster is excluded from DRS.",\n    "pp": "pp",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "Cluster balance score",\n    "scoreHint": "A score closer to 100 means a more even load.",\n    "factor": "Factor",\n    "value": "Value",\n    "penalty": "Penalty",\n    "memSpread": "Memory spread",\n    "cpuSpread": "CPU spread",\n    "memAvg": "Average memory",\n    "cpuAvg": "Average CPU",\n    "imbalance": "Imbalance",\n    "seeTrend": "View 24-hour trend",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "Metric",\n    "after": "After selected moves",\n    "servers": "Host details",\n    "maintenanceLink": "Maintenance guide",\n    "drain": "Drain a host before maintenance",\n    "drainMode": "Start maintenance mode blocks new placements and drains the node. SSH must be configured. Turning off guest evacuation moves only HA-managed guests. Migrate all VMs allows new placements.",\n    "drainSteps": "Choose automatic distribution or a single destination, concurrency, a memory limit and whether to include stopped guests. Override individual destinations or keep guests in place. Review the projected load before starting the drain. End maintenance mode in Inventory after the work is complete.",\n    "constraints": "Placement constraints",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '  "drsOverview": {\n    "balance": "Cluster balance",\n    "balanced": "Balanced",\n    "optimize": "Optimize",\n    "spread": "Node load spread",\n    "pending": "Pending moves",\n    "highCount": "High priority {n}",\n    "recent": "Moves in 24 h",\n    "limited": "24 h in last 200",\n    "outcome": "{done} completed · {failed} failed",\n    "mode": "Automation mode",\n    "manual": "手动",\n    "partial": "半自动",\n    "automatic": "自动",\n    "override": "Cluster override",\n    "inherit": "Change inheritance in settings",\n    "load": "Node load",\n    "memory": "内存",\n    "cpu": "CPU",\n    "mean": "{metric} average {value}%",\n    "band": "Target ±{value} pp",\n    "estimate": "Estimate",\n    "preview": "Move preview",\n    "map": "Host map",\n    "projection": "Estimated {metric} after all selected moves",\n    "extra": "+{n} more",\n    "effect": "Moving {n, plural, one {# guest} other {# guests}} {change} the {metric} spread from {before} pp to <strong>{after} pp</strong>.",\n    "less": "reduces",\n    "same": "keeps",\n    "more": "increases",\n    "empty": "No pending moves",\n    "none": "No guests selected",\n    "todo": "To do",\n    "count": "{n}",\n    "total": "{n} total",\n    "selectAll": "Select all",\n    "guest": "Guest",\n    "path": "Route",\n    "reason": "Reason",\n    "actions": "Actions",\n    "run": "Run",\n    "selected": "Move {n, plural, one {# guest} other {# guests}}",\n    "delta": "Source memory change",\n    "limit": "Up to {n} concurrent moves in this cluster.",\n    "details": "节点详情",\n    "detailsHint": "虚拟机分布 · 评分趋势 · 放置限制 · 服务器对比",\n    "rules": "放置规则",\n    "rulesHint": "Open placement rules · keep together, keep apart, pin to nodes",\n    "addRule": "Add rule",\n    "historyFilters": "Search and filters",\n    "ruleCount": "{cluster} · {n}",\n    "history": "迁移记录",\n    "settings": "DRS settings",\n    "settingsHint": "General · thresholds · placement rules · advanced",\n    "openSettings": "Open settings",\n    "defaultMode": "Default mode",\n    "nodes": "{n} 个节点",\n    "guests": "{n} 台虚拟机",\n    "maintenance": "在资源管理 > 清单中右键点击节点，选择启动维护模式或迁移所有虚拟机。在任务中心查看结果。",\n    "detailTitle": "迁移建议详情",\n    "nodeMemory": "Current memory per node",\n    "avgLine": "Dashed line at {value}% average · other nodes in grey",\n    "from": "From",\n    "to": "To",\n    "historyLink": "View moves ({n})",\n    "scoreTrend": "均衡评分趋势",\n    "hours": "−{n} h",\n    "baseline": "The dashed line marks 80 points.",\n    "off": "Off",\n    "excluded": "该集群已从 DRS 排除。",\n    "pp": " 个百分点",\n    "unit": "moves",\n    "warm": "High",\n    "high": "High",\n    "critical": "Critical",\n    "medium": "Medium",\n    "low": "Low",\n    "score": "Recommendation score",\n    "scoreTitle": "集群均衡评分",\n    "scoreHint": "越接近 100，负载越均衡。",\n    "factor": "评分项",\n    "value": "测量值",\n    "penalty": "扣分",\n    "memSpread": "内存差值",\n    "cpuSpread": "CPU 差值",\n    "memAvg": "平均内存",\n    "cpuAvg": "平均 CPU",\n    "imbalance": "不均衡度",\n    "seeTrend": "查看 24 小时趋势",\n    "metricHint": "The difference between the highest and lowest usage across online nodes.",\n    "targetHint": "The dashed line marks the average. The shaded range extends half the maximum spread of {n} pp on each side.",\n    "noBand": "The dashed line marks the average. The reference range is hidden when homogenization is off or the maximum spread is unavailable.",\n    "toneHint": "Crowded means at least 15 pp above average or 90% usage. High means at least 5 pp above average or 80% usage.",\n    "resource": "资源",\n    "after": "After selected moves",\n    "servers": "服务器详情",\n    "maintenanceLink": "维护指南",\n    "drain": "维护前清空主机",\n    "drainMode": "维护模式阻止新放置并清空节点。需配置 SSH。关闭客户机疏散时仅迁移 HA 管理的客户机。迁移所有虚拟机仍允许新放置。",\n    "drainSteps": "选择自动分配或单一目标、并发数、内存上限以及是否包含已停止的客户机。可逐个更改目标或留在原处。开始前检查预计负载，完成后在清单中退出维护模式。",\n    "constraints": "放置限制",\n    "interval": "Evaluation interval\u3000Every {interval}",\n    "daily": "Daily evaluation at {time}",\n    "vmType": "VMs (QEMU)",\n    "ctType": "Containers (LXC)",\n    "ruleExample": "Example\u3000DB cluster anti-affinity"\n  }',
-     '    "detailsHint": "虚拟机分布 · 评分趋势 · 放置限制 · 服务器对比"'),
-])
 n7("src/app/(dashboard)/automation/drs/page.tsx", [
     ("import { DrsMaintenance } from '@/components/moavi/enterprise/drs/DrsInfo'",
      "import { DrsDetailHint } from '@/components/moavi/enterprise/drs/DrsServers'",
@@ -8563,26 +8495,6 @@ n7("src/messages/en.json", [
      '  "drsTrend": {\n    "period": "Last 24 hours",\n    "limited": "24 h within last 200",\n    "baseline": "Reference 80",\n    "done": "Completed {n}",\n    "failed": "Failed {n}",\n    "current": "Current balance score",\n    "points": "{n} points",\n    "now": "Now",\n    "yesterday": "Yesterday",\n    "latest": "Metrics {time}",\n    "history": "Last sample {time}",\n    "error": "Could not load score history.",\n    "empty": "At least two samples are needed.",\n    "thresholds": "85 or higher is balanced, 60–84 needs optimization and below 60 is unbalanced. The dashed line marks 80."\n  },\n  "drsOverview": {',
      '  "drsTrend": {'),
 ])
-n7("src/messages/de.json", [
-    ('  "drsOverview": {',
-     '  "drsTrend": {\n    "period": "Letzte 24 Stunden",\n    "limited": "24 h der letzten 200",\n    "baseline": "Referenz 80",\n    "done": "Abgeschlossen {n}",\n    "failed": "Fehlgeschlagen {n}",\n    "current": "Aktuelle Bewertung",\n    "points": "{n} Punkte",\n    "now": "Jetzt",\n    "yesterday": "Gestern",\n    "latest": "Messwerte {time}",\n    "history": "Letzter Eintrag {time}",\n    "error": "Verlauf nicht verfügbar.",\n    "empty": "Mindestens zwei Messwerte erforderlich.",\n    "thresholds": "Ab 85 ausgeglichen, 60–84 optimierungsbedürftig, unter 60 unausgeglichen. Die gestrichelte Linie markiert 80."\n  },\n  "drsOverview": {',
-     '  "drsTrend": {'),
-])
-n7("src/messages/es.json", [
-    ('  "drsOverview": {',
-     '  "drsTrend": {\n    "period": "Últimas 24 horas",\n    "limited": "24 h entre las últimas 200",\n    "baseline": "Referencia 80",\n    "done": "Completadas {n}",\n    "failed": "Fallidas {n}",\n    "current": "Equilibrio actual",\n    "points": "{n} puntos",\n    "now": "Ahora",\n    "yesterday": "Ayer",\n    "latest": "Métricas {time}",\n    "history": "Último registro {time}",\n    "error": "No se pudo cargar el historial.",\n    "empty": "Se requieren al menos dos muestras.",\n    "thresholds": "Desde 85 hay equilibrio, de 60 a 84 se necesita optimizar y por debajo de 60 hay desequilibrio. La línea discontinua marca 80."\n  },\n  "drsOverview": {',
-     '  "drsTrend": {'),
-])
-n7("src/messages/fr.json", [
-    ('  "drsOverview": {',
-     '  "drsTrend": {\n    "period": "Dernières 24 h",\n    "limited": "24 h parmi les 200 dernières",\n    "baseline": "Repère 80",\n    "done": "Terminées {n}",\n    "failed": "Échecs {n}",\n    "current": "Score actuel",\n    "points": "{n} points",\n    "now": "Maintenant",\n    "yesterday": "Hier",\n    "latest": "Mesures {time}",\n    "history": "Dernier point {time}",\n    "error": "Impossible de charger l’historique.",\n    "empty": "Au moins deux mesures sont nécessaires.",\n    "thresholds": "Équilibre à partir de 85, optimisation nécessaire de 60 à 84 et déséquilibre sous 60. Le pointillé indique 80."\n  },\n  "drsOverview": {',
-     '  "drsTrend": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('  "drsOverview": {',
-     '  "drsTrend": {\n    "period": "最近 24 小时",\n    "limited": "最近 200 条中的 24 小时",\n    "baseline": "参考值 80 分",\n    "done": "迁移完成 {n} 次",\n    "failed": "失败 {n} 次",\n    "current": "当前均衡评分",\n    "points": "{n} 分",\n    "now": "现在",\n    "yesterday": "昨天",\n    "latest": "最新指标 {time}",\n    "history": "最后记录 {time}",\n    "error": "无法加载评分记录。",\n    "empty": "至少需要两条数据才能显示趋势。",\n    "thresholds": "85 分及以上为均衡，60 至 84 分需要优化，低于 60 分为不均衡。虚线为 80 分参考线。"\n  },\n  "drsOverview": {',
-     '  "drsTrend": {'),
-])
 n7("src/app/(dashboard)/automation/drs/page.tsx", [
     ("                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id} migrations={historyMigrations} />",
      "                  <MoaviDrsTrend onHistory={() => sections.jump('history')} key={mapCluster.id} connectionId={mapCluster.id}\n                    cluster={mapCluster.metrics as any} migrations={Array.isArray(allMigrationsRaw) ? historyMigrations : undefined} />",
@@ -8613,26 +8525,6 @@ n7("src/messages/ko.json", [
 n7("src/messages/en.json", [
     ('  "drsOverview": {',
      '  "drsPlacement": {\n    "rules": "View placement rules",\n    "required": "Required rules {n}",\n    "limited": "Resource limits {n}",\n    "excluded": "Excluded {n}",\n    "counts": "Balancing domains {n} · immovable VMs {pinned}",\n    "kind": "Type",\n    "guest": "Affected VMs",\n    "condition": "Placement condition",\n    "apart": "Keep apart",\n    "together": "Keep together",\n    "fixed": "Host affinity",\n    "allowed": "Only on {nodes}",\n    "unchecked": "Unchecked",\n    "ok": "Compliant",\n    "violation": "Violation",\n    "network": "Network",\n    "storage": "Storage",\n    "exclude": "Excluded from balancing",\n    "ignored": "Excluded",\n    "pinned": "Cannot move",\n    "limit": "Restricted",\n    "empty": "No placement constraints to show.",\n    "error": "Some placement data is unavailable."\n  },\n  "drsOverview": {',
-     '  "drsPlacement": {'),
-])
-n7("src/messages/de.json", [
-    ('  "drsOverview": {',
-     '  "drsPlacement": {\n    "rules": "Regeln anzeigen",\n    "required": "Pflichtregeln {n}",\n    "limited": "Ressourcenlimits {n}",\n    "excluded": "Ausgeschlossen {n}",\n    "counts": "Ausgleichsbereiche {n} · nicht verschiebbar {pinned}",\n    "kind": "Typ",\n    "guest": "Betroffene VMs",\n    "condition": "Platzierungsbedingung",\n    "apart": "Getrennt halten",\n    "together": "Zusammen halten",\n    "fixed": "Hostbindung",\n    "allowed": "Nur auf {nodes}",\n    "unchecked": "Ungeprüft",\n    "ok": "Erfüllt",\n    "violation": "Verstoß",\n    "network": "Netzwerk",\n    "storage": "Speicherplatz",\n    "exclude": "Vom Ausgleich ausgenommen",\n    "ignored": "Ausgeschlossen",\n    "pinned": "Nicht verschiebbar",\n    "limit": "Eingeschränkt",\n    "empty": "Keine Einschränkungen vorhanden.",\n    "error": "Einige Platzierungsdaten fehlen."\n  },\n  "drsOverview": {',
-     '  "drsPlacement": {'),
-])
-n7("src/messages/es.json", [
-    ('  "drsOverview": {',
-     '  "drsPlacement": {\n    "rules": "Ver reglas de ubicación",\n    "required": "Reglas obligatorias {n}",\n    "limited": "Límites de recursos {n}",\n    "excluded": "Excluidas {n}",\n    "counts": "Dominios de equilibrio {n} · VM sin destino {pinned}",\n    "kind": "Tipo",\n    "guest": "VM afectadas",\n    "condition": "Condición de ubicación",\n    "apart": "Separar",\n    "together": "Mantener juntas",\n    "fixed": "Afinidad de nodo",\n    "allowed": "Solo en {nodes}",\n    "unchecked": "Sin comprobar",\n    "ok": "Se cumple",\n    "violation": "Incumplida",\n    "network": "Red",\n    "storage": "Almacenamiento",\n    "exclude": "Fuera del equilibrio",\n    "ignored": "Excluida",\n    "pinned": "Sin destino",\n    "limit": "Restringida",\n    "empty": "Sin restricciones de ubicación.",\n    "error": "Faltan datos de ubicación."\n  },\n  "drsOverview": {',
-     '  "drsPlacement": {'),
-])
-n7("src/messages/fr.json", [
-    ('  "drsOverview": {',
-     '  "drsPlacement": {\n    "rules": "Voir les règles",\n    "required": "Règles obligatoires {n}",\n    "limited": "Ressources limitées {n}",\n    "excluded": "Exclues {n}",\n    "counts": "Domaines d’équilibrage {n} · VM sans destination {pinned}",\n    "kind": "Type",\n    "guest": "VM concernées",\n    "condition": "Condition de placement",\n    "apart": "Séparer",\n    "together": "Regrouper",\n    "fixed": "Affinité de nœud",\n    "allowed": "Uniquement sur {nodes}",\n    "unchecked": "Non vérifiée",\n    "ok": "Respectée",\n    "violation": "Non respectée",\n    "network": "Réseau",\n    "storage": "Stockage",\n    "exclude": "Hors équilibrage",\n    "ignored": "Exclue",\n    "pinned": "Migration impossible",\n    "limit": "Limitée",\n    "empty": "Aucune contrainte à afficher.",\n    "error": "Certaines données de placement sont indisponibles."\n  },\n  "drsOverview": {',
-     '  "drsPlacement": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('  "drsOverview": {',
-     '  "drsPlacement": {\n    "rules": "查看放置规则",\n    "required": "必需规则 {n} 条",\n    "limited": "资源限制 {n} 台",\n    "excluded": "排除 {n} 台",\n    "counts": "均衡域 {n} 个 · 无法迁移 {pinned} 台",\n    "kind": "类型",\n    "guest": "目标虚拟机",\n    "condition": "放置条件",\n    "apart": "分开放置",\n    "together": "放在一起",\n    "fixed": "节点绑定",\n    "allowed": "仅限 {nodes}",\n    "unchecked": "未检查",\n    "ok": "符合",\n    "violation": "违反",\n    "network": "网络",\n    "storage": "存储",\n    "exclude": "不参与均衡",\n    "ignored": "已排除",\n    "pinned": "无法迁移",\n    "limit": "迁移受限",\n    "empty": "暂无放置限制。",\n    "error": "部分放置信息不可用。"\n  },\n  "drsOverview": {',
      '  "drsPlacement": {'),
 ])
 n7("src/app/(dashboard)/automation/drs/page.tsx", [
@@ -8742,18 +8634,6 @@ n7("src/messages/ko.json", [
 n7("src/messages/en.json", [
     ('{\n  "networkCards": {', '{\n  "settingsHub": {\n    "infra": "Infrastructure connections",\n    "security": "Sign-in and security",\n    "alerts": "Notifications and announcements",\n    "system": "System and recovery",\n    "analytics": "Analytics and integrations",\n    "product": "Product and support",\n    "connections": "Manage connections",\n    "hardware": "Hardware monitoring",\n    "organizations": "Tenants and virtual data centers",\n    "tenants": "Tenants",\n    "vdc": "Virtual data centers",\n    "login": "Sign-in methods",\n    "identity": "Identity provider",\n    "security-policy": "Security policy",\n    "access-control": "Access and certificates",\n    "notifications": "Send notifications",\n    "alert-thresholds": "Alert thresholds",\n    "broadcast": "Announcements",\n    "platform": "Platform status",\n    "backup": "Configuration backup",\n    "guest-file-restore": "Guest file restore",\n    "green": "Green IT",\n    "logs": "Logs and traffic",\n    "intelligence": "AI and MCP",\n    "ai": "Artificial intelligence",\n    "mcp": "MCP integration",\n    "license": "License",\n    "support": "Support bundle",\n    "display": "Appearance",\n    "appearance": "Personal settings",\n    "white-label": "White label",\n    "all": "View all",\n    "disks": "BMC · UPS · Disks",\n    "quota": "Organizations · Quotas",\n    "password": "Passwords · Sessions",\n    "ips": "Allowed access IPs",\n    "certs": "Server certificates",\n    "locks": "Locked accounts and IPs",\n    "fingerprint": "Verify fingerprint",\n    "recipients": "Default recipients",\n    "severity": "Warning · Critical",\n    "banner": "Screen banner",\n    "ha": "High availability",\n    "export": "Export · Restore",\n    "agent": "Agent · SSH",\n    "energy": "Energy · Carbon",\n    "model": "Model",\n    "actions": "Allowed actions",\n    "activate": "Activation · Renewal",\n    "diagnostics": "Collect diagnostics",\n    "theme": "Theme · Logo",\n    "search": "Search settings, recipients, SSH port…",\n    "empty": "No matching settings.",\n    "readonly": "Read only",\n    "denied": "This account can only see the item name. Ask an administrator for the settings.",\n    "locked": "Available with {edition} or higher.",\n    "checking": "Checking",\n    "unknown": "Unavailable",\n    "registered": "Registered connections",\n    "count": "Registered connections · {count}",\n    "review": "Certificates to review · {count}",\n    "missing": "No default recipients",\n    "mailOn": "Email enabled",\n    "mailOff": "Email disabled",\n    "start": "Initial setup",\n    "add": "Add connection",\n    "required": "Required",\n    "recommended": "Recommended",\n    "skip": "Skip",\n    "later": "Do this later",\n    "done": "Finish this step",\n    "guideNote": "Only marks the guide step complete. No settings are saved or certificates approved.",\n    "notifyStep": "Notification setup",\n    "certStep": "Review certificates",\n    "port": "SSH port",\n    "smtpPort": "SMTP port",\n    "retention": "Retention period",\n    "channels": "Channels and history",\n    "types": "What to notify",\n    "collect": "Log collection",\n    "personal": "Display theme",\n    "logo": "Organization logo",\n    "valid": "Valid license",\n    "choose": "Select a connection"\n  },\n  "networkCards": {', '"settingsHub": {'),
 ])
-n7("src/messages/de.json", [
-    ('{\n  "networkCards": {', '{\n  "settingsHub": {\n    "infra": "Infrastrukturverbindungen",\n    "security": "Anmeldung und Sicherheit",\n    "alerts": "Benachrichtigungen und Mitteilungen",\n    "system": "System und Wiederherstellung",\n    "analytics": "Analyse und Integrationen",\n    "product": "Produkt und Support",\n    "connections": "Verbindungen verwalten",\n    "hardware": "Hardwareüberwachung",\n    "organizations": "Mandanten und virtuelle Rechenzentren",\n    "tenants": "Mandanten",\n    "vdc": "Virtuelle Rechenzentren",\n    "login": "Anmeldeverfahren",\n    "identity": "Identitätsanbieter",\n    "security-policy": "Sicherheitsrichtlinie",\n    "access-control": "Zugriff und Zertifikate",\n    "notifications": "Benachrichtigungen senden",\n    "alert-thresholds": "Alarmschwellen",\n    "broadcast": "Mitteilungen",\n    "platform": "Plattformstatus",\n    "backup": "Konfigurationssicherung",\n    "guest-file-restore": "Gastdateien wiederherstellen",\n    "green": "Green IT",\n    "logs": "Protokolle und Verkehr",\n    "intelligence": "KI und MCP",\n    "ai": "Künstliche Intelligenz",\n    "mcp": "MCP-Integration",\n    "license": "Lizenz",\n    "support": "Supportpaket",\n    "display": "Darstellung",\n    "appearance": "Persönliche Einstellungen",\n    "white-label": "Eigenes Branding",\n    "all": "Alle anzeigen",\n    "disks": "BMC · USV · Laufwerke",\n    "quota": "Organisationen · Kontingente",\n    "password": "Passwörter · Sitzungen",\n    "ips": "Zugelassene IP-Adressen",\n    "certs": "Serverzertifikate",\n    "locks": "Gesperrte Konten und IPs",\n    "fingerprint": "Fingerabdruck prüfen",\n    "recipients": "Standardempfänger",\n    "severity": "Warnung · Kritisch",\n    "banner": "Bildschirmbanner",\n    "ha": "Hochverfügbarkeit",\n    "export": "Export · Wiederherstellung",\n    "agent": "Agent · SSH",\n    "energy": "Energie · CO₂",\n    "model": "Modell",\n    "actions": "Zulässige Aktionen",\n    "activate": "Aktivierung · Verlängerung",\n    "diagnostics": "Diagnosedaten sammeln",\n    "theme": "Design · Logo",\n    "search": "Einstellungen, Empfänger, SSH-Port suchen",\n    "empty": "Keine passenden Einstellungen.",\n    "readonly": "Schreibgeschützt",\n    "denied": "Dieses Konto sieht nur den Namen. Fragen Sie die Administration nach den Einstellungen.",\n    "locked": "Ab {edition} verfügbar.",\n    "checking": "Wird geprüft",\n    "unknown": "Nicht verfügbar",\n    "registered": "Registrierte Verbindungen",\n    "count": "Registrierte Verbindungen · {count}",\n    "review": "Zu prüfende Zertifikate · {count}",\n    "missing": "Keine Standardempfänger",\n    "mailOn": "E-Mail aktiviert",\n    "mailOff": "E-Mail deaktiviert",\n    "start": "Ersteinrichtung",\n    "add": "Verbindung hinzufügen",\n    "required": "Erforderlich",\n    "recommended": "Empfohlen",\n    "skip": "Überspringen",\n    "later": "Später erledigen",\n    "done": "Schritt abschließen",\n    "guideNote": "Schließt nur den Schritt ab. Speichert keine Einstellungen und bestätigt keine Zertifikate.",\n    "notifyStep": "Benachrichtigungen einrichten",\n    "certStep": "Zertifikate prüfen",\n    "port": "SSH-Port",\n    "smtpPort": "SMTP-Port",\n    "retention": "Aufbewahrungsdauer",\n    "channels": "Kanäle und Verlauf",\n    "types": "Benachrichtigungsarten",\n    "collect": "Protokollerfassung",\n    "personal": "Farbschema",\n    "logo": "Organisationslogo",\n    "valid": "Gültige Lizenz",\n    "choose": "Verbindung auswählen"\n  },\n  "networkCards": {', '"settingsHub": {'),
-])
-n7("src/messages/es.json", [
-    ('{\n  "networkCards": {', '{\n  "settingsHub": {\n    "infra": "Conexiones de infraestructura",\n    "security": "Acceso y seguridad",\n    "alerts": "Notificaciones y anuncios",\n    "system": "Sistema y recuperación",\n    "analytics": "Análisis e integraciones",\n    "product": "Producto y soporte",\n    "connections": "Administrar conexiones",\n    "hardware": "Supervisión de hardware",\n    "organizations": "Inquilinos y centros de datos virtuales",\n    "tenants": "Inquilinos",\n    "vdc": "Centros de datos virtuales",\n    "login": "Métodos de acceso",\n    "identity": "Proveedor de identidad",\n    "security-policy": "Política de seguridad",\n    "access-control": "Acceso y certificados",\n    "notifications": "Enviar notificaciones",\n    "alert-thresholds": "Umbrales de alerta",\n    "broadcast": "Anuncios",\n    "platform": "Estado de la plataforma",\n    "backup": "Copia de la configuración",\n    "guest-file-restore": "Restaurar archivos del invitado",\n    "green": "TI sostenible",\n    "logs": "Registros y tráfico",\n    "intelligence": "IA y MCP",\n    "ai": "Inteligencia artificial",\n    "mcp": "Integración MCP",\n    "license": "Licencia",\n    "support": "Paquete de soporte",\n    "display": "Apariencia",\n    "appearance": "Ajustes personales",\n    "white-label": "Marca blanca",\n    "all": "Ver todo",\n    "disks": "BMC · SAI · Discos",\n    "quota": "Organizaciones · Cuotas",\n    "password": "Contraseñas · Sesiones",\n    "ips": "IP permitidas",\n    "certs": "Certificados de servidor",\n    "locks": "Cuentas e IP bloqueadas",\n    "fingerprint": "Verificar huella",\n    "recipients": "Destinatarios predeterminados",\n    "severity": "Advertencia · Crítico",\n    "banner": "Banner en pantalla",\n    "ha": "Alta disponibilidad",\n    "export": "Exportar · Restaurar",\n    "agent": "Agente · SSH",\n    "energy": "Energía · Carbono",\n    "model": "Modelo",\n    "actions": "Acciones permitidas",\n    "activate": "Activar · Renovar",\n    "diagnostics": "Recopilar diagnósticos",\n    "theme": "Tema · Logotipo",\n    "search": "Buscar ajustes, destinatarios, puerto SSH…",\n    "empty": "No hay ajustes coincidentes.",\n    "readonly": "Solo lectura",\n    "denied": "Esta cuenta solo ve el nombre. Consulte los ajustes con el administrador.",\n    "locked": "Disponible a partir de {edition}.",\n    "checking": "Comprobando",\n    "unknown": "No disponible",\n    "registered": "Conexiones registradas",\n    "count": "Conexiones registradas · {count}",\n    "review": "Certificados por revisar · {count}",\n    "missing": "Sin destinatarios predeterminados",\n    "mailOn": "Correo activado",\n    "mailOff": "Correo desactivado",\n    "start": "Configuración inicial",\n    "add": "Añadir conexión",\n    "required": "Obligatorio",\n    "recommended": "Recomendado",\n    "skip": "Omitir",\n    "later": "Hacerlo después",\n    "done": "Finalizar paso",\n    "guideNote": "Solo finaliza la guía. No guarda ajustes ni aprueba certificados.",\n    "notifyStep": "Configurar notificaciones",\n    "certStep": "Revisar certificados",\n    "port": "Puerto SSH",\n    "smtpPort": "Puerto SMTP",\n    "retention": "Periodo de conservación",\n    "channels": "Canales e historial",\n    "types": "Tipos de aviso",\n    "collect": "Recopilación de registros",\n    "personal": "Tema de pantalla",\n    "logo": "Logotipo de la organización",\n    "valid": "Licencia válida",\n    "choose": "Seleccione una conexión"\n  },\n  "networkCards": {', '"settingsHub": {'),
-])
-n7("src/messages/fr.json", [
-    ('{\n  "networkCards": {', '{\n  "settingsHub": {\n    "infra": "Connexions d’infrastructure",\n    "security": "Connexion et sécurité",\n    "alerts": "Notifications et annonces",\n    "system": "Système et restauration",\n    "analytics": "Analyse et intégrations",\n    "product": "Produit et assistance",\n    "connections": "Gérer les connexions",\n    "hardware": "Surveillance matérielle",\n    "organizations": "Locataires et centres de données virtuels",\n    "tenants": "Locataires",\n    "vdc": "Centres de données virtuels",\n    "login": "Méthodes de connexion",\n    "identity": "Fournisseur d’identité",\n    "security-policy": "Politique de sécurité",\n    "access-control": "Accès et certificats",\n    "notifications": "Envoi de notifications",\n    "alert-thresholds": "Seuils d’alerte",\n    "broadcast": "Annonces",\n    "platform": "État de la plateforme",\n    "backup": "Sauvegarde de la configuration",\n    "guest-file-restore": "Restaurer les fichiers invités",\n    "green": "Informatique durable",\n    "logs": "Journaux et trafic",\n    "intelligence": "IA et MCP",\n    "ai": "Intelligence artificielle",\n    "mcp": "Intégration MCP",\n    "license": "Licence",\n    "support": "Dossier d’assistance",\n    "display": "Apparence",\n    "appearance": "Préférences personnelles",\n    "white-label": "Marque blanche",\n    "all": "Tout voir",\n    "disks": "BMC · Onduleurs · Disques",\n    "quota": "Organisations · Quotas",\n    "password": "Mots de passe · Sessions",\n    "ips": "IP autorisées",\n    "certs": "Certificats serveur",\n    "locks": "Comptes et IP verrouillés",\n    "fingerprint": "Vérifier l’empreinte",\n    "recipients": "Destinataires par défaut",\n    "severity": "Avertissement · Critique",\n    "banner": "Bannière à l’écran",\n    "ha": "Haute disponibilité",\n    "export": "Exporter · Restaurer",\n    "agent": "Agent · SSH",\n    "energy": "Énergie · Carbone",\n    "model": "Modèle",\n    "actions": "Actions autorisées",\n    "activate": "Activation · Renouvellement",\n    "diagnostics": "Collecter les diagnostics",\n    "theme": "Thème · Logo",\n    "search": "Rechercher un réglage, un destinataire…",\n    "empty": "Aucun réglage correspondant.",\n    "readonly": "Lecture seule",\n    "denied": "Ce compte ne voit que le nom. Demandez les réglages à un administrateur.",\n    "locked": "Disponible à partir de {edition}.",\n    "checking": "Vérification",\n    "unknown": "Indisponible",\n    "registered": "Connexions enregistrées",\n    "count": "Connexions enregistrées · {count}",\n    "review": "Certificats à vérifier · {count}",\n    "missing": "Aucun destinataire par défaut",\n    "mailOn": "Envoi activé",\n    "mailOff": "Envoi désactivé",\n    "start": "Configuration initiale",\n    "add": "Ajouter une connexion",\n    "required": "Obligatoire",\n    "recommended": "Recommandé",\n    "skip": "Ignorer",\n    "later": "Plus tard",\n    "done": "Terminer cette étape",\n    "guideNote": "Termine uniquement cette étape, sans enregistrer ni approuver de certificat.",\n    "notifyStep": "Configurer les notifications",\n    "certStep": "Vérifier les certificats",\n    "port": "Port SSH",\n    "smtpPort": "Port SMTP",\n    "retention": "Durée de conservation",\n    "channels": "Canaux et historique",\n    "types": "Types de notification",\n    "collect": "Collecte des journaux",\n    "personal": "Thème d’affichage",\n    "logo": "Logo de l’organisation",\n    "valid": "Licence valide",\n    "choose": "Choisissez une connexion"\n  },\n  "networkCards": {', '"settingsHub": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('{\n  "networkCards": {', '{\n  "settingsHub": {\n    "infra": "基础设施连接",\n    "security": "登录和安全",\n    "alerts": "通知和公告",\n    "system": "系统和恢复",\n    "analytics": "分析和集成",\n    "product": "产品和支持",\n    "connections": "连接管理",\n    "hardware": "硬件监控",\n    "organizations": "租户和虚拟数据中心",\n    "tenants": "租户",\n    "vdc": "虚拟数据中心",\n    "login": "登录方式",\n    "identity": "身份提供商",\n    "security-policy": "安全策略",\n    "access-control": "访问和证书",\n    "notifications": "发送通知",\n    "alert-thresholds": "告警阈值",\n    "broadcast": "公告",\n    "platform": "平台状态",\n    "backup": "配置备份",\n    "guest-file-restore": "恢复客户机文件",\n    "green": "绿色 IT",\n    "logs": "日志和流量",\n    "intelligence": "人工智能和 MCP",\n    "ai": "人工智能",\n    "mcp": "MCP 集成",\n    "license": "许可证",\n    "support": "支持包",\n    "display": "外观",\n    "appearance": "个人设置",\n    "white-label": "白标",\n    "all": "查看全部",\n    "disks": "BMC · UPS · 磁盘",\n    "quota": "组织 · 配额",\n    "password": "密码 · 会话",\n    "ips": "允许访问的 IP",\n    "certs": "服务器证书",\n    "locks": "锁定的账号和 IP",\n    "fingerprint": "核对指纹",\n    "recipients": "默认收件人",\n    "severity": "警告 · 严重",\n    "banner": "屏幕横幅",\n    "ha": "管理服务器高可用",\n    "export": "导出 · 恢复",\n    "agent": "代理 · SSH",\n    "energy": "能源 · 碳排放",\n    "model": "模型",\n    "actions": "允许的操作",\n    "activate": "激活 · 续订",\n    "diagnostics": "收集诊断数据",\n    "theme": "主题 · 标志",\n    "search": "搜索设置、收件人、SSH 端口…",\n    "empty": "没有匹配的设置。",\n    "readonly": "只读",\n    "denied": "此账号只能查看项目名称。请向管理员咨询设置值。",\n    "locked": "需要 {edition} 或更高版本。",\n    "checking": "正在检查",\n    "unknown": "无法确认",\n    "registered": "已注册的连接",\n    "count": "已注册 {count} 个连接",\n    "review": "待检查的服务器证书 · {count}",\n    "missing": "没有默认收件人",\n    "mailOn": "已启用邮件",\n    "mailOff": "未启用邮件",\n    "start": "初始设置",\n    "add": "添加连接",\n    "required": "必需",\n    "recommended": "建议",\n    "skip": "跳过",\n    "later": "稍后再做",\n    "done": "完成此步骤",\n    "guideNote": "仅完成引导，不保存设置或批准证书。",\n    "notifyStep": "设置通知",\n    "certStep": "检查证书",\n    "port": "SSH 端口",\n    "smtpPort": "SMTP 端口",\n    "retention": "保留期限",\n    "channels": "渠道和历史记录",\n    "types": "通知类型",\n    "collect": "日志收集",\n    "personal": "显示主题",\n    "logo": "组织标志",\n    "valid": "许可证有效",\n    "choose": "请选择连接"\n  },\n  "networkCards": {', '"settingsHub": {'),
-])
 n7("src/app/(dashboard)/settings/page.jsx", [
     ('  const router = useRouter()\n  const searchParams = useSearchParams()\n  const { hasFeature, loading: licenseLoading } = useLicense()\n  const { isAdmin: isSuperAdmin, hasPermission } = useRBAC()\n  const { data: session } = useSession()', '  const searchParams = useSearchParams()\n  const { hasFeature, loading: licenseLoading, status } = useLicense()\n  const { isAdmin: isSuperAdmin, hasPermission, loading: roleLoading } = useRBAC()\n  const { data: session, status: sessionStatus } = useSession()', 'loading: roleLoading'),
     ('  // Two different gates, deliberately:\n  //   providerOnly   — the tab configures the provider itself (connections,\n  //                    license, tenants, vDC…), so it needs a super admin\n  //                    standing in the provider tenant.\n  //   superAdminOnly — the tab configures the CURRENT tenant, whichever it\n  //                    is, and only a super admin may do it. White Label is\n  //                    the case: the branding row is keyed by tenant, so a\n  //                    super admin brands a tenant by switching onto it.\n  //                    Marking it providerOnly (a55c3856) left no UI path to\n  //                    brand a tenant at all.\n  // License-gated tabs are also filtered out entirely when the feature is\n  // missing — same UX as the inventory detail tabs: the user only sees what\n  // they can actually use, no greyed-out chips. While the license is still\n  // loading we keep gated tabs visible to avoid a visible→hidden flicker\n  // once the response lands.\n  const tabs = allTabs.filter(tab =>\n    !tab.moaviHidden /* MOAVI: 숨긴 탭 */ && isSettingsTabVisible(tab, { isSuperAdmin, isProviderTenant, licenseLoading, hasFeature, hasPermission })\n  )\n\n  const tabNames = tabs.map(tab => tab.name)\n\n  // Resolve tab index from URL param\n  const resolveTabIndex = () => {\n    if (!tabParam) return 0\n    const idx = tabNames.indexOf(tabParam)\n    return idx >= 0 ? idx : 0\n  }\n\n  const [mainTab, setMainTab] = useState(resolveTabIndex)\n\n  // Sync tab from URL changes or when visible tabs change (license loaded)\n  useEffect(() => {\n    if (tabParam) {\n      const idx = tabNames.indexOf(tabParam)\n      if (idx >= 0 && idx !== mainTab) setMainTab(idx)\n    }\n  }, [tabParam, tabNames.join(\',\')])\n\n  // Update URL when tab changes\n  const handleTabChange = (newIndex) => {\n    setMainTab(newIndex)\n    const name = tabNames[newIndex] || \'connections\'\n    const params = new URLSearchParams(searchParams.toString())\n    params.set(\'tab\', name)\n    router.replace(`/settings?${params.toString()}`, { scroll: false })\n  }\n\n  return (\n    <Box sx={{ p: 0 }}>\n      {/* Onboarding Banner */}\n      {isOnboarding && (\n        <Alert\n          severity="info"\n          sx={{\n            mb: 2,\n            borderRadius: 2,\n            \'& .MuiAlert-icon\': { fontSize: 28 }\n          }}\n          icon={<i className="ri-rocket-line" style={{ fontSize: 24 }} />}\n        >\n          <Typography variant="subtitle1" fontWeight={600}>\n            {t(\'settings.onboardingTitle\')}\n          </Typography>\n          <Typography variant="body2">\n            {t(\'settings.onboardingMessage\')}\n          </Typography>\n        </Alert>\n      )}\n\n      <Card variant=\'outlined\' sx={{ height: isOnboarding ? \'calc(100vh - 220px)\' : \'calc(100vh - 145px)\' }}>\n        <CardContent sx={{ height: \'100%\', display: \'flex\', flexDirection: \'column\' /* MOAVI: 탭이 위 */, p: 0, \'&:last-child\': { pb: 0 } }}>\n          <SettingsNav tabs={tabs} value={mainTab} onChange={handleTabChange} />\n\n          {/* Tab Content */}\n          <Box className=\'moavi-settings-body\' sx={{ flex: 1, minWidth: 0, overflow: \'auto\', p: 3 }}>\n            {tabs.map((tab, idx) => {\n              if (mainTab !== idx) return null\n              const TabComponent = tab.component\n              return (\n                <Box key={tabNames[idx]}>\n                  <TabComponent />\n                </Box>\n              )\n            })}\n          </Box>\n        </CardContent>\n      </Card>\n    </Box>\n  )\n}\n', "  // MOAVI: 판과 역할을 확인한 뒤 이름만 보이는 항목과 열 수 있는 항목을 구분한다.\n  if (licenseLoading || roleLoading || sessionStatus === 'loading' || !session?.user) return tabLoading()\n  const context = { isSuperAdmin, isProviderTenant, licenseLoading, hasFeature, hasPermission }\n  const tabs = allTabs.flatMap(tab => {\n    if (tab.moaviHidden || (tab.providerOnly && !isProviderTenant) || (tab.customerTenantPermission && isProviderTenant)) return []\n    const visible = isSettingsTabVisible(tab, context)\n    const restricted = !visible && !isSettingsTabVisible(tab, { ...context, licenseLoading: true })\n    return [{ ...tab, restricted, locked: !visible && !restricted }]\n  })\n  const scope = JSON.stringify([currentTenantId, session.user.id])\n  const gates = tabs.map(tab => tab.restricted ? 'r' : tab.locked ? 'l' : 'o').join('')\n  const key = [scope, status?.edition, gates, hasFeature(Features.VMWARE_MIGRATION), hasFeature(Features.MICROSEGMENTATION), hasFeature(Features.AI_ACTIONS)].join(':')\n  return <SettingsNav key={key} tabs={tabs} scope={scope} />\n}\n", '<SettingsNav key={key}'),
@@ -8767,18 +8647,6 @@ n7("src/messages/ko.json", [
 ])
 n7("src/messages/en.json", [
     ('{\n  "settingsHub": {', '{\n  "settingsConnections": {\n    "detail": "Connection details",\n    "all": "All",\n    "product": "Product",\n    "tasks": "Actions",\n    "none": "No applicable connections."\n  },\n  "settingsHub": {', '"settingsConnections": {'),
-])
-n7("src/messages/de.json", [
-    ('{\n  "settingsHub": {', '{\n  "settingsConnections": {\n    "detail": "Verbindungsdetails",\n    "all": "Alle",\n    "product": "Produkt",\n    "tasks": "Aktionen",\n    "none": "Keine passenden Verbindungen."\n  },\n  "settingsHub": {', '"settingsConnections": {'),
-])
-n7("src/messages/es.json", [
-    ('{\n  "settingsHub": {', '{\n  "settingsConnections": {\n    "detail": "Detalles de conexión",\n    "all": "Todas",\n    "product": "Producto",\n    "tasks": "Acciones",\n    "none": "No hay conexiones compatibles."\n  },\n  "settingsHub": {', '"settingsConnections": {'),
-])
-n7("src/messages/fr.json", [
-    ('{\n  "settingsHub": {', '{\n  "settingsConnections": {\n    "detail": "Détails de connexion",\n    "all": "Toutes",\n    "product": "Produit",\n    "tasks": "Actions",\n    "none": "Aucune connexion compatible."\n  },\n  "settingsHub": {', '"settingsConnections": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('{\n  "settingsHub": {', '{\n  "settingsConnections": {\n    "detail": "连接详细设置",\n    "all": "全部",\n    "product": "产品",\n    "tasks": "操作",\n    "none": "没有可用的连接。"\n  },\n  "settingsHub": {', '"settingsConnections": {'),
 ])
 n7("src/app/(dashboard)/settings/page.jsx", [
     ("import { DataGrid } from '@mui/x-data-grid'", "import SettingsConnections from '@/components/moavi/SettingsConnections'", "import SettingsConnections from '@/components/moavi/SettingsConnections'"),
@@ -8829,18 +8697,6 @@ n7("src/messages/ko.json", [
 n7("src/messages/en.json", [
     ('{\n  "settingsConnections": {', '{\n  "settingsDetail": {\n    "accessNote": "Each section saves separately. Compare server fingerprints before confirming or approving certificates.",\n    "ca": "Registered CA certificates",\n    "noCa": "No registered CA certificates.",\n    "addCa": "Register CA",\n    "desc": "Servers need a trusted CA or a pinned fingerprint. A changed fingerprint blocks connections until approved.",\n    "caInfo": "Add the root CA certificate. Servers signed by this CA with a matching address are trusted without pinning.",\n    "noPins": "No pinned server certificates yet.",\n    "server": "Server",\n    "fingerprint": "Fingerprint",\n    "expires": "Expires",\n    "expired": "Expired",\n    "pending": "Awaiting approval",\n    "renew": "Expired · Check again",\n    "auto": "Check needed",\n    "confirmed": "Confirmed",\n    "cluster": "Confirmed (cluster)",\n    "review": "Review",\n    "confirm": "Confirm",\n    "remove": "Remove",\n    "removePin": "Remove pin",\n    "removeTitle": "Remove the pinned certificate",\n    "removeNote": "Remove the pin for {name}? Connections will be refused until reconfirmed.",\n    "removeCa": "Remove the CA certificate",\n    "caWarning": "Remove {name}? Servers verified only by this CA will be refused.",\n    "caLabel": "Remove CA {name}",\n    "approve": "Approve the new certificate",\n    "verify": "Confirm the pinned certificate",\n    "changed": "Connection refused because the certificate changed. Approve only if you replaced it yourself and verified the fingerprint on the server.",\n    "outdated": "The pinned certificate expired. The connection stays open. Replace it if possible or compare the server fingerprint and confirm again.",\n    "pinned": "Pinned automatically on first use. Compare the fingerprint below with the server before confirming.",\n    "subject": "Subject",\n    "issuer": "Issuer",\n    "oldFp": "Previous fingerprint",\n    "newFp": "New fingerprint",\n    "approveAction": "Approve this certificate",\n    "matches": "Fingerprint matches",\n    "path": "Proxmox node > System > Certificates > Fingerprint",\n    "register": "Register",\n    "ipSaved": "Saved. Applies within 30 seconds.",\n    "yourIP": "Your IP",\n    "ipInfo": "Only listed terminals can access MOAVI and its API. Keep 1–{max} single IPs. No ranges, wildcards or 0.0.0.0. Changes save immediately.",\n    "blocked": "No IP registered. All access blocked.",\n    "firstIP": "The next administrator sign-in registers its IP automatically.",\n    "ip": "IP address",\n    "note": "Note",\n    "pc": "My PC",\n    "useIP": "Use my IP",\n    "removeHint": "Removing the pin requires reconfirmation before reconnecting."\n  },\n  "settingsConnections": {', '"settingsDetail": {'),
 ])
-n7("src/messages/de.json", [
-    ('{\n  "settingsConnections": {', '{\n  "settingsDetail": {\n    "accessNote": "Jeder Bereich wird separat gespeichert. Fingerabdrücke vor der Bestätigung oder Freigabe vergleichen.",\n    "ca": "Registrierte CA-Zertifikate",\n    "noCa": "Keine CA-Zertifikate registriert.",\n    "addCa": "CA registrieren",\n    "desc": "Server benötigen eine vertraute CA oder einen fixierten Fingerabdruck. Änderungen blockieren Verbindungen bis zur Freigabe.",\n    "caInfo": "CA-Stammzertifikat hinzufügen. Bei passender Serveradresse ist für diese CA kein fixierter Fingerabdruck nötig.",\n    "noPins": "Keine fixierten Serverzertifikate.",\n    "server": "Server",\n    "fingerprint": "Fingerabdruck",\n    "expires": "Ablaufdatum",\n    "expired": "Abgelaufen",\n    "pending": "Freigabe ausstehend",\n    "renew": "Abgelaufen · Erneut prüfen",\n    "auto": "Prüfung nötig",\n    "confirmed": "Bestätigt",\n    "cluster": "Bestätigt (Cluster)",\n    "review": "Prüfen",\n    "confirm": "Bestätigen",\n    "remove": "Entfernen",\n    "removePin": "Fixierung entfernen",\n    "removeTitle": "Fixiertes Zertifikat entfernen",\n    "removeNote": "Fixierung für {name} entfernen? Verbindungen werden bis zur erneuten Bestätigung abgelehnt.",\n    "removeCa": "CA-Zertifikat entfernen",\n    "caWarning": "{name} entfernen? Nur durch diese CA bestätigte Server werden abgewiesen.",\n    "caLabel": "CA {name} entfernen",\n    "approve": "Neues Zertifikat freigeben",\n    "verify": "Fixiertes Zertifikat bestätigen",\n    "changed": "Zertifikat geändert, Verbindung abgelehnt. Nur nach eigenem Austausch und Abgleich des Fingerabdrucks am Server freigeben.",\n    "outdated": "Fixiertes Zertifikat abgelaufen. Verbindung bleibt offen. Möglichst ersetzen, sonst Fingerabdruck am Server prüfen und erneut bestätigen.",\n    "pinned": "Bei erster Nutzung automatisch fixiert. Fingerabdruck vor der Bestätigung mit dem Server abgleichen.",\n    "subject": "Inhaber",\n    "issuer": "Aussteller",\n    "oldFp": "Vorheriger Fingerabdruck",\n    "newFp": "Neuer Fingerabdruck",\n    "approveAction": "Dieses Zertifikat freigeben",\n    "matches": "Fingerabdruck stimmt überein",\n    "path": "Proxmox-Knoten > System > Zertifikate > Fingerabdruck",\n    "register": "Registrieren",\n    "ipSaved": "Gespeichert. In 30 Sekunden aktiv.",\n    "yourIP": "Ihre IP",\n    "ipInfo": "Nur gelistete Geräte erreichen MOAVI und API. 1–{max} einzelne IPs, keine Bereiche, Platzhalter oder 0.0.0.0. Sofortige Speicherung.",\n    "blocked": "Keine IP registriert. Zugriff gesperrt.",\n    "firstIP": "Die nächste Admin-Anmeldung registriert die IP automatisch.",\n    "ip": "IP-Adresse",\n    "note": "Notiz",\n    "pc": "Mein PC",\n    "useIP": "Meine IP verwenden",\n    "removeHint": "Nach dem Entfernen muss die Verbindung erneut bestätigt werden."\n  },\n  "settingsConnections": {', '"settingsDetail": {'),
-])
-n7("src/messages/es.json", [
-    ('{\n  "settingsConnections": {', '{\n  "settingsDetail": {\n    "accessNote": "Cada sección se guarda por separado. Compare las huellas antes de confirmar o aprobar certificados.",\n    "ca": "Certificados de CA registrados",\n    "noCa": "No hay certificados de CA registrados.",\n    "addCa": "Registrar CA",\n    "desc": "Los servidores necesitan una CA fiable o una huella fijada. Un cambio bloquea la conexión hasta su aprobación.",\n    "caInfo": "Añada el certificado raíz de la CA. Si la dirección coincide, los servidores de esta CA no necesitan una huella fijada.",\n    "noPins": "No hay certificados fijados.",\n    "server": "Servidor",\n    "fingerprint": "Huella",\n    "expires": "Caducidad",\n    "expired": "Caducado",\n    "pending": "Pendiente de aprobación",\n    "renew": "Caducado · Volver a comprobar",\n    "auto": "Requiere revisión",\n    "confirmed": "Confirmado",\n    "cluster": "Confirmado (clúster)",\n    "review": "Revisar",\n    "confirm": "Confirmar",\n    "remove": "Eliminar",\n    "removePin": "Quitar fijación",\n    "removeTitle": "Eliminar certificado fijado",\n    "removeNote": "¿Eliminar la fijación de {name}? Se rechazará la conexión hasta que se confirme de nuevo.",\n    "removeCa": "Eliminar certificado de CA",\n    "caWarning": "¿Eliminar {name}? Se rechazarán los servidores verificados solo por esta CA.",\n    "caLabel": "Eliminar CA {name}",\n    "approve": "Aprobar el certificado nuevo",\n    "verify": "Confirmar certificado fijado",\n    "changed": "Conexión rechazada por cambio de certificado. Apruebe solo si lo sustituyó personalmente y comprobó la huella en el servidor.",\n    "outdated": "Certificado caducado. La conexión sigue abierta. Sustitúyalo si puede o compare la huella del servidor y confirme de nuevo.",\n    "pinned": "Fijado automáticamente en el primer uso. Compare la huella con el servidor antes de confirmar.",\n    "subject": "Sujeto",\n    "issuer": "Emisor",\n    "oldFp": "Huella anterior",\n    "newFp": "Huella nueva",\n    "approveAction": "Aprobar este certificado",\n    "matches": "La huella coincide",\n    "path": "Nodo Proxmox > Sistema > Certificados > Huella",\n    "register": "Registrar",\n    "ipSaved": "Guardado. Se aplicará en 30 segundos.",\n    "yourIP": "Su IP",\n    "ipInfo": "Solo los terminales indicados acceden a MOAVI y a la API. Entre 1 y {max} IP individuales, sin rangos, comodines ni 0.0.0.0. Guardado inmediato.",\n    "blocked": "Sin IP registradas. Acceso bloqueado.",\n    "firstIP": "El próximo acceso del administrador registrará su IP automáticamente.",\n    "ip": "Dirección IP",\n    "note": "Nota",\n    "pc": "Mi equipo",\n    "useIP": "Usar mi IP",\n    "removeHint": "Si se elimina la fijación, deberá confirmar de nuevo."\n  },\n  "settingsConnections": {', '"settingsDetail": {'),
-])
-n7("src/messages/fr.json", [
-    ('{\n  "settingsConnections": {', '{\n  "settingsDetail": {\n    "accessNote": "Chaque section est enregistrée séparément. Comparez les empreintes avant toute confirmation ou approbation.",\n    "ca": "Certificats d’autorité enregistrés",\n    "noCa": "Aucun certificat d’autorité enregistré.",\n    "addCa": "Ajouter une autorité",\n    "desc": "Les serveurs exigent une autorité de confiance ou une empreinte épinglée. Tout changement bloque la connexion jusqu’à approbation.",\n    "caInfo": "Ajoutez le certificat racine. Si l’adresse correspond, les serveurs signés par cette autorité sont acceptés sans épinglage.",\n    "noPins": "Aucun certificat serveur épinglé.",\n    "server": "Serveur",\n    "fingerprint": "Empreinte",\n    "expires": "Expiration",\n    "expired": "Expiré",\n    "pending": "En attente d’approbation",\n    "renew": "Expiré · Vérifier à nouveau",\n    "auto": "À vérifier",\n    "confirmed": "Confirmé",\n    "cluster": "Confirmé (cluster)",\n    "review": "Examiner",\n    "confirm": "Confirmer",\n    "remove": "Supprimer",\n    "removePin": "Retirer l’épinglage",\n    "removeTitle": "Supprimer le certificat épinglé",\n    "removeNote": "Retirer l’épinglage de {name} ? Les connexions seront refusées jusqu’à la prochaine confirmation.",\n    "removeCa": "Supprimer le certificat d’autorité",\n    "caWarning": "Supprimer {name} ? Les serveurs vérifiés uniquement par cette autorité seront refusés.",\n    "caLabel": "Supprimer l’autorité {name}",\n    "approve": "Approuver le nouveau certificat",\n    "verify": "Confirmer le certificat épinglé",\n    "changed": "Connexion refusée après modification. Approuvez uniquement si vous avez remplacé le certificat et vérifié son empreinte sur le serveur.",\n    "outdated": "Certificat expiré. La connexion reste ouverte. Remplacez-le si possible ou comparez l’empreinte du serveur et confirmez à nouveau.",\n    "pinned": "Épinglage automatique à la première connexion. Comparez l’empreinte au serveur avant de confirmer.",\n    "subject": "Sujet",\n    "issuer": "Émetteur",\n    "oldFp": "Empreinte précédente",\n    "newFp": "Nouvelle empreinte",\n    "approveAction": "Approuver ce certificat",\n    "matches": "L’empreinte correspond",\n    "path": "Nœud Proxmox > Système > Certificats > Empreinte",\n    "register": "Enregistrer",\n    "ipSaved": "Enregistré. Application sous 30 secondes.",\n    "yourIP": "Votre IP",\n    "ipInfo": "Seuls ces terminaux accèdent à MOAVI et à l’API. De 1 à {max} IP uniques, sans plage, joker ni 0.0.0.0. Enregistrement immédiat.",\n    "blocked": "Aucune IP enregistrée. Accès bloqué.",\n    "firstIP": "La prochaine connexion administrateur enregistrera son IP automatiquement.",\n    "ip": "Adresse IP",\n    "note": "Note",\n    "pc": "Mon PC",\n    "useIP": "Utiliser mon IP",\n    "removeHint": "Après retrait de l’épinglage, confirmez à nouveau pour vous connecter."\n  },\n  "settingsConnections": {', '"settingsDetail": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('{\n  "settingsConnections": {', '{\n  "settingsDetail": {\n    "accessNote": "各区域分别保存。确认或批准证书前请核对服务器指纹。",\n    "ca": "已注册的 CA 证书",\n    "noCa": "没有已注册的 CA 证书。",\n    "addCa": "注册 CA 证书",\n    "desc": "仅连接受信任 CA 签发证书或指纹已固定的服务器。指纹变更后，批准前会拒绝连接。",\n    "caInfo": "添加机构 CA 根证书。地址匹配时，此 CA 签发的证书无需固定指纹。",\n    "noPins": "尚未固定服务器证书。",\n    "server": "服务器",\n    "fingerprint": "指纹",\n    "expires": "到期日",\n    "expired": "已过期",\n    "pending": "待批准",\n    "renew": "已过期 · 重新检查",\n    "auto": "待检查",\n    "confirmed": "已确认",\n    "cluster": "已确认（集群）",\n    "review": "审核",\n    "confirm": "确认",\n    "remove": "移除",\n    "removePin": "取消固定",\n    "removeTitle": "移除固定的证书",\n    "removeNote": "移除 {name} 的固定证书？重新确认前将拒绝连接。",\n    "removeCa": "移除 CA 证书",\n    "caWarning": "移除 {name}？将拒绝仅由此 CA 验证的服务器。",\n    "caLabel": "移除 CA {name}",\n    "approve": "批准新证书",\n    "verify": "确认固定证书",\n    "changed": "证书已更改，连接被拒绝。仅在您亲自更换证书并核对服务器指纹后批准。",\n    "outdated": "固定证书已过期，连接仍然有效。请尽量更换，否则请核对服务器指纹并重新确认。",\n    "pinned": "首次连接时自动固定。确认前请与服务器上的指纹进行核对。",\n    "subject": "主体",\n    "issuer": "颁发者",\n    "oldFp": "之前的指纹",\n    "newFp": "新指纹",\n    "approveAction": "批准此证书",\n    "matches": "指纹相符",\n    "path": "Proxmox 节点 > 系统 > 证书 > 指纹",\n    "register": "注册",\n    "ipSaved": "已保存，30 秒内生效。",\n    "yourIP": "当前 IP",\n    "ipInfo": "仅列表中的终端可访问 MOAVI 和 API。请保留 1 至 {max} 个单独 IP，不支持范围、通配符或 0.0.0.0。更改立即保存。",\n    "blocked": "没有已注册的 IP，已阻止所有访问。",\n    "firstIP": "下次管理员登录时自动注册其 IP。",\n    "ip": "IP 地址",\n    "note": "备注",\n    "pc": "我的电脑",\n    "useIP": "使用我的 IP",\n    "removeHint": "取消固定后需重新确认才能连接。"\n  },\n  "settingsConnections": {', '"settingsDetail": {'),
-])
 n7("src/components/compliance/LoginLockoutsCard.test.tsx", [
     ('  useTranslations: () => (key: string) => key,', '  useTranslations: () => (key: string) => key,\n  useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),', 'useTranslations: () => (key: string) => key,\n  useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),'),
 ])
@@ -8857,18 +8713,6 @@ n7("src/messages/ko.json", [
 ])
 n7("src/messages/en.json", [
     ('{\n  "settingsDetail": {', '{\n  "settingsMail": {\n    "mail": "Mail",\n    "hardware": "Hardware (BMC)",\n    "sender": "Sender and recipients",\n    "test": "Test",\n    "unit": "emails",\n    "default": "Default",\n    "severity": "Default minimum severity",\n    "kinds": "Notification types",\n    "link": "Link in messages",\n    "security": "Connection security",\n    "upgrade": "Encrypt after connecting",\n    "direct": "Encrypt from the start",\n    "warning": "Add default recipients. Separate addresses with commas or semicolons.",\n    "save": "Save updates mail, notification types and the public URL together. Channels and retention save separately.",\n    "show": "Show",\n    "hide": "Hide",\n    "title": "Hardware (BMC) alerts",\n    "intro": "Server issues, unresponsive BMCs and recoveries are batched for default recipients. Changes save immediately.",\n    "mailOn": "Email hardware alerts",\n    "minSev": "Send for",\n    "minWarn": "Warning and above",\n    "minCrit": "Critical only",\n    "remind": "Remind while ongoing",\n    "never": "Never",\n    "hours": "Every {n} h",\n    "recovery": "Email on recovery",\n    "lang": "Mail language",\n    "monitorOff": "Enable hardware monitoring under infrastructure connections to send mail.",\n    "mailOff": "Enable email on the Mail tab to send hardware alerts.",\n    "noRcpt": "Add default recipients on the Mail tab and save.",\n    "rcpt": "Default recipients · {n}",\n    "testHint": "Send a test message on the Mail tab.",\n    "sent": "Last sent {time} · {n} alerts, {to} recipients",\n    "failed": "Last send failed {time}"\n  },\n  "settingsDetail": {', '"settingsMail": {'),
-])
-n7("src/messages/de.json", [
-    ('{\n  "settingsDetail": {', '{\n  "settingsMail": {\n    "mail": "E-Mail",\n    "hardware": "Hardware (BMC)",\n    "sender": "Absender und Empfänger",\n    "test": "Testversand",\n    "unit": "E-Mails",\n    "default": "Standard",\n    "severity": "Standard-Mindestschweregrad",\n    "kinds": "Benachrichtigungsarten",\n    "link": "Link in Nachrichten",\n    "security": "Verbindungssicherheit",\n    "upgrade": "Nach Verbindungsaufbau verschlüsseln",\n    "direct": "Von Beginn an verschlüsseln",\n    "warning": "Standardempfänger eintragen. Adressen mit Komma oder Semikolon trennen.",\n    "save": "E-Mail, Benachrichtigungen und öffentliche URL werden zusammen gespeichert. Kanäle und Aufbewahrung separat speichern.",\n    "show": "Anzeigen",\n    "hide": "Ausblenden",\n    "title": "Hardwarealarme (BMC)",\n    "intro": "Serverfehler, BMC-Ausfälle und Wiederherstellungen gehen gesammelt an Standardempfänger. Änderungen werden sofort gespeichert.",\n    "mailOn": "Hardwarealarme per E-Mail senden",\n    "minSev": "Schweregrad",\n    "minWarn": "Ab Warnung",\n    "minCrit": "Nur kritisch",\n    "remind": "Erneut erinnern",\n    "never": "Nie",\n    "hours": "Alle {n} Stunden",\n    "recovery": "E-Mail bei Wiederherstellung",\n    "lang": "E-Mail-Sprache",\n    "monitorOff": "Zum Senden die Hardwareüberwachung unter Infrastrukturverbindungen aktivieren.",\n    "mailOff": "E-Mail im gleichnamigen Tab aktivieren, um Hardwarealarme zu senden.",\n    "noRcpt": "Standardempfänger im Tab E-Mail eintragen und speichern.",\n    "rcpt": "Standardempfänger · {n}",\n    "testHint": "Testnachricht im Tab E-Mail senden.",\n    "sent": "Zuletzt gesendet {time} · {n} Alarme, {to} Empfänger",\n    "failed": "Letzter Versand fehlgeschlagen {time}"\n  },\n  "settingsDetail": {', '"settingsMail": {'),
-])
-n7("src/messages/es.json", [
-    ('{\n  "settingsDetail": {', '{\n  "settingsMail": {\n    "mail": "Correo",\n    "hardware": "Hardware (BMC)",\n    "sender": "Remitente y destinatarios",\n    "test": "Envío de prueba",\n    "unit": "correos",\n    "default": "Predeterminado",\n    "severity": "Gravedad mínima predeterminada",\n    "kinds": "Tipos de notificación",\n    "link": "Enlace en los mensajes",\n    "security": "Seguridad de conexión",\n    "upgrade": "Cifrar después de conectar",\n    "direct": "Cifrar desde el inicio",\n    "warning": "Añada destinatarios predeterminados. Separe las direcciones con comas o punto y coma.",\n    "save": "El correo, los avisos y la URL pública se guardan juntos. Los canales y la conservación se guardan por separado.",\n    "show": "Mostrar",\n    "hide": "Ocultar",\n    "title": "Alertas de hardware (BMC)",\n    "intro": "Los problemas de servidor, fallos de BMC y recuperaciones se agrupan para los destinatarios predeterminados. Guardado inmediato.",\n    "mailOn": "Enviar alertas de hardware por correo",\n    "minSev": "Gravedad",\n    "minWarn": "Advertencia o superior",\n    "minCrit": "Solo crítico",\n    "remind": "Repetir aviso",\n    "never": "Nunca",\n    "hours": "Cada {n} h",\n    "recovery": "Avisar al recuperarse",\n    "lang": "Idioma del correo",\n    "monitorOff": "Active la supervisión de hardware en Conexiones de infraestructura para enviar correo.",\n    "mailOff": "Active el correo en la pestaña Correo para enviar alertas de hardware.",\n    "noRcpt": "Añada destinatarios en Correo y guarde.",\n    "rcpt": "Destinatarios predeterminados · {n}",\n    "testHint": "Envíe una prueba desde Correo.",\n    "sent": "Último envío {time} · {n} alertas, {to} destinatarios",\n    "failed": "Último envío fallido {time}"\n  },\n  "settingsDetail": {', '"settingsMail": {'),
-])
-n7("src/messages/fr.json", [
-    ('{\n  "settingsDetail": {', '{\n  "settingsMail": {\n    "mail": "Courriel",\n    "hardware": "Matériel (BMC)",\n    "sender": "Expéditeur et destinataires",\n    "test": "Envoi de test",\n    "unit": "courriels",\n    "default": "Valeur par défaut",\n    "severity": "Gravité minimale par défaut",\n    "kinds": "Types de notification",\n    "link": "Lien dans les messages",\n    "security": "Sécurité de connexion",\n    "upgrade": "Chiffrer après connexion",\n    "direct": "Chiffrer dès le début",\n    "warning": "Ajoutez les destinataires par défaut. Séparez les adresses par des virgules ou des points-virgules.",\n    "save": "Le courriel, les notifications et l’URL publique sont enregistrés ensemble. Les canaux et la conservation sont enregistrés séparément.",\n    "show": "Afficher",\n    "hide": "Masquer",\n    "title": "Alertes matérielles (BMC)",\n    "intro": "Les incidents serveur, pannes BMC et rétablissements sont regroupés pour les destinataires par défaut. Enregistrement immédiat.",\n    "mailOn": "Envoyer les alertes matérielles par courriel",\n    "minSev": "Gravité",\n    "minWarn": "Avertissement et plus",\n    "minCrit": "Critique uniquement",\n    "remind": "Rappeler si le problème persiste",\n    "never": "Jamais",\n    "hours": "Toutes les {n} h",\n    "recovery": "Courriel au rétablissement",\n    "lang": "Langue du courriel",\n    "monitorOff": "Activez la surveillance matérielle dans Connexions d’infrastructure pour envoyer des courriels.",\n    "mailOff": "Activez l’envoi dans l’onglet Courriel pour les alertes matérielles.",\n    "noRcpt": "Ajoutez les destinataires dans Courriel et enregistrez.",\n    "rcpt": "Destinataires par défaut · {n}",\n    "testHint": "Envoyez un test depuis l’onglet Courriel.",\n    "sent": "Dernier envoi {time} · {n} alertes, {to} destinataires",\n    "failed": "Échec du dernier envoi {time}"\n  },\n  "settingsDetail": {', '"settingsMail": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('{\n  "settingsDetail": {', '{\n  "settingsMail": {\n    "mail": "邮件",\n    "hardware": "硬件 (BMC)",\n    "sender": "发件人和收件人",\n    "test": "测试发送",\n    "unit": "封",\n    "default": "默认值",\n    "severity": "默认最低严重性",\n    "kinds": "通知类型",\n    "link": "消息内链接",\n    "security": "连接安全",\n    "upgrade": "连接后加密",\n    "direct": "从一开始加密",\n    "warning": "请添加默认收件人，多个地址以逗号或分号分隔。",\n    "save": "邮件、通知类型和公开 URL 一起保存。渠道和保留期限分别保存。",\n    "show": "显示",\n    "hide": "隐藏",\n    "title": "硬件 (BMC) 告警",\n    "intro": "汇总服务器异常、BMC 无响应和恢复事件，发送给默认收件人。更改立即保存。",\n    "mailOn": "发送硬件告警邮件",\n    "minSev": "发送级别",\n    "minWarn": "警告及以上",\n    "minCrit": "仅严重",\n    "remind": "持续时再次提醒",\n    "never": "从不",\n    "hours": "每 {n} 小时",\n    "recovery": "恢复时发送邮件",\n    "lang": "邮件语言",\n    "monitorOff": "请在基础设施连接中启用硬件监控以发送邮件。",\n    "mailOff": "请在邮件选项卡启用邮件以发送硬件告警。",\n    "noRcpt": "在邮件选项卡中添加默认收件人并保存。",\n    "rcpt": "默认收件人 · {n}",\n    "testHint": "在邮件选项卡中发送测试邮件。",\n    "sent": "上次发送 {time} · {n} 条告警，{to} 位收件人",\n    "failed": "上次发送失败 {time}"\n  },\n  "settingsDetail": {', '"settingsMail": {'),
 ])
 n7("src/components/settings/NotificationsTab.jsx", [
     ("import { useEffect, useState } from 'react'", "import { useEffect, useRef, useState } from 'react'", "import { useEffect, useRef, useState } from 'react'"),
@@ -8913,18 +8757,6 @@ n7("src/messages/ko.json", [
 ])
 n7("src/messages/en.json", [
     ('{\n  "settingsMail": {', '{\n  "settingsIndex": {\n    "host": "Base URL",\n    "sshUser": "SSH user",\n    "addBmc": "Register hardware (BMC)",\n    "map": "Auto-map nodes",\n    "period": "Monitoring interval",\n    "timeout": "Response timeout",\n    "ups": "Register UPS",\n    "disk": "Disk lifetime (SMART)",\n    "members": "Tenant members",\n    "range": "VM ID range",\n    "usage": "Usage history",\n    "binding": "Backup server binding",\n    "group": "Group mapping",\n    "lockout": "Login lockout",\n    "audit": "Audit log retention",\n    "national": "National security baseline",\n    "expiry": "Certificate expiry",\n    "webhook": "Webhook",\n    "backupMail": "Backup notifications",\n    "cpu": "CPU warning",\n    "memory": "Critical memory",\n    "storage": "Storage utilization",\n    "latency": "Disk latency",\n    "ceph": "Ceph capacity",\n    "start": "Announcement start time",\n    "end": "Announcement end time",\n    "message": "Banner text",\n    "services": "Service status",\n    "before": "Backup before restore",\n    "size": "Maximum file size",\n    "concurrency": "Concurrent writes",\n    "temp": "Temporary directory",\n    "cost": "Power cost",\n    "carbon": "Carbon emission factor",\n    "options": "Display options",\n    "forward": "Log destination",\n    "collector": "Collector address",\n    "limit": "Actions per conversation",\n    "external": "External servers",\n    "array": "Storage arrays",\n    "aiCheck": "Scheduled AI checks",\n    "mcpServer": "MOAVI MCP server",\n    "install": "Installation fingerprint",\n    "offline": "Offline request",\n    "addons": "Add-ons",\n    "duration": "Collection period",\n    "serverLogs": "Server logs",\n    "download": "Download diagnostics",\n    "mode": "Display mode",\n    "dark": "Dark mode",\n    "refresh": "Refresh interval",\n    "tags": "Inventory tags",\n    "baseMap": "Base map",\n    "app": "App name",\n    "favicon": "Favicon",\n    "signIn": "Sign-in page text",\n    "quotas": "Resource quotas",\n    "networks": "Tenant networks"\n  },\n  "settingsMail": {', '"settingsIndex": {'),
-])
-n7("src/messages/de.json", [
-    ('{\n  "settingsMail": {', '{\n  "settingsIndex": {\n    "host": "Basis-URL",\n    "sshUser": "SSH-Benutzer",\n    "addBmc": "Hardware (BMC) registrieren",\n    "map": "Knoten automatisch zuordnen",\n    "period": "Überwachungsintervall",\n    "timeout": "Antwortzeitlimit",\n    "ups": "USV registrieren",\n    "disk": "Laufwerkslebensdauer (SMART)",\n    "members": "Mandantenmitglieder",\n    "range": "VM-ID-Bereich",\n    "usage": "Nutzungsverlauf",\n    "binding": "Backupserver-Bindung",\n    "group": "Gruppenzuordnung",\n    "lockout": "Anmeldesperre",\n    "audit": "Aufbewahrung der Auditprotokolle",\n    "national": "Nationale Sicherheitsvorgaben",\n    "expiry": "Zertifikatsablauf",\n    "webhook": "Webhook",\n    "backupMail": "Backup-Benachrichtigungen",\n    "cpu": "CPU-Warnung",\n    "memory": "Speicher kritisch",\n    "storage": "Speicherauslastung",\n    "latency": "Datenträgerlatenz",\n    "ceph": "Ceph-Kapazität",\n    "start": "Beginn der Mitteilung",\n    "end": "Ende der Mitteilung",\n    "message": "Bannertext",\n    "services": "Dienststatus",\n    "before": "Sicherung vor Wiederherstellung",\n    "size": "Maximale Dateigröße",\n    "concurrency": "Gleichzeitige Schreibvorgänge",\n    "temp": "Temporäres Verzeichnis",\n    "cost": "Stromkosten",\n    "carbon": "CO₂-Emissionsfaktor",\n    "options": "Anzeigeoptionen",\n    "forward": "Protokollziel",\n    "collector": "Sammleradresse",\n    "limit": "Aktionen pro Gespräch",\n    "external": "Externe Server",\n    "array": "Speicherarrays",\n    "aiCheck": "Geplante KI-Prüfungen",\n    "mcpServer": "MOAVI MCP-Server",\n    "install": "Installationsfingerabdruck",\n    "offline": "Offline-Anfrage",\n    "addons": "Zusatzoptionen",\n    "duration": "Erfassungszeitraum",\n    "serverLogs": "Serverprotokolle",\n    "download": "Diagnosedaten herunterladen",\n    "mode": "Anzeigemodus",\n    "dark": "Dunkelmodus",\n    "refresh": "Aktualisierungsintervall",\n    "tags": "Inventar-Tags",\n    "baseMap": "Grundkarte",\n    "app": "App-Name",\n    "favicon": "Favicon",\n    "signIn": "Anmeldetext",\n    "quotas": "Ressourcenkontingente",\n    "networks": "Mandantennetzwerke"\n  },\n  "settingsMail": {', '"settingsIndex": {'),
-])
-n7("src/messages/es.json", [
-    ('{\n  "settingsMail": {', '{\n  "settingsIndex": {\n    "host": "URL base",\n    "sshUser": "Usuario SSH",\n    "addBmc": "Registrar hardware (BMC)",\n    "map": "Asociar nodos automáticamente",\n    "period": "Intervalo de supervisión",\n    "timeout": "Tiempo de espera de respuesta",\n    "ups": "Registrar SAI",\n    "disk": "Vida del disco (SMART)",\n    "members": "Miembros del inquilino",\n    "range": "Rango de ID de VM",\n    "usage": "Historial de uso",\n    "binding": "Vínculo del servidor de copias",\n    "group": "Asignación de grupos",\n    "lockout": "Bloqueo de acceso",\n    "audit": "Conservación del registro de auditoría",\n    "national": "Norma de seguridad nacional",\n    "expiry": "Caducidad del certificado",\n    "webhook": "Webhook",\n    "backupMail": "Avisos de copias de seguridad",\n    "cpu": "Aviso de CPU",\n    "memory": "Memoria crítica",\n    "storage": "Uso de almacenamiento",\n    "latency": "Latencia del disco",\n    "ceph": "Capacidad de Ceph",\n    "start": "Inicio del anuncio",\n    "end": "Fin del anuncio",\n    "message": "Texto del banner",\n    "services": "Estado de los servicios",\n    "before": "Copia antes de restaurar",\n    "size": "Tamaño máximo de archivo",\n    "concurrency": "Escrituras simultáneas",\n    "temp": "Directorio temporal",\n    "cost": "Coste eléctrico",\n    "carbon": "Factor de emisión de carbono",\n    "options": "Opciones de visualización",\n    "forward": "Destino de registros",\n    "collector": "Dirección del colector",\n    "limit": "Acciones por conversación",\n    "external": "Servidores externos",\n    "array": "Cabinas de almacenamiento",\n    "aiCheck": "Comprobaciones de IA programadas",\n    "mcpServer": "Servidor MCP de MOAVI",\n    "install": "Huella de instalación",\n    "offline": "Solicitud sin conexión",\n    "addons": "Complementos",\n    "duration": "Periodo de recopilación",\n    "serverLogs": "Registros del servidor",\n    "download": "Descargar diagnósticos",\n    "mode": "Modo de visualización",\n    "dark": "Modo oscuro",\n    "refresh": "Intervalo de actualización",\n    "tags": "Etiquetas del inventario",\n    "baseMap": "Mapa base",\n    "app": "Nombre de aplicación",\n    "favicon": "Favicon",\n    "signIn": "Texto de inicio de sesión",\n    "quotas": "Cuotas de recursos",\n    "networks": "Redes de inquilinos"\n  },\n  "settingsMail": {', '"settingsIndex": {'),
-])
-n7("src/messages/fr.json", [
-    ('{\n  "settingsMail": {', '{\n  "settingsIndex": {\n    "host": "URL de base",\n    "sshUser": "Utilisateur SSH",\n    "addBmc": "Enregistrer le matériel (BMC)",\n    "map": "Associer les nœuds automatiquement",\n    "period": "Intervalle de surveillance",\n    "timeout": "Délai de réponse",\n    "ups": "Enregistrer un onduleur",\n    "disk": "Durée de vie des disques (SMART)",\n    "members": "Membres du locataire",\n    "range": "Plage d’ID de VM",\n    "usage": "Historique d’utilisation",\n    "binding": "Liaison du serveur de sauvegarde",\n    "group": "Correspondance de groupes",\n    "lockout": "Verrouillage de connexion",\n    "audit": "Conservation du journal d’audit",\n    "national": "Référentiel national de sécurité",\n    "expiry": "Expiration du certificat",\n    "webhook": "Webhook",\n    "backupMail": "Notifications de sauvegarde",\n    "cpu": "Avertissement CPU",\n    "memory": "Mémoire critique",\n    "storage": "Utilisation du stockage",\n    "latency": "Latence du disque",\n    "ceph": "Capacité Ceph",\n    "start": "Début de l’annonce",\n    "end": "Fin de l’annonce",\n    "message": "Texte de la bannière",\n    "services": "État des services",\n    "before": "Sauvegarde avant restauration",\n    "size": "Taille maximale du fichier",\n    "concurrency": "Écritures simultanées",\n    "temp": "Répertoire temporaire",\n    "cost": "Coût de l’électricité",\n    "carbon": "Facteur d’émission de carbone",\n    "options": "Options d’affichage",\n    "forward": "Destination des journaux",\n    "collector": "Adresse du collecteur",\n    "limit": "Actions par conversation",\n    "external": "Serveurs externes",\n    "array": "Baies de stockage",\n    "aiCheck": "Contrôles IA programmés",\n    "mcpServer": "Serveur MCP de MOAVI",\n    "install": "Empreinte d’installation",\n    "offline": "Demande hors ligne",\n    "addons": "Options supplémentaires",\n    "duration": "Période de collecte",\n    "serverLogs": "Journaux du serveur",\n    "download": "Télécharger le diagnostic",\n    "mode": "Mode d’affichage",\n    "dark": "Mode sombre",\n    "refresh": "Intervalle d’actualisation",\n    "tags": "Étiquettes d’inventaire",\n    "baseMap": "Fond de carte",\n    "app": "Nom de l’application",\n    "favicon": "Favicon",\n    "signIn": "Texte de connexion",\n    "quotas": "Quotas de ressources",\n    "networks": "Réseaux des locataires"\n  },\n  "settingsMail": {', '"settingsIndex": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('{\n  "settingsMail": {', '{\n  "settingsIndex": {\n    "host": "基础 URL",\n    "sshUser": "SSH 用户",\n    "addBmc": "注册硬件 (BMC)",\n    "map": "自动关联节点",\n    "period": "监控间隔",\n    "timeout": "响应超时",\n    "ups": "注册 UPS",\n    "disk": "磁盘寿命 (SMART)",\n    "members": "租户成员",\n    "range": "虚拟机 ID 范围",\n    "usage": "使用记录",\n    "binding": "备份服务器绑定",\n    "group": "组映射",\n    "lockout": "登录锁定",\n    "audit": "审计日志保留期限",\n    "national": "国家安全基线",\n    "expiry": "证书到期",\n    "webhook": "Webhook",\n    "backupMail": "备份通知",\n    "cpu": "CPU 警告",\n    "memory": "内存严重告警",\n    "storage": "存储使用率",\n    "latency": "磁盘延迟",\n    "ceph": "Ceph 容量",\n    "start": "公告开始时间",\n    "end": "公告结束时间",\n    "message": "横幅文本",\n    "services": "服务状态",\n    "before": "恢复前备份",\n    "size": "最大文件大小",\n    "concurrency": "并发写入",\n    "temp": "临时目录",\n    "cost": "电力成本",\n    "carbon": "碳排放因子",\n    "options": "显示选项",\n    "forward": "日志发送目标",\n    "collector": "收集器地址",\n    "limit": "每次对话操作数",\n    "external": "外部服务器",\n    "array": "存储阵列",\n    "aiCheck": "AI 定期检查",\n    "mcpServer": "MOAVI MCP 服务器",\n    "install": "安装指纹",\n    "offline": "离线请求",\n    "addons": "附加选项",\n    "duration": "收集时段",\n    "serverLogs": "服务器日志",\n    "download": "下载诊断信息",\n    "mode": "显示模式",\n    "dark": "深色模式",\n    "refresh": "刷新间隔",\n    "tags": "资源清单标签",\n    "baseMap": "底图",\n    "app": "应用名称",\n    "favicon": "网站图标",\n    "signIn": "登录页面文本",\n    "quotas": "资源配额",\n    "networks": "租户网络"\n  },\n  "settingsMail": {', '"settingsIndex": {'),
 ])
 n7("src/app/(dashboard)/settings/page.jsx", [
     ('        add={openAddDialog} edit={openEditDialog} jump={jump} linkedId={linkedConnection}', '        add={openAddDialog} edit={openEditDialog} jump={jump} linkedId={linkedConnection}\n        diagnose={openDiagnostic} check={setCheckConn}', 'diagnose={openDiagnostic}'),
@@ -10205,382 +10037,6 @@ n7("src/messages/en.json", [('\n  "alerts": {\n', '''
       "off": "Off"
     },
 ''', '"inboxA": {')])
-n7("src/messages/de.json", [('\n  "alerts": {\n', '''
-  "alerts": {
-    "inboxA": {
-      "inbox": "Posteingang",
-      "incidents": "Vorfälle",
-      "rules": "Alarmregeln",
-      "server": "Serverzeit",
-      "help": "Hilfe",
-      "range": "Geladene Alarme",
-      "partial": "Einige Alarme konnten nicht geladen werden. Nur verfügbare Alarme werden angezeigt.",
-      "oldest": "Ältester Alarm",
-      "trend": "24-Stunden-Trend",
-      "trendHint": "Offene Alarme nach letztem Auftreten",
-      "critical": "Kritisch",
-      "warning": "Warnung",
-      "info": "Info",
-      "active": "Offen",
-      "acknowledged": "Bestätigt",
-      "silenced": "Stumm",
-      "resolved": "Gelöst",
-      "all": "Alle",
-      "node": "Knoten",
-      "vm": "VMs",
-      "storage": "Speicher",
-      "network": "Netzwerk",
-      "gpu": "GPUs",
-      "other": "Sonstige",
-      "total": "{n}",
-      "devices": "{n}",
-      "items": "{n}",
-      "first": "Zuerst prüfen",
-      "list": "Alarmliste",
-      "groups": "Gruppen · {n}",
-      "sort": "Schweregrad, dann älteste zuerst",
-      "table": "Tabelle",
-      "cards": "Gruppieren",
-      "search": "Alarme oder Ressourcen suchen",
-      "times": "{n}×",
-      "recent": "Zuletzt {ago}",
-      "age": "Seit {span}",
-      "days": "{n} T.",
-      "hours": "{n} Std.",
-      "minutes": "{n} Min.",
-      "detail": "Alarmdetails",
-      "pick": "Wählen Sie den Alarm erneut aus.",
-      "none": "Keine passenden Alarme.",
-      "go": "Ressource öffnen",
-      "start": "Erstmals",
-      "sum": "Vorkommen",
-      "check": "Zuerst prüfen",
-      "one": "Gilt für diesen Alarm auf {name}.",
-      "ack": "Bestätigen",
-      "unack": "Bestätigung aufheben",
-      "ackFirst": "Zuerst bestätigen, dann unter „Bestätigt“ lösen.",
-      "mute": "Stummschalten",
-      "unmute": "Aktivieren",
-      "more": "Mehr",
-      "restore": "Entfernte Hypervisor-Alarme wiederherstellen",
-      "attach": "Vorfall verknüpfen",
-      "linked": "Verknüpfter Vorfall",
-      "newIncident": "Vorfall erstellen",
-      "existing": "Mit offenem Vorfall verknüpfen",
-      "filters": "Weitere Bedingungen",
-      "nodePattern": "Knotenmuster",
-      "scope": "Oben stehen geladene offene Alarme. Große Zahlen zählen Ressourcen, die Stufen zählen Alarme.",
-      "bulk": "Nur geladene offene und bestätigte Alarme im Tabellenfilter, ohne BMC und Replikation.",
-      "silence": "Nur Alarme mit gleichem Fingerabdruck werden stummgeschaltet. Unter „Stumm“ jederzeit aktivierbar.",
-      "incidentHelp": "Alarme in den Details verknüpfen. Protokoll, Analyse und Bericht unter Vorfälle verwalten.",
-      "hypervisor": "Bestätigung und Entfernung von Alarmen für VMware, Nutanix, Hyper-V und Citrix XenServer gelten nur in MOAVI. In der Tabelle rückgängig machen.",
-      "traffic": "Bestätigen markiert den Verkehr 7 Tage als normal. Lösen oder Löschen blendet die Anomalie 24 Stunden aus.",
-      "replica": "Proxmox-Replikationsprotokoll der VM prüfen. Nach erfolgreicher Synchronisierung erlischt der Alarm.",
-      "bmc": "Sensoren und Protokolle im Hardwarestatus prüfen. Bei Erholung erlischt der Alarm.",
-      "cpu": "Hohe CPU-Last",
-      "memory": "Hohe Speicherauslastung",
-      "ha": "HA-Wiederherstellung fehlgeschlagen",
-      "san": "SAN-Pfad ausgefallen",
-      "iscsi": "iSCSI-Verbindung fehlgeschlagen",
-      "sflow": "sFlow-Erfassung verzögert",
-      "heat": "Hohe GPU-Temperatur",
-      "hintHA": "HA-Status und Knotenaufgaben auf fehlgeschlagene VM-Neustarts prüfen.",
-      "hintNode": "Knotenauslastung und gleichzeitige Aufgaben prüfen.",
-      "hintVM": "VM-Leistungsdiagramme und letzte Aufgaben prüfen.",
-      "hintStorage": "Speicherstatus und Pfade je Knoten prüfen.",
-      "hintNetwork": "Datenverkehr zu diesem Zeitpunkt unter Netzwerksicherheit prüfen.",
-      "hintGPU": "GPU-Last, Temperatur und Kühlung prüfen.",
-      "hintOther": "Ereignisse und Aufgaben beim ersten Auftreten prüfen.",
-      "connection": "Verbindung",
-      "toggle": "{name} umschalten",
-      "hits": "Offene Alarme · {n}",
-      "screen": "Nur Anzeige",
-      "mail": "E-Mail",
-      "off": "Aus"
-    },
-''', '"inboxA": {')])
-n7("src/messages/es.json", [('\n  "alerts": {\n', '''
-  "alerts": {
-    "inboxA": {
-      "inbox": "Bandeja de entrada",
-      "incidents": "Registro de incidentes",
-      "rules": "Reglas de alerta",
-      "server": "Hora del servidor",
-      "help": "Ayuda",
-      "range": "Alertas cargadas",
-      "partial": "No se pudieron cargar algunas alertas. Solo se muestran las disponibles.",
-      "oldest": "Más antigua",
-      "trend": "Últimas 24 h",
-      "trendHint": "Alertas pendientes por última aparición",
-      "critical": "Crítica",
-      "warning": "Aviso",
-      "info": "Info",
-      "active": "Pendientes",
-      "acknowledged": "Confirmadas",
-      "silenced": "Silenciadas",
-      "resolved": "Resueltas",
-      "all": "Todos los estados",
-      "node": "Nodos",
-      "vm": "VM",
-      "storage": "Almacenamiento",
-      "network": "Red",
-      "gpu": "GPU",
-      "other": "Otras",
-      "total": "{n}",
-      "devices": "{n}",
-      "items": "{n}",
-      "first": "Revisar primero",
-      "list": "Alertas",
-      "groups": "Grupos · {n}",
-      "sort": "Gravedad y antigüedad",
-      "table": "Tabla",
-      "cards": "Agrupar",
-      "search": "Buscar alertas o recursos",
-      "times": "{n}×",
-      "recent": "Última vez {ago}",
-      "age": "Desde hace {span}",
-      "days": "{n} d",
-      "hours": "{n} h",
-      "minutes": "{n} min",
-      "detail": "Detalle de la alerta",
-      "pick": "Vuelva a seleccionar una alerta.",
-      "none": "No hay alertas coincidentes.",
-      "go": "Ver recurso",
-      "start": "Primera aparición",
-      "sum": "Apariciones",
-      "check": "Qué revisar",
-      "one": "Se aplica a esta alerta de {name}.",
-      "ack": "Confirmar",
-      "unack": "Deshacer confirmación",
-      "ackFirst": "Confirme primero y resuelva en Confirmadas.",
-      "mute": "Silenciar",
-      "unmute": "Reactivar",
-      "more": "Más",
-      "restore": "Restaurar alarmas del hipervisor",
-      "attach": "Vincular incidente",
-      "linked": "Incidente vinculado",
-      "newIncident": "Crear incidente",
-      "existing": "Vincular a un incidente abierto",
-      "filters": "Condiciones avanzadas",
-      "nodePattern": "Patrón de nodo",
-      "scope": "Arriba se muestran las alertas pendientes cargadas. Los números grandes cuentan recursos y los niveles cuentan alertas.",
-      "bulk": "Solo alertas pendientes o confirmadas cargadas según los filtros de la tabla. Se excluyen BMC y réplicas.",
-      "silence": "Solo se silencian alertas con la misma huella. Reactívelas en Silenciadas.",
-      "incidentHelp": "Vincule alertas desde el detalle. Gestione historial, análisis e informe en el registro de incidentes.",
-      "hypervisor": "Confirmar o quitar alarmas de VMware, Nutanix, Hyper-V y Citrix XenServer solo afecta a MOAVI. Deshaga en la tabla.",
-      "traffic": "Confirmar marca el tráfico como normal 7 días. Resolver o eliminar oculta la anomalía 24 horas.",
-      "replica": "Revise el registro de replicación Proxmox de la VM. La siguiente sincronización correcta elimina la alerta.",
-      "bmc": "Revise sensores y registros en Estado del hardware. La alerta desaparece al recuperarse.",
-      "cpu": "Uso alto de CPU",
-      "memory": "Uso alto de memoria",
-      "ha": "Error de recuperación de HA",
-      "san": "Ruta SAN caída",
-      "iscsi": "Error de conexión iSCSI",
-      "sflow": "Retraso en sFlow",
-      "heat": "Temperatura alta de GPU",
-      "hintHA": "Revise el estado HA y los reinicios fallidos de VM en el registro del nodo.",
-      "hintNode": "Revise el uso del nodo y las tareas simultáneas.",
-      "hintVM": "Revise el rendimiento de la VM y las tareas recientes.",
-      "hintStorage": "Revise el almacenamiento y las rutas de cada nodo.",
-      "hintNetwork": "Revise el tráfico de ese período en Seguridad de red.",
-      "hintGPU": "Revise el uso de GPU, la temperatura y la refrigeración.",
-      "hintOther": "Revise eventos y tareas de la primera aparición.",
-      "connection": "Conexión",
-      "toggle": "Activar o desactivar {name}",
-      "hits": "Pendientes · {n}",
-      "screen": "Solo pantalla",
-      "mail": "Correo",
-      "off": "Desactivada"
-    },
-''', '"inboxA": {')])
-n7("src/messages/fr.json", [('\n  "alerts": {\n', '''
-  "alerts": {
-    "inboxA": {
-      "inbox": "Alertes reçues",
-      "incidents": "Journal des incidents",
-      "rules": "Règles d’alerte",
-      "server": "Heure du serveur",
-      "help": "Aide",
-      "range": "Alertes chargées",
-      "partial": "Certaines alertes n’ont pas été chargées. Seules les alertes disponibles sont affichées.",
-      "oldest": "Plus ancienne",
-      "trend": "Dernières 24 h",
-      "trendHint": "Alertes en attente par dernière occurrence",
-      "critical": "Critique",
-      "warning": "Alerte",
-      "info": "Info",
-      "active": "En attente",
-      "acknowledged": "Acquittées",
-      "silenced": "En sourdine",
-      "resolved": "Résolues",
-      "all": "Tous les états",
-      "node": "Nœuds",
-      "vm": "VM",
-      "storage": "Stockage",
-      "network": "Réseau",
-      "gpu": "GPU",
-      "other": "Autres",
-      "total": "{n}",
-      "devices": "{n}",
-      "items": "{n}",
-      "first": "À vérifier en priorité",
-      "list": "Alertes",
-      "groups": "Groupes · {n}",
-      "sort": "Gravité puis ancienneté",
-      "table": "Tableau",
-      "cards": "Regrouper",
-      "search": "Rechercher une alerte ou ressource",
-      "times": "{n}×",
-      "recent": "Dernière fois {ago}",
-      "age": "Depuis {span}",
-      "days": "{n} j",
-      "hours": "{n} h",
-      "minutes": "{n} min",
-      "detail": "Détail de l’alerte",
-      "pick": "Sélectionnez à nouveau une alerte.",
-      "none": "Aucune alerte correspondante.",
-      "go": "Voir la ressource",
-      "start": "Première occurrence",
-      "sum": "Occurrences",
-      "check": "À vérifier",
-      "one": "S’applique à cette alerte de {name}.",
-      "ack": "Acquitter",
-      "unack": "Annuler l’acquittement",
-      "ackFirst": "Acquittez d’abord, puis résolvez dans Acquittées.",
-      "mute": "Suspendre",
-      "unmute": "Réactiver",
-      "more": "Plus",
-      "restore": "Restaurer les alarmes de l’hyperviseur",
-      "attach": "Lier un incident",
-      "linked": "Incident lié",
-      "newIncident": "Créer un incident",
-      "existing": "Lier à un incident ouvert",
-      "filters": "Conditions avancées",
-      "nodePattern": "Motif de nœud",
-      "scope": "En haut figurent les alertes en attente chargées. Les grands chiffres comptent les ressources et les niveaux les alertes.",
-      "bulk": "Seules les alertes chargées en attente ou acquittées du tableau filtré sont traitées, hors BMC et réplication.",
-      "silence": "Seules les alertes de même empreinte sont suspendues. Réactivez-les dans En sourdine.",
-      "incidentHelp": "Liez les alertes dans le détail. Gérez le suivi, l’analyse et le rapport dans le journal des incidents.",
-      "hypervisor": "L’acquittement et le retrait des alarmes VMware, Nutanix, Hyper-V et Citrix XenServer ne concernent que MOAVI. Annulation dans le tableau.",
-      "traffic": "Acquitter marque le trafic comme normal pendant 7 jours. Résoudre ou supprimer masque l’anomalie 24 heures.",
-      "replica": "Vérifiez le journal de réplication Proxmox de la VM. La prochaine synchronisation réussie efface l’alerte.",
-      "bmc": "Vérifiez les capteurs et journaux du matériel. L’alerte disparaît au retour à la normale.",
-      "cpu": "Utilisation CPU élevée",
-      "memory": "Utilisation mémoire élevée",
-      "ha": "Échec de récupération HA",
-      "san": "Chemin SAN indisponible",
-      "iscsi": "Échec de connexion iSCSI",
-      "sflow": "Retard de collecte sFlow",
-      "heat": "Température GPU élevée",
-      "hintHA": "Vérifiez l’état HA et les redémarrages de VM en échec dans les tâches du nœud.",
-      "hintNode": "Vérifiez l’utilisation du nœud et les tâches simultanées.",
-      "hintVM": "Vérifiez les graphiques de performances de la VM et les tâches récentes.",
-      "hintStorage": "Vérifiez le stockage et les chemins de chaque nœud.",
-      "hintNetwork": "Consultez le trafic de cette période dans Sécurité réseau.",
-      "hintGPU": "Vérifiez la charge GPU, la température et le refroidissement.",
-      "hintOther": "Examinez les événements et tâches lors de la première occurrence.",
-      "connection": "Connexion",
-      "toggle": "Activer ou désactiver {name}",
-      "hits": "En attente · {n}",
-      "screen": "Écran uniquement",
-      "mail": "E-mail",
-      "off": "Désactivée"
-    },
-''', '"inboxA": {')])
-n7("src/messages/zh-CN.json", [('\n  "alerts": {\n', '''
-  "alerts": {
-    "inboxA": {
-      "inbox": "收到的告警",
-      "incidents": "事件记录",
-      "rules": "告警规则",
-      "server": "服务器时间",
-      "help": "功能说明",
-      "range": "已加载范围",
-      "partial": "部分告警加载失败。仅显示已加载的告警。",
-      "oldest": "最早告警",
-      "trend": "24 小时趋势",
-      "trendHint": "按最后发生时间统计的待确认告警数",
-      "critical": "紧急",
-      "warning": "警告",
-      "info": "信息",
-      "active": "待确认",
-      "acknowledged": "已确认",
-      "silenced": "已静默",
-      "resolved": "已解决",
-      "all": "所有状态",
-      "node": "节点",
-      "vm": "虚拟机",
-      "storage": "存储",
-      "network": "网络",
-      "gpu": "GPU",
-      "other": "其他",
-      "total": "{n} 条",
-      "devices": "{n} 台",
-      "items": "{n} 个",
-      "first": "优先查看",
-      "list": "告警列表",
-      "groups": "{n} 组",
-      "sort": "按严重程度及发生时间排序",
-      "table": "表格视图",
-      "cards": "分组视图",
-      "search": "搜索告警或资源",
-      "times": "{n} 次",
-      "recent": "最近 {ago}",
-      "age": "已持续 {span}",
-      "days": "{n} 天",
-      "hours": "{n} 小时",
-      "minutes": "{n} 分钟",
-      "detail": "告警详情",
-      "pick": "请重新选择告警。",
-      "none": "没有匹配的告警。",
-      "go": "查看资源",
-      "start": "首次发生",
-      "sum": "累计发生",
-      "check": "优先检查",
-      "one": "仅处理 {name} 的这一条告警。",
-      "ack": "确认",
-      "unack": "取消确认",
-      "ackFirst": "请先确认，再到“已确认”中解决。",
-      "mute": "静默",
-      "unmute": "取消静默",
-      "more": "更多",
-      "restore": "恢复已移除的虚拟化平台告警",
-      "attach": "关联事件",
-      "linked": "关联的事件",
-      "newIncident": "新建事件",
-      "existing": "关联到进行中的事件",
-      "filters": "详细条件",
-      "nodePattern": "节点模式",
-      "scope": "顶部统计已加载的待确认告警。大号数字为资源数，紧急和警告为告警数。",
-      "bulk": "仅处理表格中已加载且符合筛选条件的待确认和已确认告警。排除 BMC 和复制告警。",
-      "silence": "仅静默指纹相同的告警。可随时在“已静默”中恢复。",
-      "incidentHelp": "在详情中关联同一故障的告警，在事件记录中管理日志、复盘和报告。",
-      "hypervisor": "对 VMware、Nutanix、Hyper-V 和 Citrix XenServer 告警的确认和移除仅在 MOAVI 中生效。可在表格中撤销。",
-      "traffic": "确认后 7 天内将流量标为正常。解决或删除后隐藏相同异常 24 小时。",
-      "replica": "检查虚拟机的 Proxmox 复制记录。下次同步成功后自动清除告警。",
-      "bmc": "在硬件状态中检查传感器和日志。恢复正常后告警自动解除。",
-      "cpu": "CPU 使用率过高",
-      "memory": "内存使用率过高",
-      "ha": "高可用自动恢复失败",
-      "san": "SAN 路径中断",
-      "iscsi": "iSCSI 连接失败",
-      "sflow": "sFlow 采集延迟",
-      "heat": "GPU 温度过高",
-      "hintHA": "检查节点 HA 状态和任务记录中重启失败的虚拟机。",
-      "hintNode": "检查节点使用趋势和同时运行的任务。",
-      "hintVM": "检查虚拟机性能图和近期任务。",
-      "hintStorage": "检查存储状态和各节点连接路径。",
-      "hintNetwork": "在网络安全中查看该时段的流量记录。",
-      "hintGPU": "检查 GPU 使用率、温度和散热状态。",
-      "hintOther": "检查首次发生前后的事件和任务记录。",
-      "connection": "连接",
-      "toggle": "启用或停用 {name}",
-      "hits": "待确认 {n} 条",
-      "screen": "仅屏幕",
-      "mail": "邮件",
-      "off": "已关闭"
-    },
-''', '"inboxA": {')])
 
 # v1.2.2 네트워크 보안 화면의 자동 할당 단추
 n7("src/app/(dashboard)/automation/network/components/microseg/MicrosegTab.tsx", [
@@ -11063,24 +10519,9 @@ n7("src/components/firewall/FirewallLogView.tsx", [
      "      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? 'nowrap' : 'wrap', '@media (max-width: 1399px)': { flexWrap: 'wrap' } }}>",
      "      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? 'nowrap' : 'wrap', '@media (max-width: 1399px)': { flexWrap: 'wrap' } }}>"),
 ])
-n7("src/messages/de.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# Konfigurationsabweichung} other {# Konfigurationsabweichungen}}",\n    "driftReason": "Die Proxmox-Firewall-Einstellungen weichen von der MOAVI-Richtlinie ab.",\n    "driftUnavailable": "Konfigurationsabweichungen konnten nicht geprüft werden",\n    "driftPartial": "Einige Cluster konnten nicht geprüft werden",\n    "driftReview": "Prüfen"\n  },\n  "networkRead": {\n    "traffic": "Die sFlow-Daten konnten nicht geladen werden.",\n    "empty": "Keine sFlow-Daten in der letzten Stunde.",\n    "policy": "Die Zonenrichtlinie konnte nicht geladen werden.",\n    "observations": "Beobachtungen konnten nicht geladen werden.",\n    "coverage": "VM-Firewallstatus nicht verfügbar.",\n    "pairs": "{count, number} neue Verbindungen",\n    "sources": "{count, number} Quellen",\n    "targets": "{count, number} Ziele",\n    "ports": "{count, number} Ports"\n  },\n  "networkView": {\n    "inbound": "Eingang",\n    "outbound": "Ausgang",\n    "hour": "Letzte Stunde",\n    "readError": "Daten konnten nicht geladen werden.",\n    "noPaths": "Keine auffälligen Pfade.",\n    "overview": "Übersicht",\n    "zones": "Richtlinie",\n    "traffic": "Verkehrsprotokoll",\n    "firewall": "Objekte und Einstellungen",\n    "summary": "Auf einen Blick",\n    "map": "Datenflüsse (Zonen)",\n    "vmMap": "Datenflüsse (VMs)",\n    "ruleList": "Erlaubte Datenflüsse",\n    "history": "Anwendungsverlauf",\n    "drifts": "Abweichungen",\n    "decide": "Blockierter Verkehr",\n    "anomaly": "Anomalien",\n    "flowOverview": "sFlow-Volumen",\n    "logs": "Firewall-Protokolle",\n    "zoneTable": "Zonen",\n    "groups": "Sicherheitsgruppen",\n    "ipsets": "IP-Sätze",\n    "aliases": "Aliase",\n    "fwRules": "Proxmox-Firewallregeln",\n    "fwOn": "Firewall aktiv",\n    "fwOff": "Firewall aus",\n    "accept": "Eingehend zulassen",\n    "reject": "Eingehend ablehnen",\n    "drop": "Eingehend verwerfen",\n    "more": "Mehr",\n    "hosts": "Knoten-Firewalls",\n    "host": "Firewall auf Knoten {node}",\n    "clear": "Leeren",\n    "open": "Öffnen",\n    "pause": "Anzeige anhalten",\n    "resume": "Anzeige fortsetzen",\n    "raw": "Rohdaten",\n    "matches": "Treffer {count, number}",\n    "previous": "Zur vorherigen Seite",\n    "next": "Zur nächsten Seite",\n    "page": "{from, number}–{to, number} von {count, number}",\n    "flows": "{count, number} Datenflüsse",\n    "flowRate": "{count, number} Flüsse/s",\n    "volume": "Datenvolumen",\n    "vmSearch": "VM-Name oder ID suchen",\n    "pairSearch": "Quell- oder Ziel-IP oder Zielport suchen",\n    "noMatch": "Keine Treffer. Suche ändern oder leeren.",\n    "noRecords": "Keine sFlow-Daten verfügbar.",\n    "only": "Nur Anomalien",\n    "top": "Top",\n    "all": "Alle",\n    "busiest": "Stärkster Datenfluss",\n    "services": "Nach Dienst",\n    "odd": "Auffällige Pfade {count, number}"\n  },\n  "networkPolicyCards": {\n    "members": "VMs in Zonen",\n    "membersSub": "{n, number} Zonen · zugewiesen / gesamt",\n    "blocked": "Blockierter Verkehr",\n    "kinds": "{n, plural, one {# Typ} other {# Typen}}",\n    "blockedSub": "Bei Anwendung blockiert, bei Beobachtung protokolliert",\n    "error": "Beobachtungen konnten nicht geladen werden.",\n    "pending": "Ausstehend",\n    "pendingSub": "Zum Aktualisieren von Proxmox anwenden",\n    "noChanges": "Keine Änderungen",\n    "last": "Zuletzt angewendet",\n    "lastSub": "Richtlinie · Verlauf",\n    "never": "Noch nie",\n    "now": "Gerade eben",\n    "minutes": "vor {n, number} Min.",\n    "hours": "vor {n, number} Std.",\n    "days": "{n, plural, one {vor # Tag} other {vor # Tagen}}",\n    "number": "{n, number}"\n  },\n  "networkBoard": {\n    "rank": "Blockierte Verbindungen",\n    "rankSub": "Offen · Treffer",\n    "byPair": "Von → nach",\n    "bySvc": "Dienst · Port",\n    "none": "Keine Blockierungen",\n    "dist": "Verteilung der Sperren",\n    "byZone": "Nach Zielzone",\n    "byCat": "Nach Diensttyp",\n    "other": "Sonstige",\n    "zones": "Zonen",\n    "vms": "VMs",\n    "kind": "Typ",\n    "enforce": "Aktiv",\n    "observe": "Beobachten",\n    "off": "Aus",\n    "inbound": "Eingang",\n    "outbound": "Ausgang",\n    "isolate": "Mitglieder isoliert",\n    "fwOn": "Firewall an",\n    "fwOff": "Ohne Firewall",\n    "total": "Gesamt",\n    "pending": "Ausstehend",\n    "changes": "{n, number}",\n    "zoneBars": "Verkehr nach Zone",\n    "allowFlows": "Erlaubt",\n    "blockedKinds": "Blockierte Arten",\n    "noZones": "Keine Zonen",\n    "live": "Aktuelle Sperren",\n    "liveNone": "Keine offenen Fälle",\n    "isBlocked": "blockiert",\n    "isWould": "würde blockiert",\n    "allow": "Erlauben",\n    "dismiss": "Ignorieren",\n    "allowed": "Erlaubt · ausstehend",\n    "dismissed": "ignoriert",\n    "all": "Alle anzeigen",\n    "anomaly": "Anomalien",\n    "anomalySub": "sFlow · letzte Stunde",\n    "anomalyNone": "Keine Anomalien",\n    "anomalyLoading": "Wird geladen…",\n    "unavailable": "sFlow ist für diese Verbindung nicht verfügbar.",\n    "exfil": "Möglicher Datenabfluss",\n    "scan": "Möglicher Scan",\n    "risky": "Riskanter Port",\n    "spike": "Anstieg",\n    "drop": "Rückgang",\n    "new": "Neue Verbindung",\n    "remote": "Fernzugriff",\n    "web": "Web",\n    "db": "Datenbank",\n    "monitor": "Überwachung",\n    "name": "Namen · Freigaben",\n    "outside": "Extern",\n    "sumBlocked": "Blockierter Verkehr",\n    "sumBlockedSub": "{k, number} Arten · blockiert oder protokolliert",\n    "unitHits": "Treffer",\n    "pendingSub": "Zum Aktualisieren von Proxmox anwenden",\n    "noChanges": "Keine Änderungen",\n    "unitCount": "Änderungen",\n    "sumZones": "Eingang je Zone",\n    "sumZonesOf": "/ {n, number} aktiv",\n    "sumZonesSub": "Beobachtung {o, number} · Aus {f, number} · Ausgang gesperrt {e, number}",\n    "sumVms": "VM-Firewall",\n    "sumVmsOf": "/ {n, number} aktiv",\n    "sumVmsSub": "{n, number} ohne Firewall",\n    "unitCases": "Meldungen",\n    "trend": "Blockierter Verkehr im Zeitverlauf",\n    "colHits": "Blockierungen",\n    "colTime": "Uhrzeit",\n    "colFrom": "Von",\n    "colTo": "Nach",\n    "colSvc": "Dienst",\n    "colState": "Status",\n    "actions": "Aktionen",\n    "tabStatus": "Zonenstatus",\n    "every30": "Alle 30 s aktualisiert",\n    "seeAllLog": "Alle im Protokoll anzeigen"\n  },\n  "networkPage": {\n',
-     '  "networkDrift": {'),
-])
 n7("src/messages/en.json", [
     ('  },\n  "networkPage": {\n',
      '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# configuration drift} other {# configuration drifts}}",\n    "driftReason": "Proxmox firewall settings differ from the MOAVI policy.",\n    "driftUnavailable": "Could not check for configuration drift",\n    "driftPartial": "Some clusters could not be checked",\n    "driftReview": "Review"\n  },\n  "networkRead": {\n    "traffic": "Could not load sFlow traffic.",\n    "empty": "No sFlow records in the last hour.",\n    "policy": "Could not load the zone policy.",\n    "observations": "Could not load observations.",\n    "coverage": "VM firewall status unavailable.",\n    "pairs": "{count, number} new connections",\n    "sources": "{count, number} sources",\n    "targets": "{count, number} targets",\n    "ports": "{count, number} ports"\n  },\n  "networkView": {\n    "inbound": "Inbound",\n    "outbound": "Outbound",\n    "hour": "Last hour",\n    "readError": "Could not load records.",\n    "noPaths": "No anomalous paths to show.",\n    "overview": "Summary",\n    "zones": "Policy",\n    "traffic": "Traffic log",\n    "firewall": "Objects & settings",\n    "summary": "At a glance",\n    "map": "Flow map (zones)",\n    "vmMap": "Flow map (VMs)",\n    "ruleList": "Allowed flows",\n    "history": "Apply history",\n    "drifts": "Drifts",\n    "decide": "Blocked traffic",\n    "anomaly": "Anomalies",\n    "flowOverview": "sFlow volume",\n    "logs": "Firewall logs",\n    "zoneTable": "Zones",\n    "groups": "Security groups",\n    "ipsets": "IP sets",\n    "aliases": "Aliases",\n    "fwRules": "Proxmox firewall rules",\n    "fwOn": "Firewall on",\n    "fwOff": "Firewall off",\n    "accept": "inbound accept",\n    "reject": "inbound reject",\n    "drop": "inbound drop",\n    "more": "More",\n    "hosts": "Host firewalls",\n    "host": "Firewall on host {node}",\n    "clear": "Clear",\n    "open": "Open",\n    "pause": "Pause display",\n    "resume": "Resume display",\n    "raw": "Raw",\n    "matches": "Matching records {count, number}",\n    "previous": "Go to previous page",\n    "next": "Go to next page",\n    "page": "{from, number}–{to, number} of {count, number}",\n    "flows": "{count, number} flows",\n    "flowRate": "{count, number} flows/s",\n    "volume": "Traffic volume",\n    "vmSearch": "Search by VM name or ID",\n    "pairSearch": "Search source or destination IP or destination port",\n    "noMatch": "No matches. Change or clear the search.",\n    "noRecords": "No sFlow records available.",\n    "only": "Anomalies only",\n    "top": "Top",\n    "all": "All",\n    "busiest": "Busiest path",\n    "services": "By service",\n    "odd": "Anomalous paths {count, number}"\n  },\n  "networkPolicyCards": {\n    "members": "VMs in zones",\n    "membersSub": "{n, number} zones · assigned / total",\n    "blocked": "Blocked traffic",\n    "kinds": "{n, plural, one {# type} other {# types}}",\n    "blockedSub": "Blocked in enforce mode, logged in observe mode",\n    "error": "Could not load observations.",\n    "pending": "Pending",\n    "pendingSub": "Apply to update Proxmox",\n    "noChanges": "No changes",\n    "last": "Last applied",\n    "lastSub": "Policy · Apply history",\n    "never": "Not yet",\n    "now": "Just now",\n    "minutes": "{n, number} min ago",\n    "hours": "{n, number} h ago",\n    "days": "{n, plural, one {# day ago} other {# days ago}}",\n    "number": "{n, number}"\n  },\n  "networkBoard": {\n    "rank": "Blocked traffic ranking",\n    "rankSub": "Pending · hits",\n    "byPair": "From → to",\n    "bySvc": "Service · port",\n    "none": "Nothing blocked",\n    "dist": "Blocked traffic split",\n    "byZone": "By target zone",\n    "byCat": "By service kind",\n    "other": "Other",\n    "zones": "Zones",\n    "vms": "VMs",\n    "kind": "Kind",\n    "enforce": "Enforce",\n    "observe": "Observe",\n    "off": "Off",\n    "inbound": "Inbound",\n    "outbound": "Outbound",\n    "isolate": "Members isolated",\n    "fwOn": "Firewall on",\n    "fwOff": "No firewall",\n    "total": "Total",\n    "pending": "Waiting to apply",\n    "changes": "{n, number}",\n    "zoneBars": "Traffic by zone",\n    "allowFlows": "Allowed flows",\n    "blockedKinds": "Blocked kinds",\n    "noZones": "No zones",\n    "live": "Live blocked traffic",\n    "liveNone": "Nothing to decide",\n    "isBlocked": "blocked",\n    "isWould": "would block",\n    "allow": "Allow",\n    "dismiss": "Dismiss",\n    "allowed": "allowed · waiting to apply",\n    "dismissed": "dismissed",\n    "all": "See all",\n    "anomaly": "Anomalies",\n    "anomalySub": "sFlow · last hour",\n    "anomalyNone": "No anomaly",\n    "anomalyLoading": "Loading…",\n    "unavailable": "sFlow unavailable for this connection.",\n    "exfil": "Possible exfiltration",\n    "scan": "Possible scan",\n    "risky": "Risky port",\n    "spike": "Spike",\n    "drop": "Drop",\n    "new": "New connection",\n    "remote": "Remote admin",\n    "web": "Web",\n    "db": "DB",\n    "monitor": "Monitoring",\n    "name": "Naming · shares",\n    "outside": "Outside",\n    "sumBlocked": "Blocked traffic",\n    "sumBlockedSub": "{k, number} types · blocked or logged in observe mode",\n    "unitHits": "hits",\n    "pendingSub": "Apply to update Proxmox",\n    "noChanges": "No changes",\n    "unitCount": "changes",\n    "sumZones": "Zone inbound",\n    "sumZonesOf": "/ {n, number} enforced",\n    "sumZonesSub": "Observe {o, number} · off {f, number} · outbound blocked {e, number}",\n    "sumVms": "VM firewall",\n    "sumVmsOf": "/ {n, number} on",\n    "sumVmsSub": "{n, number} without a firewall",\n    "unitCases": "alerts",\n    "trend": "Blocked traffic over time",\n    "colHits": "Blocked hits",\n    "colTime": "Time",\n    "colFrom": "From",\n    "colTo": "To",\n    "colSvc": "Service",\n    "colState": "State",\n    "actions": "Actions",\n    "tabStatus": "Zone status",\n    "every30": "Updated every 30 s",\n    "seeAllLog": "View all in traffic log"\n  },\n  "networkPage": {\n',
-     '  "networkDrift": {'),
-])
-n7("src/messages/es.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# discrepancia de configuración} other {# discrepancias de configuración}}",\n    "driftReason": "La configuración del cortafuegos de Proxmox difiere de la política de MOAVI.",\n    "driftUnavailable": "No se pudieron comprobar las discrepancias de configuración",\n    "driftPartial": "No se pudieron comprobar algunos clústeres",\n    "driftReview": "Revisar"\n  },\n  "networkRead": {\n    "traffic": "No se pudo cargar el tráfico de sFlow.",\n    "empty": "No hay registros de sFlow en la última hora.",\n    "policy": "No se pudo cargar la política de zonas.",\n    "observations": "No se pudieron cargar las observaciones.",\n    "coverage": "Estado del cortafuegos de las VM no disponible.",\n    "pairs": "Conexiones nuevas {count, number}",\n    "sources": "Orígenes {count, number}",\n    "targets": "Destinos {count, number}",\n    "ports": "Puertos {count, number}"\n  },\n  "networkView": {\n    "inbound": "Entrada",\n    "outbound": "Salida",\n    "hour": "Última hora",\n    "readError": "No se pudieron cargar los registros.",\n    "noPaths": "No hay rutas anómalas.",\n    "overview": "Resumen",\n    "zones": "Política",\n    "traffic": "Registro de tráfico",\n    "firewall": "Objetos y ajustes",\n    "summary": "Vista general",\n    "map": "Flujos (zonas)",\n    "vmMap": "Flujos (VM)",\n    "ruleList": "Flujos permitidos",\n    "history": "Historial de aplicación",\n    "drifts": "Discrepancias",\n    "decide": "Tráfico bloqueado",\n    "anomaly": "Anomalías",\n    "flowOverview": "Volumen de sFlow",\n    "logs": "Registros del cortafuegos",\n    "zoneTable": "Zonas",\n    "groups": "Grupos de seguridad",\n    "ipsets": "Conjuntos de IP",\n    "aliases": "Alias",\n    "fwRules": "Reglas del cortafuegos Proxmox",\n    "fwOn": "Cortafuegos activo",\n    "fwOff": "Cortafuegos inactivo",\n    "accept": "Permitir entrada",\n    "reject": "Rechazar entrada",\n    "drop": "Descartar entrada",\n    "more": "Más",\n    "hosts": "Cortafuegos de nodos",\n    "host": "Cortafuegos del nodo {node}",\n    "clear": "Borrar",\n    "open": "Abrir",\n    "pause": "Pausar vista",\n    "resume": "Reanudar vista",\n    "raw": "Original",\n    "matches": "Registros encontrados {count, number}",\n    "previous": "Ir a la página anterior",\n    "next": "Ir a la página siguiente",\n    "page": "{from, number}–{to, number} de {count, number}",\n    "flows": "{count, number} flujos",\n    "flowRate": "{count, number} flujos/s",\n    "volume": "Volumen de tráfico",\n    "vmSearch": "Buscar por nombre o ID de VM",\n    "pairSearch": "Buscar IP de origen o destino o puerto de destino",\n    "noMatch": "Sin resultados. Cambie o borre la búsqueda.",\n    "noRecords": "Sin registros de sFlow.",\n    "only": "Solo anomalías",\n    "top": "Primeros",\n    "all": "Todos",\n    "busiest": "Ruta con más tráfico",\n    "services": "Por servicio",\n    "odd": "Rutas anómalas {count, number}"\n  },\n  "networkPolicyCards": {\n    "members": "VM en zonas",\n    "membersSub": "{n, number} zonas · asignadas / total",\n    "blocked": "Tráfico bloqueado",\n    "kinds": "{n, plural, one {# tipo} other {# tipos}}",\n    "blockedSub": "Se bloquea al aplicar y se registra al observar",\n    "error": "No se pudieron cargar las observaciones.",\n    "pending": "Pendientes",\n    "pendingSub": "Aplicar para actualizar Proxmox",\n    "noChanges": "Sin cambios",\n    "last": "Última aplicación",\n    "lastSub": "Política · Historial",\n    "never": "Nunca",\n    "now": "Ahora mismo",\n    "minutes": "hace {n, number} min",\n    "hours": "hace {n, number} h",\n    "days": "{n, plural, one {hace # día} other {hace # días}}",\n    "number": "{n, number}"\n  },\n  "networkBoard": {\n    "rank": "Tráfico bloqueado",\n    "rankSub": "Pendientes · veces",\n    "byPair": "Origen → destino",\n    "bySvc": "Servicio · puerto",\n    "none": "No hay bloqueos",\n    "dist": "Distribución de bloqueos",\n    "byZone": "Por zona de destino",\n    "byCat": "Por tipo de servicio",\n    "other": "Otros",\n    "zones": "Zonas",\n    "vms": "VM",\n    "kind": "Tipo",\n    "enforce": "Aplicar",\n    "observe": "Observar",\n    "off": "Inactivo",\n    "inbound": "Entrada",\n    "outbound": "Salida",\n    "isolate": "Miembros aislados",\n    "fwOn": "Con cortafuegos",\n    "fwOff": "Sin cortafuegos",\n    "total": "Total",\n    "pending": "Pendiente",\n    "changes": "{n, number}",\n    "zoneBars": "Tráfico por zona",\n    "allowFlows": "Permitidos",\n    "blockedKinds": "Tipos bloqueados",\n    "noZones": "Sin zonas",\n    "live": "Bloqueos en directo",\n    "liveNone": "Sin decisiones pendientes",\n    "isBlocked": "bloqueado",\n    "isWould": "se bloquearía",\n    "allow": "Permitir",\n    "dismiss": "Ignorar",\n    "allowed": "Permitido · pendiente",\n    "dismissed": "ignorado",\n    "all": "Ver todo",\n    "anomaly": "Anomalías",\n    "anomalySub": "sFlow · última hora",\n    "anomalyNone": "Sin anomalías",\n    "anomalyLoading": "Cargando…",\n    "unavailable": "sFlow no está disponible para esta conexión.",\n    "exfil": "Posible filtración",\n    "scan": "Posible escaneo",\n    "risky": "Puerto de riesgo",\n    "spike": "Pico",\n    "drop": "Caída",\n    "new": "Nueva conexión",\n    "remote": "Acceso remoto",\n    "web": "Web",\n    "db": "BD",\n    "monitor": "Supervisión",\n    "name": "Nombres · recursos",\n    "outside": "Exterior",\n    "sumBlocked": "Tráfico bloqueado",\n    "sumBlockedSub": "{k, number} tipos · bloqueados o registrados",\n    "unitHits": "veces",\n    "pendingSub": "Aplicar para actualizar Proxmox",\n    "noChanges": "Sin cambios",\n    "unitCount": "cambios",\n    "sumZones": "Entrada por zona",\n    "sumZonesOf": "/ {n, number} aplicadas",\n    "sumZonesSub": "Observación {o, number} · inactivas {f, number} · salida bloqueada {e, number}",\n    "sumVms": "Cortafuegos de VM",\n    "sumVmsOf": "/ {n, number} activos",\n    "sumVmsSub": "{n, number} sin cortafuegos",\n    "unitCases": "alertas",\n    "trend": "Evolución del tráfico bloqueado",\n    "colHits": "Bloqueos",\n    "colTime": "Hora",\n    "colFrom": "Origen",\n    "colTo": "Destino",\n    "colSvc": "Servicio",\n    "colState": "Estado",\n    "actions": "Acciones",\n    "tabStatus": "Estado de zonas",\n    "every30": "Cada 30 s",\n    "seeAllLog": "Ver todo en el registro"\n  },\n  "networkPage": {\n',
-     '  "networkDrift": {'),
-])
-n7("src/messages/fr.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkDrift": {\n    "driftCount": "{count, plural, one {# écart de configuration} other {# écarts de configuration}}",\n    "driftReason": "Les paramètres du pare-feu Proxmox diffèrent de la politique MOAVI.",\n    "driftUnavailable": "Impossible de vérifier les écarts de configuration",\n    "driftPartial": "Impossible de vérifier certains clusters",\n    "driftReview": "Vérifier"\n  },\n  "networkRead": {\n    "traffic": "Impossible de charger le trafic sFlow.",\n    "empty": "Aucun relevé sFlow au cours de la dernière heure.",\n    "policy": "Impossible de charger la politique des zones.",\n    "observations": "Impossible de charger les observations.",\n    "coverage": "État du pare-feu des VM indisponible.",\n    "pairs": "Nouvelles connexions {count, number}",\n    "sources": "Sources {count, number}",\n    "targets": "Cibles {count, number}",\n    "ports": "Ports {count, number}"\n  },\n  "networkView": {\n    "inbound": "Entrée",\n    "outbound": "Sortie",\n    "hour": "Dernière heure",\n    "readError": "Impossible de charger les données.",\n    "noPaths": "Aucun trajet anormal à afficher.",\n    "overview": "Vue d’ensemble",\n    "zones": "Politique",\n    "traffic": "Journal du trafic",\n    "firewall": "Objets et paramètres",\n    "summary": "En bref",\n    "map": "Flux (zones)",\n    "vmMap": "Flux (VM)",\n    "ruleList": "Flux autorisés",\n    "history": "Historique d’application",\n    "drifts": "Écarts",\n    "decide": "Trafic bloqué",\n    "anomaly": "Anomalies",\n    "flowOverview": "Volume sFlow",\n    "logs": "Journaux du pare-feu",\n    "zoneTable": "Zones",\n    "groups": "Groupes de sécurité",\n    "ipsets": "Ensembles d’IP",\n    "aliases": "Alias",\n    "fwRules": "Règles du pare-feu Proxmox",\n    "fwOn": "Pare-feu actif",\n    "fwOff": "Pare-feu inactif",\n    "accept": "Entrées autorisées",\n    "reject": "Entrées rejetées",\n    "drop": "Entrées bloquées",\n    "more": "Plus",\n    "hosts": "Pare-feu des nœuds",\n    "host": "Pare-feu du nœud {node}",\n    "clear": "Effacer",\n    "open": "Ouvrir",\n    "pause": "Suspendre l’affichage",\n    "resume": "Reprendre l’affichage",\n    "raw": "Brut",\n    "matches": "Résultats {count, number}",\n    "previous": "Page précédente",\n    "next": "Page suivante",\n    "page": "{from, number}–{to, number} sur {count, number}",\n    "flows": "{count, number} flux",\n    "flowRate": "{count, number} flux/s",\n    "volume": "Volume de trafic",\n    "vmSearch": "Rechercher un nom ou numéro de VM",\n    "pairSearch": "Rechercher une IP source ou cible ou un port cible",\n    "noMatch": "Aucun résultat. Modifiez ou effacez la recherche.",\n    "noRecords": "Aucun relevé sFlow disponible.",\n    "only": "Anomalies uniquement",\n    "top": "Top",\n    "all": "Tout",\n    "busiest": "Trajet le plus utilisé",\n    "services": "Par service",\n    "odd": "Trajets anormaux {count, number}"\n  },\n  "networkPolicyCards": {\n    "members": "VM dans les zones",\n    "membersSub": "{n, number} zones · affectées / total",\n    "blocked": "Trafic bloqué",\n    "kinds": "{n, plural, one {# type} other {# types}}",\n    "blockedSub": "Bloqué en application, journalisé en observation",\n    "error": "Chargement des observations impossible.",\n    "pending": "En attente",\n    "pendingSub": "Appliquer pour mettre à jour Proxmox",\n    "noChanges": "Aucune modification",\n    "last": "Dernière application",\n    "lastSub": "Politique · Historique",\n    "never": "Jamais",\n    "now": "À l’instant",\n    "minutes": "il y a {n, number} min",\n    "hours": "il y a {n, number} h",\n    "days": "{n, plural, one {il y a # jour} other {il y a # jours}}",\n    "number": "{n, number}"\n  },\n  "networkBoard": {\n    "rank": "Classement des blocages",\n    "rankSub": "En attente · occurrences",\n    "byPair": "Source → cible",\n    "bySvc": "Service · port",\n    "none": "Aucun blocage",\n    "dist": "Répartition des blocages",\n    "byZone": "Par zone cible",\n    "byCat": "Par type de service",\n    "other": "Autres",\n    "zones": "Zones",\n    "vms": "VM",\n    "kind": "Type",\n    "enforce": "Appliquer",\n    "observe": "Observer",\n    "off": "Inactif",\n    "inbound": "Entrant",\n    "outbound": "Sortant",\n    "isolate": "Membres isolés",\n    "fwOn": "Pare-feu actif",\n    "fwOff": "Sans pare-feu",\n    "total": "Total",\n    "pending": "En attente",\n    "changes": "{n, number}",\n    "zoneBars": "Trafic par zone",\n    "allowFlows": "Autorisés",\n    "blockedKinds": "Types bloqués",\n    "noZones": "Aucune zone",\n    "live": "Blocages en direct",\n    "liveNone": "Aucune décision en attente",\n    "isBlocked": "bloqué",\n    "isWould": "serait bloqué",\n    "allow": "Autoriser",\n    "dismiss": "Ignorer",\n    "allowed": "Autorisé · en attente",\n    "dismissed": "ignoré",\n    "all": "Tout voir",\n    "anomaly": "Anomalies",\n    "anomalySub": "sFlow · dernière heure",\n    "anomalyNone": "Aucune anomalie",\n    "anomalyLoading": "Chargement…",\n    "unavailable": "sFlow indisponible pour cette connexion.",\n    "exfil": "Fuite possible",\n    "scan": "Scan possible",\n    "risky": "Port à risque",\n    "spike": "Pic",\n    "drop": "Chute",\n    "new": "Nouvelle connexion",\n    "remote": "Accès distant",\n    "web": "Web",\n    "db": "BD",\n    "monitor": "Supervision",\n    "name": "Noms · partages",\n    "outside": "Externe",\n    "sumBlocked": "Trafic bloqué",\n    "sumBlockedSub": "{k, number} types · bloqués ou journalisés",\n    "unitHits": "fois",\n    "pendingSub": "Appliquer pour mettre à jour Proxmox",\n    "noChanges": "Aucune modification",\n    "unitCount": "modifications",\n    "sumZones": "Entrées par zone",\n    "sumZonesOf": "/ {n, number} appliquées",\n    "sumZonesSub": "Observation {o, number} · arrêt {f, number} · sorties bloquées {e, number}",\n    "sumVms": "Pare-feu des VM",\n    "sumVmsOf": "/ {n, number} actifs",\n    "sumVmsSub": "{n, number} sans pare-feu",\n    "unitCases": "alertes",\n    "trend": "Évolution du trafic bloqué",\n    "colHits": "Blocages",\n    "colTime": "Heure",\n    "colFrom": "Source",\n    "colTo": "Destination",\n    "colSvc": "Service",\n    "colState": "État",\n    "actions": "Actions",\n    "tabStatus": "État des zones",\n    "every30": "Toutes les 30 s",\n    "seeAllLog": "Tout afficher dans le journal"\n  },\n  "networkPage": {\n',
      '  "networkDrift": {'),
 ])
 n7("src/messages/ko.json", [
@@ -11088,41 +10529,16 @@ n7("src/messages/ko.json", [
      '  },\n  "networkDrift": {\n    "driftCount": "설정 불일치 {count, number}건",\n    "driftReason": "Proxmox 방화벽 설정이 MOAVI 정책과 다릅니다.",\n    "driftUnavailable": "설정 불일치 확인 못 함",\n    "driftPartial": "일부 클러스터 확인 못 함",\n    "driftReview": "확인"\n  },\n  "networkRead": {\n    "traffic": "sFlow 통신 기록을 불러오지 못했습니다.",\n    "empty": "최근 1시간에 수집된 sFlow 기록이 없습니다.",\n    "policy": "영역 정책을 불러오지 못했습니다.",\n    "observations": "관찰 기록을 불러오지 못했습니다.",\n    "coverage": "VM 방화벽 상태를 확인하지 못했습니다.",\n    "pairs": "새 연결 {count, number}개",\n    "sources": "출발지 {count, number}곳",\n    "targets": "대상 {count, number}곳",\n    "ports": "포트 {count, number}개"\n  },\n  "networkView": {\n    "inbound": "들어오기",\n    "outbound": "나가기",\n    "hour": "최근 1시간",\n    "readError": "기록을 불러오지 못했습니다.",\n    "noPaths": "표시할 이상 경로가 없습니다.",\n    "overview": "현황",\n    "zones": "정책",\n    "traffic": "통신 기록",\n    "firewall": "객체 · 설정",\n    "summary": "한눈에 보기",\n    "map": "흐름 지도 (영역)",\n    "vmMap": "흐름 지도 (VM)",\n    "ruleList": "허용 흐름",\n    "history": "적용 이력",\n    "drifts": "설정 불일치",\n    "decide": "막힌 통신",\n    "anomaly": "이상 트래픽",\n    "flowOverview": "sFlow 양",\n    "logs": "방화벽 로그",\n    "zoneTable": "영역",\n    "groups": "보안 그룹",\n    "ipsets": "IP 세트",\n    "aliases": "별칭",\n    "fwRules": "Proxmox 방화벽 규칙",\n    "fwOn": "방화벽 켜짐",\n    "fwOff": "방화벽 꺼짐",\n    "accept": "들어오기 허용",\n    "reject": "들어오기 거부",\n    "drop": "들어오기 막음",\n    "more": "더보기",\n    "hosts": "노드 방화벽",\n    "host": "{node} 노드 방화벽",\n    "clear": "지우기",\n    "open": "목록 열기",\n    "pause": "실시간 표시 정지",\n    "resume": "실시간 표시 시작",\n    "raw": "원문",\n    "matches": "조회 결과 {count, number}건",\n    "previous": "이전 페이지",\n    "next": "다음 페이지",\n    "page": "{from, number}–{to, number} / {count, number}건",\n    "flows": "흐름 {count, number}개",\n    "flowRate": "초당 {count, number}개",\n    "volume": "통신량",\n    "vmSearch": "VM 이름 또는 번호 검색",\n    "pairSearch": "출발지·목적지 IP 또는 목적지 포트 검색",\n    "noMatch": "검색 결과가 없습니다. 검색어를 바꾸거나 지우세요.",\n    "noRecords": "수집된 sFlow 기록이 없습니다.",\n    "only": "이상만 보기",\n    "top": "상위",\n    "all": "전체",\n    "busiest": "통신량이 가장 많은 경로",\n    "services": "서비스 비율",\n    "odd": "이상 경로 {count, number}개"\n  },\n  "networkPolicyCards": {\n    "members": "영역에 든 VM",\n    "membersSub": "영역 {n, number}개 · 소속 VM / 전체 VM",\n    "blocked": "막힌 통신",\n    "kinds": "{n, number}종류",\n    "blockedSub": "적용 시 차단 · 관찰 시 기록",\n    "error": "관찰 기록을 불러오지 못했습니다.",\n    "pending": "적용 대기",\n    "pendingSub": "적용하면 Proxmox에 반영됩니다.",\n    "noChanges": "변경 요청 없음",\n    "last": "마지막 적용",\n    "lastSub": "정책 · 적용 이력",\n    "never": "아직 없음",\n    "now": "방금",\n    "minutes": "{n, number}분 전",\n    "hours": "{n, number}시간 전",\n    "days": "{n, number}일 전",\n    "number": "{n, number}"\n  },\n  "networkBoard": {\n    "rank": "막힌 통신 순위",\n    "rankSub": "보류 중 · 회",\n    "byPair": "출발 → 목적",\n    "bySvc": "서비스 · 포트",\n    "none": "막힌 통신이 없습니다",\n    "dist": "막힌 통신 분포",\n    "byZone": "목적 영역별",\n    "byCat": "서비스 종류별",\n    "other": "기타",\n    "zones": "영역",\n    "vms": "VM",\n    "kind": "구분",\n    "enforce": "적용",\n    "observe": "관찰",\n    "off": "꺼짐",\n    "inbound": "들어오기",\n    "outbound": "나가기",\n    "isolate": "구성원끼리 막음",\n    "fwOn": "방화벽 켜짐",\n    "fwOff": "방화벽 없음",\n    "total": "합계",\n    "pending": "적용 대기",\n    "changes": "{n, number}개",\n    "zoneBars": "영역별 통신",\n    "allowFlows": "허용 흐름",\n    "blockedKinds": "막힌 통신 종류",\n    "noZones": "영역이 없습니다",\n    "live": "실시간 막힌 통신",\n    "liveNone": "판단할 통신이 없습니다",\n    "isBlocked": "막힘",\n    "isWould": "적용하면 막힘",\n    "allow": "허용",\n    "dismiss": "무시",\n    "allowed": "허용함 · 적용 대기",\n    "dismissed": "무시함",\n    "all": "모두 보기",\n    "anomaly": "이상 트래픽",\n    "anomalySub": "sFlow · 최근 1시간",\n    "anomalyNone": "이상 트래픽 없음",\n    "anomalyLoading": "읽는 중…",\n    "unavailable": "이 연결에서 sFlow를 사용할 수 없습니다.",\n    "exfil": "유출 의심",\n    "scan": "스캔 의심",\n    "risky": "주의 포트",\n    "spike": "급증",\n    "drop": "급감",\n    "new": "새 연결",\n    "remote": "원격 관리",\n    "web": "웹",\n    "db": "DB",\n    "monitor": "감시",\n    "name": "이름 · 공유",\n    "outside": "영역 밖",\n    "sumBlocked": "막힌 통신",\n    "sumBlockedSub": "{k, number}종류 · 적용 시 차단 · 관찰 시 기록",\n    "unitHits": "회",\n    "pendingSub": "적용 후 Proxmox에 반영",\n    "noChanges": "변경 요청 없음",\n    "unitCount": "개",\n    "sumZones": "영역 들어오기",\n    "sumZonesOf": "/ {n, number} 적용",\n    "sumZonesSub": "관찰 {o, number} · 꺼짐 {f, number} · 나가기 막음 {e, number}",\n    "sumVms": "VM 방화벽",\n    "sumVmsOf": "/ {n, number} 켜짐",\n    "sumVmsSub": "방화벽 없음 {n, number}대",\n    "unitCases": "건",\n    "trend": "막힌 통신 추이",\n    "colHits": "막힌 횟수",\n    "colTime": "시각",\n    "colFrom": "출발",\n    "colTo": "목적",\n    "colSvc": "서비스",\n    "colState": "상태",\n    "actions": "처리",\n    "tabStatus": "영역 현황",\n    "every30": "30초마다 갱신",\n    "seeAllLog": "통신 기록에서 모두 보기"\n  },\n  "networkPage": {\n',
      '  "networkDrift": {'),
 ])
-n7("src/messages/zh-CN.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkDrift": {\n    "driftCount": "{count, number} 项配置偏差",\n    "driftReason": "Proxmox 防火墙设置与 MOAVI 策略不一致。",\n    "driftUnavailable": "无法检查配置偏差",\n    "driftPartial": "部分集群无法检查",\n    "driftReview": "查看"\n  },\n  "networkRead": {\n    "traffic": "无法加载 sFlow 流量记录。",\n    "empty": "过去一小时没有 sFlow 记录。",\n    "policy": "无法加载区域策略。",\n    "observations": "无法加载观测记录。",\n    "coverage": "无法获取虚拟机防火墙状态。",\n    "pairs": "新增连接 {count, number} 个",\n    "sources": "来源 {count, number} 个",\n    "targets": "目标 {count, number} 个",\n    "ports": "端口 {count, number} 个"\n  },\n  "networkView": {\n    "inbound": "入站",\n    "outbound": "出站",\n    "hour": "最近一小时",\n    "readError": "无法加载记录。",\n    "noPaths": "没有可显示的异常路径。",\n    "overview": "概览",\n    "zones": "策略",\n    "traffic": "通信记录",\n    "firewall": "对象和设置",\n    "summary": "一览",\n    "map": "流量图（区域）",\n    "vmMap": "流量图（虚拟机）",\n    "ruleList": "允许的流",\n    "history": "应用历史",\n    "drifts": "配置偏差",\n    "decide": "被拦截的通信",\n    "anomaly": "异常流量",\n    "flowOverview": "sFlow 流量",\n    "logs": "防火墙日志",\n    "zoneTable": "区域",\n    "groups": "安全组",\n    "ipsets": "IP 集",\n    "aliases": "别名",\n    "fwRules": "Proxmox 防火墙规则",\n    "fwOn": "防火墙已开启",\n    "fwOff": "防火墙已关闭",\n    "accept": "允许入站",\n    "reject": "拒绝入站",\n    "drop": "丢弃入站",\n    "more": "更多",\n    "hosts": "节点防火墙",\n    "host": "节点 {node} 防火墙",\n    "clear": "清除",\n    "open": "打开列表",\n    "pause": "暂停显示",\n    "resume": "恢复显示",\n    "raw": "原文",\n    "matches": "共 {count, number} 条记录",\n    "previous": "上一页",\n    "next": "下一页",\n    "page": "第 {from, number}–{to, number} 条，共 {count, number} 条",\n    "flows": "{count, number} 个流",\n    "flowRate": "每秒 {count, number} 个流",\n    "volume": "流量",\n    "vmSearch": "搜索虚拟机名称或编号",\n    "pairSearch": "搜索源 IP、目标 IP 或目标端口",\n    "noMatch": "没有匹配结果，请更改或清除搜索条件。",\n    "noRecords": "暂无 sFlow 记录。",\n    "only": "仅显示异常",\n    "top": "前",\n    "all": "全部",\n    "busiest": "流量最高的路径",\n    "services": "服务占比",\n    "odd": "异常路径 {count, number} 条"\n  },\n  "networkPolicyCards": {\n    "members": "区域内的虚拟机",\n    "membersSub": "{n, number} 个区域 · 已分配 / 全部",\n    "blocked": "已阻止的流量",\n    "kinds": "{n, number} 种",\n    "blockedSub": "执行时阻止，观察时记录",\n    "error": "无法加载观察记录。",\n    "pending": "待应用",\n    "pendingSub": "应用后更新 Proxmox",\n    "noChanges": "无更改",\n    "last": "上次应用",\n    "lastSub": "策略 · 应用历史",\n    "never": "尚未应用",\n    "now": "刚刚",\n    "minutes": "{n, number} 分钟前",\n    "hours": "{n, number} 小时前",\n    "days": "{n, number} 天前",\n    "number": "{n, number}"\n  },\n  "networkBoard": {\n    "rank": "被拦截通信排行",\n    "rankSub": "待处理 · 次",\n    "byPair": "源 → 目标",\n    "bySvc": "服务 · 端口",\n    "none": "没有被拦截的通信",\n    "dist": "被拦截通信分布",\n    "byZone": "按目标区域",\n    "byCat": "按服务类型",\n    "other": "其他",\n    "zones": "区域",\n    "vms": "虚拟机",\n    "kind": "类别",\n    "enforce": "执行",\n    "observe": "观察",\n    "off": "关闭",\n    "inbound": "入站",\n    "outbound": "出站",\n    "isolate": "成员隔离",\n    "fwOn": "防火墙已开启",\n    "fwOff": "无防火墙",\n    "total": "合计",\n    "pending": "待应用",\n    "changes": "{n, number} 项",\n    "zoneBars": "各区域通信",\n    "allowFlows": "允许的流",\n    "blockedKinds": "拦截类型",\n    "noZones": "暂无区域",\n    "live": "实时拦截",\n    "liveNone": "没有待处理的通信",\n    "isBlocked": "已拦截",\n    "isWould": "应用后将拦截",\n    "allow": "允许",\n    "dismiss": "忽略",\n    "allowed": "已允许 · 待应用",\n    "dismissed": "已忽略",\n    "all": "查看全部",\n    "anomaly": "异常流量",\n    "anomalySub": "sFlow · 最近一小时",\n    "anomalyNone": "没有异常流量",\n    "anomalyLoading": "加载中…",\n    "unavailable": "此连接无法使用 sFlow。",\n    "exfil": "疑似数据泄露",\n    "scan": "疑似扫描",\n    "risky": "高风险端口",\n    "spike": "激增",\n    "drop": "骤降",\n    "new": "新连接",\n    "remote": "远程管理",\n    "web": "网页",\n    "db": "数据库",\n    "monitor": "监控",\n    "name": "名称和共享",\n    "outside": "区域外",\n    "sumBlocked": "已拦截通信",\n    "sumBlockedSub": "{k, number} 种 · 执行时拦截，观察时记录",\n    "unitHits": "次",\n    "pendingSub": "应用后更新 Proxmox",\n    "noChanges": "无更改",\n    "unitCount": "项",\n    "sumZones": "区域入站",\n    "sumZonesOf": "/ {n, number} 已执行",\n    "sumZonesSub": "观察 {o, number} · 关闭 {f, number} · 出站拦截 {e, number}",\n    "sumVms": "虚拟机防火墙",\n    "sumVmsOf": "/ {n, number} 已启用",\n    "sumVmsSub": "{n, number} 台未启用防火墙",\n    "unitCases": "项",\n    "trend": "拦截趋势",\n    "colHits": "拦截次数",\n    "colTime": "时间",\n    "colFrom": "源",\n    "colTo": "目标",\n    "colSvc": "服务",\n    "colState": "状态",\n    "actions": "操作",\n    "tabStatus": "区域状态",\n    "every30": "每 30 秒刷新",\n    "seeAllLog": "查看全部通信记录"\n  },\n  "networkPage": {\n',
-     '  "networkDrift": {'),
-])
 
-# 네트워크 보안 · 관찰·설정 불일치 도움말 및 이상 탐지 용량의 여섯 언어 표기
-n7("src/messages/de.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkHints": {\n    "observe": "Nur protokollieren, nicht blockieren",\n    "drifts": "Abweichungen anzeigen",\n    "exfil": "Extern gesendet (mind. MiB)",\n    "spikeD": "Kritischer Anstieg (mind. MiB)",\n    "spikeW": "Warnschwelle (mind. MiB)",\n    "dropB": "Abfall · bisheriger Verkehr (mind. MiB)"\n  },\n  "networkPage": {\n',
-     '  "networkHints": {'),
-])
+# 네트워크 보안 · 관찰·설정 불일치 도움말 및 이상 탐지 용량의 한국어·영어 표기
 n7("src/messages/en.json", [
     ('  },\n  "networkPage": {\n',
      '  },\n  "networkHints": {\n    "observe": "Logged without blocking",\n    "drifts": "See drifts",\n    "exfil": "Outbound to external IP (min. MiB)",\n    "spikeD": "Critical spike (min. MiB)",\n    "spikeW": "Warning spike (min. MiB)",\n    "dropB": "Drop · usual traffic (min. MiB)"\n  },\n  "networkPage": {\n',
      '  "networkHints": {'),
 ])
-n7("src/messages/es.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkHints": {\n    "observe": "Registrar sin bloquear",\n    "drifts": "Ver discrepancias",\n    "exfil": "Envío externo (mín. MiB)",\n    "spikeD": "Pico crítico (mín. MiB)",\n    "spikeW": "Pico de alerta (mín. MiB)",\n    "dropB": "Caída · tráfico habitual (mín. MiB)"\n  },\n  "networkPage": {\n',
-     '  "networkHints": {'),
-])
-n7("src/messages/fr.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkHints": {\n    "observe": "Journaliser sans bloquer",\n    "drifts": "Voir les écarts",\n    "exfil": "Envoi externe (min. MiB)",\n    "spikeD": "Pic critique (min. MiB)",\n    "spikeW": "Pic à surveiller (min. MiB)",\n    "dropB": "Baisse · trafic habituel (min. MiB)"\n  },\n  "networkPage": {\n',
-     '  "networkHints": {'),
-])
 n7("src/messages/ko.json", [
     ('  },\n  "networkPage": {\n',
      '  },\n  "networkHints": {\n    "observe": "막지 않고 기록만",\n    "drifts": "설정 불일치 보기",\n    "exfil": "유출 의심 · 외부 송신량 (MiB 이상)",\n    "spikeD": "급증 위험 (MiB 이상)",\n    "spikeW": "급증 주의 (MiB 이상)",\n    "dropB": "급감 · 평소 통신량 (MiB 이상)"\n  },\n  "networkPage": {\n',
-     '  "networkHints": {'),
-])
-n7("src/messages/zh-CN.json", [
-    ('  },\n  "networkPage": {\n',
-     '  },\n  "networkHints": {\n    "observe": "仅记录，不拦截",\n    "drifts": "查看配置偏差",\n    "exfil": "疑似泄露 · 最小外发量 (MiB)",\n    "spikeD": "严重突增 · 最小流量 (MiB)",\n    "spikeW": "突增警告 · 最小流量 (MiB)",\n    "dropB": "骤降 · 平时最小流量 (MiB)"\n  },\n  "networkPage": {\n',
      '  "networkHints": {'),
 ])
 
@@ -11602,201 +11018,201 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
      "              onSubTabChange={sub => sub === 'overview' ? openMicroseg(sub) : setMsSub(sub)}"),
 ])
 
-# 같은 키 순서로 여섯 언어를 삽입한다. 다른 메시지의 순서와 공백은 보존한다.
+# 같은 키 순서로 한국어·영어를 삽입한다. 다른 메시지의 순서와 공백은 보존한다.
 _one_page_text = {
-    'flow': ('통신 흐름', 'Traffic flows', 'Datenflüsse', 'Flujos de tráfico', 'Flux réseau', '通信流'),
-    'view': ('흐름 보기', 'Flow view', 'Ansicht', 'Vista', 'Vue', '流量视图'),
-    'zoneMap': ('영역 지도', 'Zones', 'Zonen', 'Zonas', 'Zones', '区域地图'),
-    'vmMap': ('VM 지도', 'VMs', 'VMs', 'VM', 'VM', '虚拟机地图'),
-    'volume': ('흐름량', 'Volume', 'Volumen', 'Volumen', 'Volume', '流量'),
-    'expand': ('지도 확장 · 검색과 필터', 'Expand map, search and filters', 'Karte, Suche und Filter öffnen', 'Ampliar, buscar y filtrar', 'Agrandir, rechercher et filtrer', '展开地图、搜索和筛选'),
-    'unassigned': ('영역 없음', 'Unassigned', 'Ohne Zone', 'Sin zona', 'Sans zone', '未分区'),
-    'outside': ('영역 밖 네트워크', 'Outside zones', 'Außerhalb', 'Fuera de zonas', 'Hors zone', '区域外网络'),
-    'vms': ('VM {n}대', '{n} VMs', '{n} VMs', '{n} VM', '{n} VM', '{n} 台虚拟机'),
-    'caption': ('영역 {zones}개 · VM {vm}대 · 주요 경로 {paths}개', '{zones} zones · {vm} VMs · {paths} paths', '{zones} Zonen · {vm} VMs · {paths} Pfade', '{zones} zonas · {vm} VM · {paths} rutas', '{zones} zones · {vm} VM · {paths} trajets', '{zones} 个区域 · {vm} 台虚拟机 · {paths} 条路径'),
-    'issues': ('이상 {n}', '{n} alerts', '{n} Alarme', '{n} alertas', '{n} alertes', '异常 {n}'),
-    'allowed': ('허용 규칙', 'Allow rule', 'Erlaubnis', 'Permitir', 'Autorisation', '允许规则'),
-    'would': ('적용하면 막힘', 'Would block', 'Würde sperren', 'Se bloquearía', 'Serait bloqué', '应用后拦截'),
-    'blocked': ('막힘', 'Blocked', 'Blockiert', 'Bloqueado', 'Bloqué', '已拦截'),
-    'unprotected': ('보호 안 됨', 'Unprotected', 'Ungeschützt', 'Sin protección', 'Non protégé', '未保护'),
-    'sample': ('판정 없음', 'Unclassified', 'Ungeklärt', 'Sin clasificar', 'Non classé', '未判定'),
-    'rest': ('기타', 'Other', 'Sonstige', 'Otros', 'Autres', '其他'),
-    'allPaths': ('전체 경로', 'All paths', 'Alle Pfade', 'Todas las rutas', 'Tous les trajets', '所有路径'),
-    'main': ('주요 경로와 기타 · 최근 1시간', 'Top paths and others · 1 h', 'Hauptpfade und sonstige · 1 Std.', 'Principales y otras · 1 h', 'Principaux trajets et autres · 1 h', '主要路径和其他 · 1 小时'),
-    'serviceVolume': ('서비스 · 포트 / 관찰 횟수 또는 통신량', 'Service · port / hits or bytes', 'Dienst · Port / Treffer oder Bytes', 'Servicio · puerto / eventos o bytes', 'Service · port / événements ou octets', '服务 · 端口 / 次数或字节'),
-    'interval': ('{n}분 간격', 'Per {n} min', 'Je {n} Min.', 'Cada {n} min', 'Par {n} min', '每 {n} 分钟'),
-    'stage0': ('시작점', 'Origin', 'Start', 'Inicio', 'Départ', '起点'),
-    'stage1': ('1단계 · 직접', 'Direct', 'Direkt', 'Directa', 'Direct', '直接'),
-    'stage2': ('2단계', '2 hops', '2 Schritte', '2 saltos', '2 sauts', '2 跳'),
-    'stage3': ('3단계 이상', '3+ hops', 'Ab 3 Schritten', '3+ saltos', '3 sauts et plus', '3 跳以上'),
-    'possible': ('정책상 가능', 'Policy reach', 'Laut Richtlinie', 'Según política', 'Selon la politique', '策略可达'),
-    'actual': ('sFlow 직접 통신', 'Direct sFlow traffic', 'Direkter sFlow-Verkehr', 'Tráfico sFlow directo', 'Trafic sFlow direct', 'sFlow 直接通信'),
-    'compare': ('전체 비교', 'Compare', 'Vergleich', 'Comparar', 'Comparer', '全部比较'),
-    'onlyActual': ('직접 통신만', 'Direct only', 'Nur direkt', 'Solo directa', 'Direct uniquement', '仅直接通信'),
-    'scope': ('출발 VM 제외 · 초안의 영역 간 허용 흐름 기준입니다. sFlow 표본은 통신 성공이나 침해를 뜻하지 않습니다.', 'Excludes origin. Based on draft zone rules. Samples do not prove success or compromise.', 'Ohne Start-VM. Zonenregeln im Entwurf. Stichproben belegen weder Erfolg noch Angriff.', 'Sin el origen. Reglas de zona del borrador. Las muestras no prueban éxito ni intrusión.', 'Hors origine. Règles de zone du brouillon. Les échantillons ne prouvent ni réussite ni intrusion.', '不含源虚拟机。基于草稿区域规则。样本不能证明通信成功或入侵。'),
-    'detect': ('이상 탐지', 'Detection', 'Erkennung', 'Detección', 'Détection', '异常检测'),
-    'issue': ('탐지 종류', 'Detection type', 'Typ', 'Tipo', 'Type', '检测类型'),
-    'spread': ('확산 범위', 'Reach', 'Reichweite', 'Alcance', 'Portée', '扩散范围'),
-    'howFar': ('어디까지 번질 수 있나', 'How far could it spread?', 'Wie weit reicht es?', '¿Hasta dónde llega?', 'Quelle portée possible ?', '可能扩散到哪里'),
-    'criteria': ('탐지 정책', 'Detection policy', 'Erkennung', 'Política', 'Politique', '检测策略'),
-    'last': ('마지막 수신', 'Received', 'Empfang', 'Recepción', 'Reçu', '上次接收'),
-    'lastAlert': ('마지막 경보', 'Last alert', 'Letzter Alarm', 'Última alerta', 'Dernière alerte', '上次告警'),
-    'history': ('서버 경보 · 활성·확인 및 최근 1일 해결', 'Server alerts incl. resolved within 24 h', 'Alarme inkl. in 24 Std. gelöste', 'Alertas incluidas resueltas en 24 h', 'Alertes dont résolues sous 24 h', '服务器告警（含一天内已解决）'),
-    'receiving': ('수집 중', 'Receiving', 'Empfang aktiv', 'Recibiendo', 'Réception', '接收中'),
-    'noSamples': ('수신 기록 확인 필요', 'Check collection', 'Empfang prüfen', 'Revisar recepción', 'Vérifier la collecte', '检查接收记录'),
-    'never': ('수신 기록 없음', 'No record', 'Keine Daten', 'Sin datos', 'Aucune donnée', '无接收记录'),
-    'kinds': ('켜진 탐지 종류', 'Enabled checks', 'Aktive Prüfungen', 'Tipos activos', 'Types actifs', '已启用类型'),
-    'clean': ('이상 없음', 'No anomalies', 'Keine Anomalien', 'Sin anomalías', 'Aucune anomalie', '未发现异常'),
-    'ratio': ('평소의 {n}배', '{n}× normal', '{n}× normal', '{n}× lo normal', '{n}× la normale', '正常值的 {n} 倍'),
-    'danger': ('위험', 'Critical', 'Kritisch', 'Crítica', 'Critique', '危险'),
-    'warn': ('주의', 'Warning', 'Warnung', 'Aviso', 'Attention', '警告'),
-    'info': ('정보', 'Info', 'Info', 'Info', 'Info', '信息'),
-    'back': ('이상 탐지로 돌아가기', 'Back to detection', 'Zurück zur Erkennung', 'Volver a detección', 'Retour à la détection', '返回检测'),
-    'hour': ('최근 1시간', 'Last hour', 'Letzte Stunde', 'Última hora', 'Dernière heure', '最近一小时'),
-    'partial': ('최근 1시간 일부', 'Partial hour', 'Teil der Stunde', 'Hora parcial', 'Heure partielle', '最近一小时部分数据'),
-    'everyMinute': ('1분마다 갱신', 'Every minute', 'Jede Minute', 'Cada minuto', 'Chaque minute', '每分钟刷新'),
-    'none': ('없음', 'None', 'Keine', 'Ninguna', 'Aucun', '无'),
-    'reviewFw': ('방화벽 설정 확인 필요', 'Check firewall', 'Firewall prüfen', 'Revisar firewall', 'Vérifier le pare-feu', '检查防火墙'),
-    'fwOff': ('꺼짐 {n}대', '{n} off', '{n} aus', '{n} apagadas', '{n} désactivées', '已关闭 {n} 台'),
-    'watching': ('관찰 중 {n}개', '{n} observing', '{n} beobachtet', '{n} observando', '{n} en observation', '观察中 {n} 个'),
-    'detail': ('상세 보기', 'Details', 'Details', 'Detalles', 'Détails', '详情'),
-    'setup': ('처음 구성', 'Setup', 'Einrichtung', 'Configuración', 'Configuration', '首次配置'),
-    'progress': ('구성 {n}/6', 'Setup {n}/6', 'Einrichtung {n}/6', 'Configuración {n}/6', 'Configuration {n}/6', '配置 {n}/6'),
-    'days': ('관찰 {n}/{total}일', 'Observe {n}/{total} d', 'Beobachtung {n}/{total} T.', 'Observación {n}/{total} días', 'Observation {n}/{total} j', '观察 {n}/{total} 天'),
-    'hours': ('관찰 {n}/{total}시간', 'Observe {n}/{total} h', 'Beobachtung {n}/{total} Std.', 'Observación {n}/{total} h', 'Observation {n}/{total} h', '观察 {n}/{total} 小时'),
-    'done': ('완료', 'Done', 'Fertig', 'Listo', 'Terminé', '完成'),
-    'now': ('지금', 'Now', 'Jetzt', 'Ahora', 'Maintenant', '现在'),
-    'later': ('나중에', 'Later', 'Später', 'Después', 'Plus tard', '稍后'),
-    'resume': ('머리줄의 구성 단추에서 이어갈 수 있습니다.', 'Resume from Setup in the header.', 'Oben unter Einrichtung fortsetzen.', 'Continúe en Configuración arriba.', 'Reprenez dans Configuration en haut.', '可从顶部配置按钮继续。'),
-    'unfold': ('펼치기', 'Expand', 'Öffnen', 'Ampliar', 'Développer', '展开'),
-    'step0': ('방화벽 사전 점검', 'Firewall preflight', 'Firewall-Vorabprüfung', 'Comprobación de firewall', 'Contrôle préalable du pare-feu', '防火墙预检'),
-    'desc0': ('클러스터와 노드별 방화벽 상태를 확인하세요.', 'Check cluster and node firewalls.', 'Cluster- und Knotenfirewalls prüfen.', 'Revise los firewalls del clúster y nodos.', 'Vérifiez les pare-feu du cluster et des nœuds.', '检查集群和节点防火墙。'),
-    'action0': ('사전 점검', 'Preflight', 'Vorabprüfung', 'Comprobar', 'Vérifier', '预检'),
-    'step1': ('트래픽 수집(sFlow)과 이상 탐지 켜기', 'Enable sFlow and detection', 'sFlow und Erkennung aktivieren', 'Activar sFlow y detección', 'Activer sFlow et la détection', '开启 sFlow 和异常检测'),
-    'desc1': ('영역을 만들기 전에도 수집과 탐지를 시작할 수 있습니다.', 'Start before creating zones.', 'Schon vor der ersten Zone möglich.', 'Puede empezar antes de crear zonas.', 'Possible avant de créer des zones.', '创建区域前即可开始。'),
-    'action1': ('수집 설정', 'Collection', 'Erfassung', 'Recopilación', 'Collecte', '采集设置'),
-    'step2': ('영역 만들기와 VM 넣기', 'Create zones and assign VMs', 'Zonen und VMs zuordnen', 'Crear zonas y asignar VM', 'Créer des zones et affecter les VM', '创建区域并分配虚拟机'),
-    'desc2': ('영역을 만든 뒤 이름이나 태그로 자동 할당을 설정하세요.', 'Assign by name or tag after creating zones.', 'Nach Name oder Tag automatisch zuweisen.', 'Asigne por nombre o etiqueta.', 'Affectez par nom ou étiquette.', '按名称或标签自动分配。'),
-    'action2': ('자동 할당 보기', 'Auto assignment', 'Automatisch zuweisen', 'Asignación automática', 'Affectation auto', '自动分配'),
-    'createZone': ('영역 만들기', 'Create zone', 'Zone erstellen', 'Crear zona', 'Créer une zone', '创建区域'),
-    'step3': ('관찰로 통신 지켜보기', 'Observe traffic', 'Datenverkehr beobachten', 'Observar tráfico', 'Observer le trafic', '观察通信'),
-    'desc3': ('영역을 관찰로 설정하면 막지 않고 기록합니다.', 'Observe logs traffic without blocking.', 'Beobachtung protokolliert ohne Sperre.', 'Observe sin bloquear el tráfico.', 'Observez sans bloquer le trafic.', '只记录不拦截。'),
-    'action3': ('관찰 현황', 'Observation', 'Beobachtung', 'Observación', 'Observation', '观察状态'),
-    'step4': ('관찰한 통신에서 허용 흐름 만들기', 'Allow observed flows', 'Beobachtete Flüsse erlauben', 'Permitir flujos observados', 'Autoriser les flux observés', '允许观察到的流'),
-    'desc4': ('업무에 꼭 필요한 통신만 선택하세요.', 'Choose only required traffic.', 'Nur benötigten Verkehr wählen.', 'Seleccione solo lo necesario.', 'Sélectionnez le trafic nécessaire.', '仅选择必要通信。'),
-    'action4': ('허용 흐름 선택', 'Choose flows', 'Flüsse wählen', 'Elegir flujos', 'Choisir les flux', '选择允许流'),
-    'step5': ('검토 후 적용', 'Review and apply', 'Prüfen und anwenden', 'Revisar y aplicar', 'Vérifier et appliquer', '审核并应用'),
-    'desc5': ('변경 범위와 영향을 검토하고 적용하세요.', 'Review scope and impact before applying.', 'Umfang und Auswirkungen prüfen.', 'Revise alcance e impacto antes de aplicar.', 'Vérifiez la portée et les effets avant application.', '应用前检查范围和影响。'),
-    'action5': ('영향 검토', 'Review impact', 'Auswirkung prüfen', 'Revisar impacto', 'Vérifier les effets', '检查影响'),
-    'review': ('검토하고 적용', 'Review and apply', 'Prüfen und anwenden', 'Revisar y aplicar', 'Vérifier et appliquer', '审核并应用'),
-    'create': ('새 규칙 만들기', 'Create rule', 'Neue Regel', 'Crear regla', 'Créer une règle', '新建规则'),
-    'allowRule': ('허용 규칙', 'Allow rule', 'Erlaubnisregel', 'Regla de permiso', 'Règle d’autorisation', '允许规则'),
-    'ignoreConfirm': ('이 조건에 해당하는 보류 중인 제안을 무시할까요?', 'Dismiss matching pending suggestions?', 'Passende offene Vorschläge ignorieren?', '¿Ignorar las sugerencias pendientes coincidentes?', 'Ignorer les suggestions en attente correspondantes ?', '忽略匹配的待处理建议？'),
-    'step': ('{n}/5단계 · 검토 후 적용', 'Step {n}/5 · review first', 'Schritt {n}/5 · prüfen', 'Paso {n}/5 · revisar', 'Étape {n}/5 · vérifier', '第 {n}/5 步 · 审核后应用'),
-    'question0': ('어디에서 출발하나요?', 'Where does traffic start?', 'Wo beginnt der Verkehr?', '¿Dónde se origina?', 'Quelle est la source ?', '流量来自何处？'),
-    'question1': ('어디로 가는 통신인가요?', 'Where does it go?', 'Was ist das Ziel?', '¿Adónde va?', 'Quelle est la destination ?', '流量去往何处？'),
-    'question2': ('어떤 서비스에 적용할까요?', 'Which service?', 'Welcher Dienst?', '¿Qué servicio?', 'Quel service ?', '应用到哪个服务？'),
-    'question3': ('이 통신을 어떻게 처리할까요?', 'How should traffic be handled?', 'Wie behandeln?', '¿Cómo tratar el tráfico?', 'Comment traiter le trafic ?', '如何处理此通信？'),
-    'question4': ('규칙을 적용하면 무엇이 바뀌나요?', 'Review scope and matching traffic', 'Umfang und Verkehr prüfen', 'Revisar alcance y tráfico', 'Vérifier la portée et le trafic', '检查范围和匹配的通信'),
-    'pick': ('규칙을 적용할 출발 대상을 선택하세요.', 'Select the source.', 'Quelle wählen.', 'Elija el origen.', 'Sélectionnez la source.', '选择来源。'),
-    'zone': ('영역', 'Zone', 'Zone', 'Zona', 'Zone', '区域'),
-    'vm': ('VM', 'VM', 'VM', 'VM', 'VM', '虚拟机'),
-    'ip': ('IP', 'IP', 'IP', 'IP', 'IP', 'IP'),
-    'zoneHint': ('선택한 영역에 속한 모든 VM이 대상입니다.', 'All zone members are in scope.', 'Alle Zonenmitglieder sind betroffen.', 'Afecta a toda la zona.', 'Toute la zone est concernée.', '影响该区域全部成员。'),
-    'ipHint': ('IP 주소 하나를 입력하세요.', 'Enter one IP address.', 'Eine IP-Adresse eingeben.', 'Introduzca una IP.', 'Saisissez une adresse IP.', '输入一个 IP 地址。'),
-    'vmHint': ('영역과 VM 사이는 VM 주소 하나로, 같은 연결의 VM 사이는 목적 영역의 예외로 저장합니다.', 'Zone to VM uses one host address. Two VMs on the same connection use a destination zone exception.', 'Zone und VM nutzen eine Hostadresse. Zwei VMs derselben Verbindung nutzen eine Zielzonenausnahme.', 'Zona y VM usan una IP. Dos VM de la misma conexión usan una excepción de zona destino.', 'Zone et VM utilisent une IP. Deux VM de la même connexion utilisent une exception de zone cible.', '区域与虚拟机使用单个地址。同一连接的两台虚拟机使用目标区域例外。'),
-    'emptyRule': ('허용 흐름을 저장하려면 먼저 영역을 만드세요.', 'Create a zone before saving.', 'Vor dem Speichern eine Zone erstellen.', 'Cree una zona antes de guardar.', 'Créez une zone avant d’enregistrer.', '保存前请创建区域。'),
-    'manual': ('직접 입력', 'Custom', 'Manuell', 'Manual', 'Manuel', '自定义'),
-    'protocol': ('전송 방식', 'Protocol', 'Protokoll', 'Protocolo', 'Protocole', '协议'),
-    'port': ('목적 포트', 'Destination port', 'Zielport', 'Puerto de destino', 'Port cible', '目标端口'),
-    'portHint': ('서비스를 고르면 포트를 채웁니다. 직접 입력 범위는 1~65535입니다.', 'Choose a service or enter port 1–65535.', 'Dienst wählen oder Port 1–65535 eingeben.', 'Elija un servicio o puerto 1–65535.', 'Choisissez un service ou un port de 1 à 65535.', '选择服务或输入端口 1–65535。'),
-    'decision': ('허용·막기', 'Action', 'Aktion', 'Acción', 'Action', '操作'),
-    'deny': ('막기', 'Block', 'Sperren', 'Bloquear', 'Bloquer', '拦截'),
-    'allowHint': ('일치하는 통신을 허용합니다.', 'Allow matching traffic.', 'Passenden Verkehr zulassen.', 'Permitir tráfico coincidente.', 'Autoriser le trafic correspondant.', '允许匹配的通信。'),
-    'denyHint': ('일치하는 허용 흐름을 제거합니다.', 'Remove matching allow rule.', 'Passende Erlaubnis entfernen.', 'Quitar la regla coincidente.', 'Retirer la règle correspondante.', '移除匹配的允许规则。'),
-    'preview': ('영향 미리보기', 'Preview impact', 'Vorschau', 'Vista previa', 'Aperçu', '影响预览'),
-    'next': ('다음', 'Next', 'Weiter', 'Siguiente', 'Suivant', '下一步'),
-    'prev': ('이전', 'Back', 'Zurück', 'Atrás', 'Retour', '上一步'),
-    'draft': ('초안으로 저장', 'Save draft', 'Entwurf speichern', 'Guardar borrador', 'Enregistrer le brouillon', '保存草稿'),
-    'saved': ('초안을 저장했습니다. 적용 대기에서 검토하세요.', 'Draft saved for review.', 'Entwurf zur Prüfung gespeichert.', 'Borrador guardado para revisión.', 'Brouillon enregistré pour vérification.', '已保存草稿，请审核。'),
-    'draftHint': ('일치하는 관찰 기록만 표시합니다. 초안은 검토 후 적용해야 통신이 바뀝니다.', 'Only matching observations are shown. Review and apply the draft to make changes.', 'Nur passende Beobachtungen. Entwurf prüfen und anwenden.', 'Solo observaciones coincidentes. Revise y aplique el borrador.', 'Observations correspondantes uniquement. Vérifiez et appliquez le brouillon.', '仅显示匹配的观察记录。请审核并应用草稿。'),
-    'matches': ('일치하는 경로 {n}개', '{n} matching paths', '{n} passende Pfade', '{n} rutas coincidentes', '{n} trajets correspondants', '匹配路径 {n} 条'),
-    'exception': ('허용 예외', 'Allow exception', 'Ausnahme', 'Excepción', 'Exception', '允许例外'),
-    'risk': ('허용 흐름을 제거하면 정상 통신도 끊길 수 있습니다. 다른 규칙이 허용하면 계속 통신할 수 있습니다.', 'Removing this allow rule may disrupt service. Other rules may still allow traffic.', 'Entfernen kann Dienste stören. Andere Regeln können weiter zulassen.', 'Quitar la regla puede interrumpir servicios. Otras reglas pueden permitir el tráfico.', 'Le retrait peut interrompre un service. D’autres règles peuvent autoriser ce trafic.', '移除允许规则可能中断服务。其他规则仍可允许通信。'),
-    'invalid': ('대상과 포트를 확인하세요.', 'Check endpoints and port.', 'Ziele und Port prüfen.', 'Revise extremos y puerto.', 'Vérifiez les extrémités et le port.', '检查端点和端口。'),
-    'changed': ('권한 또는 정책이 바뀌었습니다. 다시 열어 확인하세요.', 'Access or policy changed. Reopen to review.', 'Zugriff oder Richtlinie geändert. Erneut öffnen.', 'Cambió el acceso o la política. Vuelva a abrir.', 'Accès ou politique modifiés. Rouvrez pour vérifier.', '权限或策略已更改，请重新打开。'),
-    'needZone': ('한쪽은 영역이어야 합니다. VM 간 허용은 같은 연결에서 목적 VM이 영역에 속해야 합니다.', 'One side must be a zone. VM exceptions require the same connection and a zoned destination.', 'Eine Seite muss eine Zone sein. VM-Ausnahmen erfordern dieselbe Verbindung und ein Ziel in einer Zone.', 'Se requiere una zona. Las excepciones de VM requieren la misma conexión y un destino en zona.', 'Une zone est requise. Les exceptions VM exigent la même connexion et une cible en zone.', '一端必须为区域。虚拟机例外要求相同连接且目标已分区。'),
-    'needAddress': ('VM 주소가 여러 개이거나 없습니다. IP 하나를 지정하세요.', 'Select one IP explicitly.', 'Eine IP angeben.', 'Indique una IP.', 'Indiquez une IP.', '请指定单个 IP。'),
-    'duplicate': ('같은 허용 흐름이 있습니다.', 'Allow rule already exists.', 'Regel bereits vorhanden.', 'La regla ya existe.', 'La règle existe déjà.', '允许规则已存在。'),
-    'noExact': ('정확히 일치하는 허용 흐름 하나가 있어야 제거할 수 있습니다.', 'Removal needs exactly one matching allow rule.', 'Genau eine passende Regel ist erforderlich.', 'Se necesita una sola regla idéntica.', 'Une règle identique unique est requise.', '只能移除唯一完全匹配的允许规则。'),
-    'policy': ('정책 열기', 'Open policy', 'Richtlinie öffnen', 'Abrir política', 'Ouvrir la politique', '打开策略'),
-    'firewall': ('VM 방화벽 보기', 'VM firewalls', 'VM-Firewalls', 'Firewalls de VM', 'Pare-feu des VM', '虚拟机防火墙'),
-    'target': ('차단 대상', 'Target', 'Ziel', 'Destino', 'Cible', '拦截目标'),
-    'blockIP': ('이 외부 주소 막기', 'Block external IP', 'Externe IP sperren', 'Bloquear IP', 'Bloquer l’IP', '拦截外部地址'),
-    'isolate': ('이 VM 격리', 'Isolate VM', 'VM isolieren', 'Aislar VM', 'Isoler la VM', '隔离虚拟机'),
-    'cut': ('이 경로 끊기', 'Cut path', 'Pfad trennen', 'Cortar ruta', 'Couper le trajet', '断开路径'),
-    'blockZone': ('영역 막기', 'Enforce zone', 'Zone schützen', 'Aplicar zona', 'Activer la zone', '应用区域拦截'),
-    'confirm': ('확인', 'Confirm', 'Bestätigen', 'Confirmar', 'Confirmer', '确认'),
-    'confirmation': ('확인 창을 거쳐 진행', 'Confirmation required', 'Mit Bestätigung', 'Con confirmación', 'Après confirmation', '需确认'),
-    'applyNow': ('확인하고 지금 적용', 'Confirm and apply now', 'Jetzt anwenden', 'Aplicar ahora', 'Appliquer maintenant', '确认并立即应用'),
-    'saveReview': ('저장 후 검토하고 적용', 'Save and review', 'Speichern und prüfen', 'Guardar y revisar', 'Enregistrer et vérifier', '保存并审核'),
-    'assign': ('배정 확인', 'Review assignment', 'Zuordnung prüfen', 'Revisar asignación', 'Vérifier l’affectation', '确认分配'),
-    'confirmZone': ('영역 적용 확인', 'Review enforcement', 'Aktivierung prüfen', 'Revisar aplicación', 'Vérifier l’application', '确认应用区域'),
-    'blockIPNote': ('해당 VM의 방화벽 맨 위에 지정한 주소와 서비스의 차단 규칙을 추가합니다.', 'Adds a block rule for this address and service at the top of this VM firewall.', 'Sperrregel für Adresse und Dienst oben in der VM-Firewall einfügen.', 'Añade un bloqueo de dirección y servicio al inicio del firewall de la VM.', 'Ajoute une règle de blocage en tête du pare-feu de la VM pour cette adresse et ce service.', '在该虚拟机防火墙顶部添加地址和服务拦截规则。'),
-    'isolateNote': ('격리용 영역으로 이동하면 정상 서비스도 끊길 수 있습니다. 배정 후 변경 계획을 검토하고 적용하세요.', 'Moving to isolation may interrupt services. Review and apply the assignment.', 'Isolation kann Dienste unterbrechen. Zuordnung prüfen und anwenden.', 'El aislamiento puede interrumpir servicios. Revise y aplique la asignación.', 'L’isolement peut interrompre les services. Vérifiez et appliquez l’affectation.', '移入隔离区域可能中断服务。请审核并应用分配。'),
-    'cutNote': ('표시한 영역과 포트의 허용 흐름을 초안에서 제거합니다. 같은 영역의 다른 VM도 영향을 받습니다.', 'Removes the displayed allow rule from the draft. Other zone members are affected.', 'Entfernt die Regel im Entwurf. Weitere Zonenmitglieder sind betroffen.', 'Quita la regla del borrador. Afecta a otros miembros de la zona.', 'Retire la règle du brouillon. Les autres membres sont concernés.', '从草稿移除该允许规则。同区域其他成员也会受影响。'),
-    'blockZoneNote': ('영역 전체의 들어오기를 적용하면 허용하지 않은 정상 통신도 끊길 수 있습니다.', 'Enforcing inbound policy across the zone can interrupt legitimate traffic.', 'Eingangsschutz der ganzen Zone kann Dienste stören.', 'Aplicar la política entrante a toda la zona puede interrumpir servicios.', 'Appliquer la politique entrante à toute la zone peut interrompre des services.', '应用整个区域的入站策略可能中断正常服务。'),
-    'already': ('이미 들어오기 정책을 적용 중입니다.', 'Inbound policy is already enforced.', 'Eingangsschutz bereits aktiv.', 'Política entrante ya activa.', 'Politique entrante déjà active.', '已应用入站策略。'),
-    'isolationZone': ('격리할 영역', 'Isolation zone', 'Isolationszone', 'Zona de aislamiento', 'Zone d’isolement', '隔离区域'),
-    'select': ('선택하세요', 'Select', 'Auswählen', 'Seleccionar', 'Sélectionner', '请选择'),
-    'noIsolation': ('격리용 영역이 없습니다. 들어오기와 전체 나가기, 구성원 간 차단을 적용하고 허용 흐름과 예외를 확인하세요.', 'No isolation zone. Check inbound, all outbound, member isolation and exceptions.', 'Keine Isolationszone. Ein- und Ausgang, Mitglieder und Ausnahmen prüfen.', 'Sin zona de aislamiento. Revise entrada, salida, miembros y excepciones.', 'Aucune zone d’isolement. Vérifiez entrée, sortie, membres et exceptions.', '无隔离区域。请检查入站、全部出站、成员隔离与例外。'),
-    'enableFirst': ('VM 방화벽이 꺼져 있습니다. 방화벽과 네트워크 카드의 보호를 먼저 켜고 다시 확인하세요.', 'Enable VM and NIC firewall protection first.', 'Zuerst VM- und Netzwerkkartenschutz aktivieren.', 'Active primero el firewall de VM y red.', 'Activez d’abord le pare-feu de la VM et de la carte réseau.', '请先启用虚拟机和网卡防火墙。'),
-    'checkFirst': ('먼저 VM 방화벽 상태를 확인하세요.', 'Check the VM firewall first.', 'Zuerst VM-Firewall prüfen.', 'Revise el firewall de VM.', 'Vérifiez le pare-feu de la VM.', '先检查虚拟机防火墙。'),
-    'added': ('방화벽 규칙을 추가했습니다.', 'Firewall rule added.', 'Firewallregel hinzugefügt.', 'Regla añadida.', 'Règle ajoutée.', '已添加防火墙规则。'),
-    'failed': ('규칙을 추가하지 못했습니다.', 'Failed to add rule.', 'Regel nicht hinzugefügt.', 'Error al añadir regla.', 'Échec de l’ajout.', '添加规则失败。'),
-    'members': ('{n}대', '{n}', '{n}', '{n}', '{n}', '{n} 台'),
-    'active': ('활성', 'Active', 'Aktiv', 'Activa', 'Active', '活动'),
-    'acknowledged': ('확인', 'Acknowledged', 'Bestätigt', 'Confirmada', 'Acquittée', '已确认'),
-    'resolved': ('해결', 'Resolved', 'Gelöst', 'Resuelta', 'Résolue', '已解决'),
-    'findVM': ('VM 이름 또는 IP 검색', 'Search VM name or IP', 'VM-Name oder IP suchen', 'Buscar nombre de VM o IP', 'Rechercher une VM ou IP', '搜索虚拟机名或 IP'),
-    'found': ('일치하는 흐름 {n}개', '{n} matching flows', '{n} passende Flüsse', '{n} flujos coincidentes', '{n} flux correspondants', '{n} 条匹配流'),
-    'notFound': ('일치하는 흐름이 없습니다. VM 이름이나 IP를 확인하세요.', 'No matching flows. Check the VM name or IP.', 'Keine Treffer. VM-Namen oder IP prüfen.', 'Sin flujos. Compruebe el nombre de VM o la IP.', 'Aucun flux. Vérifiez le nom de la VM ou l’IP.', '无匹配流。请检查虚拟机名或 IP。'),
-    'sent': ('송신', 'Sent', 'Gesendet', 'Enviado', 'Envoi', '发送'),
-    'received': ('수신', 'Received', 'Empfangen', 'Recibido', 'Réception', '接收'),
-    'eastWest': ('내부 VM 간', 'Between VMs', 'Zwischen VMs', 'Entre VM', 'Entre VM', '虚拟机间'),
-    'outsideFlow': ('외부·미확인', 'External or unknown', 'Extern oder unbekannt', 'Externo o desconocido', 'Externe ou inconnu', '外部或未知'),
-    'byBytes': ('띠 굵기 = sFlow 통신량', 'Width = sFlow bytes', 'Breite = sFlow-Bytes', 'Ancho = bytes sFlow', 'Largeur = octets sFlow', '带宽表示 sFlow 字节数'),
-    'shown': ('{n}개 표시', '{n} shown', '{n} angezeigt', '{n} visibles', '{n} affichés', '显示 {n} 条'),
-    'maxFlows': ('최대 {n}개 표시', 'Up to {n} shown', 'Bis zu {n} angezeigt', 'Hasta {n} visibles', 'Jusqu’à {n} affichés', '最多显示 {n} 条'),
-    'detectionUnknown': ('이상 여부 미확인', 'Detection unavailable', 'Erkennung unbekannt', 'Detección no disponible', 'Détection indisponible', '检测状态未知'),
-    'sampleScope': ('조회된 sFlow 표본 기준', 'Based on returned sFlow samples', 'Abgerufene sFlow-Stichproben', 'Según las muestras de sFlow', 'Selon les échantillons sFlow', '基于已查询的 sFlow 样本'),
-    'atLimit': ('조회 한도 도달', 'Query limit reached', 'Abfragelimit erreicht', 'Límite de consulta alcanzado', 'Limite de requête atteinte', '已达查询上限'),
-    'latest': ('최근 {n}건', 'Latest {n}', 'Letzte {n}', 'Últimos {n}', '{n} derniers', '最近 {n} 条'),
-    'pendingHits': ('보류 관찰', 'Pending observations', 'Offene Beobachtungen', 'Observaciones pendientes', 'Observations en attente', '待处理观察'),
-    'observationScope': ('보류 관찰 조회 한도({n}건)에 도달했습니다. 막힌 통신 집계와 지도에는 조회된 범위만 반영됩니다.', 'The pending observation query reached its limit of {n}. Blocked traffic figures and maps cover only the returned records.', 'Das Abfragelimit von {n} ausstehenden Beobachtungen ist erreicht. Zahlen zu blockiertem Datenverkehr und Karten berücksichtigen nur die abgerufenen Einträge.', 'Se alcanzó el límite de {n} observaciones pendientes. Las cifras de tráfico bloqueado y los mapas solo incluyen los registros recibidos.', 'La limite de {n} observations en attente est atteinte. Les chiffres du trafic bloqué et les cartes couvrent uniquement les données reçues.', '待处理观测查询已达 {n} 条上限。阻止的通信统计和地图仅反映已查询的记录。'),
-    'checkFailed': ('확인 못 함', 'Check failed', 'Prüfung fehlgeschlagen', 'Sin verificar', 'Vérification impossible', '无法确认'),
-    'partialAgents': ('일부 수집 {n}/{total}', 'Partial collection {n}/{total}', 'Teilempfang {n}/{total}', 'Recepción parcial {n}/{total}', 'Réception partielle {n}/{total}', '部分采集 {n}/{total}'),
-    'noTelemetry': ('텔레메트리 미수신', 'No telemetry received', 'Keine Telemetrie empfangen', 'Sin telemetría recibida', 'Aucune télémétrie reçue', '未收到遥测数据'),
-    'silent': ('{n}초 동안 받지 못함', 'Nothing received for {n} s', 'Seit {n} s nichts empfangen', 'Sin recibir datos durante {n} s', 'Aucune donnée depuis {n} s', '已 {n} 秒未收到数据'),
-    'zoneLinks': ('영역 연결선 {n}개', '{n} zone links', '{n} Zonenverbindungen', '{n} enlaces de zonas', '{n} liens entre zones', '{n} 条区域连线'),
-    'vmLinks': ('VM·주소 경로 {n}개', '{n} VM/IP paths', '{n} VM/IP-Pfade', '{n} rutas VM/IP', '{n} trajets VM/IP', '{n} 条虚拟机/IP 路径'),
-    'flowLinks': ('서비스 흐름 {n}개', '{n} service flows', '{n} Dienstflüsse', '{n} flujos de servicio', '{n} flux de service', '{n} 条服务流'),
-    'zoneDetails': ('이 영역의 정책·관측 경로 {n}개', '{n} policy and observed paths for this zone', '{n} Richtlinien- und beobachtete Pfade dieser Zone', '{n} rutas de política y observadas de esta zona', '{n} trajets de stratégie et observés de cette zone', '此区域有 {n} 条策略和观测路径'),
-    'ruleMatches': ('이 규칙과 일치하는 경로 {n}개', '{n} paths matching this rule', '{n} Pfade für diese Regel', '{n} rutas que coinciden con esta regla', '{n} trajets correspondant à cette règle', '{n} 条匹配此规则的路径'),
-    'outsideCount': ('외부 {n}곳', '{n} external addresses', '{n} externe Adressen', '{n} direcciones externas', '{n} adresses externes', '{n} 个外部地址'),
-    'externalHost': ('외부 호스트 {ip}', 'External host {ip}', 'Externer Host {ip}', 'Host externo {ip}', 'Hôte externe {ip}', '外部主机 {ip}'),
-    'multicast': ('멀티캐스트 {ip}', 'Multicast {ip}', 'Multicast {ip}', 'Multidifusión {ip}', 'Multidiffusion {ip}', '组播 {ip}'),
-    'reviewStatus': ('검토 상태', 'Review status', 'Prüfstatus', 'Estado de revisión', 'État de révision', '审核状态'),
-    'verdict': ('방화벽 판정', 'Firewall verdict', 'Firewall-Urteil', 'Decisión del cortafuegos', 'Décision du pare-feu', '防火墙判定'),
-    'forwardedLogs': ('전달받은 로그 수집 상태', 'Forwarded log collection status', 'Empfang weitergeleiteter Logs', 'Estado de recepción de registros', 'État des journaux transférés', '转发日志接收状态'),
-    'seeRecords': ('통신 기록에서 모두 보기', 'View all traffic records', 'Alle Verkehrsprotokolle anzeigen', 'Ver todos los registros de tráfico', 'Voir tout le journal du trafic', '查看所有通信记录'),
-    'recordDetails': ('분포·실시간 보기', 'Distribution and live events', 'Verteilung und Live-Ereignisse', 'Distribución y eventos en vivo', 'Répartition et événements en direct', '分布与实时事件'),
-    'backToRecords': ('목록으로 돌아가기', 'Back to list', 'Zurück zur Liste', 'Volver a la lista', 'Retour à la liste', '返回列表'),
-    'cumulative': ('보류 관찰 누적', 'Pending total', 'Offene gesamt', 'Pendientes acumuladas', 'Cumul en attente', '待审核累计'),
-    'periodHits': ('표시 구간 합계 {n}회', '{n} hits in plotted intervals', '{n} Treffer im Diagramm', '{n} coincidencias en el gráfico', '{n} occurrences sur le graphique', '图示区间共 {n} 次'),
-    'sourceTop': ('출발 영역 상위 {n}개 + 기타', 'Top {n} source zones + other', 'Top {n} Quellzonen + sonstige', '{n} zonas de origen principales + otras', '{n} premières zones sources + autres', '前 {n} 个源区域及其他'),
+    'flow': ('통신 흐름', 'Traffic flows'),
+    'view': ('흐름 보기', 'Flow view'),
+    'zoneMap': ('영역 지도', 'Zones'),
+    'vmMap': ('VM 지도', 'VMs'),
+    'volume': ('흐름량', 'Volume'),
+    'expand': ('지도 확장 · 검색과 필터', 'Expand map, search and filters'),
+    'unassigned': ('영역 없음', 'Unassigned'),
+    'outside': ('영역 밖 네트워크', 'Outside zones'),
+    'vms': ('VM {n}대', '{n} VMs'),
+    'caption': ('영역 {zones}개 · VM {vm}대 · 주요 경로 {paths}개', '{zones} zones · {vm} VMs · {paths} paths'),
+    'issues': ('이상 {n}', '{n} alerts'),
+    'allowed': ('허용 규칙', 'Allow rule'),
+    'would': ('적용하면 막힘', 'Would block'),
+    'blocked': ('막힘', 'Blocked'),
+    'unprotected': ('보호 안 됨', 'Unprotected'),
+    'sample': ('판정 없음', 'Unclassified'),
+    'rest': ('기타', 'Other'),
+    'allPaths': ('전체 경로', 'All paths'),
+    'main': ('주요 경로와 기타 · 최근 1시간', 'Top paths and others · 1 h'),
+    'serviceVolume': ('서비스 · 포트 / 관찰 횟수 또는 통신량', 'Service · port / hits or bytes'),
+    'interval': ('{n}분 간격', 'Per {n} min'),
+    'stage0': ('시작점', 'Origin'),
+    'stage1': ('1단계 · 직접', 'Direct'),
+    'stage2': ('2단계', '2 hops'),
+    'stage3': ('3단계 이상', '3+ hops'),
+    'possible': ('정책상 가능', 'Policy reach'),
+    'actual': ('sFlow 직접 통신', 'Direct sFlow traffic'),
+    'compare': ('전체 비교', 'Compare'),
+    'onlyActual': ('직접 통신만', 'Direct only'),
+    'scope': ('출발 VM 제외 · 초안의 영역 간 허용 흐름 기준입니다. sFlow 표본은 통신 성공이나 침해를 뜻하지 않습니다.', 'Excludes origin. Based on draft zone rules. Samples do not prove success or compromise.'),
+    'detect': ('이상 탐지', 'Detection'),
+    'issue': ('탐지 종류', 'Detection type'),
+    'spread': ('확산 범위', 'Reach'),
+    'howFar': ('어디까지 번질 수 있나', 'How far could it spread?'),
+    'criteria': ('탐지 정책', 'Detection policy'),
+    'last': ('마지막 수신', 'Received'),
+    'lastAlert': ('마지막 경보', 'Last alert'),
+    'history': ('서버 경보 · 활성·확인 및 최근 1일 해결', 'Server alerts incl. resolved within 24 h'),
+    'receiving': ('수집 중', 'Receiving'),
+    'noSamples': ('수신 기록 확인 필요', 'Check collection'),
+    'never': ('수신 기록 없음', 'No record'),
+    'kinds': ('켜진 탐지 종류', 'Enabled checks'),
+    'clean': ('이상 없음', 'No anomalies'),
+    'ratio': ('평소의 {n}배', '{n}× normal'),
+    'danger': ('위험', 'Critical'),
+    'warn': ('주의', 'Warning'),
+    'info': ('정보', 'Info'),
+    'back': ('이상 탐지로 돌아가기', 'Back to detection'),
+    'hour': ('최근 1시간', 'Last hour'),
+    'partial': ('최근 1시간 일부', 'Partial hour'),
+    'everyMinute': ('1분마다 갱신', 'Every minute'),
+    'none': ('없음', 'None'),
+    'reviewFw': ('방화벽 설정 확인 필요', 'Check firewall'),
+    'fwOff': ('꺼짐 {n}대', '{n} off'),
+    'watching': ('관찰 중 {n}개', '{n} observing'),
+    'detail': ('상세 보기', 'Details'),
+    'setup': ('처음 구성', 'Setup'),
+    'progress': ('구성 {n}/6', 'Setup {n}/6'),
+    'days': ('관찰 {n}/{total}일', 'Observe {n}/{total} d'),
+    'hours': ('관찰 {n}/{total}시간', 'Observe {n}/{total} h'),
+    'done': ('완료', 'Done'),
+    'now': ('지금', 'Now'),
+    'later': ('나중에', 'Later'),
+    'resume': ('머리줄의 구성 단추에서 이어갈 수 있습니다.', 'Resume from Setup in the header.'),
+    'unfold': ('펼치기', 'Expand'),
+    'step0': ('방화벽 사전 점검', 'Firewall preflight'),
+    'desc0': ('클러스터와 노드별 방화벽 상태를 확인하세요.', 'Check cluster and node firewalls.'),
+    'action0': ('사전 점검', 'Preflight'),
+    'step1': ('트래픽 수집(sFlow)과 이상 탐지 켜기', 'Enable sFlow and detection'),
+    'desc1': ('영역을 만들기 전에도 수집과 탐지를 시작할 수 있습니다.', 'Start before creating zones.'),
+    'action1': ('수집 설정', 'Collection'),
+    'step2': ('영역 만들기와 VM 넣기', 'Create zones and assign VMs'),
+    'desc2': ('영역을 만든 뒤 이름이나 태그로 자동 할당을 설정하세요.', 'Assign by name or tag after creating zones.'),
+    'action2': ('자동 할당 보기', 'Auto assignment'),
+    'createZone': ('영역 만들기', 'Create zone'),
+    'step3': ('관찰로 통신 지켜보기', 'Observe traffic'),
+    'desc3': ('영역을 관찰로 설정하면 막지 않고 기록합니다.', 'Observe logs traffic without blocking.'),
+    'action3': ('관찰 현황', 'Observation'),
+    'step4': ('관찰한 통신에서 허용 흐름 만들기', 'Allow observed flows'),
+    'desc4': ('업무에 꼭 필요한 통신만 선택하세요.', 'Choose only required traffic.'),
+    'action4': ('허용 흐름 선택', 'Choose flows'),
+    'step5': ('검토 후 적용', 'Review and apply'),
+    'desc5': ('변경 범위와 영향을 검토하고 적용하세요.', 'Review scope and impact before applying.'),
+    'action5': ('영향 검토', 'Review impact'),
+    'review': ('검토하고 적용', 'Review and apply'),
+    'create': ('새 규칙 만들기', 'Create rule'),
+    'allowRule': ('허용 규칙', 'Allow rule'),
+    'ignoreConfirm': ('이 조건에 해당하는 보류 중인 제안을 무시할까요?', 'Dismiss matching pending suggestions?'),
+    'step': ('{n}/5단계 · 검토 후 적용', 'Step {n}/5 · review first'),
+    'question0': ('어디에서 출발하나요?', 'Where does traffic start?'),
+    'question1': ('어디로 가는 통신인가요?', 'Where does it go?'),
+    'question2': ('어떤 서비스에 적용할까요?', 'Which service?'),
+    'question3': ('이 통신을 어떻게 처리할까요?', 'How should traffic be handled?'),
+    'question4': ('규칙을 적용하면 무엇이 바뀌나요?', 'Review scope and matching traffic'),
+    'pick': ('규칙을 적용할 출발 대상을 선택하세요.', 'Select the source.'),
+    'zone': ('영역', 'Zone'),
+    'vm': ('VM', 'VM'),
+    'ip': ('IP', 'IP'),
+    'zoneHint': ('선택한 영역에 속한 모든 VM이 대상입니다.', 'All zone members are in scope.'),
+    'ipHint': ('IP 주소 하나를 입력하세요.', 'Enter one IP address.'),
+    'vmHint': ('영역과 VM 사이는 VM 주소 하나로, 같은 연결의 VM 사이는 목적 영역의 예외로 저장합니다.', 'Zone to VM uses one host address. Two VMs on the same connection use a destination zone exception.'),
+    'emptyRule': ('허용 흐름을 저장하려면 먼저 영역을 만드세요.', 'Create a zone before saving.'),
+    'manual': ('직접 입력', 'Custom'),
+    'protocol': ('전송 방식', 'Protocol'),
+    'port': ('목적 포트', 'Destination port'),
+    'portHint': ('서비스를 고르면 포트를 채웁니다. 직접 입력 범위는 1~65535입니다.', 'Choose a service or enter port 1–65535.'),
+    'decision': ('허용·막기', 'Action'),
+    'deny': ('막기', 'Block'),
+    'allowHint': ('일치하는 통신을 허용합니다.', 'Allow matching traffic.'),
+    'denyHint': ('일치하는 허용 흐름을 제거합니다.', 'Remove matching allow rule.'),
+    'preview': ('영향 미리보기', 'Preview impact'),
+    'next': ('다음', 'Next'),
+    'prev': ('이전', 'Back'),
+    'draft': ('초안으로 저장', 'Save draft'),
+    'saved': ('초안을 저장했습니다. 적용 대기에서 검토하세요.', 'Draft saved for review.'),
+    'draftHint': ('일치하는 관찰 기록만 표시합니다. 초안은 검토 후 적용해야 통신이 바뀝니다.', 'Only matching observations are shown. Review and apply the draft to make changes.'),
+    'matches': ('일치하는 경로 {n}개', '{n} matching paths'),
+    'exception': ('허용 예외', 'Allow exception'),
+    'risk': ('허용 흐름을 제거하면 정상 통신도 끊길 수 있습니다. 다른 규칙이 허용하면 계속 통신할 수 있습니다.', 'Removing this allow rule may disrupt service. Other rules may still allow traffic.'),
+    'invalid': ('대상과 포트를 확인하세요.', 'Check endpoints and port.'),
+    'changed': ('권한 또는 정책이 바뀌었습니다. 다시 열어 확인하세요.', 'Access or policy changed. Reopen to review.'),
+    'needZone': ('한쪽은 영역이어야 합니다. VM 간 허용은 같은 연결에서 목적 VM이 영역에 속해야 합니다.', 'One side must be a zone. VM exceptions require the same connection and a zoned destination.'),
+    'needAddress': ('VM 주소가 여러 개이거나 없습니다. IP 하나를 지정하세요.', 'Select one IP explicitly.'),
+    'duplicate': ('같은 허용 흐름이 있습니다.', 'Allow rule already exists.'),
+    'noExact': ('정확히 일치하는 허용 흐름 하나가 있어야 제거할 수 있습니다.', 'Removal needs exactly one matching allow rule.'),
+    'policy': ('정책 열기', 'Open policy'),
+    'firewall': ('VM 방화벽 보기', 'VM firewalls'),
+    'target': ('차단 대상', 'Target'),
+    'blockIP': ('이 외부 주소 막기', 'Block external IP'),
+    'isolate': ('이 VM 격리', 'Isolate VM'),
+    'cut': ('이 경로 끊기', 'Cut path'),
+    'blockZone': ('영역 막기', 'Enforce zone'),
+    'confirm': ('확인', 'Confirm'),
+    'confirmation': ('확인 창을 거쳐 진행', 'Confirmation required'),
+    'applyNow': ('확인하고 지금 적용', 'Confirm and apply now'),
+    'saveReview': ('저장 후 검토하고 적용', 'Save and review'),
+    'assign': ('배정 확인', 'Review assignment'),
+    'confirmZone': ('영역 적용 확인', 'Review enforcement'),
+    'blockIPNote': ('해당 VM의 방화벽 맨 위에 지정한 주소와 서비스의 차단 규칙을 추가합니다.', 'Adds a block rule for this address and service at the top of this VM firewall.'),
+    'isolateNote': ('격리용 영역으로 이동하면 정상 서비스도 끊길 수 있습니다. 배정 후 변경 계획을 검토하고 적용하세요.', 'Moving to isolation may interrupt services. Review and apply the assignment.'),
+    'cutNote': ('표시한 영역과 포트의 허용 흐름을 초안에서 제거합니다. 같은 영역의 다른 VM도 영향을 받습니다.', 'Removes the displayed allow rule from the draft. Other zone members are affected.'),
+    'blockZoneNote': ('영역 전체의 들어오기를 적용하면 허용하지 않은 정상 통신도 끊길 수 있습니다.', 'Enforcing inbound policy across the zone can interrupt legitimate traffic.'),
+    'already': ('이미 들어오기 정책을 적용 중입니다.', 'Inbound policy is already enforced.'),
+    'isolationZone': ('격리할 영역', 'Isolation zone'),
+    'select': ('선택하세요', 'Select'),
+    'noIsolation': ('격리용 영역이 없습니다. 들어오기와 전체 나가기, 구성원 간 차단을 적용하고 허용 흐름과 예외를 확인하세요.', 'No isolation zone. Check inbound, all outbound, member isolation and exceptions.'),
+    'enableFirst': ('VM 방화벽이 꺼져 있습니다. 방화벽과 네트워크 카드의 보호를 먼저 켜고 다시 확인하세요.', 'Enable VM and NIC firewall protection first.'),
+    'checkFirst': ('먼저 VM 방화벽 상태를 확인하세요.', 'Check the VM firewall first.'),
+    'added': ('방화벽 규칙을 추가했습니다.', 'Firewall rule added.'),
+    'failed': ('규칙을 추가하지 못했습니다.', 'Failed to add rule.'),
+    'members': ('{n}대', '{n}'),
+    'active': ('활성', 'Active'),
+    'acknowledged': ('확인', 'Acknowledged'),
+    'resolved': ('해결', 'Resolved'),
+    'findVM': ('VM 이름 또는 IP 검색', 'Search VM name or IP'),
+    'found': ('일치하는 흐름 {n}개', '{n} matching flows'),
+    'notFound': ('일치하는 흐름이 없습니다. VM 이름이나 IP를 확인하세요.', 'No matching flows. Check the VM name or IP.'),
+    'sent': ('송신', 'Sent'),
+    'received': ('수신', 'Received'),
+    'eastWest': ('내부 VM 간', 'Between VMs'),
+    'outsideFlow': ('외부·미확인', 'External or unknown'),
+    'byBytes': ('띠 굵기 = sFlow 통신량', 'Width = sFlow bytes'),
+    'shown': ('{n}개 표시', '{n} shown'),
+    'maxFlows': ('최대 {n}개 표시', 'Up to {n} shown'),
+    'detectionUnknown': ('이상 여부 미확인', 'Detection unavailable'),
+    'sampleScope': ('조회된 sFlow 표본 기준', 'Based on returned sFlow samples'),
+    'atLimit': ('조회 한도 도달', 'Query limit reached'),
+    'latest': ('최근 {n}건', 'Latest {n}'),
+    'pendingHits': ('보류 관찰', 'Pending observations'),
+    'observationScope': ('보류 관찰 조회 한도({n}건)에 도달했습니다. 막힌 통신 집계와 지도에는 조회된 범위만 반영됩니다.', 'The pending observation query reached its limit of {n}. Blocked traffic figures and maps cover only the returned records.'),
+    'checkFailed': ('확인 못 함', 'Check failed'),
+    'partialAgents': ('일부 수집 {n}/{total}', 'Partial collection {n}/{total}'),
+    'noTelemetry': ('텔레메트리 미수신', 'No telemetry received'),
+    'silent': ('{n}초 동안 받지 못함', 'Nothing received for {n} s'),
+    'zoneLinks': ('영역 연결선 {n}개', '{n} zone links'),
+    'vmLinks': ('VM·주소 경로 {n}개', '{n} VM/IP paths'),
+    'flowLinks': ('서비스 흐름 {n}개', '{n} service flows'),
+    'zoneDetails': ('이 영역의 정책·관측 경로 {n}개', '{n} policy and observed paths for this zone'),
+    'ruleMatches': ('이 규칙과 일치하는 경로 {n}개', '{n} paths matching this rule'),
+    'outsideCount': ('외부 {n}곳', '{n} external addresses'),
+    'externalHost': ('외부 호스트 {ip}', 'External host {ip}'),
+    'multicast': ('멀티캐스트 {ip}', 'Multicast {ip}'),
+    'reviewStatus': ('검토 상태', 'Review status'),
+    'verdict': ('방화벽 판정', 'Firewall verdict'),
+    'forwardedLogs': ('전달받은 로그 수집 상태', 'Forwarded log collection status'),
+    'seeRecords': ('통신 기록에서 모두 보기', 'View all traffic records'),
+    'recordDetails': ('분포·실시간 보기', 'Distribution and live events'),
+    'backToRecords': ('목록으로 돌아가기', 'Back to list'),
+    'cumulative': ('보류 관찰 누적', 'Pending total'),
+    'periodHits': ('표시 구간 합계 {n}회', '{n} hits in plotted intervals'),
+    'sourceTop': ('출발 영역 상위 {n}개 + 기타', 'Top {n} source zones + other'),
 }
-for _idx, _lang in enumerate(("ko", "en", "de", "es", "fr", "zh-CN")):
+for _idx, _lang in enumerate(("ko", "en")):
     _one_page = {k: row[_idx] for k, row in _one_page_text.items()}
     _one_page_block = _json.dumps({"networkOne": _one_page}, ensure_ascii=False, indent=2)[2:-2]
     n7(f"src/messages/{_lang}.json", [
@@ -11807,10 +11223,6 @@ for _idx, _lang in enumerate(("ko", "en", "de", "es", "fr", "zh-CN")):
 for _lang, _legend, _show, _hidden, _none in [
     ("ko", "표시할 흐름", "모두 보기", "모든 종류를 숨겼습니다", "선택한 종류에 해당하는 흐름이 없습니다"),
     ("en", "Visible flow types", "Show all", "All flow types are hidden", "No flows match the selected types"),
-    ("de", "Sichtbare Flusstypen", "Alle anzeigen", "Alle Flusstypen sind ausgeblendet", "Keine Flüsse der ausgewählten Typen"),
-    ("es", "Tipos de flujo visibles", "Mostrar todo", "Todos los tipos de flujo están ocultos", "No hay flujos de los tipos seleccionados"),
-    ("fr", "Types de flux visibles", "Tout afficher", "Tous les types de flux sont masqués", "Aucun flux des types sélectionnés"),
-    ("zh-CN", "显示的流量类型", "显示全部", "已隐藏所有类型", "没有符合所选类型的流量"),
 ]:
     _legend_text = {"legend": _legend, "showAll": _show, "allHidden": _hidden, "noVisible": _none}
     _legend_block = _json.dumps({"networkOne": _legend_text}, ensure_ascii=False, indent=2).splitlines()[1:-2]
@@ -11896,10 +11308,6 @@ def _net_lines(values):
 _net_setup = [
     ('ko', '{duration} 동안 받지 못함', '수집 설정'),
     ('en', 'Nothing received for {duration}', 'Collection settings'),
-    ('de', 'Seit {duration} nichts empfangen', 'Erfassungseinstellungen'),
-    ('es', 'Sin recibir datos durante {duration}', 'Configuración de recopilación'),
-    ('fr', 'Aucune donnée depuis {duration}', 'Paramètres de collecte'),
-    ('zh-CN', '已 {duration} 未收到数据', '采集设置'),
 ]
 for _idx, (_lang, _silent, _collection) in enumerate(_net_setup):
     n7(f"src/messages/{_lang}.json", [
@@ -11953,10 +11361,6 @@ n7("src/app/(dashboard)/automation/network/components/TrafficTimeline.tsx", [
 _net_rank = {
     'ko': ('누적 순위 출발 영역 우선 {n}개 + 기타', '1위 출발지의 표시 구간 자료 없음'),
     'en': ('Top {n} sources, prioritizing cumulative ranks, plus others', 'No data for the top-ranked source in this period'),
-    'de': ('{n} Quellen nach Gesamtrang + sonstige', 'Keine Daten für die führende Quelle im Zeitraum'),
-    'es': ('{n} orígenes según la clasificación acumulada y otros', 'Sin datos del primer origen en este período'),
-    'fr': ('{n} sources prioritaires selon le classement cumulé + autres', 'Aucune donnée sur cette période pour la première source'),
-    'zh-CN': ('优先显示累计排名前 {n} 的源区域及其他', '此时段无排名第一的源区域数据'),
 }
 for _lang, _silent, _collection in _net_setup:
     _rank, _absent = _net_rank[_lang]
@@ -11977,10 +11381,6 @@ n7("src/app/(dashboard)/automation/network/page.tsx", [
 _net_map_labels = {
     'ko': ['내부 {n}', '허용 {allowed} · 차단 {blocked}', '{n}개 더 있음', '연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 확장 지도와 같이 서로 다른 영역 사이의 방향과 판정별로 셉니다. 허용과 차단은 초안 전체 건수입니다.'],
     'en': ['Internal {n}', 'Allowed {allowed} · Blocked {blocked}', '{n} more', 'Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.'],
-    'de': ['Intern {n}', 'Erlaubt {allowed} · Blockiert {blocked}', '{n} weitere', 'Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.'],
-    'es': ['Internos {n}', 'Permitidos {allowed} · Bloqueados {blocked}', '{n} más', 'Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.'],
-    'fr': ['Internes {n}', 'Autorisés {allowed} · Bloqués {blocked}', '{n} de plus', 'Les lignes relient les paires de zones, sFlow compris. Comme sur la carte agrandie, les flux sont comptés par sens et par décision entre zones distinctes. Les totaux autorisés et bloqués couvrent tout le brouillon.'],
-    'zh-CN': ['内部 {n}', '允许 {allowed} · 拦截 {blocked}', '另有 {n} 个', '连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。'],
 }
 for _lang, _labels in _net_map_labels.items():
     _prior = {'sourceAbsent': _net_rank[_lang][1]}
@@ -12016,10 +11416,6 @@ n7("src/app/(dashboard)/automation/network/components/flows/SankeyChart.tsx", [
 _net_agent_labels = {
     'ko': ['노드', 'IP 주소', '가상 스위치(OVS)'],
     'en': ['Node', 'IP address', 'Virtual switch (OVS)'],
-    'de': ['Knoten', 'IP-Adresse', 'Virtueller Switch (OVS)'],
-    'es': ['Nodo', 'Dirección IP', 'Conmutador virtual (OVS)'],
-    'fr': ['Nœud', 'Adresse IP', 'Commutateur virtuel (OVS)'],
-    'zh-CN': ['节点', 'IP 地址', '虚拟交换机 (OVS)'],
 }
 for _lang, _labels in _net_agent_labels.items():
     _prior = {'flowBasis': _net_map_labels[_lang][-1]}
@@ -12111,70 +11507,6 @@ _networkRange = {
         "other": "+{n} others",
         "remainder": "Other (outside query)"
     },
-    "de": {
-        "unmapped": "+{n} ohne Zuordnung (Adressbereich oder unbekannte Zone)",
-        "multicast": "Multicast {n}",
-        "total": "{n} insgesamt",
-        "perKind": "Zahlen für bis zu {n} Einträge je Typ",
-        "inbound": "Letzte {n} Eingänge dieser Zone",
-        "noMatch": "Kein blockierter oder potenziell blockierter Verkehr zwischen den Zonen in den letzten {n} Eingängen der Zielzone.",
-        "pairs": "Limit von {n} IP-Paaren",
-        "talkers": "Top {n} VMs nach Verkehr",
-        "top": "Top {n} · {total} insgesamt",
-        "all": "Alle anzeigen",
-        "collapse": "Top {n} anzeigen",
-        "chords": "+{n} ausgeblendete Verbindungen",
-        "other": "+{n} weitere",
-        "remainder": "Sonstige (außerhalb der Abfrage)"
-    },
-    "es": {
-        "unmapped": "+{n} sin asignar (rango o zona desconocida)",
-        "multicast": "Multidifusión {n}",
-        "total": "{n} en total",
-        "perKind": "Hasta {n} registros por tipo",
-        "inbound": "Últimas {n} entradas de esta zona",
-        "noMatch": "Sin tráfico bloqueado o que se bloquearía entre estas zonas en las últimas {n} entradas al destino.",
-        "pairs": "Límite de {n} pares IP",
-        "talkers": "Primeras {n} VM por tráfico",
-        "top": "Primeros {n} · {total} en total",
-        "all": "Ver todo",
-        "collapse": "Mostrar los primeros {n}",
-        "chords": "+{n} enlaces omitidos",
-        "other": "+{n} más",
-        "remainder": "Otros (fuera de la consulta)"
-    },
-    "fr": {
-        "unmapped": "+{n} hors carte (plage ou zone inconnue)",
-        "multicast": "Multidiffusion {n}",
-        "total": "{n} au total",
-        "perKind": "Comptage sur {n} entrées max. par type",
-        "inbound": "{n} dernières entrées de cette zone",
-        "noMatch": "Aucun trafic bloqué ou qui serait bloqué entre ces zones dans les {n} dernières entrées de la destination.",
-        "pairs": "Limite de {n} paires IP",
-        "talkers": "{n} premières VM par trafic",
-        "top": "Top {n} · {total} au total",
-        "all": "Tout afficher",
-        "collapse": "Voir les {n} premiers",
-        "chords": "+{n} liaisons omises",
-        "other": "+{n} autres",
-        "remainder": "Autres (hors requête)"
-    },
-    "zh-CN": {
-        "unmapped": "+{n} 未绘制（地址范围或未知区域）",
-        "multicast": "组播 {n}",
-        "total": "共 {n}",
-        "perKind": "每类最多统计 {n} 条记录",
-        "inbound": "此区域最近 {n} 条入站记录",
-        "noMatch": "目标区域最近 {n} 条入站记录中无这两个区域间已阻止或将被阻止的通信。",
-        "pairs": "IP 对上限 {n} 组",
-        "talkers": "流量前 {n} 台虚拟机",
-        "top": "前 {n} 项 · 共 {total} 项",
-        "all": "查看全部",
-        "collapse": "仅显示前 {n} 项",
-        "chords": "另有 {n} 条连线未显示",
-        "other": "另有 {n} 项",
-        "remainder": "其他（查询范围外）"
-    },
 }
 for _lang, _labels in _networkRange.items():
     _block = _json.dumps({"networkRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
@@ -12187,14 +11519,6 @@ for _lang, _old, _new in (
      '"flowBasis": "연결선은 sFlow를 포함한 영역 쌍입니다. 흐름은 영역 내부까지 방향과 판정별로 셉니다. 허용과 차단 합계에는 지도에 표시하지 못한 기록도 포함합니다.",'),
     ("en", '"flowBasis": "Lines show zone pairs including sFlow. As on the expanded map, flows count direction and verdict between distinct zones. Allowed and blocked totals cover the entire draft.",',
      '"flowBasis": "Links include sFlow. Flows count each direction and verdict, including within zones. Rule and observation totals include unmapped records.",'),
-    ("de", '"flowBasis": "Linien zeigen Zonenpaare einschließlich sFlow. Wie in der erweiterten Karte zählen Flüsse je Richtung und Ergebnis zwischen verschiedenen Zonen. Erlaubt und blockiert gelten für den gesamten Entwurf.",',
-     '"flowBasis": "Verbindungen enthalten sFlow. Flüsse zählen pro Richtung und Entscheidung, auch innerhalb der Zonen. Summen enthalten nicht zugeordnete Einträge.",'),
-    ("es", '"flowBasis": "Las líneas muestran pares de zonas, incluido sFlow. Como en el mapa ampliado, los flujos se cuentan por dirección y resultado entre zonas distintas. Los totales de permitidos y bloqueados abarcan todo el borrador.",',
-     '"flowBasis": "Los enlaces incluyen sFlow. Los flujos se cuentan por sentido y decisión, incluidos los internos. Los totales incluyen registros sin asignar.",'),
-    ("fr", '"flowBasis": "Les lignes relient les paires de zones, sFlow compris. Comme sur la carte agrandie, les flux sont comptés par sens et par décision entre zones distinctes. Les totaux autorisés et bloqués couvrent tout le brouillon.",',
-     '"flowBasis": "Les liens incluent sFlow. Les flux sont comptés par sens et décision, y compris dans une zone. Les totaux incluent les entrées hors carte.",'),
-    ("zh-CN", '"flowBasis": "连线表示区域对，包含 sFlow。与展开的地图一致，不同区域间的流按方向和判定结果计数。允许和拦截统计整个草案。",',
-     '"flowBasis": "连线包含 sFlow。流按方向和判定统计，包括区域内的流。总数包含未绘制的记录。",'),
 ):
     n7(f"src/messages/{_lang}.json", [(_old, _new, _new)])
 
@@ -12264,26 +11588,6 @@ _jobRange = {
         "more": "+{n} · View backup runs",
         "recent": "Latest {n} · {total} total"
     },
-    "de": {
-        "pbs": "{names} · Nur die letzten {n} PBS-Aufgaben je Server wurden abgerufen.",
-        "more": "+{n} · Sicherungsläufe anzeigen",
-        "recent": "Letzte {n} · {total} insgesamt"
-    },
-    "es": {
-        "pbs": "{names} · Solo se consultaron las últimas {n} tareas de PBS por servidor.",
-        "more": "+{n} · Ver ejecuciones de copia",
-        "recent": "Últimas {n} · {total} en total"
-    },
-    "fr": {
-        "pbs": "{names} · Seules les {n} dernières tâches PBS par serveur ont été récupérées.",
-        "more": "+{n} · Voir les sauvegardes",
-        "recent": "{n} dernières · {total} au total"
-    },
-    "zh-CN": {
-        "pbs": "{names} · 每台服务器仅查询最近 {n} 条 PBS 任务。",
-        "more": "+{n} · 查看备份任务",
-        "recent": "最近 {n} 条 · 共 {total} 条"
-    },
 }
 for _lang, _labels in _jobRange.items():
     _block = _json.dumps({"jobRange": _labels}, ensure_ascii=False, indent=2)[1:-2]
@@ -12310,42 +11614,6 @@ _alertRange = {
         "local": "Dashboard checks",
         "listLimited": "Management server alerts: {n} of {total} loaded",
         "limited": "List and resource counts cover {n} of {total} records"
-    },
-    "de": {
-        "recent": "Letzte {n} · {total} insgesamt",
-        "all": "+{n} · Alle anzeigen",
-        "open": "Alarme öffnen",
-        "other": "{n} weitere Hinweise",
-        "local": "Dashboard-Prüfungen",
-        "listLimited": "Alarme des Verwaltungsservers: {n} von {total} geladen",
-        "limited": "Liste und Ressourcenzahlen für {n} von {total} Einträgen"
-    },
-    "es": {
-        "recent": "Últimas {n} · {total} en total",
-        "all": "+{n} · Ver todo",
-        "open": "Abrir alertas",
-        "other": "Otros avisos {n}",
-        "local": "Comprobaciones del panel",
-        "listLimited": "Alertas del servidor de gestión: {n} de {total} cargadas",
-        "limited": "Lista y recuentos por recurso sobre {n} de {total} registros"
-    },
-    "fr": {
-        "recent": "{n} dernières · {total} au total",
-        "all": "+{n} · Tout afficher",
-        "open": "Ouvrir les alertes",
-        "other": "Autres avis {n}",
-        "local": "Contrôles du tableau de bord",
-        "listLimited": "Alertes du serveur de gestion : {n} sur {total} chargées",
-        "limited": "Liste et décompte par ressource sur {n} entrées sur {total}"
-    },
-    "zh-CN": {
-        "recent": "最近 {n} 条 · 共 {total} 条",
-        "all": "+{n} · 查看全部",
-        "open": "打开告警菜单",
-        "other": "其他通知 {n} 条",
-        "local": "仪表板检查",
-        "listLimited": "管理服务器告警已加载 {n} 条，共 {total} 条",
-        "limited": "列表及资源统计基于已查询的 {n} 条，共 {total} 条"
     },
 }
 for _lang, _labels in _alertRange.items():
@@ -12618,36 +11886,12 @@ n7('src/lib/microseg/types.ts', [
      "  origin: FlowOrigin\n  created_by: string\n  /** MOAVI 규칙 관찰(엔진이 지원할 때만 옴): 없으면 지금까지처럼 적용된 허용 */\n  mode?: 'enforce' | 'observe'\n  observe_action?: 'allow' | 'block'\n  observe_since?: string | null\n  observe_target_days?: number | null\n  observe_paused?: boolean\n  observe_paused_at?: string | null\n  observe_ended_at?: string | null\n  observe_temporary?: boolean\n}\n\n/** MOAVI: 규칙 하나의 관찰 상태 — GET policy?rule_observations=1 의 rules[] (마지막 성공 반영 기준) */\nexport type RuleObservationState = 'observe' | 'paused' | 'ended' | 'enforce'\nexport type RuleObservation = MicrosegFlow & {\n  rule_id: string\n  state: RuleObservationState\n  /** 시작일을 1일째로 센 날 수, 모르면 null */\n  day: number | null\n  /** 관찰·정지 중 목표 기간을 넘김 — 검토 배지(자동 적용은 없음) */\n  target_passed: boolean\n  would_block: number\n}\nexport type RuleChange = { rule_id: string; action: string; before: MicrosegFlow | null; after: MicrosegFlow | null }\nexport type RuleObservationSummary = { version: number; applied_version?: number; rules: RuleObservation[]; pending: RuleChange[] }\nexport type RuleObservationOp = 'start' | 'pause' | 'resume' | 'end' | 'enforce' | 'revert'\n\n/** A guest named by an exception: its name is the one it had when the exception was saved. */\n",
      'export type RuleObservationSummary = { version: number; applied_version?: number; rules: RuleObservation[]; pending: RuleChange[] }'),
 ])
-n7('src/messages/de.json', [
-    ('{\n',
-     '{\n  "networkObserve": {\n    "any": "Alle",\n    "observing": "Wird beobachtet",\n    "dayN": "Tag {n}",\n    "since": "Seit {d}",\n    "cancel": "Abbrechen",\n    "close": "Schließen",\n    "toPlan": "In Entwurf übernehmen und Anwenden öffnen",\n    "plan": {\n      "title": "Diese Anwendung enthält {n} Änderung(en) der Regelbeobachtung",\n      "closes": "beim Anwenden wird dieser Verkehr blockiert",\n      "ack": "Ich habe den Verkehr geprüft, der blockiert wird"\n    },\n    "op": {\n      "start": "Beobachtung starten",\n      "pause": "Beobachtung pausieren",\n      "resume": "Beobachtung fortsetzen",\n      "end": "Beobachtung beenden",\n      "enforce": "Auf Durchsetzen umstellen",\n      "revert": "Zurück zur Beobachtung",\n      "remove": "Archivierte Regel löschen"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Beobachtet diese Freigabe. Der Verkehr läuft wie bisher; was ohne sie blockiert würde, wird aufgezeichnet.",\n        "block": "Beobachtet vor dem Entfernen dieser Freigabe. Der Verkehr läuft weiter; was das Entfernen blockieren würde, wird dieser Regel zugeordnet."\n      },\n      "revert": {\n        "allow": "Stellt die durchgesetzte Freigabe wieder unter Beobachtung. Die Zählung beginnt in einer neuen Runde bei 0.",\n        "block": "Stellt die entfernte Freigabe mit denselben Bedingungen wieder her und beobachtet erneut. Blockierter Verkehr läuft wieder."\n      },\n      "pause": {\n        "allow": "Nur die Aufzeichnung stoppt. Freigabe, bisherige Einträge und Tageszählung bleiben.",\n        "block": "Nur die Aufzeichnung stoppt. Der Verkehr läuft weiter, bisherige Einträge bleiben."\n      },\n      "resume": {\n        "allow": "Die Aufzeichnung startet in derselben Runde neu.",\n        "block": "Die Aufzeichnung startet in derselben Runde neu."\n      },\n      "end": {\n        "allow": "Beendet die Beobachtung. Eine dafür angelegte temporäre Freigabe wird entfernt, der Verkehr kann daher nach Zonenrichtlinie wieder blockiert werden. Eine vorher vorhandene Freigabe bleibt.",\n        "block": "Beendet die Beobachtung. Die Freigabe bleibt, nichts wird blockiert."\n      },\n      "enforce": {\n        "allow": "Bestätigt dies als normale Freigabe und schaltet das Beobachtungsprotokoll aus. Nichts wird neu blockiert.",\n        "block": "Entfernt diese Freigabe. Verkehr ohne andere Freigabe oder Ausnahme wird tatsächlich blockiert. Prüfen Sie die Pfade im Anwenden-Fenster."\n      },\n      "draft": "Es wird nichts sofort angewendet. Die Änderung kommt in den Entwurf und erreicht Proxmox erst nach Vorschau und Bestätigung im Anwenden-Fenster."\n    },\n    "stage": {\n      "label": "Phasen der Netzwerksicherheit",\n      "zones": "Zonen",\n      "observe": "Beobachtung",\n      "review": "Zu prüfen",\n      "enforce": "Durchgesetzt",\n      "operate": "Betrieb & Reaktion"\n    },\n    "next": {\n      "label": "Als Nächstes",\n      "createZone": "Zone anlegen",\n      "reviewRules": "{n} Regel(n) nach Zielzeitraum prüfen",\n      "applyPending": "Ausstehende Änderungen prüfen und anwenden",\n      "reviewRecords": "Verkehr prüfen, der blockiert würde",\n      "startObserve": "Zone beobachten",\n      "operate": "Abweichungen und Anomalien prüfen"\n    },\n    "help": {\n      "title": "Wie funktioniert die Beobachtung?",\n      "1": "Beobachtung zeichnet auf, ohne zu blockieren. Verkehr, den das Durchsetzen blockieren würde, landet in den Beobachtungseinträgen.",\n      "2": "Sie entscheiden, wie viele Tage beobachtet wird. Nach Ablauf wird nichts automatisch blockiert, nur ein Prüfhinweis erscheint.",\n      "3": "Erlauben Sie Benötigtes zuerst mit \'Freigabe erstellen\'; \'Auf Durchsetzen umstellen\' blockiert erst nach Vorschau und Bestätigung im Anwenden-Fenster.",\n      "4": "Tatsächlich blockierter Verkehr steht unter \'Blockierter Verkehr\'. Bei Problemen \'Zurück zur Beobachtung\' oder oben \'Notstopp\' verwenden."\n    },\n    "zones": {\n      "title": "Beobachtete Zonen",\n      "note": "Beobachtung zeichnet auf, ohne zu blockieren. Tatsächliche Sperren unter \'Blockierter Verkehr\'.",\n      "empty": "Keine Zone wird beobachtet.",\n      "goPolicy": "Zone in Richtlinie beobachten",\n      "records": "Einträge",\n      "enforceIn": "Eingehend durchsetzen",\n      "enforceOut": "Ausgehend durchsetzen",\n      "end": "Beobachtung beenden"\n    },\n    "zoneState": {\n      "disabled": "Aus",\n      "observe": "Beobachten",\n      "enforce": "Durchsetzen"\n    },\n    "egressState": {\n      "off": "Aus",\n      "observe": "Beobachten",\n      "enforce": "Durchsetzen"\n    },\n    "rules": {\n      "title": "Beobachtete Regeln",\n      "note": "Nur diese Regel wird beobachtet; andere Regeln und Zonenzustände bleiben unverändert.",\n      "empty": "Noch keine Regel beobachtet. Wählen Sie in Schritt 4 von \'Neue Regel\' \'Beobachtung starten\'."\n    },\n    "action": {\n      "allow": "Freigabe beobachtet",\n      "block": "Sperre beobachtet"\n    },\n    "ruleState": {\n      "observe": "Beobachtung",\n      "paused": "Pausiert",\n      "ended": "Beendet",\n      "enforce": "Durchgesetzt"\n    },\n    "goal": {\n      "passed": "{n} Tage überschritten · prüfen",\n      "days": "Ziel {n} Tage",\n      "none": "Kein Zeitraum",\n      "noAuto": "Nie automatisch durchgesetzt",\n      "pickNone": "Kein Beobachtungszeitraum",\n      "pick": "Beobachtungsziel",\n      "unit": "Tage"\n    },\n    "col": {\n      "zone": "Zone",\n      "in": "Eingehend",\n      "out": "Ausgehend",\n      "actions": "Verwalten",\n      "path": "Regel",\n      "kind": "Art",\n      "state": "Status",\n      "goal": "Ziel",\n      "wouldBlock": "Würde blockieren",\n      "from": "Quelle",\n      "to": "Ziel",\n      "service": "Dienst",\n      "hits": "Treffer",\n      "last": "Zuletzt"\n    },\n    "records": {\n      "title": "Beobachtungseinträge",\n      "note": "Nur Verkehr, den das Durchsetzen blockieren würde.",\n      "ruleTitle": "Beobachtungseinträge dieser Regel",\n      "ruleEmpty": "Noch kein Verkehr aufgezeichnet. 0 allein bedeutet nicht, dass Durchsetzen sicher ist.",\n      "shown": "Neueste {n} · {total} insgesamt",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "Start",\n      "observe": "Beobachtung starten",\n      "now": "Sofort anwenden",\n      "observeHint": {\n        "allow": "Durchlassen und einige Tage beobachten",\n        "block": "Nicht blockieren; aufzeichnen, was eine Sperre trennen würde"\n      },\n      "nowHint": {\n        "allow": "Nach Vorschau sofort erlauben",\n        "block": "Nach Vorschau sofort blockieren"\n      },\n      "observeTag": "Beobachten",\n      "observeNote": {\n        "allow": "Startet als Beobachtung. Der Verkehr läuft, was ohne diese Freigabe blockiert würde, wird aufgezeichnet. Proxmox wird über das Anwenden-Fenster erreicht.",\n        "block": "Startet als Beobachtung. Jetzt wird nichts blockiert; was eine Sperre trennen würde, wird aufgezeichnet. Blockieren erfolgt separat mit \'Auf Durchsetzen umstellen\'."\n      }\n    }\n  },\n',
-     '"networkObserve": {'),
-    ('    "decide": "Blockierter Verkehr",\n',
-     '    "decide": "Blockierter Verkehr",\n    "observe": "Beobachtung",\n',
-     '"observe": "Beobachtung",\n    "anomaly"'),
-])
 n7('src/messages/en.json', [
     ('{\n',
      '{\n  "networkObserve": {\n    "any": "Any",\n    "observing": "Observing",\n    "dayN": "Day {n}",\n    "since": "Since {d}",\n    "cancel": "Cancel",\n    "close": "Close",\n    "toPlan": "Add to draft and open Apply",\n    "plan": {\n      "title": "This apply includes {n} rule observation change(s)",\n      "closes": "applying this blocks this traffic",\n      "ack": "I have checked the traffic that will be blocked"\n    },\n    "op": {\n      "start": "Start observing",\n      "pause": "Pause observing",\n      "resume": "Resume observing",\n      "end": "End observation",\n      "enforce": "Switch to enforce",\n      "revert": "Back to observing",\n      "remove": "Delete archived rule"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Observes this allow. Traffic passes as now; traffic that would be blocked without it is recorded.",\n        "block": "Observes before removing this allow. Traffic keeps passing; what removing it would block is recorded for this rule."\n      },\n      "revert": {\n        "allow": "Puts the enforced allow back under observation. Records start from 0 in a new round.",\n        "block": "Restores the removed allow with the same conditions and observes again. Blocked traffic passes again."\n      },\n      "pause": {\n        "allow": "Only recording stops. The allow, the records so far and the day count are kept.",\n        "block": "Only recording stops. Traffic keeps passing and the records so far are kept."\n      },\n      "resume": {\n        "allow": "Recording restarts in the same round.",\n        "block": "Recording restarts in the same round."\n      },\n      "end": {\n        "allow": "Ends the observation. A temporary allow created for it is withdrawn, so traffic may be blocked again by the zone policy. An allow that existed before is kept.",\n        "block": "Ends the observation. The allow is kept and nothing is blocked."\n      },\n      "enforce": {\n        "allow": "Confirms this as a normal allow and turns its observation log off. Nothing new is blocked.",\n        "block": "Removes this allow. Traffic with no other allow or exception is really blocked. Check the paths in the Apply window."\n      },\n      "draft": "Nothing is applied now. It is added to the draft and reaches Proxmox only after you preview and confirm it in the Apply window."\n    },\n    "stage": {\n      "label": "Network security stages",\n      "zones": "Zones",\n      "observe": "Observing",\n      "review": "To review",\n      "enforce": "Enforced",\n      "operate": "Operate & respond"\n    },\n    "next": {\n      "label": "Next",\n      "createZone": "Create a zone",\n      "reviewRules": "Review {n} rule(s) past their goal",\n      "applyPending": "Preview and apply pending changes",\n      "reviewRecords": "Review traffic that would be blocked",\n      "startObserve": "Start observing a zone",\n      "operate": "Check drifts and anomalies"\n    },\n    "help": {\n      "title": "How does observation work?",\n      "1": "Observation records without blocking. Traffic that enforcing would block is collected in \'Observation records\'.",\n      "2": "You decide how many days to observe. When the goal passes nothing is blocked automatically; only a \'review\' badge appears.",\n      "3": "Allow what is needed with \'Create allow flow\' first, then \'Switch to enforce\' blocks only after you preview the paths and confirm in the Apply window.",\n      "4": "Traffic actually blocked is under \'Blocked traffic\'. If something breaks use \'Back to observing\' or \'Emergency stop\' at the top."\n    },\n    "zones": {\n      "title": "Zones under observation",\n      "note": "Observation records without blocking. Actual blocks are under \'Blocked traffic\'.",\n      "empty": "No zone is under observation.",\n      "goPolicy": "Start observing a zone in Policy",\n      "records": "Records",\n      "enforceIn": "Enforce inbound",\n      "enforceOut": "Enforce outbound",\n      "end": "End observation"\n    },\n    "zoneState": {\n      "disabled": "Off",\n      "observe": "Observe",\n      "enforce": "Enforce"\n    },\n    "egressState": {\n      "off": "Off",\n      "observe": "Observe",\n      "enforce": "Enforce"\n    },\n    "rules": {\n      "title": "Rules under observation",\n      "note": "Only this rule is observed; other rules and zone states stay as they are.",\n      "empty": "No rule has been observed. Choose \'Start observing\' in step 4 of \'New rule\'."\n    },\n    "action": {\n      "allow": "Allow observed",\n      "block": "Block observed"\n    },\n    "ruleState": {\n      "observe": "Observing",\n      "paused": "Paused",\n      "ended": "Ended",\n      "enforce": "Enforced"\n    },\n    "goal": {\n      "passed": "Observed past {n} days · review",\n      "days": "Goal {n} days",\n      "none": "No period",\n      "noAuto": "Never enforced automatically",\n      "pickNone": "No observation period",\n      "pick": "Observation goal",\n      "unit": "days"\n    },\n    "col": {\n      "zone": "Zone",\n      "in": "Inbound",\n      "out": "Outbound",\n      "actions": "Manage",\n      "path": "Rule",\n      "kind": "Type",\n      "state": "State",\n      "goal": "Goal",\n      "wouldBlock": "Would block",\n      "from": "Source",\n      "to": "Destination",\n      "service": "Service",\n      "hits": "Hits",\n      "last": "Last"\n    },\n    "records": {\n      "title": "Observation records",\n      "note": "Only traffic that enforcing would block.",\n      "ruleTitle": "Observation records of this rule",\n      "ruleEmpty": "No traffic recorded yet. Do not take 0 alone as safe to enforce.",\n      "shown": "Latest {n} · {total} in all",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "How to start",\n      "observe": "Start observing",\n      "now": "Apply now",\n      "observeHint": {\n        "allow": "Let it pass and watch for a few days",\n        "block": "Do not block; record what blocking would cut"\n      },\n      "nowHint": {\n        "allow": "Allow right after preview",\n        "block": "Block right after preview"\n      },\n      "observeTag": "Observe",\n      "observeNote": {\n        "allow": "Starts as observation. Traffic passes and what would be blocked without this allow is recorded. It reaches Proxmox from the Apply window.",\n        "block": "Starts as observation. Nothing is blocked now; what blocking would cut is recorded. Blocking is a separate \'Switch to enforce\'."\n      }\n    }\n  },\n',
      '"networkObserve": {'),
     ('    "decide": "Blocked traffic",\n',
      '    "decide": "Blocked traffic",\n    "observe": "Observation",\n',
-     '"observe": "Observation",\n    "anomaly"'),
-])
-n7('src/messages/es.json', [
-    ('{\n',
-     '{\n  "networkObserve": {\n    "any": "Cualquiera",\n    "observing": "En observación",\n    "dayN": "Día {n}",\n    "since": "Desde {d}",\n    "cancel": "Cancelar",\n    "close": "Cerrar",\n    "toPlan": "Añadir al borrador y abrir Aplicar",\n    "plan": {\n      "title": "Esta aplicación incluye {n} cambio(s) de observación de reglas",\n      "closes": "al aplicarlo se bloquea este tráfico",\n      "ack": "He revisado el tráfico que se bloqueará"\n    },\n    "op": {\n      "start": "Iniciar observación",\n      "pause": "Pausar observación",\n      "resume": "Reanudar observación",\n      "end": "Terminar observación",\n      "enforce": "Pasar a aplicar",\n      "revert": "Volver a observar",\n      "remove": "Eliminar regla archivada"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Observa este permiso. El tráfico pasa como ahora; se registra lo que se bloquearía sin él.",\n        "block": "Observa antes de quitar este permiso. El tráfico sigue pasando; lo que bloquearía quitarlo se registra para esta regla."\n      },\n      "revert": {\n        "allow": "Vuelve a poner en observación el permiso aplicado. El registro empieza en 0 en una nueva ronda.",\n        "block": "Restaura el permiso quitado con las mismas condiciones y vuelve a observar. El tráfico bloqueado vuelve a pasar."\n      },\n      "pause": {\n        "allow": "Solo se detiene el registro. El permiso, los registros y el conteo de días se mantienen.",\n        "block": "Solo se detiene el registro. El tráfico sigue pasando y los registros se mantienen."\n      },\n      "resume": {\n        "allow": "El registro se reanuda en la misma ronda.",\n        "block": "El registro se reanuda en la misma ronda."\n      },\n      "end": {\n        "allow": "Termina la observación. Un permiso temporal creado para ella se retira, así que la política de zona puede volver a bloquear. Un permiso que ya existía se mantiene.",\n        "block": "Termina la observación. El permiso se mantiene y no se bloquea nada."\n      },\n      "enforce": {\n        "allow": "Confirma esto como permiso normal y apaga su registro de observación. No se bloquea nada nuevo.",\n        "block": "Quita este permiso. El tráfico sin otro permiso o excepción se bloquea de verdad. Revise las rutas en la ventana Aplicar."\n      },\n      "draft": "No se aplica nada ahora. Se añade al borrador y llega a Proxmox solo tras previsualizar y confirmar en la ventana Aplicar."\n    },\n    "stage": {\n      "label": "Etapas de seguridad de red",\n      "zones": "Zonas",\n      "observe": "En observación",\n      "review": "Por revisar",\n      "enforce": "Aplicado",\n      "operate": "Operar y responder"\n    },\n    "next": {\n      "label": "Siguiente",\n      "createZone": "Crear una zona",\n      "reviewRules": "Revisar {n} regla(s) que superaron su objetivo",\n      "applyPending": "Previsualizar y aplicar cambios pendientes",\n      "reviewRecords": "Revisar tráfico que se bloquearía",\n      "startObserve": "Empezar a observar una zona",\n      "operate": "Revisar desviaciones y anomalías"\n    },\n    "help": {\n      "title": "¿Cómo funciona la observación?",\n      "1": "La observación registra sin bloquear. El tráfico que se bloquearía al aplicar se acumula en los registros de observación.",\n      "2": "Usted decide cuántos días observar. Al cumplirse el objetivo no se bloquea nada automáticamente; solo aparece una marca de revisión.",\n      "3": "Permita primero lo necesario con \'Crear flujo permitido\'; \'Pasar a aplicar\' bloquea solo tras previsualizar y confirmar en la ventana Aplicar.",\n      "4": "El tráfico realmente bloqueado está en \'Tráfico bloqueado\'. Si algo falla use \'Volver a observar\' o \'Parada de emergencia\' arriba."\n    },\n    "zones": {\n      "title": "Zonas en observación",\n      "note": "La observación registra sin bloquear. Los bloqueos reales están en \'Tráfico bloqueado\'.",\n      "empty": "Ninguna zona está en observación.",\n      "goPolicy": "Observar una zona en Política",\n      "records": "Registros",\n      "enforceIn": "Aplicar entrada",\n      "enforceOut": "Aplicar salida",\n      "end": "Terminar observación"\n    },\n    "zoneState": {\n      "disabled": "Apagado",\n      "observe": "Observar",\n      "enforce": "Aplicar"\n    },\n    "egressState": {\n      "off": "Apagado",\n      "observe": "Observar",\n      "enforce": "Aplicar"\n    },\n    "rules": {\n      "title": "Reglas en observación",\n      "note": "Solo se observa esta regla; las demás reglas y zonas no cambian.",\n      "empty": "Aún no se ha observado ninguna regla. Elija \'Iniciar observación\' en el paso 4 de \'Nueva regla\'."\n    },\n    "action": {\n      "allow": "Permiso observado",\n      "block": "Bloqueo observado"\n    },\n    "ruleState": {\n      "observe": "En observación",\n      "paused": "En pausa",\n      "ended": "Terminada",\n      "enforce": "Aplicada"\n    },\n    "goal": {\n      "passed": "Superó {n} días · revisar",\n      "days": "Objetivo {n} días",\n      "none": "Sin periodo",\n      "noAuto": "Nunca se aplica automáticamente",\n      "pickNone": "Sin periodo de observación",\n      "pick": "Objetivo de observación",\n      "unit": "días"\n    },\n    "col": {\n      "zone": "Zona",\n      "in": "Entrada",\n      "out": "Salida",\n      "actions": "Gestionar",\n      "path": "Regla",\n      "kind": "Tipo",\n      "state": "Estado",\n      "goal": "Objetivo",\n      "wouldBlock": "Bloquearía",\n      "from": "Origen",\n      "to": "Destino",\n      "service": "Servicio",\n      "hits": "Coincidencias",\n      "last": "Último"\n    },\n    "records": {\n      "title": "Registros de observación",\n      "note": "Solo tráfico que se bloquearía al aplicar.",\n      "ruleTitle": "Registros de observación de esta regla",\n      "ruleEmpty": "Aún no hay tráfico registrado. No tome 0 por sí solo como seguro para aplicar.",\n      "shown": "Últimos {n} · {total} en total",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "Cómo empezar",\n      "observe": "Iniciar observación",\n      "now": "Aplicar ahora",\n      "observeHint": {\n        "allow": "Dejar pasar y observar unos días",\n        "block": "No bloquear; registrar lo que cortaría el bloqueo"\n      },\n      "nowHint": {\n        "allow": "Permitir tras previsualizar",\n        "block": "Bloquear tras previsualizar"\n      },\n      "observeTag": "Observar",\n      "observeNote": {\n        "allow": "Empieza en observación. El tráfico pasa y se registra lo que se bloquearía sin este permiso. Llega a Proxmox desde la ventana Aplicar.",\n        "block": "Empieza en observación. Ahora no se bloquea nada; se registra lo que cortaría el bloqueo. Bloquear es un \'Pasar a aplicar\' aparte."\n      }\n    }\n  },\n',
-     '"networkObserve": {'),
-    ('    "decide": "Tráfico bloqueado",\n',
-     '    "decide": "Tráfico bloqueado",\n    "observe": "Observación",\n',
-     '"observe": "Observación",\n    "anomaly"'),
-])
-n7('src/messages/fr.json', [
-    ('{\n',
-     '{\n  "networkObserve": {\n    "any": "Tous",\n    "observing": "En observation",\n    "dayN": "Jour {n}",\n    "since": "Depuis le {d}",\n    "cancel": "Annuler",\n    "close": "Fermer",\n    "toPlan": "Ajouter au brouillon et ouvrir Appliquer",\n    "plan": {\n      "title": "Cette application contient {n} changement(s) d\'observation de règle",\n      "closes": "l\'appliquer bloque ce trafic",\n      "ack": "J\'ai vérifié le trafic qui sera bloqué"\n    },\n    "op": {\n      "start": "Démarrer l\'observation",\n      "pause": "Suspendre l\'observation",\n      "resume": "Reprendre l\'observation",\n      "end": "Terminer l\'observation",\n      "enforce": "Passer en application",\n      "revert": "Revenir à l\'observation",\n      "remove": "Supprimer la règle archivée"\n    },\n    "opHint": {\n      "start": {\n        "allow": "Observe cette autorisation. Le trafic passe comme avant ; ce qui serait bloqué sans elle est enregistré.",\n        "block": "Observe avant de retirer cette autorisation. Le trafic continue de passer ; ce que le retrait bloquerait est enregistré pour cette règle."\n      },\n      "revert": {\n        "allow": "Remet l\'autorisation appliquée en observation. Le compte repart de 0 dans une nouvelle période.",\n        "block": "Rétablit l\'autorisation retirée avec les mêmes conditions et observe à nouveau. Le trafic bloqué passe de nouveau."\n      },\n      "pause": {\n        "allow": "Seul l\'enregistrement s\'arrête. L\'autorisation, les enregistrements et le décompte des jours sont conservés.",\n        "block": "Seul l\'enregistrement s\'arrête. Le trafic continue de passer et les enregistrements sont conservés."\n      },\n      "resume": {\n        "allow": "L\'enregistrement reprend dans la même période.",\n        "block": "L\'enregistrement reprend dans la même période."\n      },\n      "end": {\n        "allow": "Termine l\'observation. Une autorisation temporaire créée pour elle est retirée : la politique de zone peut de nouveau bloquer. Une autorisation existante est conservée.",\n        "block": "Termine l\'observation. L\'autorisation est conservée, rien n\'est bloqué."\n      },\n      "enforce": {\n        "allow": "Confirme cette autorisation comme normale et coupe son journal d\'observation. Rien de nouveau n\'est bloqué.",\n        "block": "Retire cette autorisation. Le trafic sans autre autorisation ni exception est réellement bloqué. Vérifiez les chemins dans la fenêtre Appliquer."\n      },\n      "draft": "Rien n\'est appliqué maintenant. Le changement va dans le brouillon et n\'atteint Proxmox qu\'après aperçu et confirmation dans la fenêtre Appliquer."\n    },\n    "stage": {\n      "label": "Étapes de la sécurité réseau",\n      "zones": "Zones",\n      "observe": "En observation",\n      "review": "À examiner",\n      "enforce": "Appliqué",\n      "operate": "Exploitation et réponse"\n    },\n    "next": {\n      "label": "Ensuite",\n      "createZone": "Créer une zone",\n      "reviewRules": "Examiner {n} règle(s) ayant dépassé leur objectif",\n      "applyPending": "Prévisualiser et appliquer les changements en attente",\n      "reviewRecords": "Examiner le trafic qui serait bloqué",\n      "startObserve": "Observer une zone",\n      "operate": "Vérifier écarts et anomalies"\n    },\n    "help": {\n      "title": "Comment fonctionne l\'observation ?",\n      "1": "L\'observation enregistre sans bloquer. Le trafic qu\'une application bloquerait s\'accumule dans les enregistrements d\'observation.",\n      "2": "Vous décidez du nombre de jours. À l\'échéance rien n\'est bloqué automatiquement ; seul un badge d\'examen apparaît.",\n      "3": "Autorisez d\'abord le nécessaire avec \'Créer un flux autorisé\' ; \'Passer en application\' ne bloque qu\'après aperçu et confirmation dans la fenêtre Appliquer.",\n      "4": "Le trafic réellement bloqué est dans \'Trafic bloqué\'. En cas de problème, utilisez \'Revenir à l\'observation\' ou \'Arrêt d\'urgence\' en haut."\n    },\n    "zones": {\n      "title": "Zones en observation",\n      "note": "L\'observation enregistre sans bloquer. Les blocages réels sont dans \'Trafic bloqué\'.",\n      "empty": "Aucune zone n\'est en observation.",\n      "goPolicy": "Observer une zone dans Politique",\n      "records": "Enregistrements",\n      "enforceIn": "Appliquer l\'entrant",\n      "enforceOut": "Appliquer le sortant",\n      "end": "Terminer l\'observation"\n    },\n    "zoneState": {\n      "disabled": "Désactivé",\n      "observe": "Observer",\n      "enforce": "Appliquer"\n    },\n    "egressState": {\n      "off": "Désactivé",\n      "observe": "Observer",\n      "enforce": "Appliquer"\n    },\n    "rules": {\n      "title": "Règles en observation",\n      "note": "Seule cette règle est observée ; les autres règles et zones ne changent pas.",\n      "empty": "Aucune règle observée. Choisissez \'Démarrer l\'observation\' à l\'étape 4 de \'Nouvelle règle\'."\n    },\n    "action": {\n      "allow": "Autorisation observée",\n      "block": "Blocage observé"\n    },\n    "ruleState": {\n      "observe": "En observation",\n      "paused": "Suspendue",\n      "ended": "Terminée",\n      "enforce": "Appliquée"\n    },\n    "goal": {\n      "passed": "{n} jours dépassés · à examiner",\n      "days": "Objectif {n} jours",\n      "none": "Sans période",\n      "noAuto": "Jamais appliqué automatiquement",\n      "pickNone": "Pas de période d\'observation",\n      "pick": "Objectif d\'observation",\n      "unit": "jours"\n    },\n    "col": {\n      "zone": "Zone",\n      "in": "Entrant",\n      "out": "Sortant",\n      "actions": "Gérer",\n      "path": "Règle",\n      "kind": "Type",\n      "state": "État",\n      "goal": "Objectif",\n      "wouldBlock": "Bloquerait",\n      "from": "Source",\n      "to": "Destination",\n      "service": "Service",\n      "hits": "Occurrences",\n      "last": "Dernier"\n    },\n    "records": {\n      "title": "Enregistrements d\'observation",\n      "note": "Seulement le trafic qu\'une application bloquerait.",\n      "ruleTitle": "Enregistrements de cette règle",\n      "ruleEmpty": "Aucun trafic enregistré. Ne considérez pas 0 seul comme sûr pour appliquer.",\n      "shown": "{n} derniers · {total} au total",\n      "count": "{n}"\n    },\n    "rule": {\n      "startTitle": "Démarrage",\n      "observe": "Démarrer l\'observation",\n      "now": "Appliquer maintenant",\n      "observeHint": {\n        "allow": "Laisser passer et observer quelques jours",\n        "block": "Ne pas bloquer ; enregistrer ce qu\'un blocage couperait"\n      },\n      "nowHint": {\n        "allow": "Autoriser après aperçu",\n        "block": "Bloquer après aperçu"\n      },\n      "observeTag": "Observer",\n      "observeNote": {\n        "allow": "Démarre en observation. Le trafic passe et ce qui serait bloqué sans cette autorisation est enregistré. Atteint Proxmox via la fenêtre Appliquer.",\n        "block": "Démarre en observation. Rien n\'est bloqué maintenant ; ce qu\'un blocage couperait est enregistré. Bloquer se fait à part avec \'Passer en application\'."\n      }\n    }\n  },\n',
-     '"networkObserve": {'),
-    ('    "decide": "Trafic bloqué",\n',
-     '    "decide": "Trafic bloqué",\n    "observe": "Observation",\n',
      '"observe": "Observation",\n    "anomaly"'),
 ])
 n7('src/messages/ko.json', [
@@ -12657,14 +11901,6 @@ n7('src/messages/ko.json', [
     ('    "decide": "막힌 통신",\n',
      '    "decide": "막힌 통신",\n    "observe": "관찰",\n',
      '"observe": "관찰",\n    "anomaly"'),
-])
-n7('src/messages/zh-CN.json', [
-    ('{\n',
-     '{\n  "networkObserve": {\n    "any": "任意",\n    "observing": "观察中",\n    "dayN": "第 {n} 天",\n    "since": "{d} 开始",\n    "cancel": "取消",\n    "close": "关闭",\n    "toPlan": "加入草稿并打开应用窗口",\n    "plan": {\n      "title": "本次应用包含 {n} 项规则观察变更",\n      "closes": "应用后此流量将被阻止",\n      "ack": "我已确认将被阻止的流量"\n    },\n    "op": {\n      "start": "开始观察",\n      "pause": "暂停观察",\n      "resume": "继续观察",\n      "end": "结束观察",\n      "enforce": "切换为强制",\n      "revert": "恢复为观察",\n      "remove": "删除归档规则"\n    },\n    "opHint": {\n      "start": {\n        "allow": "观察此放行规则。流量照常通过，记录没有它时会被阻止的流量。",\n        "block": "在撤销此放行前先观察。流量继续通过，撤销后会被阻止的流量记入此规则。"\n      },\n      "revert": {\n        "allow": "将已强制的放行恢复为观察。记录在新一轮中从 0 开始。",\n        "block": "以相同条件恢复已撤销的放行并重新观察。被阻止的流量重新通过。"\n      },\n      "pause": {\n        "allow": "仅停止记录。放行、已有记录和天数保持不变。",\n        "block": "仅停止记录。流量继续通过，已有记录保持不变。"\n      },\n      "resume": {\n        "allow": "在同一轮中重新开始记录。",\n        "block": "在同一轮中重新开始记录。"\n      },\n      "end": {\n        "allow": "结束观察。为观察新建的临时放行会被撤销，流量可能再次被区域策略阻止。原有放行保持不变。",\n        "block": "结束观察。放行保持不变，不阻止任何流量。"\n      },\n      "enforce": {\n        "allow": "将其确认为普通放行并关闭观察日志。不会新阻止任何流量。",\n        "block": "撤销此放行。没有其他放行或例外的流量将被真正阻止。请在应用窗口中确认路径。"\n      },\n      "draft": "不会立即生效。变更先加入草稿，在应用窗口预览并确认后才写入 Proxmox。"\n    },\n    "stage": {\n      "label": "网络安全阶段",\n      "zones": "区域配置",\n      "observe": "观察中",\n      "review": "待审核",\n      "enforce": "已强制",\n      "operate": "运维与响应"\n    },\n    "next": {\n      "label": "下一步",\n      "createZone": "创建区域",\n      "reviewRules": "审核 {n} 条已过目标期的规则",\n      "applyPending": "预览并应用待处理变更",\n      "reviewRecords": "审核将被阻止的流量",\n      "startObserve": "开始观察区域",\n      "operate": "检查偏差与异常"\n    },\n    "help": {\n      "title": "观察如何工作？",\n      "1": "观察只记录不阻止。强制后会被阻止的流量汇集在观察记录中。",\n      "2": "观察天数由管理员决定。到期后不会自动阻止，只显示待审核标记。",\n      "3": "先用“创建放行流”放行需要的流量，再“切换为强制”，在应用窗口预览路径并确认后才会阻止。",\n      "4": "实际被阻止的流量在“被阻止的流量”中查看。出现问题时使用“恢复为观察”或上方的“紧急停止”。"\n    },\n    "zones": {\n      "title": "观察中的区域",\n      "note": "观察只记录不阻止。实际阻止记录请查看“被阻止的流量”。",\n      "empty": "没有观察中的区域。",\n      "goPolicy": "在策略中开始观察区域",\n      "records": "查看记录",\n      "enforceIn": "强制入站",\n      "enforceOut": "强制出站",\n      "end": "结束观察"\n    },\n    "zoneState": {\n      "disabled": "关闭",\n      "observe": "观察",\n      "enforce": "强制"\n    },\n    "egressState": {\n      "off": "关闭",\n      "observe": "观察",\n      "enforce": "强制"\n    },\n    "rules": {\n      "title": "观察中的规则",\n      "note": "仅观察此规则，其他规则和区域状态保持不变。",\n      "empty": "尚无观察的规则。请在“新建规则”第 4 步选择“开始观察”。"\n    },\n    "action": {\n      "allow": "观察放行",\n      "block": "观察阻止"\n    },\n    "ruleState": {\n      "observe": "观察中",\n      "paused": "已暂停",\n      "ended": "已结束",\n      "enforce": "已强制"\n    },\n    "goal": {\n      "passed": "已超过 {n} 天 · 待审核",\n      "days": "目标 {n} 天",\n      "none": "不设期限",\n      "noAuto": "不会自动强制",\n      "pickNone": "不设观察期限",\n      "pick": "目标观察期",\n      "unit": "天"\n    },\n    "col": {\n      "zone": "区域",\n      "in": "入站",\n      "out": "出站",\n      "actions": "管理",\n      "path": "规则",\n      "kind": "类型",\n      "state": "状态",\n      "goal": "目标期",\n      "wouldBlock": "将阻止次数",\n      "from": "源",\n      "to": "目标",\n      "service": "服务",\n      "hits": "次数",\n      "last": "最近"\n    },\n    "records": {\n      "title": "观察记录",\n      "note": "仅显示强制后会被阻止的流量。",\n      "ruleTitle": "此规则的观察记录",\n      "ruleEmpty": "尚无记录的流量。不要仅凭 0 条就判断强制是安全的。",\n      "shown": "最近 {n} 条 · 共 {total} 条",\n      "count": "{n} 条"\n    },\n    "rule": {\n      "startTitle": "开始方式",\n      "observe": "开始观察",\n      "now": "立即应用",\n      "observeHint": {\n        "allow": "放行并观察几天",\n        "block": "不阻止，记录阻止后会中断的流量"\n      },\n      "nowHint": {\n        "allow": "预览后立即放行",\n        "block": "预览后立即阻止"\n      },\n      "observeTag": "观察",\n      "observeNote": {\n        "allow": "以观察开始。流量通过，记录没有此放行时会被阻止的流量。通过应用窗口写入 Proxmox。",\n        "block": "以观察开始。现在不阻止，记录阻止后会中断的流量。阻止需另行“切换为强制”。"\n      }\n    }\n  },\n',
-     '"networkObserve": {'),
-    ('    "decide": "被拦截的通信",\n',
-     '    "decide": "被拦截的通信",\n    "observe": "观察",\n',
-     '"observe": "观察",\n    "anomaly"'),
 ])
 
 
@@ -12938,10 +12174,6 @@ n7("src/components/dashboard/widgets/StoragePoolsWidget.jsx", [
 # MOAVI: 통신 흐름 요약의 허용·차단은 흐름 수와 단위가 다름 — 허용 규칙 수·막힌 기록 수로 이름 표시
 n7('src/messages/ko.json', [('    "policyCounts": "허용 {allowed} · 차단 {blocked}",\n', '    "policyCounts": "허용 규칙 {allowed} · 막힌 기록 {blocked}",\n', '"policyCounts": "허용 규칙 {allowed} · 막힌 기록 {blocked}",')])
 n7('src/messages/en.json', [('    "policyCounts": "Allowed {allowed} · Blocked {blocked}",\n', '    "policyCounts": "Allow rules {allowed} · Blocked records {blocked}",\n', '"policyCounts": "Allow rules {allowed} · Blocked records {blocked}",')])
-n7('src/messages/de.json', [('    "policyCounts": "Erlaubt {allowed} · Blockiert {blocked}",\n', '    "policyCounts": "Freigaberegeln {allowed} · Blockierte Einträge {blocked}",\n', '"policyCounts": "Freigaberegeln {allowed} · Blockierte Einträge {blocked}",')])
-n7('src/messages/es.json', [('    "policyCounts": "Permitidos {allowed} · Bloqueados {blocked}",\n', '    "policyCounts": "Reglas de permiso {allowed} · Registros bloqueados {blocked}",\n', '"policyCounts": "Reglas de permiso {allowed} · Registros bloqueados {blocked}",')])
-n7('src/messages/fr.json', [('    "policyCounts": "Autorisés {allowed} · Bloqués {blocked}",\n', '    "policyCounts": "Règles d\'autorisation {allowed} · Enregistrements bloqués {blocked}",\n', '"policyCounts": "Règles d\'autorisation {allowed} · Enregistrements bloqués {blocked}",')])
-n7('src/messages/zh-CN.json', [('    "policyCounts": "允许 {allowed} · 拦截 {blocked}",\n', '    "policyCounts": "放行规则 {allowed} · 拦截记录 {blocked}",\n', '"policyCounts": "放行规则 {allowed} · 拦截记录 {blocked}",')])
 
 
 # 위젯 스파크라인 0~100 고정 · 막힌 통신 범례는 그 종류만 (2026-12-30)
@@ -13001,6 +12233,686 @@ for lang, name, desc in (("ko.json", "네트워크 보안", "연결마다 최근
         (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviNetSecurity": "{name}",\n\2', '"moaviNetSecurity": "' + name),
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviNetSecurity": "{desc}",\n\2', '"moaviNetSecurity": "' + desc),
     ])
+
+
+# 화면 언어는 한국어·영어만 (2026-12-31): upstream 시험·코드에서 지운 언어(de·es·fr·zh-CN) 파일과 기대값을 뺌
+n7('src/app/(dashboard)/automation/drs/checkStorageManually.test.ts', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport es from '@/messages/es.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\nimport zhCN from '@/messages/zh-CN.json'\n\nconst LOCALES = { en, fr, de, es, ko, 'zh-CN': zhCN } as Record<string, any>\nconst KEY = 'drsPage.checkStorageManually'\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\nconst LOCALES = { en, ko } as Record<string, any>\nconst KEY = 'drsPage.checkStorageManually'\n",
+     'const LOCALES = { en, ko } as Record<string, any>'),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/EgressChip.test.tsx', [
+    ("    expect(icon![1]).toMatch(/margin-right:\\s*5px/)\n  })\n\n  it('words the not controlled state in French without an anglicism', async () => {\n    const fr = (await import('@/messages/fr.json')).default as any\n    expect(fr.microsegPilot.policy.zone.egress.state.off).toBe('Sortie : non contrôlée')\n  })\n})\n\n",
+     '    expect(icon![1]).toMatch(/margin-right:\\s*5px/)\n  })\n})\n\n',
+     'expect(icon![1]).toMatch(/margin-right:\\s*5px/)\n  })\n})'),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/LogNodeLines.test.tsx', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n",
+     "import en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'"),
+    ("\n  it.each([['fr', fr, /1\\s234 lignes\\/min · retard 12\\ss/, /retard 3\\sh/], ['de', de, /1\\.234 Zeilen\\/Min\\. · 12 Sek. Verzug/, /3 Std\\. Verzug/], ['ko', ko, /분당 1,234줄 · 12초 지연/, /3시간 지연/]])(\n    'is in %s',\n",
+     "\n  it.each([['ko', ko, /분당 1,234줄 · 12초 지연/, /3시간 지연/]])(\n    'is in %s',\n",
+     "it.each([['ko', ko, /분당 1,234줄 · 12초 지연/, /3시간 지연/]])("),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/ZoneCanvas.a11y.test.tsx', [
+    ("import { renderWithProviders } from '@/__tests__/setup/renderWithProviders'\nimport en from '@/messages/en.json'\nimport fr from '@/messages/fr.json'\n\nvi.mock('@xyflow/react/dist/style.css', () => ({}))\n",
+     "import { renderWithProviders } from '@/__tests__/setup/renderWithProviders'\nimport en from '@/messages/en.json'\n\nvi.mock('@xyflow/react/dist/style.css', () => ({}))\n",
+     "import { renderWithProviders } from '@/__tests__/setup/renderWithProviders'\nimport en from '@/messages/en.json'\n\nvi.mock('@xyflow/react/dist/style.css', () => ({}))"),
+    ("    expect(config['node.a11yDescription.ariaLiveMessage']({ direction: 'left', x: 1, y: 2 })).toContain('left')\n  })\n\n  it('has French texts, and none of the English defaults is left', () => {\n    const props = render('fr', fr as Record<string, unknown>)\n    const config = props.ariaLabelConfig\n    expect(config['node.a11yDescription.default']).toBe('Appuyez sur Entrée ou Espace pour ouvrir ses détails.')\n    expect(config['edge.a11yDescription.default']).toContain('flux')\n    for (const key of ['controls.ariaLabel', 'controls.zoomIn.ariaLabel', 'controls.zoomOut.ariaLabel', 'controls.fitView.ariaLabel', 'controls.interactive.ariaLabel', 'minimap.ariaLabel', 'handle.ariaLabel']) {\n      expect(typeof config[key], key).toBe('string')\n    }\n    expect(Object.keys(config).sort()).toEqual(Object.keys(ariaLabels((key: string) => key)).sort())\n    expect(props.nodes[0].domAttributes['aria-roledescription']).toBe('élément de la carte')\n    expect(props.edges[0].domAttributes['aria-roledescription']).toBe('flux')\n  })\n})\n",
+     "    expect(config['node.a11yDescription.ariaLiveMessage']({ direction: 'left', x: 1, y: 2 })).toContain('left')\n  })\n})\n",
+     "expect(config['node.a11yDescription.ariaLiveMessage']({ direction: 'left', x: 1, y: 2 })).toContain('left')\n  })\n})"),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/ZonePanelEdits.test.tsx', [
+    ("import RBACContext, { type RBACContextValue } from '@/contexts/RBACContext'\nimport frMessages from '@/messages/fr.json'\nimport type { MicrosegFlow, MicrosegZone, PendingMember } from '@/lib/microseg/types'\n",
+     "import RBACContext, { type RBACContextValue } from '@/contexts/RBACContext'\nimport type { MicrosegFlow, MicrosegZone, PendingMember } from '@/lib/microseg/types'\n",
+     "import RBACContext, { type RBACContextValue } from '@/contexts/RBACContext'\nimport type { MicrosegFlow, MicrosegZone, PendingMember } from '@/lib/microseg/types'"),
+    ("    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))\n    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))\n    expect(onSave.mock.calls[0][0]).toMatchObject({ gateway: '10.30.0.1', gateway_services: ['ntp', 'https', 'tcp/8443', 'tcp/9000', 'all', 'udp/5000:5010'] })\n  })\n\n  it('says the rows and the tooltips in French', async () => {\n    renderWithProviders(\n      <ZoneDialog zone={web({ egress_state: 'observe' })} connectionId='c1' readyAfterHours={24} onSave={vi.fn()} onClose={vi.fn()} />,\n      { locale: 'fr', messages: frMessages as Record<string, unknown> },\n    )\n    const dialog = await screen.findByRole('dialog', { name: 'Modifier la zone' })\n    expect(within(within(dialog).getByRole('group', { name: 'Entrée' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Désactivée', 'Observation', 'Blocage'])\n    expect(within(within(dialog).getByRole('group', { name: 'Sortie' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Non contrôlée', 'Observation', 'Blocage'])\n    fireEvent.mouseOver(within(within(dialog).getByRole('group', { name: 'Sortie' })).getByRole('button', { name: 'Blocage' }))\n    expect(await screen.findByText('Seules les sorties autorisées par un flux passent ; le reste est bloqué et visible dans Bloqués.')).toBeTruthy()\n    fireEvent.mouseOver(within(dialog).getAllByTestId('zone-dialog-tip')[1])\n    expect(await screen.findByText('Filtre les sorties vers les sous-réseaux des VM en zone, VM sans zone comprises. Internet reste ouvert.')).toBeTruthy()\n  })\n\n  it('warns about IP filtering when Local network and Internet is chosen', async () => {\n",
+     "    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))\n    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))\n    expect(onSave.mock.calls[0][0]).toMatchObject({ gateway: '10.30.0.1', gateway_services: ['ntp', 'https', 'tcp/8443', 'tcp/9000', 'all', 'udp/5000:5010'] })\n  })\n\n  it('warns about IP filtering when Local network and Internet is chosen', async () => {\n",
+     "fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))\n    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))\n    expect(onSave.mock.calls[0][0]).toMatchObject({ gateway: '10.30.0.1', gateway_services: ['ntp', 'https', 'tcp/8443', 'tcp/9000', 'all', 'udp/5000:5010'] })\n  })\n\n  it('warns about IP filtering when Local network and Internet is chosen', async () => {"),
+])
+n7('src/app/(dashboard)/automation/network/components/microseg/driftLabels.test.ts', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport es from '@/messages/es.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\nimport zhCN from '@/messages/zh-CN.json'\n\nimport { CLUSTER_DRIFT_KINDS, DRIFT_KINDS, canIgnoreDrift, clusterDriftSubject, driftKey, driftLabel } from './driftLabels'\nimport { KIND_CHIP } from './DriftRow'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\nimport { CLUSTER_DRIFT_KINDS, DRIFT_KINDS, canIgnoreDrift, clusterDriftSubject, driftKey, driftLabel } from './driftLabels'\nimport { KIND_CHIP } from './DriftRow'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ("describe('driftLabel', () => {\n  it('labels every drift kind with a title and a detail, in the 6 locales', () => {\n    expect(new Set(SAMPLES.map(s => s.kind))).toEqual(new Set(DRIFT_KINDS))\n",
+     "describe('driftLabel', () => {\n  it('labels every drift kind with a title and a detail, in the served locales', () => {\n    expect(new Set(SAMPLES.map(s => s.kind))).toEqual(new Set(DRIFT_KINDS))\n",
+     "it('labels every drift kind with a title and a detail, in the served locales', () => {"),
+    ("\n  it('has a group header label for every drift kind, in the 6 locales, without an em-dash in French', () => {\n    for (const locale of Object.keys(locales)) {\n      const groups = locales[locale].microsegPilot.drifts.groups as Record<string, string>\n      for (const kind of DRIFT_KINDS) {\n        expect(groups[kind], `${locale}: groups.${kind}`).toBeTruthy()\n        expect(groups[kind], `${locale}: groups.${kind}`).toContain('{count, number}')\n        if (locale === 'fr') expect(groups[kind]).not.toContain('\\u2014')\n        if (locale !== 'en') expect(groups[kind], `${locale}: groups.${kind} left in English`).not.toBe(locales.en.microsegPilot.drifts.groups[kind])\n",
+     "\n  it('has a group header label for every drift kind, in the served locales', () => {\n    for (const locale of Object.keys(locales)) {\n      const groups = locales[locale].microsegPilot.drifts.groups as Record<string, string>\n      for (const kind of DRIFT_KINDS) {\n        expect(groups[kind], `${locale}: groups.${kind}`).toBeTruthy()\n        expect(groups[kind], `${locale}: groups.${kind}`).toContain('{count, number}')\n        if (locale !== 'en') expect(groups[kind], `${locale}: groups.${kind} left in English`).not.toBe(locales.en.microsegPilot.drifts.groups[kind])\n",
+     "it('has a group header label for every drift kind, in the served locales', () => {"),
+    ("\n  it('knows the six kinds, each with its chip in the 6 locales', () => {\n    for (const kind of ['ipfilter_off', 'ipfilter_list_changed', 'ipfilter_no_address', 'ipfilter_address_held', 'ipfilter_manual', 'unzoned_same_network']) {\n",
+     "\n  it('knows the six kinds, each with its chip in the served locales', () => {\n    for (const kind of ['ipfilter_off', 'ipfilter_list_changed', 'ipfilter_no_address', 'ipfilter_address_held', 'ipfilter_manual', 'unzoned_same_network']) {\n",
+     "it('knows the six kinds, each with its chip in the served locales', () => {"),
+    ("    expect(driftLabel(drift, translator('en')).detail).toBe('The final outbound rule of qemu/101 is disabled instead of DROP.')\n    expect(driftLabel(drift, translator('fr')).detail).toContain('désactivée')\n    expect(driftLabel(drift, translator('fr')).detail).toContain('DROP')\n  })\n",
+     "    expect(driftLabel(drift, translator('en')).detail).toBe('The final outbound rule of qemu/101 is disabled instead of DROP.')\n    expect(driftLabel(drift, translator('ko')).detail).toContain('DROP')\n  })\n",
+     "expect(driftLabel(drift, translator('ko')).detail).toContain('DROP')"),
+])
+n7('src/app/(dashboard)/infrastructure/inventory/nodeStatusMeta.test.ts', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport es from '@/messages/es.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\nimport zhCN from '@/messages/zh-CN.json'\n\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\n",
+     "import en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'"),
+    ("  it('every served locale names the three states', () => {\n    for (const [locale, messages] of Object.entries({ en, fr, de, es, ko, 'zh-CN': zhCN })) {\n      for (const key of ['online', 'maintenance', 'offline']) {\n",
+     "  it('every served locale names the three states', () => {\n    for (const [locale, messages] of Object.entries({ en, ko })) {\n      for (const key of ['online', 'maintenance', 'offline']) {\n",
+     'for (const [locale, messages] of Object.entries({ en, ko })) {'),
+])
+n7('src/app/(dashboard)/infrastructure/topology/components/TopologyDetailsSidebar.segment.test.tsx', [
+    ("import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'\nimport frMessages from '@/messages/fr.json'\n\n",
+     "import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'\nimport koMessages from '@/messages/ko.json'\n\n",
+     "import koMessages from '@/messages/ko.json'"),
+    ("\nfunction render(node: SelectedNodeInfo, french = false) {\n  return renderWithProviders(\n    <TopologyDetailsSidebar node={node} onClose={vi.fn()} connections={[]} />,\n    french ? { locale: 'fr', messages: frMessages as Record<string, unknown> } : undefined,\n  )\n",
+     "\nfunction render(node: SelectedNodeInfo, korean = false) {\n  return renderWithProviders(\n    <TopologyDetailsSidebar node={node} onClose={vi.fn()} connections={[]} />,\n    korean ? { locale: 'ko', messages: koMessages as Record<string, unknown> } : undefined,\n  )\n",
+     "korean ? { locale: 'ko', messages: koMessages as Record<string, unknown> } : undefined,"),
+    ("\n    expect(screen.getByText('Sans VLAN')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()\n",
+     "\n    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()\n",
+     "expect(screen.getByText('VLAN 없음')).toBeInTheDocument()"),
+])
+n7('src/app/(dashboard)/infrastructure/topology/components/nodes/VlanNodes.test.tsx', [
+    ("import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'\nimport frMessages from '@/messages/fr.json'\n\n",
+     "import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'\nimport koMessages from '@/messages/ko.json'\n\n",
+     "import koMessages from '@/messages/ko.json'"),
+    ('/**\n * Same, under the French catalogue. The canvas nodes used to hardcode an\n * English "No VLAN", so rendering in another locale is what proves the label\n * now comes from next-intl.\n */\nfunction renderNodeInFrench(ui: ReactElement) {\n  return renderWithProviders(<ReactFlowProvider>{ui}</ReactFlowProvider>, {\n    locale: \'fr\',\n    messages: frMessages as Record<string, unknown>,\n  })\n',
+     '/**\n * Same, under the Korean catalogue. The canvas nodes used to hardcode an\n * English "No VLAN", so rendering in another locale is what proves the label\n * now comes from next-intl.\n */\nfunction renderNodeInKorean(ui: ReactElement) {\n  return renderWithProviders(<ReactFlowProvider>{ui}</ReactFlowProvider>, {\n    locale: \'ko\',\n    messages: koMessages as Record<string, unknown>,\n  })\n',
+     '* Same, under the Korean catalogue. The canvas nodes used to hardcode an'),
+    ("  it('translates the segment-less label instead of hardcoding English', () => {\n    const { container } = renderNodeInFrench(<VlanGroupNode {...asNodeProps(untaggedGroup)} />)\n\n    expect(screen.getByText('Sans VLAN')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()\n",
+     "  it('translates the segment-less label instead of hardcoding English', () => {\n    const { container } = renderNodeInKorean(<VlanGroupNode {...asNodeProps(untaggedGroup)} />)\n\n    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()\n",
+     'const { container } = renderNodeInKorean(<VlanGroupNode {...asNodeProps(untaggedGroup)} />)'),
+    ("  it('translates the segment-less label instead of hardcoding English', () => {\n    const { container } = renderNodeInFrench(\n      <VlanContainerNode\n        {...asNodeProps({ ...vnetContainer, label: 'No VLAN', segmentKey: 'no-vlan', segmentTag: null, vnet: undefined, zoneType: undefined })}\n      />,\n    )\n\n    expect(screen.getByText('Sans VLAN')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()\n",
+     "  it('translates the segment-less label instead of hardcoding English', () => {\n    const { container } = renderNodeInKorean(\n      <VlanContainerNode\n        {...asNodeProps({ ...vnetContainer, label: 'No VLAN', segmentKey: 'no-vlan', segmentTag: null, vnet: undefined, zoneType: undefined })}\n      />,\n    )\n\n    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()\n",
+     "it('translates the segment-less label instead of hardcoding English', () => {\n    const { container } = renderNodeInKorean(\n      <VlanContainerNode\n        {...asNodeProps({ ...vnetContainer, label: 'No VLAN', segmentKey: 'no-vlan', segmentTag: null, vnet: undefined, zoneType: undefined })}\n      />,\n    )\n\n    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()\n    expect(screen.queryByText('No VLAN')).toBeNull()"),
+])
+n7('src/components/automation/drs/drsReason.test.ts', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport es from '@/messages/es.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\nimport zhCN from '@/messages/zh-CN.json'\n\nimport { drsReasonText, pinnedReasonText } from './drsReason'\n\nconst LOCALES = { en, fr, de, es, ko, 'zh-CN': zhCN } as Record<string, any>\n\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\nimport { drsReasonText, pinnedReasonText } from './drsReason'\n\nconst LOCALES = { en, ko } as Record<string, any>\n\n",
+     'const LOCALES = { en, ko } as Record<string, any>'),
+    ("\n    expect(drsReasonText(rec, translator('fr'))).toBe('Homogénéisation : charge réduite de 69,7 % à 52,4 %')\n    expect(drsReasonText(rec, translator('en'))).toBe('Homogenization: reduce load from 69.7% to 52.4%')\n",
+     "\n    expect(drsReasonText(rec, translator('ko'))).toBe('균등화: 부하 69.7% → 52.4%')\n    expect(drsReasonText(rec, translator('en'))).toBe('Homogenization: reduce load from 69.7% to 52.4%')\n",
+     "expect(drsReasonText(rec, translator('ko'))).toBe('균등화: 부하 69.7% → 52.4%')"),
+    ("\n    expect(drsReasonText(rec, translator('fr'))).toBe('Règle d\\'affinité de nœud « db-on-pve1 » : la VM doit tourner sur pve1')\n  })\n\n  it('translates the English text of a history row written before the codes', () => {\n    const t = translator('fr')\n\n    expect(drsReasonText({ reason: 'Load balancing optimization' }, t)).toBe('Optimisation de l\\'équilibrage de charge')\n    expect(drsReasonText({ reason: 'Homogenization: reduce load from 69.7% to 52.4%' }, t)).toBe('Homogénéisation : charge réduite de 69,7 % à 52,4 %')\n    expect(drsReasonText({ reason: 'Node affinity rule \\'db\\': VM should run on pve1' }, t)).toBe('Règle d\\'affinité de nœud « db » : la VM doit tourner sur pve1')\n    expect(drsReasonText({ reason: 'Anti-affinity rule \\'web\\': VMs should be on different nodes' }, t)).toBe('Règle d\\'anti-affinité « web » : les VM doivent être sur des nœuds différents')\n  })\n\n  it('falls back to the English text for an unknown reason or code', () => {\n    const t = translator('fr')\n\n",
+     "\n    expect(drsReasonText(rec, translator('ko'))).toBe('노드 선호도 규칙 “db-on-pve1”: VM은 pve1에서 실행 필요')\n  })\n\n  it('translates the English text of a history row written before the codes', () => {\n    const t = translator('ko')\n\n    expect(drsReasonText({ reason: 'Load balancing optimization' }, t)).toBe('부하 분산 최적화')\n    expect(drsReasonText({ reason: 'Homogenization: reduce load from 69.7% to 52.4%' }, t)).toBe('균등화: 부하 69.7% → 52.4%')\n    expect(drsReasonText({ reason: 'Node affinity rule \\'db\\': VM should run on pve1' }, t)).toBe('노드 선호도 규칙 “db”: VM은 pve1에서 실행 필요')\n    expect(drsReasonText({ reason: 'Anti-affinity rule \\'web\\': VMs should be on different nodes' }, t)).toBe('반선호도 규칙 “web”: VM이 서로 다른 노드에 있어야 합니다')\n  })\n\n  it('falls back to the English text for an unknown reason or code', () => {\n    const t = translator('ko')\n\n",
+     "expect(drsReasonText({ reason: 'Anti-affinity rule \\'web\\': VMs should be on different nodes' }, t)).toBe('반선호도 규칙 “web”: VM이 서로 다른 노드에 있어야 합니다')"),
+    ("\n    expect(pinnedReasonText(guest, translator('fr'))).toBe('Réseau vdmz indisponible sur le nœud n2')\n    expect(pinnedReasonText({ reason_code: 'noTarget' }, translator('en'))).toBe('No other node carries this guest\\'s network or storage')\n",
+     "\n    expect(pinnedReasonText(guest, translator('ko'))).toBe('노드 n2에서 네트워크 vdmz 사용 불가')\n    expect(pinnedReasonText({ reason_code: 'noTarget' }, translator('en'))).toBe('No other node carries this guest\\'s network or storage')\n",
+     "expect(pinnedReasonText(guest, translator('ko'))).toBe('노드 n2에서 네트워크 vdmz 사용 불가')"),
+])
+n7('src/components/automation/drs/migrationProgress.test.ts', [
+    ("import en from '@/messages/en.json'\nimport fr from '@/messages/fr.json'\n\n",
+     "import en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\n",
+     "import ko from '@/messages/ko.json'"),
+    ("\n    expect(migrationProgressMessage(progress, translator(fr))).toBe('Migration live de la mémoire...')\n    expect(migrationProgressMessage(progress, translator(en))).toBe('Live memory migration...')\n",
+     "\n    expect(migrationProgressMessage(progress, translator(ko))).toBe('메모리 라이브 마이그레이션 중...')\n    expect(migrationProgressMessage(progress, translator(en))).toBe('Live memory migration...')\n",
+     "expect(migrationProgressMessage(progress, translator(ko))).toBe('메모리 라이브 마이그레이션 중...')"),
+    ("\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      const messages = (await import(`@/messages/${locale}.json`)).default\n",
+     "\n    for (const locale of ['ko']) {\n      const messages = (await import(`@/messages/${locale}.json`)).default\n",
+     "for (const locale of ['ko']) {"),
+])
+n7('src/components/backup/restoreDrills/RestoreDrillSchedules.test.tsx', [
+    ("    const { createTranslator } = await import('next-intl')\n    const fr = (await import('@/messages/fr.json')).default\n    const tr = createTranslator({ locale: 'fr', messages: fr }) as any\n    expect(recurrenceText('02:00', tr)).toBe('Tous les jours à 02:00')\n    expect(recurrenceText('daily', tr)).toBe('Tous les jours à 00:00')\n    expect(recurrenceText('minutely', tr)).toBe('Toutes les minutes')\n    expect(recurrenceText('*/15', tr)).toBe('Toutes les 15 minutes')\n    expect(recurrenceText('hourly', tr)).toBe('Toutes les heures')\n    expect(recurrenceText('mon 03:30', tr)).toBe('Chaque lundi à 03:30')\n    expect(recurrenceText('weekly', tr)).toBe('Chaque lundi à 00:00')\n    expect(recurrenceText('mon,wed 03:00', tr)).toBe('Chaque lundi, mercredi à 03:00')\n    expect(recurrenceText('*-*-05 02:00', tr)).toBe('Le 5 de chaque mois à 02:00')\n    expect(recurrenceText('monthly', tr)).toBe('Le 1 de chaque mois à 00:00')\n  })\n",
+     "    const { createTranslator } = await import('next-intl')\n    const ko = (await import('@/messages/ko.json')).default\n    const tr = createTranslator({ locale: 'ko', messages: ko }) as any\n    expect(recurrenceText('02:00', tr)).toBe('매일 02:00')\n    expect(recurrenceText('daily', tr)).toBe('매일 00:00')\n    expect(recurrenceText('minutely', tr)).toBe('매분')\n    expect(recurrenceText('*/15', tr)).toBe('15분마다')\n    expect(recurrenceText('hourly', tr)).toBe('매시간')\n    expect(recurrenceText('mon 03:30', tr)).toBe('매주 월요일 03:30')\n    expect(recurrenceText('weekly', tr)).toBe('매주 월요일 00:00')\n    expect(recurrenceText('mon,wed 03:00', tr)).toBe('매주 월요일, 수요일 03:00')\n    expect(recurrenceText('*-*-05 02:00', tr)).toBe('매월 5일 02:00')\n    expect(recurrenceText('monthly', tr)).toBe('매월 1일 00:00')\n  })\n",
+     "expect(recurrenceText('mon,wed 03:00', tr)).toBe('매주 월요일, 수요일 03:00')"),
+])
+n7('src/components/settings/SettingsNav.test.tsx', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport es from '@/messages/es.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\nimport zhCN from '@/messages/zh-CN.json'\n\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\n",
+     "import en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'"),
+    ("describe('settings nav messages', () => {\n  it.each(Object.entries({ en, fr, de, es, ko, 'zh-CN': zhCN }))('%s names every group', (_, messages) => {\n    const settings = (messages as { settings: { navGroups: Record<string, string>; navAriaLabel: string } }).settings\n",
+     "describe('settings nav messages', () => {\n  it.each(Object.entries({ en, ko }))('%s names every group', (_, messages) => {\n    const settings = (messages as { settings: { navGroups: Record<string, string>; navAriaLabel: string } }).settings\n",
+     "it.each(Object.entries({ en, ko }))('%s names every group', (_, messages) => {"),
+])
+n7('src/contexts/LocaleContext.test.tsx', [
+    ("  it('exposes the initial locale and the locale catalog', () => {\n    const { result } = render('fr')\n    expect(result.current).toMatchObject({ locale: 'fr', locales, localeNames, localeFlags, isPending: false })\n  })\n",
+     "  it('exposes the initial locale and the locale catalog', () => {\n    const { result } = render('en')\n    expect(result.current).toMatchObject({ locale: 'en', locales, localeNames, localeFlags, isPending: false })\n  })\n",
+     "expect(result.current).toMatchObject({ locale: 'en', locales, localeNames, localeFlags, isPending: false })"),
+])
+n7('src/i18n/config.test.ts', [
+    ("import { describe, it, expect } from 'vitest'\nimport { locales, localeNames, localeFlags, localeCountryCodes, defaultLocale } from './config'\n\n",
+     "import { describe, it, expect } from 'vitest'\nimport { allLocales, locales, localeNames, localeFlags, localeCountryCodes, defaultLocale } from './config'\n\n",
+     "import { allLocales, locales, localeNames, localeFlags, localeCountryCodes, defaultLocale } from './config'"),
+    ("\n  // MOAVI 리브랜드 가드: 아직 ProxCenter 문구가 남은 언어는 활성 목록에 없어야 한다.\n  // (해당 json 리브랜드 후 config.ts 의 UNREBRANDED_LOCALES 에서 빼면 여기도 통과)\n  it('does not expose un-rebranded locales to users', () => {\n    for (const loc of ['fr', 'de', 'zh-CN', 'es'] as const) {\n      expect(locales).not.toContain(loc)\n    }\n  })\n",
+     "\n  // MOAVI: 화면 언어는 한국어·영어만 (다른 언어 파일은 지움)\n  it('offers Korean and English only', () => {\n    expect([...allLocales]).toEqual(['ko', 'en'])\n    expect([...locales]).toEqual(['ko', 'en'])\n  })\n",
+     "expect([...allLocales]).toEqual(['ko', 'en'])"),
+    ("    expect(localeNames.ko).toBe('한국어')\n    expect(localeNames.es).toBe('Español')\n  })\n",
+     "    expect(localeNames.ko).toBe('한국어')\n    expect(localeNames.en).toBe('English')\n  })\n",
+     "expect(localeNames.en).toBe('English')"),
+    ("    expect(localeCountryCodes.ko).toBe('KR')\n    expect(localeCountryCodes.es).toBe('ES')\n  })\n",
+     "    expect(localeCountryCodes.ko).toBe('KR')\n    expect(localeCountryCodes.en).toBe('GB')\n  })\n",
+     "expect(localeCountryCodes.en).toBe('GB')"),
+])
+n7('src/lib/ai/chatRequest.ts', [
+    ("    ok: true,\n    chat: { messages, timeZone, conversationId, uiLocale, lang: uiLocale === 'fr' ? 'fr' : 'en', settings: await getAISettings() },\n  }\n",
+     "    ok: true,\n    // MOAVI: 화면 언어는 한국어·영어만 — 프롬프트 본문은 영어, 답하는 언어는 uiLocale 이 정함\n    chat: { messages, timeZone, conversationId, uiLocale, lang: 'en', settings: await getAISettings() },\n  }\n",
+     "chat: { messages, timeZone, conversationId, uiLocale, lang: 'en', settings: await getAISettings() },"),
+])
+n7('src/lib/ai/locale.test.ts', [
+    ("  it('is itself written in English for every locale', () => {\n    for (const loc of ['fr', 'en', 'de', 'zh-CN', 'ko', 'es', 'it']) {\n      expect(languageInstruction(loc)).toMatch(/^LANGUAGE: your entire answer MUST be written in /)\n",
+     "  it('is itself written in English for every locale', () => {\n    for (const loc of ['en', 'ko', 'it']) {\n      expect(languageInstruction(loc)).toMatch(/^LANGUAGE: your entire answer MUST be written in /)\n",
+     "for (const loc of ['en', 'ko', 'it']) {"),
+])
+n7('src/lib/ai/locale.ts', [
+    ("const languageNames: Record<Locale, string> = {\n  fr: 'French',\n  en: 'English',\n  de: 'German',\n  'zh-CN': 'Simplified Chinese',\n  ko: 'Korean',\n  es: 'Spanish',\n}\n",
+     "const languageNames: Record<Locale, string> = {\n  en: 'English',\n  ko: 'Korean',\n}\n",
+     "const languageNames: Record<Locale, string> = {\n  en: 'English',\n  ko: 'Korean',\n}"),
+])
+n7('src/lib/i18n/date.test.ts', [
+    ('describe(\'getDateLocale\', () => {\n  it(\'maps "fr" to "fr-FR"\', () => {\n    expect(getDateLocale(\'fr\')).toBe(\'fr-FR\')\n  })\n\n  it(\'maps "en" to "en-US"\', () => {\n    expect(getDateLocale(\'en\')).toBe(\'en-US\')\n  })\n\n  it(\'maps "de" to "de-DE"\', () => {\n    expect(getDateLocale(\'de\')).toBe(\'de-DE\')\n  })\n\n  it(\'maps "zh-CN" to "zh-CN"\', () => {\n    expect(getDateLocale(\'zh-CN\')).toBe(\'zh-CN\')\n  })\n',
+     'describe(\'getDateLocale\', () => {\n  it(\'maps "en" to "en-US"\', () => {\n    expect(getDateLocale(\'en\')).toBe(\'en-US\')\n  })\n',
+     'describe(\'getDateLocale\', () => {\n  it(\'maps "en" to "en-US"\', () => {\n    expect(getDateLocale(\'en\')).toBe(\'en-US\')\n  })'),
+    ('\n  it(\'maps "es" to "es-ES"\', () => {\n    expect(getDateLocale(\'es\')).toBe(\'es-ES\')\n  })\n\n  it(\'falls back to "en-US" for unknown locale\', () => {\n    expect(getDateLocale(\'zh\')).toBe(\'en-US\')\n    expect(getDateLocale(\'\')).toBe(\'en-US\')\n',
+     '\n  it(\'falls back to "en-US" for unknown locale\', () => {\n    expect(getDateLocale(\'zh\')).toBe(\'en-US\')\n    expect(getDateLocale(\'fr\')).toBe(\'en-US\')\n    expect(getDateLocale(\'\')).toBe(\'en-US\')\n',
+     "expect(getDateLocale('fr')).toBe('en-US')"),
+    ("    const en = formatDateTime(date, 'en')\n    const fr = formatDateTime(date, 'fr')\n    // Locale formatting differs (month name, date order, etc.)\n    expect(typeof en).toBe('string')\n    expect(typeof fr).toBe('string')\n  })\n",
+     "    const en = formatDateTime(date, 'en')\n    const ko = formatDateTime(date, 'ko')\n    // Locale formatting differs (month name, date order, etc.)\n    expect(typeof en).toBe('string')\n    expect(typeof ko).toBe('string')\n  })\n",
+     "const ko = formatDateTime(date, 'ko')"),
+    ("  it('returns a string for timestamp input', () => {\n    const result = formatDate(date.getTime(), 'fr')\n    expect(typeof result).toBe('string')\n",
+     "  it('returns a string for timestamp input', () => {\n    const result = formatDate(date.getTime(), 'ko')\n    expect(typeof result).toBe('string')\n",
+     "const result = formatDate(date.getTime(), 'ko')"),
+    ("  it('returns a string for timestamp input', () => {\n    const result = formatTime(date.getTime(), 'fr')\n    expect(typeof result).toBe('string')\n",
+     "  it('returns a string for timestamp input', () => {\n    const result = formatTime(date.getTime(), 'ko')\n    expect(typeof result).toBe('string')\n",
+     "const result = formatTime(date.getTime(), 'ko')"),
+])
+n7('src/lib/i18n/date.ts', [
+    ("const localeMap: Record<string, string> = {\n  fr: 'fr-FR',\n  en: 'en-US',\n  de: 'de-DE',\n  'zh-CN': 'zh-CN',\n  ko: 'ko-KR',\n  es: 'es-ES',\n}\n",
+     "const localeMap: Record<string, string> = {\n  en: 'en-US',\n  ko: 'ko-KR',\n}\n",
+     "const localeMap: Record<string, string> = {\n  en: 'en-US',\n  ko: 'ko-KR',\n}"),
+])
+n7('src/lib/tasks/rollingUpdateDetail.test.ts', [
+    ("\nimport de from '@/messages/de.json'\nimport en from '@/messages/en.json'\nimport es from '@/messages/es.json'\nimport fr from '@/messages/fr.json'\nimport ko from '@/messages/ko.json'\nimport zhCN from '@/messages/zh-CN.json'\n\n",
+     "\nimport en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'\n\n",
+     "import en from '@/messages/en.json'\nimport ko from '@/messages/ko.json'"),
+    ("    expect(rollingUpdateDetail(job('running'), translatorFor(en))).toBe('pve01: 0/3 nodes')\n    expect(rollingUpdateDetail(job('running'), translatorFor(fr))).toBe('pve01 : 0/3 nœuds')\n  })\n\n  it('does not call a failed run in progress', () => {\n    expect(rollingUpdateDetail(job('failed'), translatorFor(en))).toBe('0/3 nodes')\n    expect(rollingUpdateDetail(job('completed', '', 3, 3), translatorFor(fr))).toBe('3/3 nœuds')\n  })\n\n  it('every served locale declares both lines with their placeholders', () => {\n    for (const [locale, messages] of Object.entries({ en, fr, de, es, ko, 'zh-CN': zhCN })) {\n      const t = translatorFor(messages)\n",
+     "    expect(rollingUpdateDetail(job('running'), translatorFor(en))).toBe('pve01: 0/3 nodes')\n    expect(rollingUpdateDetail(job('running'), translatorFor(ko))).toBe('pve01: 0/3 노드')\n  })\n\n  it('does not call a failed run in progress', () => {\n    expect(rollingUpdateDetail(job('failed'), translatorFor(en))).toBe('0/3 nodes')\n    expect(rollingUpdateDetail(job('completed', '', 3, 3), translatorFor(ko))).toBe('3/3 노드')\n  })\n\n  it('every served locale declares both lines with their placeholders', () => {\n    for (const [locale, messages] of Object.entries({ en, ko })) {\n      const t = translatorFor(messages)\n",
+     "expect(rollingUpdateDetail(job('completed', '', 3, 3), translatorFor(ko))).toBe('3/3 노드')"),
+])
+n7('src/messages/aiActionsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n/*\n   roadmap#188: the action cards and plans of the assistant widget, in the six\n   served locales. de.json has no English fallback, so a key missing there\n   shows its raw path on the card.\n*/\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n/*\n   roadmap#188: the action cards and plans of the assistant widget, in the six\n   served locales. a locale file has no English fallback, so a key missing there\n   shows its raw path on the card.\n*/\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'served locales. a locale file has no English fallback, so a key missing there'),
+])
+n7('src/messages/airgapMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst requiredKeys = ['about.updateCheckOffline']\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\nconst requiredKeys = ['about.updateCheckOffline']\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/alertsMessages.test.ts', [
+    ("import en from './en.json'\nimport fr from './fr.json'\nimport de from './de.json'\nimport zhCN from './zh-CN.json'\nimport ko from './ko.json'\nimport es from './es.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'"),
+    ("const locales: Array<[string, Messages]> = [\n  ['fr', fr as Messages],\n  ['de', de as Messages],\n  ['zh-CN', zhCN as Messages],\n  ['ko', ko as Messages],\n  ['es', es as Messages],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['ko', ko as Messages],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['ko', ko as Messages],\n]"),
+])
+n7('src/messages/apiTokensMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'"),
+    ("\n  it.each([['en', en], ['fr', fr], ['de', de], ['zh-CN', zhCN], ['ko', ko], ['es', es]])(\n    '%s no longer calls the API or its tokens read-only, and uses no dash punctuation',\n",
+     "\n  it.each([['en', en], ['ko', ko]])(\n    '%s no longer calls the API or its tokens read-only, and uses no dash punctuation',\n",
+     "it.each([['en', en], ['ko', ko]])("),
+    ("\n  it.each([['fr', fr], ['de', de], ['zh-CN', zhCN], ['ko', ko], ['es', es]])(\n    '%s has exactly the same key paths as en',\n",
+     "\n  it.each([['ko', ko]])(\n    '%s has exactly the same key paths as en',\n",
+     "it.each([['ko', ko]])("),
+])
+n7('src/messages/attachPbsStorageMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst requiredKeys = Object.keys(en.storage.attachPbs)\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales = { en, ko }\nconst requiredKeys = Object.keys(en.storage.attachPbs)\n",
+     'const locales = { en, ko }'),
+])
+n7('src/messages/availabilityMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ("  it('is really translated outside English', () => {\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      expect(locales[locale].availability.title, locale).not.toBe((en as any).availability.title)\n",
+     "  it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      expect(locales[locale].availability.title, locale).not.toBe((en as any).availability.title)\n",
+     "for (const locale of ['ko']) {"),
+])
+n7('src/messages/backupCoverageMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/backupRunsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'"),
+    ("const locales: Array<[string, Messages]> = [\n  ['en', en], ['fr', fr], ['de', de], ['es', es], ['ko', ko], ['zh-CN', zhCN],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['en', en], ['ko', ko],\n]\n",
+     "['en', en], ['ko', ko],"),
+    ('    expect(get(en, \'backups.runs.window\')).toBe(\'Last {days} days, as far as the Proxmox task index goes.\')\n    expect(get(fr, \'backups.runs.window\')).toBe("{days} derniers jours, dans la limite de l\'index des tâches Proxmox.")\n    expect(get(en, \'backups.runs.logLoadError\')).toBe(\'Could not load the log\')\n    expect(get(fr, \'backups.runs.logLoadError\')).toBe(\'Impossible de charger le log\')\n  })\n',
+     "    expect(get(en, 'backups.runs.window')).toBe('Last {days} days, as far as the Proxmox task index goes.')\n    expect(get(en, 'backups.runs.logLoadError')).toBe('Could not load the log')\n  })\n",
+     "expect(get(en, 'backups.runs.window')).toBe('Last {days} days, as far as the Proxmox task index goes.')\n    expect(get(en, 'backups.runs.logLoadError')).toBe('Could not load the log')\n  })"),
+])
+n7('src/messages/basemapMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/blankVmMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/bulkRestoreMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/cephCockpitMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n/*\n   The Ceph cockpit strings (`cephCockpit`), in the six served locales. de.json\n   has no English fallback, so a key missing there shows its raw path. Later\n   cockpit views add keys to the same namespace: the parity checks below walk\n   the whole block, so they cover them without a list to maintain.\n*/\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n/*\n   The Ceph cockpit strings (`cephCockpit`), in the six served locales. a locale file\n   has no English fallback, so a key missing there shows its raw path. Later\n   cockpit views add keys to the same namespace: the parity checks below walk\n   the whole block, so they cover them without a list to maintain.\n*/\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'The Ceph cockpit strings (`cephCockpit`), in the six served locales. a locale file'),
+    ("    }\n\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      const block = flatten(locales[locale].cephCockpit as Tree)\n\n",
+     "    }\n\n    for (const locale of ['ko']) {\n      const block = flatten(locales[locale].cephCockpit as Tree)\n\n",
+     "for (const locale of ['ko']) {"),
+    ("  it('is really translated outside English', () => {\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      const block = flatten(locales[locale].cephCockpit as Tree)\n",
+     "  it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      const block = flatten(locales[locale].cephCockpit as Tree)\n",
+     "it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      const block = flatten(locales[locale].cephCockpit as Tree)"),
+])
+n7('src/messages/cephExporterPortMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst keys = ['cephExporterPort', 'cephExporterPortHelper', 'errorCephExporterPortInvalid']\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\nconst keys = ['cephExporterPort', 'cephExporterPortHelper', 'errorCephExporterPortInvalid']\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/cephNooutMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n/*\n   ui#1164: the per-host Ceph noout strings, in the six served locales. de.json\n   has no English fallback, so a key missing there shows its raw path.\n*/\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n/*\n   ui#1164: the per-host Ceph noout strings, in the six served locales. a locale file\n   has no English fallback, so a key missing there shows its raw path.\n*/\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'ui#1164: the per-host Ceph noout strings, in the six served locales. a locale file'),
+    ("  it('is really translated outside English', () => {\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      expect(locales[locale].cephNoout.acknowledge, locale).not.toBe(en.cephNoout.acknowledge)\n",
+     "  it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      expect(locales[locale].cephNoout.acknowledge, locale).not.toBe(en.cephNoout.acknowledge)\n",
+     "for (const locale of ['ko']) {"),
+    ("  it('is really translated outside English', () => {\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      expect(locales[locale].ceph.flagsThisHost, locale).not.toBe(en.ceph.flagsThisHost)\n",
+     "  it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      expect(locales[locale].ceph.flagsThisHost, locale).not.toBe(en.ceph.flagsThisHost)\n",
+     "it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      expect(locales[locale].ceph.flagsThisHost, locale).not.toBe(en.ceph.flagsThisHost)"),
+])
+n7('src/messages/cephServiceMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n/*\n   ui#1164: the Ceph service management strings (actions cell, confirmation\n   dialog, create OSD / monitor / manager dialogs), in the six served locales.\n   de.json has no English fallback, so a key missing there shows its raw path.\n*/\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n/*\n   ui#1164: the Ceph service management strings (actions cell, confirmation\n   dialog, create OSD / monitor / manager dialogs), in the six served locales.\n   a locale file has no English fallback, so a key missing there shows its raw path.\n*/\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'a locale file has no English fallback, so a key missing there shows its raw path.'),
+])
+n7('src/messages/complianceCollectionMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/connectionCheckMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/connectionUsageMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/copyRateMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n// Copy rate cap of warm migrations: the fields, the live change dialog and the setting of a source connection.\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst keys = [\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n// Copy rate cap of warm migrations: the fields, the live change dialog and the setting of a source connection.\nconst locales: Record<string, any> = { en, ko }\nconst keys = [\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/cveMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales = { en, ko }\n\n",
+     'const locales = { en, ko }'),
+])
+n7('src/messages/drTestOptionsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/drsHistoryMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/drsPlacementMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/exportMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales = { en, ko }\n\n",
+     'const locales = { en, ko }'),
+])
+n7('src/messages/firewallLogMicrosegMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/guestDiskIoMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/guestFileRestoreMessages.test.ts', [
+    ("import en from './en.json'\nimport fr from './fr.json'\nimport de from './de.json'\nimport zhCN from './zh-CN.json'\nimport ko from './ko.json'\nimport es from './es.json'\n\ntype Messages = Record<string, any>\n\nconst locales: Array<[string, Messages]> = [\n  ['en', en as Messages],\n  ['fr', fr as Messages],\n  ['de', de as Messages],\n  ['zh-CN', zhCN as Messages],\n  ['ko', ko as Messages],\n  ['es', es as Messages],\n]\n",
+     "import en from './en.json'\nimport ko from './ko.json'\n\ntype Messages = Record<string, any>\n\nconst locales: Array<[string, Messages]> = [\n  ['en', en as Messages],\n  ['ko', ko as Messages],\n]\n",
+     "import en from './en.json'\nimport ko from './ko.json'\n\ntype Messages = Record<string, any>\n\nconst locales: Array<[string, Messages]> = [\n  ['en', en as Messages],\n  ['ko', ko as Messages],\n]"),
+])
+n7('src/messages/haMessages.test.ts', [
+    ("import en from './en.json'\nimport fr from './fr.json'\nimport de from './de.json'\nimport zhCN from './zh-CN.json'\nimport ko from './ko.json'\nimport es from './es.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'"),
+    ("const locales: Array<[string, Messages]> = [\n  ['fr', fr as Messages],\n  ['de', de as Messages],\n  ['zh-CN', zhCN as Messages],\n  ['ko', ko as Messages],\n  ['es', es as Messages],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['ko', ko as Messages],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['ko', ko as Messages],\n]"),
+])
+n7('src/messages/imageCatalogMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/incidentsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ("  it('is really translated outside English', () => {\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      expect(locales[locale].incidents.status.resolved, locale).not.toBe((en as any).incidents.status.resolved)\n",
+     "  it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      expect(locales[locale].incidents.status.resolved, locale).not.toBe((en as any).incidents.status.resolved)\n",
+     "for (const locale of ['ko']) {"),
+])
+n7('src/messages/inventoryGuestSortMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/inventoryTagStyleMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/licenseBindingMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst requiredKeys = [\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\nconst requiredKeys = [\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/licenseConnectionMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ("// before the instance knows whether it has one.\nconst PARTNER_WORD: Record<string, string> = { en: 'reseller partner', fr: 'partenaire revendeur', de: 'Vertriebspartner', es: 'socio distribuidor', ko: '리셀러 파트너', 'zh-CN': '经销合作伙伴' }\n\n",
+     "// before the instance knows whether it has one.\nconst PARTNER_WORD: Record<string, string> = { en: 'reseller partner', ko: '리셀러 파트너' }\n\n",
+     "const PARTNER_WORD: Record<string, string> = { en: 'reseller partner', ko: '리셀러 파트너' }"),
+])
+n7('src/messages/metricsRangeMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/migrationCpuTypeMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/migrationLimitsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\n// ui#1332: the bulk migration limits of a connection and the caption of the bulk dialog.\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst settingsKeys = [\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\n// ui#1332: the bulk migration limits of a connection and the caption of the bulk dialog.\nconst locales: Record<string, any> = { en, ko }\nconst settingsKeys = [\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/migrationOutcomeMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/migrationTestMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/myVdcGridMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/networkDashboardMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/networkGuestsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/nicIdentityMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/nodeGuestsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ("\n    // The toolbar reuses these two shared keys; de.json did not have them.\n    for (const key of ['expandAll', 'collapseAll']) {\n",
+     "\n    // The toolbar reuses these two shared keys; a locale file did not have them.\n    for (const key of ['expandAll', 'collapseAll']) {\n",
+     '// The toolbar reuses these two shared keys; a locale file did not have them.'),
+])
+n7('src/messages/nodeShellWindowMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/nodeUpdateRepoIssuesMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/notificationChannelsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/notificationRecipientsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/oidcGroupScopeMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/oidcOutboundProxyMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n// The outbound proxy section of the OIDC tab and the discovery test messages\n// (roadmap#78). de.json has no English fallback: a missing key renders its path.\nconst requiredKeys = [\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n// The outbound proxy section of the OIDC tab and the discovery test messages\n// (roadmap#78). a locale file has no English fallback: a missing key renders its path.\nconst requiredKeys = [\n",
+     '// (roadmap#78). a locale file has no English fallback: a missing key renders its path.'),
+])
+n7('src/messages/oidcTenantConnectionMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/pbsUpdateMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/poolBackupSelectionMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/poolManagementMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/provisionedResourcesMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/recoveryPlanOverlapMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n// The same guest may sit in several recovery plans (roadmap#4), which the\n// plan dialog and the plan details now say rather than forbid, and an\n// orchestrator that dropped the connection mid-action is reported after a\n// refresh (roadmap#8). A locale missing one of these keys shows the operator\n// the raw key path: de.json has no English fallback of any kind.\nconst requiredKeys = [\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n// The same guest may sit in several recovery plans (roadmap#4), which the\n// plan dialog and the plan details now say rather than forbid, and an\n// orchestrator that dropped the connection mid-action is reported after a\n// refresh (roadmap#8). A locale missing one of these keys shows the operator\n// the raw key path: a locale file has no English fallback of any kind.\nconst requiredKeys = [\n",
+     '// the raw key path: a locale file has no English fallback of any kind.'),
+])
+n7('src/messages/replicationNetworkMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/reportsCsvExportMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst requiredKeys = ['downloadPdf', 'downloadCsv'] as const\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales = { en, ko }\nconst requiredKeys = ['downloadPdf', 'downloadCsv'] as const\n",
+     'const locales = { en, ko }'),
+])
+n7('src/messages/restoreDrillsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ("  it('is really translated outside English', () => {\n    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {\n      expect(locales[locale].backups.restoreDrills.testRestore, locale).not.toBe(en.backups.restoreDrills.testRestore)\n",
+     "  it('is really translated outside English', () => {\n    for (const locale of ['ko']) {\n      expect(locales[locale].backups.restoreDrills.testRestore, locale).not.toBe(en.backups.restoreDrills.testRestore)\n",
+     "for (const locale of ['ko']) {"),
+])
+n7('src/messages/rollingUpdateHintsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/rollingUpdateProgressMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/rollingUpdateQuorumMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+    ('      expect(label, `${locale}: minHealthyNodes`).toBeTypeOf(\'string\')\n      // "minimal healthy Nodes" shipped in de.json: half the label was left\n      // in English on the very field operators were sent to.\n',
+     '      expect(label, `${locale}: minHealthyNodes`).toBeTypeOf(\'string\')\n      // "minimal healthy Nodes" shipped in a locale file: half the label was left\n      // in English on the very field operators were sent to.\n',
+     '// "minimal healthy Nodes" shipped in a locale file: half the label was left'),
+])
+n7('src/messages/sessionsMessages.test.ts', [
+    ("import en from './en.json'\nimport fr from './fr.json'\nimport de from './de.json'\nimport zhCN from './zh-CN.json'\nimport ko from './ko.json'\nimport es from './es.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'"),
+    ("const locales: Array<[string, Messages]> = [\n  ['fr', fr as Messages],\n  ['de', de as Messages],\n  ['zh-CN', zhCN as Messages],\n  ['ko', ko as Messages],\n  ['es', es as Messages],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['ko', ko as Messages],\n]\n",
+     "const locales: Array<[string, Messages]> = [\n  ['ko', ko as Messages],\n]"),
+])
+n7('src/messages/sflowUnmatchedAgentsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/siteRecoveryCleanupProgressMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n// The cleanup of a test failover runs for minutes on large replica images\n// (ui#958), so the dialog reports it guest by guest. A locale missing one of\n// these keys shows the operator the raw key path: de.json has no English\n// fallback of any kind.\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n// The cleanup of a test failover runs for minutes on large replica images\n// (ui#958), so the dialog reports it guest by guest. A locale missing one of\n// these keys shows the operator the raw key path: a locale file has no English\n// fallback of any kind.\n",
+     '// these keys shows the operator the raw key path: a locale file has no English'),
+])
+n7('src/messages/siteRecoveryEmergencyStopMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/siteRecoveryFailbackPassMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/siteRecoveryNoMatchMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/siteRecoveryPartialMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/siteRecoveryZfsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales = { en, fr, de, es, ko, 'zh-CN': zhCN }\nconst requiredKeys = [\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales = { en, ko }\nconst requiredKeys = [\n",
+     'const locales = { en, ko }'),
+])
+n7('src/messages/sshNodeEndpointsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/stopTaskMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/storageLatencyMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/storagePolicyMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/storageRightsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/taskCenterTypesMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/templatesTenantStorageMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/tlsMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/userRoleOriginMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n// Users page: cumulated SSO roles and who owns them (issue #1074). de.json has\n// no English fallback, a missing key renders as its path.\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n// Users page: cumulated SSO roles and who owns them (issue #1074). a locale file has\n// no English fallback, a missing key renders as its path.\n",
+     '// Users page: cumulated SSO roles and who owns them (issue #1074). a locale file has'),
+])
+n7('src/messages/userTagAccessMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/vlanMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/vmidRangeMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/vzdumpBackupsMessages.test.ts', [
+    ("import en from './en.json'\nimport fr from './fr.json'\nimport de from './de.json'\nimport zhCN from './zh-CN.json'\nimport ko from './ko.json'\nimport es from './es.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'\n\n",
+     "import en from './en.json'\nimport ko from './ko.json'"),
+    ("  ['en', en as Messages],\n  ['fr', fr as Messages],\n  ['de', de as Messages],\n  ['zh-CN', zhCN as Messages],\n  ['ko', ko as Messages],\n  ['es', es as Messages],\n]\n",
+     "  ['en', en as Messages],\n  ['ko', ko as Messages],\n]\n",
+     "['en', en as Messages],\n  ['ko', ko as Messages],\n]"),
+    ("      en: '1 archive',\n      fr: '1 archive',\n      de: '1 Archiv',\n      es: '1 archivo',\n    }\n",
+     "      en: '1 archive',\n    }\n",
+     "en: '1 archive',\n    }"),
+    ("      en: '3 archives',\n      fr: '3 archives',\n      de: '3 Archive',\n      es: '3 archivos',\n      ko: '아카이브 3개',\n      'zh-CN': '3 个归档',\n    }\n",
+     "      en: '3 archives',\n      ko: '아카이브 3개',\n    }\n",
+     "en: '3 archives',\n      ko: '아카이브 3개',\n    }"),
+])
+n7('src/messages/warmPrepPve9Messages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+n7('src/messages/warmSourceVersionMessages.test.ts', [
+    ("\nimport de from './de.json'\nimport en from './en.json'\nimport es from './es.json'\nimport fr from './fr.json'\nimport ko from './ko.json'\nimport zhCN from './zh-CN.json'\n\nconst locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }\n\n",
+     "\nimport en from './en.json'\nimport ko from './ko.json'\n\nconst locales: Record<string, any> = { en, ko }\n\n",
+     'const locales: Record<string, any> = { en, ko }'),
+])
+# 프랑스어 문구만 검사하던 upstream 시험은 언어 파일과 함께 지움
+for _rel in ("src/messages/networkFrenchWording.test.ts",):
+    _dropped = FE / _rel
+    if _dropped.exists():
+        _dropped.unlink()
+        changed.append(str(_dropped.relative_to(ROOT)) + " (삭제)")
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

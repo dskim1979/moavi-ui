@@ -49,11 +49,6 @@ describe('the icon-only chip', () => {
     expect(icon![1]).not.toMatch(/margin-right:\s*-/)
     expect(icon![1]).toMatch(/margin-right:\s*5px/)
   })
-
-  it('words the not controlled state in French without an anglicism', async () => {
-    const fr = (await import('@/messages/fr.json')).default as any
-    expect(fr.microsegPilot.policy.zone.egress.state.off).toBe('Sortie : non contrôlée')
-  })
 })
 
 describe('on the zone card', () => {
