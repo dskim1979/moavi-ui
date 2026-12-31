@@ -119,6 +119,10 @@ export function hashKeys(keys: string[]): string {
   for (const ch of [...keys].sort().join('\n')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
   return h.toString(16).padStart(8, '0')
 }
+/** 새 연결 이상의 id — 새로 생긴 연결 수가 바뀌어도 같은 이상으로 (알림이 겹치지 않게) */
+export const NEW_LINKS_ID = 'new:links'
+/** 새 연결 하나를 '정상으로 표시'할 때 쓰는 id — 연결마다 따로, 목록에 없는 새 연결은 다시 알림 */
+export const newPairAckId = (key: string) => `new:${hashKeys([key])}`
 export const pairKey = (p: Pick<Pair, 'src_ip' | 'dst_ip' | 'protocol' | 'dst_port'>) => `${p.src_ip}|${p.dst_ip}|${p.protocol}|${p.dst_port}`
 
 /** 7일 안에 지금 기간과 같은 길이 기간이 몇 개 더 있나 (평소 = 나머지 ÷ 이 수) */
@@ -230,6 +234,8 @@ export function detectAnomalies(input: {
   service: (port: number, proto: string) => string
   thresholds?: Thresholds
   rules?: Rules
+  /** '정상으로 표시' id — 새 연결은 연결마다 걸러냄 */
+  acked?: ReadonlySet<string>
 }): Anomaly[] {
   const { windowS, service } = input
   const th = input.thresholds ?? DEFAULT_THRESHOLDS
@@ -308,11 +314,11 @@ export function detectAnomalies(input: {
   }
 
   // 새 연결 (VM 이 낀 것만, 하나로 묶어서)
-  const newKeys = pairsNow.filter(p => (p.src_vmid || p.dst_vmid) && fresh.has(pairKey(p)))
+  // MOAVI: 정상으로 표시한 새 연결은 빼고 묶음 (연결마다 따로 표시)
+  const newKeys = pairsNow.filter(p => (p.src_vmid || p.dst_vmid) && fresh.has(pairKey(p)) && !input.acked?.has(newPairAckId(pairKey(p))))
   if (newKeys.length) {
     const top = [...newKeys].sort((a, b) => b.bytes - a.bytes)[0]
-    // MOAVI: 엔진의 '정상으로 표시'는 '종류:값' 모양 id 만 받음 — 이번에 본 새 연결 묶음으로 id 를 만듦(묶음이 바뀌면 다시 알림)
-    found.push({ id: `new:${hashKeys(newKeys.map(pairKey))}`, kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
+    found.push({ id: NEW_LINKS_ID, kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
   }
 
   const rank = { danger: 0, warn: 1, info: 2 }

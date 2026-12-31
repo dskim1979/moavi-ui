@@ -175,7 +175,7 @@ export function useAnomalies(connectionId: string | undefined, windowS: number, 
     const pairsNow = asList<Pair>(pNow.data), pairsWeek = asList<Pair>(pWeek.data)
     const ackList = asList<AckRow>(acks.data)
     const acked = new Map(ackList.map(a => [a.id, a]))
-    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName, thresholds, rules })
+    const found = detectAnomalies({ talkersNow, talkersWeek, pairsNow, pairsWeek, windowS, service: serviceName, thresholds, rules, acked: new Set(acked.keys()) })
     return { talkersNow, talkersWeek, pairsNow, pairsWeek, anomalies: found.filter(a => !acked.has(a.id)), ackedAnomalies: found.filter(a => acked.has(a.id)), acked, ackList }
   }, [tNow.data, tWeek.data, pNow.data, pWeek.data, acks.data, windowS, thresholds, rules])
   const error = tNow.error || tWeek.error || pNow.error || pWeek.error
@@ -393,6 +393,7 @@ export default function MoaviAnomalyTab({ connectionId, initialTarget, onOpenFir
           onBlock={a => setBlocking(a)}
           onAck={a => void ack(a)}
           ackBusy={ackBusy}
+          rowsOf={a => (data ? ackRowsOf(a, data.pairsNow, names) : [])}
           onPick={vmid => { setPicked(vmid); setFocusTarget({ id: '', vmid }) }}
           onFirewall={onOpenFirewall}
           onIsolate={onOpenMicroseg}

@@ -55,7 +55,7 @@ describe('MoaviAnomalyTab', () => {
         <MoaviAnomalyTab connectionId='c' />
       </SWRConfig>,
     )
-    const advNew = (await screen.findAllByTestId(/^advice-new:[0-9a-f]{8}$/))[0]
+    const advNew = await screen.findByTestId('advice-new:links')
     fireEvent.click(screen.getByTestId('anomaly-card-exfil'))
     expect(await screen.findByTestId('anomaly-detail')).toHaveFocus()
     fireEvent.click(screen.getByTestId('anomaly-card-new'))
@@ -88,6 +88,40 @@ describe('MoaviAnomalyTab', () => {
     expect(await screen.findByTestId('anomaly-detail')).toHaveTextContent('198.51.100.23')
     fireEvent.click(screen.getByRole('button', { name: 'Show on the flow map' }))
     expect(onOpenMap).toHaveBeenCalled()
+  })
+
+  it('shows which new links an advice is about, and marks only the picked links as normal', async () => {
+    const two = [
+      { src_ip: '10.0.0.9', dst_ip: '203.0.113.7', src_vmid: 9, bytes: 3 * MB, protocol: 'tcp', dst_port: 443 },
+      { src_ip: '10.0.0.9', dst_ip: '203.0.113.8', src_vmid: 9, bytes: 1 * MB, protocol: 'tcp', dst_port: 443 },
+    ]
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      const u = new URL(url, 'http://x')
+      const week = u.searchParams.get('window') === '604800'
+      if (u.searchParams.get('endpoint') === 'top-talkers') return Response.json([{ vmid: 9, vm_name: 'ad-09', node: 'pve2', bytes_out: (week ? 168 : 1) * 4 * MB, bytes_in: 0, packets_out: 1, packets_in: 0 }])
+      if (u.searchParams.get('endpoint') === 'ip-pairs') return Response.json(week ? [] : two)
+      return Response.json([])
+    }))
+    renderWithProviders(
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+        <MoaviAnomalyTab connectionId='c' />
+      </SWRConfig>,
+    )
+    const rows = await screen.findByTestId('advice-rows-new:links')
+    expect(rows).toHaveTextContent('ad-09 (10.0.0.9) → 203.0.113.7')
+    expect(rows).toHaveTextContent('203.0.113.8')
+    fireEvent.click(within(screen.getByTestId('advice-new:links')).getByRole('button', { name: 'Mark as normal' }))
+    const ask = await screen.findByRole('dialog')
+    fireEvent.click(within(ask).getByRole('checkbox', { name: 'ad-09 (10.0.0.9) → 203.0.113.8' }))
+    expect(within(ask).getByText('1 of 2')).toBeInTheDocument()
+    fireEvent.click(within(ask).getByTestId('ack-confirm'))
+    await waitFor(() => expect(calls.some(c => c.url === '/api/v1/moavi/sflow-acks' && c.init?.method === 'PUT')).toBe(true))
+    const puts = calls.filter(c => c.url === '/api/v1/moavi/sflow-acks' && c.init?.method === 'PUT').map(c => JSON.parse(String(c.init!.body)))
+    expect(puts).toHaveLength(1)
+    expect(puts[0].id).toMatch(/^new:[0-9a-f]{8}$/)
+    expect(puts[0].note).toContain('203.0.113.7')
   })
 
   it('marks an anomaly as normal for the team, and blocks with a rule shown first', async () => {

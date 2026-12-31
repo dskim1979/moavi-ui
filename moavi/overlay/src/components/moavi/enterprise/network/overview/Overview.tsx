@@ -28,7 +28,7 @@ import { AutoAssignDialog } from '../rules/MoaviAutoAssign'
 import { AnomalyCriteriaDialog } from '../traffic/AnomalyInsights'
 import { useAnomalies, useAnomalySettings } from '../traffic/MoaviAnomalyTab'
 import type { Anomaly } from '../traffic/anomalyModel'
-import { AnomalyAckDialog, AnomalySummary, ackRowsOf } from '../traffic/AnomalyAck'
+import { AnomalyAckDialog, ackRowsOf } from '../traffic/AnomalyAck'
 import { adviceOf } from '../traffic/anomalyAdvice'
 import { useDriftCount } from '../MoaviDriftNotice'
 import MoaviNetBoard, { type NetBoardProps } from '../MoaviNetBoard'
@@ -783,6 +783,44 @@ export default function Overview(p: Props) {
       .filter(Boolean)
       .join(' · ')
   }
+  // MOAVI: 이상 카드 요약 — 어느 통신 · 판단 이유 · 정상으로 표시 (화면 공통 단추 모양을 그대로 씀)
+  const summaryOf = (a: Anomaly) => {
+    const ko = locale !== 'en'
+    const rows = data ? ackRowsOf(a, data.pairsNow, anomalyNames) : []
+    const shown = rows.slice(0, 4)
+    return (
+      <div className='summary' data-testid={'anomaly-summary-' + a.id}>
+        <h4>{ko ? '어느 통신' : 'Which traffic'}</h4>
+        {a.pairKeys.length === 0 ? (
+          <p>{ko ? `${a.who} 의 전체 트래픽 양 (VM 단위)` : `Total traffic of ${a.who} (per VM)`}</p>
+        ) : shown.length === 0 ? (
+          <p className='muted'>{ko ? '지금 표본에 이 통신이 없습니다' : 'Not in the current sample'}</p>
+        ) : (
+          shown.map((r) => (
+            <div key={r.key} className='flow'>
+              <span>
+                {r.from} <Arrow /> {r.to} <span className='muted'>· {r.service}</span>
+              </span>
+              <b>{briefBytes(r.bytes)}</b>
+            </div>
+          ))
+        )}
+        {rows.length > shown.length && <p className='muted'>{ko ? `그 외 ${rows.length - shown.length}개` : `${rows.length - shown.length} more`}</p>}
+        <h4>{ko ? '판단 이유' : 'Why'}</h4>
+        <ul>
+          {adviceOf(a, ko).reasons.map((x, i) => (
+            <li key={i}>{x}</li>
+          ))}
+        </ul>
+        {canWrite && (
+          <button className='btn ack' onClick={() => setAsking(a)}>
+            <Icon name='checked' size={15} />
+            {ko ? '정상으로 표시' : 'Mark as normal'}
+          </button>
+        )}
+      </div>
+    )
+  }
   const responseBar = () => {
     if (!picked || !active || !canWrite) return null
     const route = graph.samples.find((r) => r.alerts.includes(active.id) && r.from.key === picked.key)
@@ -1069,7 +1107,7 @@ export default function Overview(p: Props) {
                 const time = alerts.find((e) => e.anomalyId === a.id)?.lastSeen
                 const target = a.kind === 'risky' ? row?.from.name : a.target || row?.to.name
                 return (
-                  <div key={a.id} className={'event ' + (a === active ? 'current' : '')}>
+                  <div key={a.id} className={'event ' + (a === active ? 'current' : '') + (opened === a.id ? ' open' : '')}>
                     <div className='between'>
                       <div className='inline'>
                         <span className={'tag ' + tone}>
@@ -1098,16 +1136,7 @@ export default function Overview(p: Props) {
                     <div className='reason clip' title={describe(a)}>
                       {describe(a)}
                     </div>
-                    {opened === a.id && (
-                      <AnomalySummary
-                        anomaly={a}
-                        rows={data ? ackRowsOf(a, data.pairsNow, anomalyNames) : []}
-                        reasons={adviceOf(a, locale !== 'en').reasons}
-                        canWrite={canWrite}
-                        onAck={() => setAsking(a)}
-                        onDetail={() => board.onOpenAnomaly({ id: a.id, vmid: a.vmid })}
-                      />
-                    )}
+                    {opened === a.id && summaryOf(a)}
                     <div className='between'>
                       {a.vmid && graph.byVM.has(a.vmid) && (
                         <button className='link' onClick={() => choose(a, true)}>

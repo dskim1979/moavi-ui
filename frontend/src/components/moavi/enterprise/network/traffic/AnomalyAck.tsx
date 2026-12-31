@@ -7,12 +7,12 @@
 
 import { useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTimeZone } from 'next-intl'
 
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, Typography } from '@mui/material'
+import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, Typography } from '@mui/material'
 
 import { MoaviDialogHead } from '../../MoaviDialogParts'
-import { pairKey, serviceNameOf, type Anomaly, type Pair } from './anomalyModel'
+import { NEW_LINKS_ID, newPairAckId, pairKey, serviceNameOf, type Anomaly, type Pair } from './anomalyModel'
 
 export const ACK_DAYS = 7
 
@@ -59,6 +59,7 @@ const T = {
     until: (s: string) => `${s} 까지 알리지 않음 · 기간이 지나면 다시 판정`,
     rule: '방화벽·마이크로세그멘테이션 규칙은 바뀌지 않습니다. 통신을 새로 허용하거나 막지 않고, 이 이상 알림만 멈춥니다.',
     newer: '이 목록에 없는 새 통신이 생기면 다시 알립니다. 표시는 감사 기록에 남고 언제든 되돌릴 수 있습니다.',
+    pick: '정상으로 둘 연결만 고르세요. 고르지 않은 연결은 계속 알립니다.', picked: (n: number, all: number) => `${all}개 중 ${n}개`,
     cancel: '취소', ok: (d: number) => `정상으로 표시 (${d}일)`, fail: (w: string) => `정상으로 표시하지 못했습니다${w ? ` (${w})` : ''}`,
   },
   en: {
@@ -72,6 +73,7 @@ const T = {
     until: (s: string) => `No alerts until ${s} · judged again after that`,
     rule: 'Firewall and micro-segmentation rules do not change. Nothing is newly allowed or blocked; only this alert stops.',
     newer: 'New traffic not in this list is alerted again. The mark is audited and can be undone at any time.',
+    pick: 'Pick only the links that are normal. Others keep alerting.', picked: (n: number, all: number) => `${n} of ${all}`,
     cancel: 'Cancel', ok: (d: number) => `Mark as normal (${d} days)`, fail: (w: string) => `Could not mark as normal${w ? ` (${w})` : ''}`,
   },
 }
@@ -91,20 +93,36 @@ export function AnomalyAckDialog({ anomaly, title, text, rows, connectionId, onC
   const L = T[locale === 'en' ? 'en' : 'ko']
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const timeZone = useTimeZone()
+  // 새 연결은 연결마다 골라서 (처음엔 모두 고름)
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set())
   if (!anomaly) return null
-  const until = new Date(Date.now() + ACK_DAYS * 86_400_000).toLocaleDateString(locale, { month: 'long', day: 'numeric', weekday: 'short' })
-  const shown = rows.slice(0, 8)
+  const perLink = anomaly.id === NEW_LINKS_ID
+  const chosen = perLink ? anomaly.pairKeys.filter(k => !off.has(k)) : anomaly.pairKeys
+  const until = new Date(Date.now() + ACK_DAYS * 86_400_000).toLocaleDateString(locale, { month: 'long', day: 'numeric', weekday: 'short', timeZone })
+  const shown = perLink ? rows : rows.slice(0, 8)
   const submit = async () => {
     setBusy(true)
     setError('')
     try {
-      const r = await fetch('/api/v1/moavi/sflow-acks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: anomaly.id, connection_id: connectionId || '', days: ACK_DAYS, note: ackNote(title, text, rows, anomaly.pairKeys.length ? undefined : L.whole(anomaly.who)) }) })
-      if (!r.ok) {
-        const j = await r.json().catch(() => null)
-        setError(L.fail(String(j?.error || j?.message || r.status)))
-        return
+      // 새 연결은 연결마다 따로 (목록에 없는 새 연결은 다시 알림), 나머지는 이상 하나로
+      const items = anomaly.id === NEW_LINKS_ID
+        ? chosen.map(k => {
+          const row = rows.find(x => x.key === k)
+          return { id: newPairAckId(k), note: ackNote(title, row ? `${row.from} → ${row.to} ${row.service}` : k.split('|').slice(0, 2).join(' → '), []) }
+        })
+        : [{ id: anomaly.id, note: ackNote(title, text, rows, anomaly.pairKeys.length ? undefined : L.whole(anomaly.who)) }]
+      for (const it of items) {
+        const r = await fetch('/api/v1/moavi/sflow-acks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id, connection_id: connectionId || '', days: ACK_DAYS, note: it.note }) })
+        if (!r.ok) {
+          const j = await r.json().catch(() => null)
+          setError(L.fail(String(j?.error || j?.message || r.status)))
+          await onDone()
+          return
+        }
       }
       await onDone()
+      setOff(new Set())
       onClose()
     } catch {
       setError(L.fail(''))
@@ -127,16 +145,17 @@ export function AnomalyAckDialog({ anomaly, title, text, rows, connectionId, onC
           ) : shown.length === 0 ? (
             <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{L.none}</Typography>
           ) : (
-            <Box component='table' data-testid='ack-rows' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, '& th, & td': { textAlign: 'left', py: 0.6, px: 0.75, borderBottom: 1, borderColor: 'divider' }, '& th': { color: 'text.secondary', fontWeight: 600 }, '& td:last-of-type, & th:last-of-type': { textAlign: 'right', whiteSpace: 'nowrap' } }}>
-              <thead><tr>{L.cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
+            <Box sx={{ maxHeight: 300, overflow: 'auto' }}><Box component='table' data-testid='ack-rows' sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, '& th, & td': { textAlign: 'left', py: 0.6, px: 0.75, borderBottom: 1, borderColor: 'divider' }, '& th': { color: 'text.secondary', fontWeight: 600 }, '& td:last-of-type, & th:last-of-type': { textAlign: 'right', whiteSpace: 'nowrap' } }}>
+              <thead><tr>{perLink && <th style={{ width: 36 }} />}{L.cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
               <tbody>
                 {shown.map(r => (
-                  <tr key={r.key}><td>{r.from}</td><td>{r.to}</td><td>{r.service}</td><td>{size(r.bytes)}</td></tr>
+                  <tr key={r.key}>{perLink && <td style={{ padding: 0 }}><Checkbox size='small' checked={!off.has(r.key)} inputProps={{ 'aria-label': `${r.from} → ${r.to}` }} onChange={e => setOff(o => { const n = new Set(o); if (e.target.checked) n.delete(r.key); else n.add(r.key); return n })} /></td>}<td>{r.from}</td><td>{r.to}</td><td>{r.service}</td><td>{size(r.bytes)}</td></tr>
                 ))}
               </tbody>
-            </Box>
+            </Box></Box>
           )}
           {rows.length > shown.length && <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>{L.more(rows.length - shown.length)}</Typography>}
+          {perLink && rows.length > 0 && <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>{L.pick} <b>{L.picked(chosen.length, anomaly.pairKeys.length)}</b></Typography>}
         </Box>
         <Alert severity='info' icon={<i className='ri-shield-check-line' />} sx={{ fontSize: 13 }}>
           <b>{L.rule}</b>
@@ -145,8 +164,8 @@ export function AnomalyAckDialog({ anomaly, title, text, rows, connectionId, onC
         {error && <Alert severity='error'>{error}</Alert>}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={busy}>{L.cancel}</Button>
-        <Button variant='contained' color='success' disabled={busy} onClick={() => void submit()} data-testid='ack-confirm'>{L.ok(ACK_DAYS)}</Button>
+        <Button onClick={() => { setOff(new Set()); onClose() }} disabled={busy}>{L.cancel}</Button>
+        <Button variant='contained' color='success' disabled={busy || chosen.length === 0} onClick={() => void submit()} data-testid='ack-confirm'>{L.ok(ACK_DAYS)}</Button>
       </DialogActions>
     </Dialog>
   )
@@ -193,51 +212,6 @@ export function AckedList({ rows, kindName, onUndo, busy }: {
             </tr>
           ))}
         </tbody>
-      </Box>
-    </Box>
-  )
-}
-
-const ST = {
-  ko: { what: '어느 통신', why: '판단 이유', whole: (who: string) => `${who} 의 전체 트래픽 양 (VM 단위)`, none: '지금 표본에 이 통신이 없습니다', more: (n: number) => `그 외 ${n}개`, ack: '정상으로 표시', detail: '상세 보기' },
-  en: { what: 'Which traffic', why: 'Why', whole: (who: string) => `Total traffic of ${who} (per VM)`, none: 'Not in the current sample', more: (n: number) => `${n} more`, ack: 'Mark as normal', detail: 'Details' },
-}
-
-/** 이상 하나의 요약 — 현황 카드를 누르면 펼쳐짐 */
-export function AnomalySummary({ anomaly, rows, reasons, canWrite, onAck, onDetail }: {
-  anomaly: Anomaly
-  rows: AckRow[]
-  reasons: string[]
-  canWrite: boolean
-  onAck: () => void
-  onDetail: () => void
-}) {
-  const locale = useLocale()
-  const L = ST[locale === 'en' ? 'en' : 'ko']
-  const shown = rows.slice(0, 4)
-  return (
-    <Box data-testid={'anomaly-summary-' + anomaly.id} sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: 1, fontSize: 13 }}>
-      <Box>
-        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary', mb: 0.25 }}>{L.what}</Typography>
-        {anomaly.pairKeys.length === 0 ? <Typography sx={{ fontSize: 13 }}>{L.whole(anomaly.who)}</Typography>
-          : shown.length === 0 ? <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{L.none}</Typography>
-          : shown.map(r => (
-            <Box key={r.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.25 }}>
-              <Typography sx={{ fontSize: 13, minWidth: 0, wordBreak: 'break-word' }}>{r.from} → {r.to} <Box component='span' sx={{ color: 'text.secondary' }}>· {r.service}</Box></Typography>
-              <Typography sx={{ fontSize: 13, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{size(r.bytes)}</Typography>
-            </Box>
-          ))}
-        {rows.length > shown.length && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.more(rows.length - shown.length)}</Typography>}
-      </Box>
-      {reasons.length > 0 && (
-        <Box>
-          <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary', mb: 0.25 }}>{L.why}</Typography>
-          <Box component='ul' sx={{ m: 0, pl: 2.25, '& li': { fontSize: 13, mb: 0.25 } }}>{reasons.map((r, i) => <li key={i}>{r}</li>)}</Box>
-        </Box>
-      )}
-      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        <Button size='small' variant='outlined' color='success' disabled={!canWrite} startIcon={<i className='ri-checkbox-circle-line' />} onClick={onAck} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.ack}</Button>
-        <Button size='small' onClick={onDetail} sx={{ textTransform: 'none', fontSize: 13 }}>{L.detail}</Button>
       </Box>
     </Box>
   )
