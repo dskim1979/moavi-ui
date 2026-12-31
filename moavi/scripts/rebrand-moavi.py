@@ -13094,6 +13094,13 @@ sub_file(FE / "src/components/layout/vertical/NavbarContent.jsx",
          r"(<Avatar\n\s*src=\{user\?\.avatar \|\| undefined\}\n\s*sx=\{\{\n(?:\s*[a-zA-Z]+: [^\n]*\n){4})(\s*)bgcolor: 'primary\.main',\n\s*color: 'primary\.contrastText',",
          r"\1\2bgcolor: 'rgb(var(--mui-palette-primary-mainChannel) / 0.14)',\n\2color: 'primary.main',\n\2border: '1px solid rgb(var(--mui-palette-primary-mainChannel) / 0.45)',", count=1)
 
+# MOAVI: 대시보드 탭 — 현재 탭에 '더 보기' 단추(이름 바꾸기·복제·삭제 메뉴, 오른쪽 클릭과 같음)
+n7('src/components/dashboard/WidgetGrid.jsx', [
+    ('            {d.name}\n          </Box>\n',
+     "            {d.name}\n            {currentDashboard === d.name && (/* MOAVI: 오른쪽 클릭 말고도 이름 바꾸기·복제·삭제를 열 수 있게 */\n              <IconButton size='small' aria-label={`${d.name} ${t('common.more')}`} aria-haspopup='menu'\n                onClick={(e) => { e.stopPropagation(); setDashTabTarget(d.name); setDashTabAnchor(e.currentTarget) }}\n                onMouseDown={(e) => e.stopPropagation()} draggable={false}\n                sx={{ ml: 0.5, p: '1px', color: 'inherit', verticalAlign: 'middle' }}>\n                <i className='ri-more-2-fill' style={{ fontSize: 13 }} />\n              </IconButton>\n            )}\n          </Box>\n",
+     'onClick={(e) => { e.stopPropagation(); setDashTabTarget(d.name); setDashTabAnchor(e.currentTarget) }}'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
