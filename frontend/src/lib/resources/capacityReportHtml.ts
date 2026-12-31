@@ -43,6 +43,8 @@ export type ReportTrendPoint = {
 export type CapacityReportInput = {
   /** MOAVI: 줄일 수 있는 VM 의 판단 정책 한 줄 — 있으면 '작성 기준'의 고정 계산식 대신 */
   policyBasis?: string
+  /** MOAVI: 사용률 열 이름 — 판단 정책의 판단 값(p95 등). 없으면 기본 이름 */
+  useLabel?: string
   scope: string
   /** Clusters of the scope, listed under it. */
   scopeClusters?: string[]
@@ -350,7 +352,7 @@ export function capacityReportHtml(input: CapacityReportInput, t: ReportTranslat
   ${ramFree ? `<p class="small" style="margin:4px 0 0">${e(t('after', { before: ratio(ramRatio), after: ratio(ramRatioAfter) }))}</p>` : ''}` : `<p class="muted">${e(t('none'))}</p>`}
 
   <h3>${e(t('vmsTitle'))}</h3>
-  <table class="t"><thead><tr><th>VM</th><th>${e(t('colWhere'))}</th><th class="r">${e(t('colRam'))}</th><th class="r">${e(t('colUse'))}</th><th class="r">${e(t('colAdvised'))}</th><th class="r">${e(t('colRamCut'))}</th><th class="r">vCPU</th><th class="r">${e(t('colAdvised'))}</th><th class="r">${e(t('colCpuCut'))}</th></tr></thead>
+  <table class="t"><thead><tr><th>VM</th><th>${e(t('colWhere'))}</th><th class="r">${e(t('colRam'))}</th><th class="r">${e(input.useLabel || t('colUse'))}</th><th class="r">${e(t('colAdvised'))}</th><th class="r">${e(t('colRamCut'))}</th><th class="r">vCPU</th><th class="r">${e(t('colAdvised'))}</th><th class="r">${e(t('colCpuCut'))}</th></tr></thead>
   <tbody>${vmRows || empty(9)}</tbody>
   ${vms.length ? `<tfoot><tr><td colspan="5">${e(t('sumRow', { count: vms.length }))}</td><td class="r cut">${e(`−${num(sumRam)} GB`)}</td><td colspan="2"></td><td class="r">${e(`−${sumCpu}`)}</td></tr></tfoot>` : ''}</table>
 
