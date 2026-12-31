@@ -27,6 +27,7 @@ import { isCatalogAutoUpdateEnabled } from '@/lib/templates/catalogStore'
 import { nationalConnector, startNationalMode } from '@/lib/moavi/national/mode' // MOAVI: 국가용 모드
 import { startMoaviLogRing } from '@/lib/moavi/support/logRing' // MOAVI: 지원 번들용 로그 보관
 import { startMoaviBmcMonitor } from '@/lib/moavi/bmc/monitor' // MOAVI: 하드웨어(BMC) 감시
+import { startMoaviHvAlertRelay } from '@/lib/moavi/hv/alertRelay' // MOAVI: 다른 하이퍼바이저 경보
 import { startMoaviVmHealthMonitor } from '@/lib/moavi/vmhealth/monitor' // MOAVI: VM 상태 감시
 import { startKubeOutageWatch } from '@/lib/moavi/kube/outage' // MOAVI: 서버가 멈추면 영향을 받는 앱 알림
 import { startMoaviBackupPrewarm } from '@/lib/moavi/backupPrewarm' // MOAVI: 백업 화면 미리 읽기
@@ -249,6 +250,13 @@ export async function registerNode(): Promise<void> {
     startMoaviBmcMonitor()
   } catch (err) {
     console.error('[startup] MOAVI BMC monitor failed to start (non-fatal):', err)
+  }
+
+  try {
+    // MOAVI: 다른 하이퍼바이저 경보 — VMware·Hyper-V·Nutanix·Citrix XenServer 현황을 1분마다 엔진 경보로
+    startMoaviHvAlertRelay()
+  } catch (err) {
+    console.error('[startup] MOAVI hypervisor alert relay failed to start (non-fatal):', err)
   }
 
   try {

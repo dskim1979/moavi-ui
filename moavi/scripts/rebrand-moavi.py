@@ -13451,6 +13451,16 @@ n7('src/components/dashboard/WidgetGrid.jsx', [
      'onClick={(e) => { e.stopPropagation(); setDashTabTarget(d.name); setDashTabAnchor(e.currentTarget) }}'),
 ])
 
+# MOAVI: 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer) 현황 → 엔진 경보 (overlay lib/moavi/hv/alertRelay.ts, 1분마다)
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ startMoaviBmcMonitor \} from '@/lib/moavi/bmc/monitor'[^\n]*\n)",
+     r"\1import { startMoaviHvAlertRelay } from '@/lib/moavi/hv/alertRelay' // MOAVI: 다른 하이퍼바이저 경보\n",
+     "import { startMoaviHvAlertRelay }"),
+    (r"(    startMoaviBmcMonitor\(\)\n  \} catch \(err\) \{\n    console\.error\('\[startup\] MOAVI BMC monitor failed to start \(non-fatal\):', err\)\n  \}\n)",
+     r"\1\n  try {\n    // MOAVI: 다른 하이퍼바이저 경보 — VMware·Hyper-V·Nutanix·Citrix XenServer 현황을 1분마다 엔진 경보로\n    startMoaviHvAlertRelay()\n  } catch (err) {\n    console.error('[startup] MOAVI hypervisor alert relay failed to start (non-fatal):', err)\n  }\n",
+     "startMoaviHvAlertRelay()"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

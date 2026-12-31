@@ -57,6 +57,7 @@
 - 알림 임계값(CPU·메모리·스토리지 등)과 알림 규칙으로 생긴 Proxmox 알림
 - 하드웨어(BMC) 이상
 - 연결한 다른 하이퍼바이저(vCenter·Hyper-V·Nutanix·Citrix XenServer)의 경보
+- 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer)를 MOAVI 가 1분마다 보고 여는 경보: **호스트 응답 없음**(위험), 호스트 **CPU**·**메모리**, **데이터스토어** 사용률(Proxmox 와 같은 알림 임계값), **데이터스토어 접근 불가**(위험). 유지보수 모드·꺼 둔 호스트는 보지 않습니다. Proxmox 알림처럼 메일·syslog 로 통지되고, 정상으로 돌아오면 저절로 풀립니다.
 - **연결 끊김**(위험): 등록한 연결(Proxmox·PBS·VMware·Hyper-V·Nutanix·Citrix XenServer)의 주소에 3분(1분마다 3번) 이어서 닿지 않을 때. 로그인 없이 주소·포트에 연결되는지만 봅니다. 다시 닿으면 저절로 풀리고 복구 통지가 갑니다. 라이선스에서 뺀 Proxmox 연결은 보지 않습니다.
 - Proxmox 로 복제의 실패·지연
 - 네트워크 보안의 이상 트래픽 (Enterprise)
