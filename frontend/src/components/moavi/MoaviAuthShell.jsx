@@ -7,6 +7,8 @@
 import { Box, ThemeProvider, Typography, createTheme, useTheme } from '@mui/material'
 import { useLocale } from 'next-intl'
 
+import { useLocale as useLocaleSwitch } from '@/contexts/LocaleContext'
+
 import { MoaviOnDarkContext } from './MoaviWordmark'
 
 // 문구는 최대한 짧게 — 헤드라인 두 줄만
@@ -23,6 +25,8 @@ export default function MoaviAuthShell({ children, loading = false, cardMaxWidth
   const parentTheme = useTheme()
   const locale = useLocale()
   const copy = COPY[String(locale).startsWith('ko') ? 'ko' : 'en']
+  const isKo = String(locale).startsWith('ko')
+  const { changeLocale, isPending } = useLocaleSwitch()
 
   const darkTheme = createTheme({
     ...parentTheme,
@@ -93,6 +97,39 @@ export default function MoaviAuthShell({ children, loading = false, cardMaxWidth
           },
         }}
       >
+        {/* 화면 언어 전환 — 로그인 전에도 한국어·영어를 고를 수 있게 (쿠키 NEXT_LOCALE, 로그인 뒤 화면과 같은 방식) */}
+        <Box
+          role='group'
+          aria-label={isKo ? '화면 언어' : 'Language'}
+          sx={{ position: 'absolute', top: 16, right: 20, zIndex: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}
+        >
+          {[['ko', '한국어'], ['en', 'English']].map(([code, name], i) => {
+            const on = (code === 'ko') === isKo
+            return (
+              <Box key={code} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                {i > 0 && <Box component='span' aria-hidden sx={{ color: 'rgba(231,234,243,.35)', fontSize: 13 }}>|</Box>}
+                <Box
+                  component='button'
+                  type='button'
+                  lang={code}
+                  aria-pressed={on}
+                  disabled={on || isPending}
+                  onClick={() => changeLocale(code)}
+                  sx={{
+                    border: 0, background: 'none', cursor: on ? 'default' : 'pointer', px: 0.75, py: 0.5, borderRadius: 1,
+                    fontSize: 13, fontWeight: on ? 700 : 500, fontFamily: 'inherit',
+                    color: on ? '#fff' : 'rgba(231,234,243,.7)',
+                    '&:hover:not(:disabled)': { color: '#fff', textDecoration: 'underline' },
+                    '&:focus-visible': { outline: '2px solid #5B95F0', outlineOffset: 2 },
+                  }}
+                >
+                  {name}
+                </Box>
+              </Box>
+            )
+          })}
+        </Box>
+
         {/* 히어로 (태블릿 이하에서는 숨김) */}
         <Box
           component='section'
