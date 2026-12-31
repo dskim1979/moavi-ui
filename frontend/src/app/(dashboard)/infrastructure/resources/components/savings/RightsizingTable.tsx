@@ -30,7 +30,7 @@ function Use({ pct, color }: { pct: number; color: string }) {
  * MOAVI: running guests that could give back memory or vCPUs, biggest saving first,
  * with what to resize them to. A row opens the guest in the VM drawer.
  */
-export default function RightsizingTable({ data, loading, onOpenVm, policyNote, moreHref }: {
+export default function RightsizingTable({ data, loading, onOpenVm, policyNote, moreHref, useLabel }: {
   data: OverprovisioningData | null
   loading?: boolean
   onOpenVm: (vm: VmIdentity) => void
@@ -38,6 +38,8 @@ export default function RightsizingTable({ data, loading, onOpenVm, policyNote, 
   policyNote?: string
   /** MOAVI: 줄일 수 있는 VM 화면 (판단 정책·근거·전체 목록) */
   moreHref?: string
+  /** MOAVI: 사용률 열 이름 — 판단 정책의 판단 값(p95 등)과 같게 */
+  useLabel?: string
 }) {
   const t = useTranslations()
   const locale = useLocale()
@@ -50,8 +52,8 @@ export default function RightsizingTable({ data, loading, onOpenVm, policyNote, 
   const to = (value: string) => <Box component="span" sx={{ color: 'text.primary', fontWeight: 800 }}>{value}</Box>
 
   const labels = [
-    t('resources.overview.connection'), t('resources.node'), t('resources.overview.gb'), t('resources.cockpit.colUsage'),
-    t('resources.overview.cut'), 'vCPU', t('resources.cockpit.colUsage'), t('resources.overview.cut'),
+    t('resources.overview.connection'), t('resources.node'), t('resources.overview.gb'), useLabel || t('resources.cockpit.colUsage'),
+    t('resources.overview.cut'), 'vCPU', useLabel || t('resources.cockpit.colUsage'), t('resources.overview.cut'),
   ]
 
   return (
@@ -100,7 +102,7 @@ export default function RightsizingTable({ data, loading, onOpenVm, policyNote, 
                     sx={{ cursor: ids ? 'pointer' : 'default', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}
                   >
                     <TableCell><Box>
-                      <Typography variant="body2" fontWeight={700}>{vm.name}</Typography>
+                      <Typography variant="body2" fontWeight={700}>{vm.name}{vm.vmid ? <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.5 }}>#{vm.vmid}</Typography> : null}</Typography>
                       {vm.connName && <Typography variant="caption" color="text.secondary">{vm.connName}</Typography>}
                     </Box></TableCell>
                     <TableCell>{vm.node}</TableCell>
@@ -119,7 +121,7 @@ export default function RightsizingTable({ data, loading, onOpenVm, policyNote, 
       )}
       <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap sx={{ px: '18px', py: '12px', borderTop: 1, borderColor: 'divider' }}>
         <Tooltip title={policyNote || t('resources.rightsizing.method')} arrow>
-          <Typography tabIndex={0} variant="caption" color="text.secondary">{t('resources.overview.method')} ⓘ</Typography>
+          <Typography tabIndex={0} variant="caption" color="text.secondary">{policyNote ? (locale === 'en' ? 'Allocated → advised · by the sizing policy' : '할당 → 권장　·　판단 정책 기준') : t('resources.overview.method')} ⓘ</Typography>
         </Tooltip>
         {moreHref && (
           <Typography component={Link} href={moreHref} variant="caption" sx={{ fontWeight: 700, color: 'primary.main', textDecoration: 'none' }}>

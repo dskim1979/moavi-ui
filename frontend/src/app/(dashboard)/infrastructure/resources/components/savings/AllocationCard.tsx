@@ -49,9 +49,11 @@ export default function AllocationCard({ data, recoverable, loading }: {
   const r = (value: number, digits = 2) => `${value.toFixed(digits)} : 1`
   const nodes = [...(data?.perNode ?? [])].sort((a, b) => b.ramRatio - a.ramRatio)
 
-  const detail = (metric: { used: number; allocated: number }, unit: string) => t('resources.overview.usedIdle', {
-    used: n(metric.used) + unit, idle: n(Math.max(0, metric.allocated - metric.used)) + unit,
-  })
+  // MOAVI: '유휴'는 남은 물리 자원으로 오해됨 → 할당했지만 쓰지 않는 양으로 풀어 씀 (보고서 범례와 같은 말)
+  const detail = (metric: { used: number; allocated: number }, unit: string) => {
+    const used = n(metric.used) + unit, idle = n(Math.max(0, metric.allocated - metric.used)) + unit
+    return locale === 'en' ? `Used ${used} · allocated but idle ${idle}` : `사용 ${used}　·　할당했지만 놀고 있음 ${idle}`
+  }
 
   return (
     <SectionCard id="cockpit-allocation" icon="ri-pie-chart-2-line" title={t('resources.overview.allocation')} fill>
@@ -60,7 +62,7 @@ export default function AllocationCard({ data, recoverable, loading }: {
       ) : (
         <Stack spacing="14px" sx={{ flex: 1, minHeight: 0 }}>
           <Split detail={detail(data.ram, ' GB')} title={t('resources.rightsizing.memory')} physical={t('resources.rightsizing.physicalGb', { gb: n(data.ram.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(recoverable.ramRatio) })} usedPct={recoverable.ramUsedPct} color={COLORS.ram} />
-          <Split detail={detail(data.cpu, t('resources.rightsizing.vcpuUnit'))} title="CPU" physical={t('resources.rightsizing.physicalCores', { cores: n(data.cpu.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(data.cpu.ratio) })} usedPct={recoverable.cpuUsedPct} color={COLORS.info} />
+          <Split detail={detail(data.cpu, locale === 'en' ? ' vCPU' : t('resources.rightsizing.vcpuUnit'))} title="CPU" physical={t('resources.rightsizing.physicalCores', { cores: n(data.cpu.physical) })} ratio={t('resources.rightsizing.ratio', { ratio: r(data.cpu.ratio) })} usedPct={recoverable.cpuUsedPct} color={COLORS.info} />
           {recoverable.ramGB > 0 && (
             <Box sx={{ px: 1.25, py: 1, borderRadius: 1, bgcolor: alpha(COLORS.ram, 0.08), border: 1, borderColor: alpha(COLORS.ram, 0.25) }}>
               <Typography variant="caption" component="div" sx={{ lineHeight: 1.6 }}>

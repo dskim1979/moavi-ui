@@ -80,7 +80,7 @@ export default function PolicyDialog({ open, en, policy, vms, connectionId, onCl
   const before = useMemo(() => summarize(vms), [vms])
   const after = preview ? summarize(preview.results) : null
   const tagOptions = useMemo(() => [...new Set(vms.flatMap(v => v.tags || []))].sort(), [vms])
-  const vmOptions = useMemo(() => vms.map(v => ({ key: `${v.connId}:${v.vmid}`, label: `${v.name} (${v.vmid})` })), [vms])
+  const vmOptions = useMemo(() => vms.map(v => ({ key: `${v.connId}:${v.vmid}`, label: `${v.name} (${v.vmid}) · ${v.node}${v.connName ? ` · ${v.connName}` : ''}` })), [vms])
   const vmLabel = (key: string) => vmOptions.find(o => o.key === key)?.label || key
 
   const save = async () => {

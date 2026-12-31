@@ -22,7 +22,7 @@ import { Features } from '@/contexts/LicenseContext'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import {
-  GiB, overprovisioningFromPolicy, presetName, statName, summarize,
+  cpuPctText, GiB, overprovisioningFromPolicy, peakOver, presetName, statName, summarize, usageColLabel,
   type RsResult, type RsStatus, type RsVm,
 } from '@/lib/moavi/rightsizing/model'
 
@@ -72,19 +72,22 @@ export default function RightsizingPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [drawerVm, setDrawerVm] = useState<VmIdentity | null>(null)
 
+  // 판단 결과(빠름)와 할당 현황(리소스 개요 — 느림)을 따로 읽음: 판단 결과가 개요를 기다리지 않게
+  const [overLoading, setOverLoading] = useState(true)
   const load = useCallback(async () => {
     setLoading(true)
+    setOverLoading(true)
     setError('')
+    fetch(`/api/v1/resources/overview${q}`, { cache: 'no-store' })
+      .then(o => (o.ok ? o.json() : null))
+      .then(oj => setOver(oj?.data?.overprovisioning ?? null))
+      .catch(() => setOver(null))
+      .finally(() => setOverLoading(false))
     try {
-      const [r, o] = await Promise.all([
-        fetch(`/api/v1/moavi/rightsizing${q}`, { cache: 'no-store' }),
-        fetch(`/api/v1/resources/overview${q}`, { cache: 'no-store' }).catch(() => null),
-      ])
+      const r = await fetch(`/api/v1/moavi/rightsizing${q}`, { cache: 'no-store' })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`)
       setData(j)
-      const oj = o && o.ok ? await o.json().catch(() => null) : null
-      setOver(oj?.data?.overprovisioning ?? null)
     } catch (e: any) {
       setError(String(e?.message || e))
     } finally {
@@ -119,7 +122,7 @@ export default function RightsizingPage() {
   const pct = (part: number | null, whole: number) => (part === null || !(whole > 0) ? null : (part / whole) * 100)
   const memGiB = (v: RsVm) => Math.max(1, Math.round(v.memBytes / GiB))
   const at = (ms: number | null) => (ms ? new Intl.DateTimeFormat(en ? 'en' : 'ko', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms) : '')
-  const statCol = p && history ? (p.stat === 'p95' ? lbl('p95 사용률', 'p95 use') : p.stat === 'max' ? lbl('최대 사용률', 'Peak use') : lbl('평균 사용률', 'Avg use')) : lbl('지금 사용률', 'Current use')
+  const statCol = usageColLabel(p, data?.mode, en)
 
   const reportHref = `/api/v1/resources/report${q}`
   const metric = (icon: string, color: string, title: string, value: string, unit: string) => (
@@ -136,7 +139,7 @@ export default function RightsizingPage() {
           <Stack direction="row" alignItems="center" gap={1.25} flexWrap="wrap">
             <Button component={Link} href={`/infrastructure/resources${q}`} size="small" startIcon={<i className="ri-arrow-left-line" />} sx={{ minWidth: 0 }}>{lbl('리소스', 'Resources')}</Button>
             <Typography component="h1" sx={{ fontSize: 24, fontWeight: 800 }}>{lbl('줄일 수 있는 VM', 'VMs to resize')}</Typography>
-            <Typography color="text.secondary" sx={{ fontSize: 13 }}>{lbl(`Proxmox · 실행 중 ${rows.length}대`, `Proxmox · ${rows.length} running`)}</Typography>
+            <Typography color="text.secondary" sx={{ fontSize: 13 }}>{data ? lbl(`Proxmox · 실행 중 ${rows.length}대`, `Proxmox · ${rows.length} running`) : lbl('판단 결과를 읽는 중…', 'Loading…')}</Typography>
             <Box sx={{ flex: 1 }} />
             <Button component="a" href={reportHref} download variant="outlined" startIcon={<i className="ri-file-chart-line" />} disabled={loading}>{lbl('보고서 만들기', 'Create report')}</Button>
             <Tooltip title={canEdit ? '' : lbl('설정 관리 권한이 있어야 바꿀 수 있습니다', 'Needs the settings permission')}>
@@ -148,9 +151,9 @@ export default function RightsizingPage() {
           {data?.note && <Alert severity="info">{data.note}</Alert>}
 
           <Card variant="outlined" sx={{ p: '16px 20px', borderRadius: 1.5, display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
-            {metric('ri-ram-2-line', '#7c4dff', lbl('회수할 메모리', 'Memory to reclaim'), String(sum.saveMemGiB), 'GB')}
-            {metric('ri-cpu-line', '#2563eb', lbl('회수할 vCPU', 'vCPUs to reclaim'), String(sum.saveCpu), lbl('개', ''))}
-            {metric('ri-computer-line', '#0d9488', lbl('조정 대상', 'To resize'), String(sum.adjust), lbl('대', ''))}
+            {metric('ri-ram-2-line', '#7c4dff', lbl('회수할 메모리', 'Memory to reclaim'), data ? String(sum.saveMemGiB) : '—', 'GB')}
+            {metric('ri-cpu-line', '#2563eb', lbl('회수할 vCPU', 'vCPUs to reclaim'), data ? String(sum.saveCpu) : '—', lbl('개', ''))}
+            {metric('ri-computer-line', '#0d9488', lbl('조정 대상', 'To resize'), data ? String(sum.adjust) : '—', lbl('대', ''))}
             <Box sx={{ flex: 1, minWidth: 420, pl: 3, borderLeft: 1, borderColor: 'divider' }}>
               {p ? (<>
                 <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
@@ -162,7 +165,7 @@ export default function RightsizingPage() {
                   </Typography>
                   <Box sx={{ flex: 1 }} />
                   <Typography variant="caption" color="text.secondary">
-                    <i className="ri-history-line" /> {lbl('마지막 변경', 'Last change')} {p.updatedAt ? `${p.updatedBy || '—'} · ${at(Date.parse(p.updatedAt))}` : lbl('기본값', 'default')}
+                    <i className="ri-history-line" /> {lbl('마지막 변경', 'Last change')}: {p.updatedAt ? `${p.updatedBy || '—'} · ${at(Date.parse(p.updatedAt))}` : lbl('기본값', 'default')}
                   </Typography>
                 </Stack>
                 <Stack direction="row" gap={2} flexWrap="wrap" sx={{ mt: 0.75, fontSize: 13, color: 'text.secondary', '& b': { color: 'text.primary' } }}>
@@ -182,7 +185,7 @@ export default function RightsizingPage() {
                 <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ minHeight: 48 }}>
                   {STATUSES.map(s => (
                     <Tab key={s} value={s} sx={{ minHeight: 48, textTransform: 'none', fontWeight: 700 }}
-                      label={<Stack direction="row" gap={0.75} alignItems="center">{tabName[s]}<Chip size="small" label={(sum as any)[s]} sx={{ height: 20, fontWeight: 700 }} /></Stack>} />
+                      label={<Stack direction="row" gap={0.75} alignItems="center">{tabName[s]}<Chip size="small" label={data ? (sum as any)[s] : '—'} sx={{ height: 20, fontWeight: 700 }} /></Stack>} />
                   ))}
                 </Tabs>
                 <Box sx={{ flex: 1 }} />
@@ -198,24 +201,41 @@ export default function RightsizingPage() {
                       <TableCell>{lbl('VM · 노드', 'VM · node')}</TableCell>
                       <TableCell>{lbl('메모리 (GB)', 'Memory (GB)')}</TableCell><TableCell>{statCol}</TableCell><TableCell align="right">{lbl('회수량', 'Saving')}</TableCell>
                       <TableCell>vCPU</TableCell><TableCell>{statCol}</TableCell><TableCell align="right">{lbl('회수량', 'Saving')}</TableCell>
-                      <TableCell>{tab === 'hold' || tab === 'excluded' ? lbl('사유', 'Reason') : lbl('CPU 최대', 'CPU peak')}</TableCell>
+                      <TableCell>{tab === 'hold' || tab === 'excluded' ? lbl('사유', 'Reason') : (
+                        <Tooltip arrow title={lbl('기간 중 가장 높았던 CPU 사용률과 그 시각. Proxmox 는 순간 부하가 할당 vCPU 를 넘으면 100% 를 넘는 값을 주므로 100%+ 로 표시합니다.', 'Highest CPU use in the period and when. Proxmox can report over 100% when a burst exceeds the allocated vCPUs; shown as 100%+.')}>
+                          <span>{lbl('CPU 최대', 'CPU peak')} ⓘ</span>
+                        </Tooltip>
+                      )}</TableCell>
                     </TableRow></TableHead>
                     <TableBody>
                       {shown.map(v => {
                         const on = selected && keyOf(v) === keyOf(selected)
+                        const risk = v.status === 'adjust' ? peakOver(v) : { cpu: false, mem: false }
+                        const counted = v.status === 'adjust'
                         return (
                           <TableRow key={keyOf(v)} hover selected={!!on} onClick={() => setPick(keyOf(v))} sx={{ cursor: 'pointer' }}
                             tabIndex={0} onKeyDown={e => e.key === 'Enter' && setPick(keyOf(v))}>
-                            <TableCell><Typography sx={{ fontWeight: 700, fontSize: 13 }}>{v.name}</Typography><Typography variant="caption" color="text.secondary">{v.node}{v.connName ? ` · ${v.connName}` : ''}</Typography></TableCell>
+                            <TableCell>
+                              <Stack direction="row" alignItems="center" gap={0.5}>
+                                <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{v.name}</Typography>
+                                <Typography variant="caption" color="text.secondary">#{v.vmid}</Typography>
+                                {(risk.cpu || risk.mem) && (
+                                  <Tooltip arrow title={lbl(`기간 중 최대 부하가 권장량을 넘습니다(${[risk.mem && '메모리', risk.cpu && 'CPU'].filter(Boolean).join('·')}) — 줄이기 전에 확인`, `Peak exceeds the advised size (${[risk.mem && 'memory', risk.cpu && 'CPU'].filter(Boolean).join(' · ')}) — check before resizing`)}>
+                                    <i className="ri-alert-line" style={{ color: 'var(--mui-palette-warning-main)', fontSize: 15 }} aria-label={lbl('최대 부하 주의', 'Peak warning')} />
+                                  </Tooltip>
+                                )}
+                              </Stack>
+                              <Typography variant="caption" color="text.secondary">{v.node}{v.connName ? ` · ${v.connName}` : ''}</Typography>
+                            </TableCell>
                             <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{memGiB(v)}{v.status === 'adjust' && <> → <b>{v.recMemGiB}</b></>}</TableCell>
                             <TableCell><Use pct={pct(v.memUsed, v.memBytes)} color="#7c4dff" /></TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 800, color: '#7c4dff' }}>{v.saveMemGiB ? `${v.saveMemGiB} GB` : '—'}</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 800, color: '#7c4dff' }}>{counted && v.saveMemGiB ? `${v.saveMemGiB} GB` : '—'}</TableCell>
                             <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{v.cpus}{v.status === 'adjust' && <> → <b>{v.recCpu}</b></>}</TableCell>
                             <TableCell><Use pct={pct(v.cpuUsed, v.cpus)} color="#2563eb" /></TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 800, color: '#2563eb' }}>{v.saveCpu ? `${v.saveCpu}${lbl('개', '')}` : '—'}</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 800, color: '#2563eb' }}>{counted && v.saveCpu ? `${v.saveCpu}${lbl('개', '')}` : '—'}</TableCell>
                             <TableCell>
                               {tab === 'hold' || tab === 'excluded' ? <Typography variant="caption">{reasonText(v)}</Typography> : (
-                                <><Typography variant="caption" sx={{ display: 'block' }}>{pct(v.cpuMax, v.cpus) === null ? '—' : `${Math.round(pct(v.cpuMax, v.cpus)!)}%`}</Typography>
+                                <><Typography variant="caption" sx={{ display: 'block' }}>{cpuPctText(pct(v.cpuMax, v.cpus))}</Typography>
                                   <Typography variant="caption" color="text.secondary">{at(v.cpuMaxAt)}</Typography></>
                               )}
                             </TableCell>
@@ -229,6 +249,7 @@ export default function RightsizingPage() {
               )}
               <Stack direction="row" alignItems="center" gap={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', fontSize: 12 }}>
                 <Typography variant="caption" color="text.secondary">{lbl('할당 → 권장', 'allocated → advised')}</Typography>
+                {tab === 'keep' && p && <Typography variant="caption" color="text.secondary">{lbl(`줄일 양이 최소 절감량(vCPU ${p.minCpu}개 · ${p.minMemGiB} GB)보다 작아 그대로 둠`, `Saving below the minimum (${p.minCpu} vCPU · ${p.minMemGiB} GB), kept as is`)}</Typography>}
                 {tab === 'adjust' && <Typography variant="caption">{lbl('전체 합계', 'Total')} <b style={{ color: '#7c4dff' }}>{sum.saveMemGiB} GB</b> · <b style={{ color: '#2563eb' }}>vCPU {sum.saveCpu}{lbl('개', '')}</b></Typography>}
                 <Box sx={{ flex: 1 }} />
                 <Typography variant="caption" color="text.secondary">{list.length ? `${page * PAGE + 1}–${Math.min(list.length, page * PAGE + PAGE)} / ${list.length}` : ''}</Typography>
@@ -240,7 +261,7 @@ export default function RightsizingPage() {
             <Stack gap="14px" sx={{ minWidth: 0 }}>
               <BasisCard vm={selected} policy={p ?? null} history={history} en={en}
                 onOpenVm={v => setDrawerVm({ id: `${v.connId}:${v.type || 'qemu'}:${v.node}:${v.vmid}`, name: v.name, node: v.node, connId: v.connId, type: v.type || 'qemu', vmid: v.vmid })} />
-              {overAfter && <AllocationCard data={overAfter} recoverable={recoverable} loading={loading} />}
+              {(overLoading || overAfter) && <AllocationCard data={overAfter} recoverable={recoverable} loading={overLoading} />}
             </Stack>
           </Box>
 
