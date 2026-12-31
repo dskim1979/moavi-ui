@@ -245,7 +245,7 @@ function GpuCard({
         <Tooltip title={deviceLabel(device)+' · '+device.id}><strong>{byModel ? device.node : shortModel(device)}</strong></Tooltip>
         <Typography variant='caption' color='text.secondary'>{byModel ? device.connectionName : reading?.mem_total ? Math.round(reading.mem_total/1024)+' GiB' : ''} · {device.slot.replace(/^0000:/,'')}</Typography>
         <Box sx={{ml:'auto',fontSize:12,fontWeight:650,color:dot,bgcolor:alpha(dot,.1),px:2,py:0.5,borderRadius:1}}>
-          {device.vgpu?.mode==='sriov'?'vGPU':status==='inUse'?tr('pass'):status==='allocated'&&device.vms.every(v=>v.vmStatus==='stopped')?tr('allocated'):t('status.'+status)}
+          {device.vgpu?.mode==='sriov'||device.vms.some(x=>x.mdev)?'vGPU':status==='inUse'?tr('pass'):status==='allocated'&&device.vms.every(v=>v.vmStatus==='stopped')?tr('allocated'):t('status.'+status)}
         </Box>
       </Box>
       <Box sx={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:3}}>

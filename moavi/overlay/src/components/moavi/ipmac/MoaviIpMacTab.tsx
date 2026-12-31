@@ -345,7 +345,8 @@ export default function MoaviIpMacTab({ children }: {
                 <TableCell>{tr('status')}</TableCell>
                 <TableCell align='right' sx={{ width: 70 }}>{T.colCpu}</TableCell>
                 <TableCell align='right' sx={{ width: 80 }}>{T.colMem}</TableCell>
-                <TableCell>{T.colIp}</TableCell>
+                {/* MOAVI: IPv6(fe80:…:cabb) 가 중간에서 끊기지 않게 */}
+                <TableCell sx={{ minWidth: 290 }}>{T.colIp}</TableCell>
                 {/* MAC 한 줄(17자)이 두 줄로 잘리지 않게 */}
                 <TableCell sx={{ minWidth: 170 }}>{T.colMac}</TableCell>
                 <TableCell>{T.colNet}</TableCell>

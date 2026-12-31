@@ -1511,7 +1511,8 @@ return Object.entries(metricsData as any)
             {Array.isArray(allMigrationsRaw) && historyMigrations.length > 0 && <>&nbsp;{historyMigrations.length}</>}</button>
         </div>
         {mapCluster && <>
-          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({
+          {/* MOAVI: 위에서 고른 클러스터를 아래 배치 규칙 칸에도 — 따로 놀면 부산을 보면서 서울 규칙을 보게 됨 */}
+          <DrsScope selected={mapCluster.id} onChange={id => { setMapClusterId(id); setSelectedCluster(id) }} options={clusters.map(c => ({
             id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지
           }))} />
           <small>{overview('nodes', { n: mapCluster.metrics.nodes.length })}
@@ -1646,7 +1647,7 @@ return Object.entries(metricsData as any)
       {sections.view === 'now' && <>
       <DrsFold {...sections.fold('rules')} hint={ruleCluster && affinityRulesRaw && ruleLabel(ruleCluster.id, ruleCluster.name)}>
           <AffinityRulesManager
-            scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={setSelectedCluster}
+            scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={id => { setSelectedCluster(id); setMapClusterId(id) }}
               options={clusters.map(c => ({ id: c.id, label: ruleLabel(c.id, c.name) }))} />}
             rules={affinityRules.filter(r => r.connectionId === selectedCluster)}
             vms={allVMs.filter(v => v.connectionId === selectedCluster)}

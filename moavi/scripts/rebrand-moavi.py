@@ -13091,6 +13091,27 @@ n7('src/lib/resources/capacity.test.ts', [
 ])
 
 
+# 2026-12-31 153 확인 뒤 보탬: DRS 위·아래 클러스터 고르기 맞춤 · vGPU(mdev) 카드 표시 · 작업 센터 설명
+n7('src/app/(dashboard)/automation/drs/page.tsx', [
+    ("        {mapCluster && <>\n          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({\n            id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지\n",
+     "        {mapCluster && <>\n          {/* MOAVI: 위에서 고른 클러스터를 아래 배치 규칙 칸에도 — 따로 놀면 부산을 보면서 서울 규칙을 보게 됨 */}\n          <DrsScope selected={mapCluster.id} onChange={id => { setMapClusterId(id); setSelectedCluster(id) }} options={clusters.map(c => ({\n            id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지\n",
+     '<DrsScope selected={mapCluster.id} onChange={id => { setMapClusterId(id); setSelectedCluster(id) }} options={clusters.map(c => ({'),
+    ('          <AffinityRulesManager\n            scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={setSelectedCluster}\n              options={clusters.map(c => ({ id: c.id, label: ruleLabel(c.id, c.name) }))} />}\n',
+     '          <AffinityRulesManager\n            scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={id => { setSelectedCluster(id); setMapClusterId(id) }}\n              options={clusters.map(c => ({ id: c.id, label: ruleLabel(c.id, c.name) }))} />}\n',
+     'scope={clusters.length > 0 && <DrsScope selected={selectedCluster} onChange={id => { setSelectedCluster(id); setMapClusterId(id) }}'),
+])
+n7('src/app/(dashboard)/infrastructure/gpu/components/GpuTileMap.tsx', [
+    ("        <Box sx={{ml:'auto',fontSize:12,fontWeight:650,color:dot,bgcolor:alpha(dot,.1),px:2,py:0.5,borderRadius:1}}>\n          {device.vgpu?.mode==='sriov'?'vGPU':status==='inUse'?tr('pass'):status==='allocated'&&device.vms.every(v=>v.vmStatus==='stopped')?tr('allocated'):t('status.'+status)}\n        </Box>\n",
+     "        <Box sx={{ml:'auto',fontSize:12,fontWeight:650,color:dot,bgcolor:alpha(dot,.1),px:2,py:0.5,borderRadius:1}}>\n          {device.vgpu?.mode==='sriov'||device.vms.some(x=>x.mdev)?'vGPU':status==='inUse'?tr('pass'):status==='allocated'&&device.vms.every(v=>v.vmStatus==='stopped')?tr('allocated'):t('status.'+status)}\n        </Box>\n",
+     "{device.vgpu?.mode==='sriov'||device.vms.some(x=>x.mdev)?'vGPU':status==='inUse'?tr('pass'):status==='allocated'&&device.vms.every(v=>v.vmStatus==='stopped')?tr('allocated'):t('status.'+status)}"),
+])
+n7('src/app/(dashboard)/operations/task-center/page.jsx', [
+    ("  // MOAVI: 목록이 최근 일부뿐이라 나눌 수 없을 때 '데이터 없음'이 아니라 그 이유를\n  const partial = locale === 'ko' ? `최근 ${jobs.length}건만 읽어 나누지 못함` : `Only the latest ${jobs.length} read, not split`\n  const hints = [\n    tr('protection'), tr('waiting'),\n    complete ? tr('approval', { count: approvals.length }) : partial,\n    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial,\n    tr('done')\n",
+     "  // MOAVI: 목록이 최근 일부뿐이라 나눌 수 없을 때 '데이터 없음'이 아니라 그 이유를\n  const partial = what => locale === 'ko' ? `최근 ${jobs.length}건만 읽어 ${what[0]}` : `Only the latest ${jobs.length} read: ${what[1]}`\n  const hints = [\n    tr('protection'), tr('waiting'),\n    complete ? tr('approval', { count: approvals.length }) : partial(['승인 대기 수 모름', 'approvals unknown']),\n    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial(['실패·취소 구분 못 함', 'failed and cancelled not split']),\n    tr('done')\n",
+     "complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial(['실패·취소 구분 못 함', 'failed and cancelled not split']),"),
+])
+
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
