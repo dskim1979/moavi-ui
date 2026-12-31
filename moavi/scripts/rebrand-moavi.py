@@ -13112,6 +13112,14 @@ n7('src/app/(dashboard)/operations/task-center/page.jsx', [
 ])
 
 
+# 2026-12-31 이동해 들어온 구역(tabindex=-1)의 흰 초점 테두리 없앰
+n7('src/app/globals.css', [
+    ('i[class*=" ri-"] {\n  opacity: 1 !important;\n}\n',
+     'i[class*=" ri-"] {\n  opacity: 1 !important;\n}\n\n/* MOAVI: 다른 화면에서 이동해 들어올 때 초점만 받는 구역(tabindex=-1)에 브라우저 기본 흰 테두리가 남지 않게 — Tab 으로 가는 칸이 아니라 테두리가 필요 없음 */\n[tabindex="-1"]:focus,\n[tabindex="-1"]:focus-visible {\n  outline: none !important;\n}\n',
+     '/* MOAVI: 다른 화면에서 이동해 들어올 때 초점만 받는 구역(tabindex=-1)에 브라우저 기본 흰 테두리가 남지 않게 — Tab 으로 가는 칸이 아니라 테두리가 필요 없음 */'),
+])
+
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
