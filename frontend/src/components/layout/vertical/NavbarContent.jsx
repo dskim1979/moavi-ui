@@ -275,7 +275,9 @@ const NavbarContent = ({ targetLayout } = {}) => {
       lastSeenAt: a.last_seen_at,
       firstSeenAt: a.first_seen_at,
       occurrences: a.occurrences || 1
-    }))
+    // MOAVI: 심각도순, 같은 등급은 가장 최근에 생긴 것부터 (알림 화면과 같은 순서)
+    })).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])
+      || (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))
   }, [alertsResponse])
 
   const notifCount = alertsSummary?.total_active
@@ -1203,7 +1205,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
                   }}
                   onClick={() => {
                     setNotifAnchor(null)
-                    router.push('/operations/alerts')
+                    router.push(`/operations/alerts?alert=${encodeURIComponent(notif.id)}`) // MOAVI: 누른 알림을 골라 위로
                   }}
                 >
                   <ListItemIcon sx={{ minWidth: 36 }}>

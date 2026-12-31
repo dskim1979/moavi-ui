@@ -13121,6 +13121,21 @@ n7('src/app/api/v1/events/route.ts', [
      'const visible = await connPrisma.connection.findMany({ where: plan.pveConnectionIds ? { id: { in: plan.pveConnectionIds } } : {}, select: { id: true, name: true } })'),
 ])
 
+# MOAVI: 알림 — 상단 종 목록 심각도·최근 순, 누르면 알림 화면에서 그 알림을 골라 위로 (?alert=<id>)
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('      occurrences: a.occurrences || 1\n    }))\n  }, [alertsResponse])\n',
+     '      occurrences: a.occurrences || 1\n    // MOAVI: 심각도순, 같은 등급은 가장 최근에 생긴 것부터 (알림 화면과 같은 순서)\n    })).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])\n      || (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  }, [alertsResponse])\n',
+     '})).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])'),
+    ("                    setNotifAnchor(null)\n                    router.push('/operations/alerts')\n                  }}\n",
+     '                    setNotifAnchor(null)\n                    router.push(`/operations/alerts?alert=${encodeURIComponent(notif.id)}`) // MOAVI: 누른 알림을 골라 위로\n                  }}\n',
+     'router.push(`/operations/alerts?alert=${encodeURIComponent(notif.id)}`) // MOAVI: 누른 알림을 골라 위로'),
+])
+n7('src/app/(dashboard)/operations/alerts/page.tsx', [
+    ('  }\n  const confirmAction = async () => {\n',
+     "  }\n  // MOAVI: 상단 종에서 누른 알림(?alert=<id>)을 골라 목록 위쪽에 보이게\n  const focusAlert = searchParams?.get('alert') || ''\n  useEffect(() => {\n    if (focusAlert) showPending(null, focusAlert)\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, [focusAlert])\n  const confirmAction = async () => {\n",
+     '// eslint-disable-next-line react-hooks/exhaustive-deps'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

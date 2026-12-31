@@ -38,8 +38,11 @@ describe('cause groups', () => {
   it('counts each ID once and separates priority, age, last occurrence and resource count', () => {
     const older = a('old', { type: 'memory', first_seen_at: '2026-12-01', occurrences: 12467 })
     const newer = a('new', { type: 'memory', resource: 'pve2', last_seen_at: '2026-12-05', occurrences: 370 })
-    const groups = byCause([newer, older, older, a('cpu', { type: 'cpu' }), a('high', { severity: 'critical' })])
+    const groups = byCause([newer, older, older, a('cpu', { type: 'cpu', first_seen_at: '2026-12-02' }), a('high', { severity: 'critical' })])
+    // 심각도순, 같은 등급은 가장 최근에 생긴 경보가 있는 묶음부터 (memory 묶음의 'new' 12-03 > cpu 12-02)
     expect(groups.map(g => g.first.id)).toEqual(['high', 'old', 'cpu'])
+    const fresh = byCause([older, a('cpu', { type: 'cpu', first_seen_at: '2026-12-31' })])
+    expect(fresh.map(g => g.first.id)).toEqual(['cpu', 'old'])
     expect(groups[1]).toMatchObject({ count: 12837, latest: newer })
     expect(resourceCount([older, newer, a('cpu')])).toBe(2)
   })
