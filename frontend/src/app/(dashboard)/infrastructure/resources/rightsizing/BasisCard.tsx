@@ -122,7 +122,7 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm, emptyText
                 <Box sx={{ flex: 1 }} />
                 {over && vm.status === 'adjust' && policy.stat !== 'max' && (
                   <MuiTooltip arrow title={lbl(`${statName(policy.stat, false)} 기준은 짧은 순간 부하를 판단에서 뺍니다. 순간 부하도 버텨야 하는 VM 은 보수적(최대) 정책을 쓰거나 제외하세요.`, `The ${statName(policy.stat, true)} basis leaves out short bursts. For a VM that must absorb bursts, use the Conservative (peak) policy or exclude it.`)}>
-                    <Typography variant="caption" color="text.secondary" tabIndex={0}><i className="ri-information-line" /> {lbl('순간 최대는 권장보다 큼 ⓘ', 'Burst peak above advised ⓘ')}</Typography>
+                    <Typography variant="caption" color="text.secondary" tabIndex={0}><i className="ri-information-line" /> {lbl('순간 최대는 권장보다 큼', 'Burst peak above advised')}</Typography>
                   </MuiTooltip>
                 )}
               </Stack>
