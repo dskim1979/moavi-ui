@@ -277,11 +277,11 @@ export default function JobsPage() {
   const failed = jobs.filter(job => job.status === 'failed')
   const approvals = jobs.filter(awaitingApproval)
   // MOAVI: 목록이 최근 일부뿐이라 나눌 수 없을 때 '데이터 없음'이 아니라 그 이유를
-  const partial = locale === 'ko' ? `최근 ${jobs.length}건만 읽어 나누지 못함` : `Only the latest ${jobs.length} read, not split`
+  const partial = what => locale === 'ko' ? `최근 ${jobs.length}건만 읽어 ${what[0]}` : `Only the latest ${jobs.length} read: ${what[1]}`
   const hints = [
     tr('protection'), tr('waiting'),
-    complete ? tr('approval', { count: approvals.length }) : partial,
-    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial,
+    complete ? tr('approval', { count: approvals.length }) : partial(['승인 대기 수 모름', 'approvals unknown']),
+    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial(['실패·취소 구분 못 함', 'failed and cancelled not split']),
     tr('done')
   ]
   const distribution = Object.keys(statusNames).map((key, i) => ({
