@@ -1083,6 +1083,14 @@ return () => document.removeEventListener('fullscreenchange', handler)
             }}
           >
             {d.name}
+            {currentDashboard === d.name && (/* MOAVI: 오른쪽 클릭 말고도 이름 바꾸기·복제·삭제를 열 수 있게 */
+              <IconButton size='small' aria-label={`${d.name} ${t('common.more')}`} aria-haspopup='menu'
+                onClick={(e) => { e.stopPropagation(); setDashTabTarget(d.name); setDashTabAnchor(e.currentTarget) }}
+                onMouseDown={(e) => e.stopPropagation()} draggable={false}
+                sx={{ ml: 0.5, p: '1px', color: 'inherit', verticalAlign: 'middle' }}>
+                <i className='ri-more-2-fill' style={{ fontSize: 13 }} />
+              </IconButton>
+            )}
           </Box>
           )
         })}
