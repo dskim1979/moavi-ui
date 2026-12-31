@@ -703,12 +703,39 @@ ON CONFLICT (node) DO UPDATE SET role = EXCLUDED.role, keepalived = EXCLUDED.kee
 WHERE r.action = 'resync' AND r.state = 'pending'
   AND (EXISTS (SELECT 1 FROM pg_stat_replication s WHERE s.backend_start > r.at) OR r.at < now() - interval '10 minutes')" >/dev/null
 
+  relay_standby_upgrades
+
   local sw
   sw=$(psql_q "SELECT id FROM moavi_ha_requests WHERE action = 'switchover' AND state = 'pending' ORDER BY id LIMIT 1")
   if [ -n "$sw" ]; then
     psql_q "UPDATE moavi_ha_requests SET state = 'running' WHERE id = $sw" >/dev/null
     cmd_switchover_inner "$sw"
   fi
+}
+
+# 대기 서버 업그레이드 결과 → 감사 기록 (주 서버에서만)
+#  대기 서버의 설치 스크립트는 DB 에 쓸 수 없어 복제 연결 이름을 'mupg~<이전 판>~<새 판>~<s|f>~<시각>' 으로 바꿔 둠
+#  (판의 '+' 는 ' (' 자리). 같은 이름은 한 번만 — 감시가 돌 때마다 DB 를 뒤지지 않게 마지막 이름을 파일에도 둠
+relay_standby_upgrades() {
+  local n f t st ts status from to
+  for n in $(psql_q "SELECT application_name FROM pg_stat_replication WHERE application_name LIKE 'mupg~%'"); do
+    [ "$n" = "$(cat "$STATE_DIR/relayed_upgrade" 2>/dev/null)" ] && continue
+    IFS='~' read -r _ f t st ts <<< "$n"
+    [[ "$ts" =~ ^[0-9]+$ ]] || continue
+    [[ "$f$t" =~ ^[A-Za-z0-9.+_-]*$ ]] || continue
+    status=success; [ "$st" = s ] || status=failure
+    from=$(printf '%s' "$f" | sed 's/+\(.*\)/ (\1)/'); to=$(printf '%s' "$t" | sed 's/+\(.*\)/ (\1)/')
+    psql_q "INSERT INTO audit_logs (id, tenant_id, timestamp, user_email, action, category, resource_type, resource_id, resource_name, details, status, error_message, source)
+SELECT gen_random_uuid()::text, 'default', to_timestamp($ts), 'system:installer', 'update_install', 'system', 'product', 'moavi',
+  $(sql_lit "대기 서버 $PEER (moavi-ha 전달)"),
+  jsonb_build_object('from', $(sql_lit "$from"), 'to', $(sql_lit "$to"), 'node', $(sql_lit "$PEER"), 'role', 'standby', 'relay', $(sql_lit "$n")),
+  '$status', NULL, 'app'
+WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'update_install' AND details->>'relay' = $(sql_lit "$n"))" >/dev/null
+    # 행이 실제로 있을 때만 마지막 이름으로 적음 (DB 가 잠깐 안 받았으면 다음 감시 때 다시)
+    [ -n "$(psql_q "SELECT 1 FROM audit_logs WHERE action = 'update_install' AND details->>'relay' = $(sql_lit "$n") LIMIT 1")" ] \
+      && { echo "$n" > "$STATE_DIR/relayed_upgrade"; log "대기 서버 $PEER 업그레이드를 감사 기록에 남김: $from → $to ($status)"; }
+  done
+  return 0
 }
 
 # 계획된 전환: 이 서버(주)를 내리고 대기 서버가 주인이 되게 — 이 서버는 새 주 서버에서 DB 를 다시 받아 대기 서버가 됨
