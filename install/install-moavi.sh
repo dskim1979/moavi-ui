@@ -27,7 +27,7 @@ set -e
 # ============================================
 
 # ---- 릴리스마다 갱신하는 값 ----
-MOAVI_VERSION_DEFAULT="1.2.2"       # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
+MOAVI_VERSION_DEFAULT="1.2.3"       # moavi-ui·moavi-engine·moavi-pdf 이미지 태그
 MOAVI_REGISTRY="ghcr.io/dskim1979"
 MOAVI_REGISTRY_USER="dskim1979"     # 설치 토큰의 사용자 (엔진 이미지 받기 전용 읽기 토큰)
 MOAVI_INSTALL_BASE="${MOAVI_INSTALL_BASE:-}"   # compose·moavi-keys 를 받는 곳 — 비면 릴리스 태그 v<버전> 의 install/ (서명된 것과 같은 파일, 국가용 5.1.1)
@@ -115,7 +115,7 @@ show_usage() {
   --token <token>        (예전 방식) MOAVI 설치 토큰 — 레지스트리에서 엔진 이미지를 받음
   --portal <주소>        MOAVI 포털 주소 (기본: ${MOAVI_PORTAL_URL:-없음})
   --license <key>        라이선스 키 (.env 에 기록만 함 — 활성화는 설치 후 화면의 설정 > 라이선스)
-  --version <tag>        MOAVI 버전 (기본: $MOAVI_VERSION_DEFAULT)
+  --version <tag>        MOAVI 버전 (기본: GitHub 의 1.2 줄 가장 새 정식 판, 못 읽으면 $MOAVI_VERSION_DEFAULT. 1.2 = 가장 새 판, 1.2.2 처럼 적으면 고정)
   --upgrade              기존 설치 업그레이드 (.env·데이터 유지)
   --domain <이름>        접속 주소로 쓸 도메인 (기본: 서버 IP)
   --cert <파일> --key <파일>  HTTPS 인증서·개인키 (기본: 자체 서명 인증서 자동 생성)
@@ -267,6 +267,41 @@ set_env() {
 }
 ENV_FILE="$INSTALL_DIR/.env"
 get_env() { grep "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2-; }
+
+# MOAVI: 1.2.x 는 GitHub 릴리스 중 같은 줄(1.2)의 가장 새 정식 판으로 설치·업그레이드한다
+#  - 대상: --version 을 안 줬을 때(새 설치·--upgrade), 또는 --version 1.2 / 1.2.x / 1.2-latest
+#  - --version 1.2.2 처럼 번호를 적으면 그 판에 고정. 격리망(--offline)은 번들의 판. 1.1.x(GS 인증용)는 이 스크립트가 아님
+#  - 초안·미리 보기 릴리스는 건너뜀. GitHub 에 닿지 않으면 이 스크립트에 적힌 판(MOAVI_VERSION_DEFAULT)
+MOAVI_RELEASES_API="${MOAVI_RELEASES_API:-https://api.github.com/repos/dskim1979/moavi-ui/releases?per_page=100}"
+latest_on_line() {
+    local re="^v${1//./\\.}\\.[0-9]+$"
+    curl -fsSL --connect-timeout 10 --max-time 30 -H "Accept: application/vnd.github+json" "$MOAVI_RELEASES_API" 2>/dev/null \
+      | RE="$re" awk '
+          /"tag_name":/   { t=$0; sub(/.*"tag_name": *"/, "", t); sub(/".*/, "", t); d=0 }
+          /"draft":/      { d=($0 ~ /true/) }
+          /"prerelease":/ { if (!d && $0 !~ /true/ && t ~ ENVIRON["RE"]) { sub(/^v/, "", t); print t }; t="" }' \
+      | sort -V | tail -1
+}
+resolve_line_version() {
+    [ "$OFFLINE" = "true" ] && return 0
+    local line=""
+    case "$MOAVI_VERSION" in
+        1.2|1.2.x|1.2-latest) line=1.2 ;;
+        1.2.*) [ "$VERSION_GIVEN" = "true" ] || line=1.2 ;;
+    esac
+    [ -n "$line" ] || return 0
+    local got; got=$(latest_on_line "$line")
+    if [ -z "$got" ]; then
+        case "$MOAVI_VERSION" in 1.2|1.2.x|1.2-latest) MOAVI_VERSION="$MOAVI_VERSION_DEFAULT" ;; esac
+        log_info "GitHub 에서 1.2 줄 정식 릴리스를 찾지 못해 $MOAVI_VERSION 으로 진행합니다"
+        return 0
+    fi
+    # 설치된 판보다 낮은 판으로 내려가지 않음
+    if [ "$(printf '%s\n%s\n' "$got" "$MOAVI_VERSION" | sort -V | tail -1)" = "$got" ] || [ "${MOAVI_VERSION#1.2.}" = "$MOAVI_VERSION" ]; then
+        [ "$got" = "$MOAVI_VERSION" ] || log_info "1.2 줄의 가장 새 정식 판: $got"
+        MOAVI_VERSION="$got"
+    fi
+}
 
 # ============================================
 # 엔진 받는 방법 (포털 설치 코드·라이선스, 예전 설치 토큰, 격리망 번들)
@@ -507,6 +542,8 @@ preflight_checks() {
         fi
         STORED_TOKEN=$(get_env MOAVI_GHCR_TOKEN)
     fi
+
+    resolve_line_version
 
     resolve_engine_mode
 
