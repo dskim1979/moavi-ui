@@ -20,7 +20,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth/config"
 import { MOAVI_VERSION } from "@/lib/moavi/version"
 import { judge as judgeRightsizing } from "@/lib/moavi/rightsizing/server"
-import { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"
+import { overprovisioningFromPolicy, policyLine, usageColLabel } from "@/lib/moavi/rightsizing/model"
 import { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"
 
 export const runtime = "nodejs"
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
     const { data } = await getResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale, rbacScope })
     // MOAVI: 줄일 수 있는 VM 은 리소스 화면과 같은 판단 정책으로 (사용 기록의 평균·p95·최대, 없으면 지금 사용률)
     let policyBasis: string | undefined
+    let useLabel: string | undefined
     // 개요 결과는 60초 캐시를 같이 쓰므로 고치지 않고 따로
     let overprovisioning = data.overprovisioning ?? null
     try {
@@ -76,6 +77,7 @@ export async function GET(request: Request) {
       if (!(rs instanceof Response) && overprovisioning) {
         overprovisioning = overprovisioningFromPolicy(overprovisioning, rs.results)
         policyBasis = policyLine(rs.policy, rs.mode, locale === 'en')
+        useLabel = usageColLabel(rs.policy, rs.mode, locale === 'en')
       }
     } catch { /* 판단 실패 시 이전 계산 그대로 */ }
     const t = await reportTranslator(locale)
@@ -117,7 +119,9 @@ export async function GET(request: Request) {
     const period = first && last ? { start: day(first), end: day(last), days: trends.length } : null
 
     const { brandColor, logoDataUri, appName } = await resolveReportBranding()
-    const generatedAt = new Date().toLocaleString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    // MOAVI: 작성 시각은 서버 시간대로 (컨테이너는 UTC 라 그대로 두면 9시간 어긋남 — 화면과 같은 시간대 설정)
+    const reportTz = process.env.MOAVI_TZ || process.env.TZ || 'Asia/Seoul'
+    const generatedAt = new Date().toLocaleString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: reportTz })
 
     const html = capacityReportHtml({
       scope: scopeName,
@@ -140,6 +144,7 @@ export async function GET(request: Request) {
       },
       overprovisioning,
       policyBasis,
+      useLabel,
       largestStopped: data.largestStopped ?? [],
       trends: projectedTrends,
       actions,
@@ -157,7 +162,7 @@ export async function GET(request: Request) {
     }
 
     // A header value must stay ASCII: a cluster named "Datacenter Île-de-France" would throw.
-    const filename = sanitizeFilename(`capacity-${scopeName}-${new Date().toISOString().slice(0, 10)}`).replace(/[^\x20-\x7E]/g, '') + '.pdf'
+    const filename = sanitizeFilename(`capacity-${scopeName}-${new Date().toLocaleDateString('sv-SE', { timeZone: reportTz })}`).replace(/[^\x20-\x7E]/g, '') + '.pdf'
 
     return new NextResponse(new Uint8Array(out.pdf), {
       status: 200,

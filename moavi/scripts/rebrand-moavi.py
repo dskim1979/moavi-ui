@@ -13567,6 +13567,36 @@ n7('src/lib/resources/capacityReportHtml.ts', [
      "${input.policyBasis ? `<li>${e(input.policyBasis)}</li>` : `<li>${e(t('basis1'))}</li>"),
 ])
 
+# n7 MOAVI 줄일 수 있는 VM 검수 고침 — 보고서 작성 시각 서버 시간대·사용률 열 이름(판단 값)
+n7('src/app/api/v1/resources/report/route.ts', [
+    ('import { judge as judgeRightsizing } from "@/lib/moavi/rightsizing/server"\nimport { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"\nimport { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"\n',
+     'import { judge as judgeRightsizing } from "@/lib/moavi/rightsizing/server"\nimport { overprovisioningFromPolicy, policyLine, usageColLabel } from "@/lib/moavi/rightsizing/model"\nimport { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"\n',
+     'import { overprovisioningFromPolicy, policyLine, usageColLabel } from "@/lib/moavi/rightsizing/model"'),
+    ('    let policyBasis: string | undefined\n    // 개요 결과는 60초 캐시를 같이 쓰므로 고치지 않고 따로\n',
+     '    let policyBasis: string | undefined\n    let useLabel: string | undefined\n    // 개요 결과는 60초 캐시를 같이 쓰므로 고치지 않고 따로\n',
+     'let useLabel: string | undefined'),
+    ("        policyBasis = policyLine(rs.policy, rs.mode, locale === 'en')\n      }\n",
+     "        policyBasis = policyLine(rs.policy, rs.mode, locale === 'en')\n        useLabel = usageColLabel(rs.policy, rs.mode, locale === 'en')\n      }\n",
+     "useLabel = usageColLabel(rs.policy, rs.mode, locale === 'en')"),
+    ("    const { brandColor, logoDataUri, appName } = await resolveReportBranding()\n    const generatedAt = new Date().toLocaleString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })\n\n",
+     "    const { brandColor, logoDataUri, appName } = await resolveReportBranding()\n    // MOAVI: 작성 시각은 서버 시간대로 (컨테이너는 UTC 라 그대로 두면 9시간 어긋남 — 화면과 같은 시간대 설정)\n    const reportTz = process.env.MOAVI_TZ || process.env.TZ || 'Asia/Seoul'\n    const generatedAt = new Date().toLocaleString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: reportTz })\n\n",
+     "const generatedAt = new Date().toLocaleString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: reportTz })"),
+    ('      policyBasis,\n      largestStopped: data.largestStopped ?? [],\n',
+     '      policyBasis,\n      useLabel,\n      largestStopped: data.largestStopped ?? [],\n',
+     'useLabel,'),
+    ('    // A header value must stay ASCII: a cluster named "Datacenter Île-de-France" would throw.\n    const filename = sanitizeFilename(`capacity-${scopeName}-${new Date().toISOString().slice(0, 10)}`).replace(/[^\\x20-\\x7E]/g, \'\') + \'.pdf\'\n\n',
+     '    // A header value must stay ASCII: a cluster named "Datacenter Île-de-France" would throw.\n    const filename = sanitizeFilename(`capacity-${scopeName}-${new Date().toLocaleDateString(\'sv-SE\', { timeZone: reportTz })}`).replace(/[^\\x20-\\x7E]/g, \'\') + \'.pdf\'\n\n',
+     "const filename = sanitizeFilename(`capacity-${scopeName}-${new Date().toLocaleDateString('sv-SE', { timeZone: reportTz })}`).replace(/[^\\x20-\\x7E]/g, '') + '.pdf'"),
+])
+n7('src/lib/resources/capacityReportHtml.ts', [
+    ('  policyBasis?: string\n  scope: string\n',
+     '  policyBasis?: string\n  /** MOAVI: 사용률 열 이름 — 판단 정책의 판단 값(p95 등). 없으면 기본 이름 */\n  useLabel?: string\n  scope: string\n',
+     '/** MOAVI: 사용률 열 이름 — 판단 정책의 판단 값(p95 등). 없으면 기본 이름 */'),
+    ('  <h3>${e(t(\'vmsTitle\'))}</h3>\n  <table class="t"><thead><tr><th>VM</th><th>${e(t(\'colWhere\'))}</th><th class="r">${e(t(\'colRam\'))}</th><th class="r">${e(t(\'colUse\'))}</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colRamCut\'))}</th><th class="r">vCPU</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colCpuCut\'))}</th></tr></thead>\n  <tbody>${vmRows || empty(9)}</tbody>\n',
+     '  <h3>${e(t(\'vmsTitle\'))}</h3>\n  <table class="t"><thead><tr><th>VM</th><th>${e(t(\'colWhere\'))}</th><th class="r">${e(t(\'colRam\'))}</th><th class="r">${e(input.useLabel || t(\'colUse\'))}</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colRamCut\'))}</th><th class="r">vCPU</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colCpuCut\'))}</th></tr></thead>\n  <tbody>${vmRows || empty(9)}</tbody>\n',
+     '<table class="t"><thead><tr><th>VM</th><th>${e(t(\'colWhere\'))}</th><th class="r">${e(t(\'colRam\'))}</th><th class="r">${e(input.useLabel || t(\'colUse\'))}</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colRamCut\'))}</th><th class="r">vCPU</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colCpuCut\'))}</th></tr></thead>'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

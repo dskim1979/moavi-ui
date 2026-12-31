@@ -38,7 +38,7 @@ import {
 } from './algorithms/capacityPlanning'
 
 import { RefreshIcon } from './components/icons'
-import { overprovisioningFromPolicy, policyLine, type RsResult } from '@/lib/moavi/rightsizing/model'
+import { overprovisioningFromPolicy, policyLine, usageColLabel, type RsResult } from '@/lib/moavi/rightsizing/model'
 import PredictiveAlertsCard from './components/PredictiveAlertsCard'
 import ProjectionChart from './components/ProjectionChart'
 import GreenMetricsCard from './components/GreenMetricsCard'
@@ -225,6 +225,7 @@ export default function ResourcesPage() {
   }, [selectedConnection, kpis])
   const sized = useMemo(() => (overprovisioning && policyRs ? overprovisioningFromPolicy(overprovisioning, policyRs.results) : overprovisioning), [overprovisioning, policyRs])
   const policyNote = policyRs ? policyLine(policyRs.policy, policyRs.mode, locale === 'en') : undefined
+  const useLabel = policyRs ? usageColLabel(policyRs.policy, policyRs.mode, locale === 'en') : undefined
   const rightsizingHref = `/infrastructure/resources/rightsizing${selectedConnection === 'all' ? '' : `?connectionId=${encodeURIComponent(selectedConnection)}`}`
   const recoverable = useMemo(() => computeRecoverable(sized), [sized])
 
@@ -320,7 +321,7 @@ export default function ResourcesPage() {
 
               <GreenMetricsCard green={green} greenConfigured={greenConfigured} display={greenDisplay} loading={loading} />
               <Box sx={styles.sizing}>
-                <RightsizingTable data={sized} loading={loading} onOpenVm={setDrawerVm} policyNote={policyNote} moreHref={rightsizingHref} />
+                <RightsizingTable data={sized} loading={loading} onOpenVm={setDrawerVm} policyNote={policyNote} moreHref={rightsizingHref} useLabel={useLabel} />
                 <AllocationCard data={sized} recoverable={recoverable} loading={loading} />
               </Box>
               <Box id="cockpit-efficiency" sx={styles.efficiency}>

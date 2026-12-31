@@ -10,7 +10,7 @@ import { Box, Button, Card, Stack, ToggleButton, ToggleButtonGroup, Typography, 
 import { Area, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 
 import ChartContainer from '@/components/ChartContainer'
-import { GiB, statName, type RsPolicy, type RsVm } from '@/lib/moavi/rightsizing/model'
+import { cpuPctText, GiB, statName, type RsPolicy, type RsVm } from '@/lib/moavi/rightsizing/model'
 
 type Point = { t: number; cpuAvg: number | null; cpuMax: number | null; memAvg: number | null; memMax: number | null }
 
@@ -62,7 +62,14 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
   const basis = history ? lbl(`${policy.days}일 ${policy.stat === 'p95' ? 'p95' : statName(policy.stat, false)}`, `${policy.days}-day ${policy.stat === 'p95' ? 'p95' : statName(policy.stat, true)}`) : lbl('지금', 'Current')
   const when = (ms: number | null) => (ms ? new Intl.DateTimeFormat(en ? 'en' : 'ko', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms) : '')
   const fmt = (n: number) => n.toLocaleString(en ? 'en' : 'ko', { maximumFractionDigits: 2 })
-  const c = mem ? '#7c4dff' : '#2563eb'
+  // 어두운 화면에서는 밝은 색 — 평균선·범례가 배경에 묻히지 않게
+  const dark = theme.palette.mode === 'dark'
+  const c = mem ? (dark ? '#b39dff' : '#7c4dff') : (dark ? '#7fb2ff' : '#2563eb')
+  const green = dark ? '#4ade80' : '#16a34a'
+  const amber = dark ? '#fbbf24' : '#d97706'
+  // 판단 보류·제외는 권장량을 계산하지 않음 — 권장 선·계산식 대신 사유를 보임
+  const judged = vm.status === 'adjust' || vm.status === 'keep'
+  const peakText = peakPct === null ? '' : !mem && peakPct > 100 ? `${cpuPctText(peakPct)} (${lbl('Proxmox 측정', 'Proxmox reading')} ${Math.round(peakPct)}%)` : `${peakPct}%`
   const over = peak !== null && peak > (mem ? vm.recMemGiB * GiB : vm.recCpu)
 
   return (
@@ -86,28 +93,29 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
         {history && (
           <>
             <Stack direction="row" gap={1.5} sx={{ fontSize: 11, color: 'text.secondary', mb: 0.5, flexWrap: 'wrap' }}>
-              <span style={{ color: c }}>━ {lbl('평균', 'average')}</span><span style={{ color: c, opacity: 0.5 }}>▒ {lbl('최대', 'peak')}</span>
-              <span>┅ {lbl('할당', 'allocated')} {allocShown} {unit}</span><span style={{ color: '#16a34a' }}>┅ {lbl('권장', 'advised')} {rec} {unit}</span>
-              {usedPct !== null && <span style={{ color: '#d97706' }}>┅ {basis} {usedPct}%</span>}
+              <span><b style={{ color: c }}>━</b> {lbl('평균', 'average')}</span><span><b style={{ color: c, opacity: 0.6 }}>█</b> {lbl('최대', 'peak')}</span>
+              <span>┅ {lbl('할당', 'allocated')} {allocShown} {unit}</span>
+              {judged && <span style={{ color: green }}>┅ {lbl('권장', 'advised')} {rec} {unit}</span>}
+              {judged && usedPct !== null && <span style={{ color: amber }}>┅ {basis} {usedPct}%</span>}
             </Stack>
             {chart.length ? (
               <ChartContainer height={150}>
                 <ComposedChart data={chart} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
                   <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 10, fill: theme.palette.text.secondary }}
                     tickFormatter={v => new Intl.DateTimeFormat(en ? 'en' : 'ko', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit' }).format(v)} />
-                  <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} unit="%" />
+                  <YAxis domain={[0, 100]} allowDataOverflow ticks={[0, 50, 100]} tick={{ fontSize: 10, fill: theme.palette.text.secondary }} unit="%" />
                   <Tooltip labelFormatter={v => when(Number(v))} formatter={(v: any, n: any) => [`${v}%`, n === 'avg' ? lbl('평균', 'average') : lbl('최대', 'peak')]} />
-                  <Area dataKey="max" stroke="none" fill={c} fillOpacity={0.15} isAnimationActive={false} connectNulls />
-                  <Line dataKey="avg" stroke={c} dot={false} strokeWidth={1.4} isAnimationActive={false} connectNulls />
+                  <Area dataKey="max" stroke="none" fill={c} fillOpacity={dark ? 0.3 : 0.18} isAnimationActive={false} connectNulls />
+                  <Line dataKey="avg" stroke={c} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />
                   <ReferenceLine y={100} stroke={theme.palette.text.secondary} strokeDasharray="4 3" />
-                  {recPct !== null && <ReferenceLine y={recPct} stroke="#16a34a" strokeDasharray="5 3" />}
-                  {usedPct !== null && <ReferenceLine y={usedPct} stroke="#d97706" strokeDasharray="2 3" />}
+                  {judged && recPct !== null && <ReferenceLine y={recPct} stroke={green} strokeDasharray="5 3" />}
+                  {judged && usedPct !== null && <ReferenceLine y={usedPct} stroke={amber} strokeDasharray="2 3" />}
                 </ComposedChart>
               </ChartContainer>
             ) : <Box sx={{ height: 150, display: 'grid', placeItems: 'center', color: 'text.secondary', fontSize: 13 }}>{lbl('그래프를 읽는 중이거나 기록이 없습니다.', 'Loading, or no history.')}</Box>}
             {peakPct !== null && (
               <Stack direction="row" sx={{ mt: 0.5, fontSize: 12 }}>
-                <span>{lbl('최대', 'Peak')} <b>{peakPct}%</b> · {when(peakAt)}</span>
+                <span>{lbl('최대', 'Peak')} <b>{peakText}</b> · {when(peakAt)}</span>
                 <Box sx={{ flex: 1 }} />
                 {over && vm.status === 'adjust' && <Typography variant="caption" sx={{ color: 'warning.main' }}><i className="ri-alert-line" /> {lbl('최대 부하가 권장량을 넘음 — 줄이기 전에 확인', 'Peak exceeds the advised size — check before resizing')}</Typography>}
               </Stack>
@@ -115,17 +123,38 @@ export default function BasisCard({ vm, policy, history, en, onOpenVm }: {
           </>
         )}
         <Box sx={{ mt: 1.5, p: 1.5, borderRadius: 1.5, bgcolor: 'action.hover', fontSize: 13 }}>
-          {usedShown === null ? lbl('판단할 사용량이 없습니다.', 'No usage to judge.') : (
+          {vm.status === 'hold' ? (
+            <Stack direction="row" gap={1} alignItems="baseline">
+              <i className="ri-time-line" />
+              <span>{vm.reason === 'short_history'
+                ? lbl(`기록 ${vm.days}일 — 최소 기록 ${policy.minDays}일보다 짧아 판단을 보류합니다. 기록이 쌓이면 다시 판단합니다.`, `${vm.days} days of history — shorter than the ${policy.minDays}-day minimum, so not judged yet. It is judged again as history builds up.`)
+                : lbl('사용 기록이 없어 판단을 보류합니다.', 'No usage history yet, so not judged.')}</span>
+            </Stack>
+          ) : vm.status === 'excluded' ? (
+            <Stack direction="row" gap={1} alignItems="baseline">
+              <i className="ri-forbid-line" />
+              <span>{vm.reason === 'tag'
+                ? lbl('제외 태그가 붙어 있어 판단하지 않습니다. 정책 편집에서 바꿀 수 있습니다.', 'Has an excluded tag, so not judged. Change it in Edit policy.')
+                : lbl('제외 VM 으로 지정되어 판단하지 않습니다. 정책 편집에서 바꿀 수 있습니다.', 'Excluded by the policy, so not judged. Change it in Edit policy.')}</span>
+            </Stack>
+          ) : usedShown === null ? lbl('판단할 사용량이 없습니다.', 'No usage to judge.') : (
             <>
               <Stack direction="row" gap={1} alignItems="baseline" flexWrap="wrap">
                 <b>{basis} {mem ? lbl('메모리', 'memory') : 'CPU'} {usedPct ?? '—'}%</b>
-                <span>→ <b style={{ color: '#16a34a' }}>{lbl('권장', 'advised')} {rec} {unit}</b></span>
+                <span>→ <b style={{ color: green }}>{lbl('권장', 'advised')} {rec} {unit}</b></span>
                 <Box sx={{ flex: 1 }} />
-                {save > 0 && <b style={{ color: c }}>{save} {unit} {lbl('회수', 'saved')}</b>}
+                {vm.status === 'adjust' && save > 0 && <b style={{ color: c }}>{save} {unit} {lbl('회수', 'saved')}</b>}
               </Stack>
               <Typography variant="caption" color="text.secondary">
                 {`${fmt(usedShown)} ${unit} × ${(1 + head / 100).toFixed(2)} (${lbl('여유', 'headroom')} ${head}%) = ${fmt(usedShown * (1 + head / 100))} → ${rec} ${unit} (${lbl('올림', 'rounded up')}${rec === allocShown ? lbl(', 할당 이하', ', at most allocated') : ''})`}
               </Typography>
+              {vm.status === 'keep' && (
+                <Typography variant="caption" component="div" sx={{ mt: 0.5 }}>
+                  <i className="ri-checkbox-circle-line" /> {lbl(
+                    `줄일 수 있는 양 vCPU ${vm.saveCpu}개 · 메모리 ${vm.saveMemGiB} GB — 최소 절감량(vCPU ${policy.minCpu}개 또는 ${policy.minMemGiB} GB)보다 작아 그대로 둡니다.`,
+                    `Could save ${vm.saveCpu} vCPU · ${vm.saveMemGiB} GB — below the minimum saving (${policy.minCpu} vCPU or ${policy.minMemGiB} GB), so it is kept as is.`)}
+                </Typography>
+              )}
             </>
           )}
         </Box>

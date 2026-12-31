@@ -127,3 +127,23 @@ export function policyLine(p: RsPolicy, mode: RsResult['mode'], en: boolean): st
     ? `${presetName(p.preset, true)} policy: ${basis}, headroom CPU ${p.cpuHeadroom}% · memory ${p.memHeadroom}%, listed when at least ${p.minCpu} vCPU or ${p.minMemGiB} GB can be saved${mode === 'now' ? '' : `, at least ${p.minDays} days of history`}.`
     : `${presetName(p.preset, false)} 정책: ${basis}, 여유 CPU ${p.cpuHeadroom}% · 메모리 ${p.memHeadroom}%, vCPU ${p.minCpu}개 또는 메모리 ${p.minMemGiB} GB 이상 줄일 수 있으면 조정 대상${mode === 'now' ? '' : `, 기록 ${p.minDays}일 이상`}.`
 }
+
+/** 사용률 열 이름 — 화면 두 곳과 보고서가 같은 이름을 씀 (정책의 판단 값 기준) */
+export function usageColLabel(p: RsPolicy | null | undefined, mode: RsResult['mode'] | undefined, en: boolean): string {
+  if (!p || mode !== 'history') return en ? 'Current use' : '지금 사용률'
+  return p.stat === 'p95' ? (en ? 'p95 use' : 'p95 사용률') : p.stat === 'max' ? (en ? 'Peak use' : '최대 사용률') : (en ? 'Avg use' : '평균 사용률')
+}
+
+/** 기간 중 최대 부하가 권장량을 넘는지 (줄이면 최대 부하 때 모자랄 수 있음) */
+export function peakOver(v: RsVm): { cpu: boolean; mem: boolean } {
+  return {
+    cpu: v.cpuMax !== null && v.cpuMax > v.recCpu,
+    mem: v.memMax !== null && v.memMax > v.recMemGiB * GiB,
+  }
+}
+
+/** CPU 사용률 표시 — Proxmox 는 순간 부하가 할당 vCPU 를 넘으면 100% 를 넘는 값을 줌 → '100%+' 로 */
+export function cpuPctText(pct: number | null): string {
+  if (pct === null) return '—'
+  return pct > 100 ? '100%+' : `${Math.round(pct)}%`
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { GiB, judgeNow, overprovisioningFromPolicy, policyLine, presetOf, RS_DEFAULT, RS_PRESETS, summarize } from './model'
+import { cpuPctText, GiB, judgeNow, overprovisioningFromPolicy, peakOver, policyLine, presetOf, RS_DEFAULT, RS_PRESETS, summarize, usageColLabel } from './model'
 
 const vm = { connId: 'c', vmid: '101', name: 'web', node: 'n1', type: 'qemu', cpus: 8, memBytes: 64 * GiB, tags: ['db'], cpuNow: 1, memNow: 20 * GiB }
 
@@ -32,5 +32,19 @@ describe('줄일 수 있는 VM 정책 (화면)', () => {
     expect(policyLine(RS_DEFAULT, 'history', false)).toContain('최근 30일 · 상위 5% 부하(p95)')
     expect(policyLine(RS_DEFAULT, 'now', false)).toContain('지금 사용률')
     expect(policyLine(RS_DEFAULT, 'history', true)).toContain('Standard policy')
+  })
+
+  it('사용률 열 이름은 정책의 판단 값, 기록이 없으면 지금 사용률', () => {
+    expect(usageColLabel(RS_DEFAULT, 'history', false)).toBe('p95 사용률')
+    expect(usageColLabel({ ...RS_DEFAULT, stat: 'avg' }, 'history', true)).toBe('Avg use')
+    expect(usageColLabel(RS_DEFAULT, 'now', false)).toBe('지금 사용률')
+  })
+
+  it('최대 부하가 권장량을 넘으면 표시, CPU 100% 넘는 값은 100%+', () => {
+    const r = { ...judgeNow({ ...vm, tags: [] }, RS_DEFAULT), cpuMax: 3, memMax: 10 * GiB }
+    expect(peakOver(r)).toEqual({ cpu: true, mem: false })
+    expect(cpuPctText(147)).toBe('100%+')
+    expect(cpuPctText(61.4)).toBe('61%')
+    expect(cpuPctText(null)).toBe('—')
   })
 })
