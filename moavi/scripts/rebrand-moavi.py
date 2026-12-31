@@ -12670,16 +12670,6 @@ n7('src/app/(dashboard)/automation/drs/page.tsx', [
      "          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({\n            id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지\n          }))} />\n",
      "id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지"),
 ])
-n7('src/lib/resources/capacity.ts', [
-    ("      if (storage.status !== 'available' || !storage.storage || !storage.node || !(storage.maxdisk && storage.maxdisk > 0)) continue\n      const shared = storage.shared === 1 || storage.shared === true\n",
-     "      if (storage.status !== 'available' || !storage.storage || !storage.node || !(storage.maxdisk && storage.maxdisk > 0)) continue\n      // MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 합계에서 뺀다. 스토리지 화면의 '무제한'과 같은 기준\n      if (storage.maxdisk >= 2 ** 55) continue\n      const shared = storage.shared === 1 || storage.shared === true\n",
-     "// MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 합계에서 뺀다. 스토리지 화면의 '무제한'과 같은 기준"),
-])
-n7('src/lib/resources/overviewBuilder.ts', [
-    ("          // Agréger le stockage (données synchrones) et préparer les requêtes RRD\n          const availableStorages = storages.filter(s => s.status === 'available')\n\n",
-     "          // Agréger le stockage (données synchrones) et préparer les requêtes RRD\n          // MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 사용률 추이에서도 뺀다\n          const availableStorages = storages.filter(s => s.status === 'available' && !(Number(s.maxdisk) >= 2 ** 55))\n\n",
-     "const availableStorages = storages.filter(s => s.status === 'available' && !(Number(s.maxdisk) >= 2 ** 55))"),
-])
 n7('src/app/(dashboard)/infrastructure/inventory/RootInventoryView.tsx', [
     ('                    <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: \'middle\' }} />\n                    {t(\'inventory.counts.clusters\', { count: clusters.length })}\n                  </Typography>\n',
      '                    <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: \'middle\' }} />\n                    {/* MOAVI: 트리와 같은 기준 — 노드가 2대 이상인 연결만 클러스터(VM 이 있는 연결 수가 아니라) */}\n                    {t(\'inventory.counts.clusters\', { count: new Set(hosts.map(h => h.connId).filter((id, i, all) => all.indexOf(id) !== i)).size })}\n                  </Typography>\n',
@@ -12713,7 +12703,7 @@ n7('src/app/(dashboard)/operations/events/page.jsx', [
 # 2026-12-31 시험: 무제한 저장소는 합계에서 뺌
 n7('src/lib/resources/capacity.test.ts', [
     ("\n  it('keeps two clusters apart even when their storages share a name', () => {\n",
-     "\n  // MOAVI: 제한 없는 NFS 는 용량을 2^56 바이트로 알려 합계 사용률을 0% 로 만든다\n  it('leaves out a storage that reports an unbounded size (2^55 bytes or more)', () => {\n    const unbounded = { storage: 'tta-nfs', node: 'pve1', status: 'available', shared: 1, disk: 1024 ** 2, maxdisk: 2 ** 56, plugintype: 'nfs' }\n    const pools = buildStoragePools([snapshot({ storages: [...storages, unbounded] })], new Map(), thresholds)\n\n    expect(pools.map(p => p.name)).not.toContain('tta-nfs')\n    expect(sumPools(pools)).toEqual({ used: 4 * TiB + 145 * GiB, total: 10 * TiB + 200 * GiB })\n  })\n\n  it('keeps two clusters apart even when their storages share a name', () => {\n",
+     "\n  // MOAVI: 제한 없는 NFS 는 용량을 2^56 바이트로 알려 합계 사용률을 0% 로 만든다\n  it('lists a storage that reports an unbounded size (2^55 bytes or more) but keeps it out of the totals', () => {\n    const unbounded = { storage: 'tta-nfs', node: 'pve1', status: 'available', shared: 1, disk: 1024 ** 2, maxdisk: 2 ** 56, plugintype: 'nfs' }\n    const pools = buildStoragePools([snapshot({ storages: [...storages, unbounded] })], new Map(), thresholds)\n\n    expect(pools.find(p => p.name === 'tta-nfs')?.unlimited).toBe(true)\n    expect(sumPools(pools)).toEqual({ used: 4 * TiB + 145 * GiB, total: 10 * TiB + 200 * GiB })\n  })\n\n  it('keeps two clusters apart even when their storages share a name', () => {\n",
      "const unbounded = { storage: 'tta-nfs', node: 'pve1', status: 'available', shared: 1, disk: 1024 ** 2, maxdisk: 2 ** 56, plugintype: 'nfs' }"),
 ])
 
