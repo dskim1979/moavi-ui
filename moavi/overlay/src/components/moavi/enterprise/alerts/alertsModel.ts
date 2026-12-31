@@ -181,7 +181,7 @@ const metricTypes = new Set([
   'cpu', 'memory', 'disk', 'disk_latency', 'storage_usage', 'node_down', 'vm_down',
   'cluster_quorum', 'replication_rpo', 'replication_failed', 'osd_latency',
   'ha_recovery_failed', 'iscsi_failure', 'san_path_down',
-  'sflow_telemetry', 'sflow_missing', 'gpu_temperature', 'gpu_temp', 'snapshot_age',
+  'sflow_telemetry', 'sflow_missing', 'gpu_temperature', 'gpu_temp', 'snapshot_age', 'connection_down',
 ])
 
 function causeKey(a: InboxAlert) {
