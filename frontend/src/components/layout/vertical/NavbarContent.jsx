@@ -817,8 +817,9 @@ return () => window.removeEventListener('keydown', onKeyDown)
                   height: 32,
                   fontSize: '0.75rem',
                   fontWeight: 600,
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
+                  bgcolor: 'rgb(var(--mui-palette-primary-mainChannel) / 0.14)',
+                  color: 'primary.main',
+                  border: '1px solid rgb(var(--mui-palette-primary-mainChannel) / 0.45)',
                   ...moaviNameAvatarSx(user?.name, 32)
                 }}
               >

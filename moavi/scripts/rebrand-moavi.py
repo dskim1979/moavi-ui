@@ -13437,6 +13437,13 @@ n7('src/lib/demo/__tests__/microseg-mocks.test.ts', [
      'expect(policy.clusters.map((c: { connection_id: string }) => c.connection_id)).toEqual([policy.policy.connection_id])'),
 ])
 
+
+# MOAVI: 상단 오른쪽 사용자 이름(아바타) — 단추·배지와 같은 꽉 찬 파랑 대신 옅은 주색 바탕 + 주색 글자 + 테두리
+#   (다크 모드에서 파랑 위 남색 글자로 잘 안 보이고, 옆의 단추·배지와 색이 같아 구분이 안 되던 것)
+sub_file(FE / "src/components/layout/vertical/NavbarContent.jsx",
+         r"(<Avatar\n\s*src=\{user\?\.avatar \|\| undefined\}\n\s*sx=\{\{\n(?:\s*[a-zA-Z]+: [^\n]*\n){4})(\s*)bgcolor: 'primary\.main',\n\s*color: 'primary\.contrastText',",
+         r"\1\2bgcolor: 'rgb(var(--mui-palette-primary-mainChannel) / 0.14)',\n\2color: 'primary.main',\n\2border: '1px solid rgb(var(--mui-palette-primary-mainChannel) / 0.45)',", count=1)
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
