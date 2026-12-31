@@ -12983,6 +12983,25 @@ n7('src/app/(dashboard)/automation/network/components/microseg/ObservationPanel.
      '<ObservationLegend onOpenSettings={onOpenSettings} kinds={lockKind ? [lockKind] : undefined} />'),
 ])
 
+# 네트워크 보안 위젯 (이상 탐지 · 막힌 통신 · 설정 불일치 · VM 방화벽 · 적용 대기, 현황과 같은 계산) — widgets/MoaviNetSecurityWidget.tsx
+patch(FE / "src/components/dashboard/widgetRegistry.js", [
+    (r"(const MoaviDrWidget = dynamic\([^\n]*\n)",
+     r"\1const MoaviNetSecurityWidget = dynamic(() => import('./widgets/MoaviNetSecurityWidget'), { ssr: false }) // MOAVI\n",
+     "const MoaviNetSecurityWidget"),
+    (r"(  // MOAVI: 다른 하이퍼바이저 DR )",
+     r"  // MOAVI: 네트워크 보안 (이상 탐지 · 막힌 통신 · 설정 불일치 · VM 방화벽 · 적용 대기)\n  'moavi-net-security': {\n    type: 'moavi-net-security',\n    name: 'Network Security',\n"
+     r"    description: 'Anomalies of the last hour, blocked traffic, drifts, VM firewalls and pending changes of a connection',\n    icon: 'ri-shield-check-line',\n    category: 'monitoring',\n"
+     r"    defaultSize: { w: 7, h: 13 },\n    minSize: { w: 4, h: 8 },\n    maxSize: { w: 12, h: 24 },\n"
+     r"    noContainer: true,\n    requiresInfraScope: true,\n    component: MoaviNetSecurityWidget,\n  },\n\1",
+     "'moavi-net-security': {"),
+])
+for lang, name, desc in (("ko.json", "네트워크 보안", "연결마다 최근 1시간 이상 탐지(경로·근거·마지막 경보), 막힌 통신 누적, 설정 불일치, VM 방화벽, 적용 대기와 상위 막힌 경로"),
+                         ("en.json", "Network Security", "Per connection: anomalies of the last hour (paths, evidence, last alert), blocked traffic, drifts, VM firewalls, pending changes and top blocked paths")):
+    patch(FE / "src/messages" / lang, [
+        (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviNetSecurity": "{name}",\n\2', '"moaviNetSecurity": "' + name),
+        (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviNetSecurity": "{desc}",\n\2', '"moaviNetSecurity": "' + desc),
+    ])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
