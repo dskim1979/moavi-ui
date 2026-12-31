@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 describe('Guests per Node widget (#856) i18n parity across the 6 served locales', () => {
   for (const [locale, messages] of Object.entries(locales)) {
@@ -25,7 +21,7 @@ describe('Guests per Node widget (#856) i18n parity across the 6 served locales'
       })
     }
 
-    // The toolbar reuses these two shared keys; de.json did not have them.
+    // The toolbar reuses these two shared keys; a locale file did not have them.
     for (const key of ['expandAll', 'collapseAll']) {
       it(`${locale} declares common.${key}`, () => {
         const value = messages?.common?.[key]

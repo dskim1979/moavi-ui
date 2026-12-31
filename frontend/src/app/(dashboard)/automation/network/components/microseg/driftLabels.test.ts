@@ -3,17 +3,13 @@ import { createTranslator } from 'next-intl'
 
 import type { MicrosegDrift } from '@/lib/microseg/types'
 
-import de from '@/messages/de.json'
 import en from '@/messages/en.json'
-import es from '@/messages/es.json'
-import fr from '@/messages/fr.json'
 import ko from '@/messages/ko.json'
-import zhCN from '@/messages/zh-CN.json'
 
 import { CLUSTER_DRIFT_KINDS, DRIFT_KINDS, canIgnoreDrift, clusterDriftSubject, driftKey, driftLabel } from './driftLabels'
 import { KIND_CHIP } from './DriftRow'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 const translator = (locale: string) =>
   createTranslator({ locale, messages: locales[locale], namespace: 'microsegPilot.drifts.kind' }) as unknown as (k: string, v?: Record<string, string | number>) => string
@@ -58,7 +54,7 @@ const SAMPLES: MicrosegDrift[] = [
 ]
 
 describe('driftLabel', () => {
-  it('labels every drift kind with a title and a detail, in the 6 locales', () => {
+  it('labels every drift kind with a title and a detail, in the served locales', () => {
     expect(new Set(SAMPLES.map(s => s.kind))).toEqual(new Set(DRIFT_KINDS))
     for (const locale of Object.keys(locales)) {
       const t = translator(locale)
@@ -73,13 +69,12 @@ describe('driftLabel', () => {
     }
   })
 
-  it('has a group header label for every drift kind, in the 6 locales, without an em-dash in French', () => {
+  it('has a group header label for every drift kind, in the served locales', () => {
     for (const locale of Object.keys(locales)) {
       const groups = locales[locale].microsegPilot.drifts.groups as Record<string, string>
       for (const kind of DRIFT_KINDS) {
         expect(groups[kind], `${locale}: groups.${kind}`).toBeTruthy()
         expect(groups[kind], `${locale}: groups.${kind}`).toContain('{count, number}')
-        if (locale === 'fr') expect(groups[kind]).not.toContain('\u2014')
         if (locale !== 'en') expect(groups[kind], `${locale}: groups.${kind} left in English`).not.toBe(locales.en.microsegPilot.drifts.groups[kind])
       }
     }
@@ -166,7 +161,7 @@ describe('IP filter drifts', () => {
   const t = translator('en')
   const by = (kind: string) => SAMPLES.filter(d => d.kind === kind)
 
-  it('knows the six kinds, each with its chip in the 6 locales', () => {
+  it('knows the six kinds, each with its chip in the served locales', () => {
     for (const kind of ['ipfilter_off', 'ipfilter_list_changed', 'ipfilter_no_address', 'ipfilter_address_held', 'ipfilter_manual', 'unzoned_same_network']) {
       expect(DRIFT_KINDS as readonly string[]).toContain(kind)
       expect(KIND_CHIP[kind], kind).toBeTruthy()
@@ -265,8 +260,7 @@ describe('a disabled outbound rule', () => {
   it('says "disabled" in the language of the user and keeps the PVE verdict names', () => {
     const drift: MicrosegDrift = { kind: 'egress_rule_verdict', guest, detail: { want: 'DROP', have: 'DISABLED' } }
     expect(driftLabel(drift, translator('en')).detail).toBe('The final outbound rule of qemu/101 is disabled instead of DROP.')
-    expect(driftLabel(drift, translator('fr')).detail).toContain('désactivée')
-    expect(driftLabel(drift, translator('fr')).detail).toContain('DROP')
+    expect(driftLabel(drift, translator('ko')).detail).toContain('DROP')
   })
 })
 

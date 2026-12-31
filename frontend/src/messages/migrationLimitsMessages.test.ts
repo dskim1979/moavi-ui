@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
 // ui#1332: the bulk migration limits of a connection and the caption of the bulk dialog.
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 const settingsKeys = [
   'migrationLimits', 'migrationLimitsTargetInfo', 'migrationLimitsSourceInfo', 'migrationMaxParallel',
   'migrationMaxPerNode', 'migrationMaxPerSourceHost', 'migrationLimitsTargetCaption', 'migrationLimitsSourceCaption',

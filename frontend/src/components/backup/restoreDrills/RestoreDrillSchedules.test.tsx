@@ -279,17 +279,17 @@ describe('recurrenceText', () => {
 
   it('names every form the orchestrator accepts, in the reader language', async () => {
     const { createTranslator } = await import('next-intl')
-    const fr = (await import('@/messages/fr.json')).default
-    const tr = createTranslator({ locale: 'fr', messages: fr }) as any
-    expect(recurrenceText('02:00', tr)).toBe('Tous les jours à 02:00')
-    expect(recurrenceText('daily', tr)).toBe('Tous les jours à 00:00')
-    expect(recurrenceText('minutely', tr)).toBe('Toutes les minutes')
-    expect(recurrenceText('*/15', tr)).toBe('Toutes les 15 minutes')
-    expect(recurrenceText('hourly', tr)).toBe('Toutes les heures')
-    expect(recurrenceText('mon 03:30', tr)).toBe('Chaque lundi à 03:30')
-    expect(recurrenceText('weekly', tr)).toBe('Chaque lundi à 00:00')
-    expect(recurrenceText('mon,wed 03:00', tr)).toBe('Chaque lundi, mercredi à 03:00')
-    expect(recurrenceText('*-*-05 02:00', tr)).toBe('Le 5 de chaque mois à 02:00')
-    expect(recurrenceText('monthly', tr)).toBe('Le 1 de chaque mois à 00:00')
+    const ko = (await import('@/messages/ko.json')).default
+    const tr = createTranslator({ locale: 'ko', messages: ko }) as any
+    expect(recurrenceText('02:00', tr)).toBe('매일 02:00')
+    expect(recurrenceText('daily', tr)).toBe('매일 00:00')
+    expect(recurrenceText('minutely', tr)).toBe('매분')
+    expect(recurrenceText('*/15', tr)).toBe('15분마다')
+    expect(recurrenceText('hourly', tr)).toBe('매시간')
+    expect(recurrenceText('mon 03:30', tr)).toBe('매주 월요일 03:30')
+    expect(recurrenceText('weekly', tr)).toBe('매주 월요일 00:00')
+    expect(recurrenceText('mon,wed 03:00', tr)).toBe('매주 월요일, 수요일 03:00')
+    expect(recurrenceText('*-*-05 02:00', tr)).toBe('매월 5일 02:00')
+    expect(recurrenceText('monthly', tr)).toBe('매월 1일 00:00')
   })
 })

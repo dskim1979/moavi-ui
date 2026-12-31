@@ -1,19 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // The same guest may sit in several recovery plans (roadmap#4), which the
 // plan dialog and the plan details now say rather than forbid, and an
 // orchestrator that dropped the connection mid-action is reported after a
 // refresh (roadmap#8). A locale missing one of these keys shows the operator
-// the raw key path: de.json has no English fallback of any kind.
+// the raw key path: a locale file has no English fallback of any kind.
 const requiredKeys = [
   'siteRecovery.createPlan.vmInOtherPlans',
   'siteRecovery.plans.sharesGuestsWith',

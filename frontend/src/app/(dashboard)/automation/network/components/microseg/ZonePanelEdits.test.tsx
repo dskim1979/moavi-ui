@@ -9,7 +9,6 @@ import type { ReactElement } from 'react'
 
 import { renderWithProviders, screen, fireEvent, waitFor } from '@/__tests__/setup/renderWithProviders'
 import RBACContext, { type RBACContextValue } from '@/contexts/RBACContext'
-import frMessages from '@/messages/fr.json'
 import type { MicrosegFlow, MicrosegZone, PendingMember } from '@/lib/microseg/types'
 
 import { calls, exception, fetchMock, flow, mock, policy, renderTab, reply, revisionWithSnapshot, BASE, GUESTS_ROUTE, REVISION_HEAD } from './microsegTestKit'
@@ -272,20 +271,6 @@ describe('zone dialog, state rows and Outbound section', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     expect(onSave.mock.calls[0][0]).toMatchObject({ gateway: '10.30.0.1', gateway_services: ['ntp', 'https', 'tcp/8443', 'tcp/9000', 'all', 'udp/5000:5010'] })
-  })
-
-  it('says the rows and the tooltips in French', async () => {
-    renderWithProviders(
-      <ZoneDialog zone={web({ egress_state: 'observe' })} connectionId='c1' readyAfterHours={24} onSave={vi.fn()} onClose={vi.fn()} />,
-      { locale: 'fr', messages: frMessages as Record<string, unknown> },
-    )
-    const dialog = await screen.findByRole('dialog', { name: 'Modifier la zone' })
-    expect(within(within(dialog).getByRole('group', { name: 'Entrée' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Désactivée', 'Observation', 'Blocage'])
-    expect(within(within(dialog).getByRole('group', { name: 'Sortie' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Non contrôlée', 'Observation', 'Blocage'])
-    fireEvent.mouseOver(within(within(dialog).getByRole('group', { name: 'Sortie' })).getByRole('button', { name: 'Blocage' }))
-    expect(await screen.findByText('Seules les sorties autorisées par un flux passent ; le reste est bloqué et visible dans Bloqués.')).toBeTruthy()
-    fireEvent.mouseOver(within(dialog).getAllByTestId('zone-dialog-tip')[1])
-    expect(await screen.findByText('Filtre les sorties vers les sous-réseaux des VM en zone, VM sans zone comprises. Internet reste ouvert.')).toBeTruthy()
   })
 
   it('warns about IP filtering when Local network and Internet is chosen', async () => {

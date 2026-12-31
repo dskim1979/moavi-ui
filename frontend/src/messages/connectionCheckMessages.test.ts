@@ -6,14 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { FEATURE_IDS } from '@/lib/connections/check/privilegeMap'
 import { CHECK_PROBE_ORDER } from '@/lib/connections/check/types'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 function flatten(obj: Record<string, unknown>, prefix = ''): Record<string, string> {
   const out: Record<string, string> = {}

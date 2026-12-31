@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import de from '@/messages/de.json'
 import en from '@/messages/en.json'
-import es from '@/messages/es.json'
-import fr from '@/messages/fr.json'
 import ko from '@/messages/ko.json'
-import zhCN from '@/messages/zh-CN.json'
 
 import { rollingUpdateDetail, rollingUpdateNeutralDetail } from './rollingUpdateDetail'
 
@@ -51,16 +47,16 @@ describe('rollingUpdateNeutralDetail', () => {
 describe('rollingUpdateDetail', () => {
   it('speaks the operator language instead of hardcoded French', () => {
     expect(rollingUpdateDetail(job('running'), translatorFor(en))).toBe('pve01: 0/3 nodes')
-    expect(rollingUpdateDetail(job('running'), translatorFor(fr))).toBe('pve01 : 0/3 nœuds')
+    expect(rollingUpdateDetail(job('running'), translatorFor(ko))).toBe('pve01: 0/3 노드')
   })
 
   it('does not call a failed run in progress', () => {
     expect(rollingUpdateDetail(job('failed'), translatorFor(en))).toBe('0/3 nodes')
-    expect(rollingUpdateDetail(job('completed', '', 3, 3), translatorFor(fr))).toBe('3/3 nœuds')
+    expect(rollingUpdateDetail(job('completed', '', 3, 3), translatorFor(ko))).toBe('3/3 노드')
   })
 
   it('every served locale declares both lines with their placeholders', () => {
-    for (const [locale, messages] of Object.entries({ en, fr, de, es, ko, 'zh-CN': zhCN })) {
+    for (const [locale, messages] of Object.entries({ en, ko })) {
       const t = translatorFor(messages)
 
       expect(t('jobsPage.rollingDetailCurrent', { node: 'pveX', done: 1, total: 3 }), locale).toMatch(/pveX.*1\/3/)

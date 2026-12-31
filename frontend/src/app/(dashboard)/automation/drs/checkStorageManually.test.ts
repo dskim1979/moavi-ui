@@ -8,14 +8,10 @@
 import { createTranslator } from 'next-intl'
 import { describe, expect, it } from 'vitest'
 
-import de from '@/messages/de.json'
 import en from '@/messages/en.json'
-import es from '@/messages/es.json'
-import fr from '@/messages/fr.json'
 import ko from '@/messages/ko.json'
-import zhCN from '@/messages/zh-CN.json'
 
-const LOCALES = { en, fr, de, es, ko, 'zh-CN': zhCN } as Record<string, any>
+const LOCALES = { en, ko } as Record<string, any>
 const KEY = 'drsPage.checkStorageManually'
 const HOSTILE_NODE = '<img src=x onerror=alert(1)>'
 

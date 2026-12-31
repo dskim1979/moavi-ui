@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createTranslator } from 'next-intl'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // Connection strings the License tab still reads outside settings.licenseTab,
 // and the navbar bell items.
@@ -38,7 +34,7 @@ function placeholders(value: string): string[] {
 
 // How each locale names the reseller partner in the pairing hint, shown
 // before the instance knows whether it has one.
-const PARTNER_WORD: Record<string, string> = { en: 'reseller partner', fr: 'partenaire revendeur', de: 'Vertriebspartner', es: 'socio distribuidor', ko: '리셀러 파트너', 'zh-CN': '经销合作伙伴' }
+const PARTNER_WORD: Record<string, string> = { en: 'reseller partner', ko: '리셀러 파트너' }
 
 const tabKeys = leaves(en.settings.licenseTab, 'settings.licenseTab')
 

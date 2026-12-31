@@ -59,7 +59,7 @@ describe("SSO identity without an e-mail address", () => {
     expect(prisma.user.create).not.toHaveBeenCalled()
   })
 
-  it.each(["ko", "en", "de", "fr", "es", "zh-CN"])("has both login messages in %s", lang => {
+  it.each(["ko", "en"])("has both login messages in %s", lang => {
     const { auth } = JSON.parse(readFileSync(join(process.cwd(), `src/messages/${lang}.json`), "utf8"))
 
     expect(auth.oidcEmailMissing).toBeTruthy()

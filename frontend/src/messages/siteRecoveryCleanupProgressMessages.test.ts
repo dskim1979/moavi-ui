@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // The cleanup of a test failover runs for minutes on large replica images
 // (ui#958), so the dialog reports it guest by guest. A locale missing one of
-// these keys shows the operator the raw key path: de.json has no English
+// these keys shows the operator the raw key path: a locale file has no English
 // fallback of any kind.
 const requiredKeys = [
   'siteRecovery.failover.cleanupRunning',

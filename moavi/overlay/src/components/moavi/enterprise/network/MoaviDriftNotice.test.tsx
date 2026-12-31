@@ -8,10 +8,6 @@ import { microsegBaseUrl } from '@/lib/microseg/api'
 import type { MicrosegDrift } from '@/lib/microseg/types'
 import ko from '@/messages/ko.json'
 import en from '@/messages/en.json'
-import de from '@/messages/de.json'
-import es from '@/messages/es.json'
-import fr from '@/messages/fr.json'
-import zh from '@/messages/zh-CN.json'
 
 import MoaviDriftNotice, { DriftTabLabel } from './MoaviDriftNotice'
 
@@ -24,7 +20,7 @@ afterEach(() => {
 const drift = (vmid: number): MicrosegDrift => ({ kind: 'unzoned_running', guest: { type: 'qemu', vmid, node: 'n1' } })
 
 // 최초 렌더에서 실제 SWR 키에 응답을 채워 0건과 아직 로딩 중인 상태를 구분한다.
-const translations = { ko, en, de, es, fr, 'zh-CN': zh }
+const translations = { ko, en }
 function show(counts: number[], failed?: string, locale: keyof typeof translations = 'ko') {
   const connections = counts.map((_, i) => ({ id: 'c' + (i + 1) }))
   const clusters = [...connections, { id: 'hidden' }].map(({ id }) => ({ connection_id: id }))

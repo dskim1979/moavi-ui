@@ -4,7 +4,7 @@ import { ReactFlowProvider } from '@xyflow/react'
 import type { ReactElement } from 'react'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
-import frMessages from '@/messages/fr.json'
+import koMessages from '@/messages/ko.json'
 
 import type { VlanContainerNodeData, VlanGroupNodeData } from '../../types'
 import { VlanContainerNode } from './VlanContainerNode'
@@ -16,14 +16,14 @@ function renderNode(ui: ReactElement) {
 }
 
 /**
- * Same, under the French catalogue. The canvas nodes used to hardcode an
+ * Same, under the Korean catalogue. The canvas nodes used to hardcode an
  * English "No VLAN", so rendering in another locale is what proves the label
  * now comes from next-intl.
  */
-function renderNodeInFrench(ui: ReactElement) {
+function renderNodeInKorean(ui: ReactElement) {
   return renderWithProviders(<ReactFlowProvider>{ui}</ReactFlowProvider>, {
-    locale: 'fr',
-    messages: frMessages as Record<string, unknown>,
+    locale: 'ko',
+    messages: koMessages as Record<string, unknown>,
   })
 }
 
@@ -92,9 +92,9 @@ describe('VlanGroupNode', () => {
   })
 
   it('translates the segment-less label instead of hardcoding English', () => {
-    const { container } = renderNodeInFrench(<VlanGroupNode {...asNodeProps(untaggedGroup)} />)
+    const { container } = renderNodeInKorean(<VlanGroupNode {...asNodeProps(untaggedGroup)} />)
 
-    expect(screen.getByText('Sans VLAN')).toBeInTheDocument()
+    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()
     expect(screen.queryByText('No VLAN')).toBeNull()
     expect(container.querySelector('.ri-link-unlink')).not.toBeNull()
   })
@@ -123,13 +123,13 @@ describe('VlanContainerNode', () => {
   })
 
   it('translates the segment-less label instead of hardcoding English', () => {
-    const { container } = renderNodeInFrench(
+    const { container } = renderNodeInKorean(
       <VlanContainerNode
         {...asNodeProps({ ...vnetContainer, label: 'No VLAN', segmentKey: 'no-vlan', segmentTag: null, vnet: undefined, zoneType: undefined })}
       />,
     )
 
-    expect(screen.getByText('Sans VLAN')).toBeInTheDocument()
+    expect(screen.getByText('VLAN 없음')).toBeInTheDocument()
     expect(screen.queryByText('No VLAN')).toBeNull()
     expect(container.querySelector('.ri-link-unlink')).not.toBeNull()
   })
