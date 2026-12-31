@@ -957,6 +957,12 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
     setStatusFilter('active')
     if (id) { setAlertView('cards'); setSelected(id) }
   }
+  // MOAVI: 상단 종에서 누른 알림(?alert=<id>)을 골라 목록 위쪽에 보이게
+  const focusAlert = searchParams?.get('alert') || ''
+  useEffect(() => {
+    if (focusAlert) showPending(null, focusAlert)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusAlert])
   const confirmAction = async () => {
     const valid = new Set(confirmDialog.resolving ? resolvableIds : batchRows.map(a => a.id))
     if (!canManageAlerts || confirmDialog.targets?.some(id => !valid.has(id))) {
