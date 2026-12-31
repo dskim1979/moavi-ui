@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo } from 'react'
 
+// MOAVI: 화면 언어는 한국어·영어만 — 기본은 한국어, 언어 쿠키가 en 일 때만 영어
 const translations = {
+  ko: { title: '심각한 오류', description: '예기치 않은 문제로 화면을 표시하지 못했습니다. 다시 시도하거나 홈으로 이동하세요.', retry: '다시 시도', home: '홈으로' },
   en: { title: 'Critical error', description: 'A critical error occurred. The application encountered an unexpected problem.', retry: 'Retry', home: 'Home' },
-  fr: { title: 'Erreur critique', description: "Une erreur critique s'est produite. L'application a rencontré un problème inattendu.", retry: 'Réessayer', home: 'Accueil' },
 }
 
-function getLocale() {
-  if (typeof document === 'undefined') return 'fr'
+function getLocale(): 'ko' | 'en' {
+  if (typeof document === 'undefined') return 'ko'
   const match = document.cookie.match(/NEXT_LOCALE=(\w+)/)
-  return match?.[1] === 'en' ? 'en' : 'fr'
+  return match?.[1] === 'en' ? 'en' : 'ko'
 }
 
 // Logo SVG ProxCenter (inline car on ne peut pas utiliser les composants normaux ici)
@@ -85,7 +86,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
               width: '80px',
               height: '80px',
               borderRadius: '50%',
-              backgroundColor: 'rgba(242, 146, 33, 0.1)',
+              backgroundColor: 'rgba(22, 104, 227, 0.1)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
