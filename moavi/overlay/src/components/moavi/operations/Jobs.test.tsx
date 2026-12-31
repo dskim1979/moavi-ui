@@ -48,7 +48,7 @@ afterEach(cleanup)
 it('keeps server totals separate from the loaded type counts and separates replicas from migrations', () => {
   renderWithProviders(<JobsPage />)
   expect(screen.getByText('123')).toBeVisible()
-  expect(screen.getAllByText('No data').length).toBeGreaterThanOrEqual(2)
+  expect(screen.getAllByText(/^Only the latest \d+ read, not split$/).length).toBeGreaterThanOrEqual(2)
   const grid = within(screen.getByRole('grid'))
   fireEvent.click(screen.getByRole('button', { name: /Proxmox replica 1/i }))
   expect(grid.getByText('First copy')).toBeInTheDocument()

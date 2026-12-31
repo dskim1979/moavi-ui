@@ -12991,7 +12991,7 @@ patch(FE / "src/components/dashboard/widgetRegistry.js", [
     (r"(  // MOAVI: 다른 하이퍼바이저 DR )",
      r"  // MOAVI: 네트워크 보안 (이상 탐지 · 막힌 통신 · 설정 불일치 · VM 방화벽 · 적용 대기)\n  'moavi-net-security': {\n    type: 'moavi-net-security',\n    name: 'Network Security',\n"
      r"    description: 'Anomalies of the last hour, blocked traffic, drifts, VM firewalls and pending changes of a connection',\n    icon: 'ri-shield-check-line',\n    category: 'monitoring',\n"
-     r"    defaultSize: { w: 7, h: 13 },\n    minSize: { w: 4, h: 8 },\n    maxSize: { w: 12, h: 24 },\n"
+     r"    defaultSize: { w: 7, h: 9 },\n    minSize: { w: 4, h: 8 },\n    maxSize: { w: 12, h: 24 },\n"
      r"    noContainer: true,\n    requiresInfraScope: true,\n    component: MoaviNetSecurityWidget,\n  },\n\1",
      "'moavi-net-security': {"),
 ])
@@ -13001,6 +13001,95 @@ for lang, name, desc in (("ko.json", "네트워크 보안", "연결마다 최근
         (r'("widgetNames": \{\n)(\s*)', rf'\1\2"moaviNetSecurity": "{name}",\n\2', '"moaviNetSecurity": "' + name),
         (r'("widgetDescs": \{\n)(\s*)', rf'\1\2"moaviNetSecurity": "{desc}",\n\2', '"moaviNetSecurity": "' + desc),
     ])
+
+# 2026-12-31 전 메뉴 점검 수정: DRS 배치 규칙 글자·빈 풀 · 무제한 저장소 합계 제외 · 인벤토리 클러스터 수 · GPU vGPU 카드 · 작업 센터·이벤트 표기
+n7('src/components/automation/drs/AffinityRulesManager.tsx', [
+    ("  ko: {\n    total: '전체 규칙', active: (n: number) => `켜짐 ${n}`, required: (n: number) => `필수 ${n}`,\n",
+     "  ko: {\n    noVms: 'VM 없음',\n    total: '전체 규칙', active: (n: number) => `켜짐 ${n}`, required: (n: number) => `필수 ${n}`,\n",
+     "noVms: 'VM 없음',"),
+    ("  en: {\n    total: 'Rules', active: (n: number) => `${n} on`, required: (n: number) => `${n} required`,\n",
+     "  en: {\n    noVms: 'No VMs',\n    total: 'Rules', active: (n: number) => `${n} on`, required: (n: number) => `${n} required`,\n",
+     "noVms: 'No VMs',"),
+    ("                <Box sx={{ minWidth: 0 }}>\n                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>\n                  <Typography sx={{ fontSize: '1.15rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>\n                  <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>\n                </Box>\n",
+     "                <Box sx={{ minWidth: 0 }}>\n                  <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>\n                  <Typography sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>\n                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }} noWrap>{k.hint}</Typography>\n                </Box>\n",
+     "<Typography sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>"),
+    ("              <TableHead>\n                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' } }}>\n                  <TableCell width={60}>{t('common.active')}</TableCell>\n",
+     "              <TableHead>\n                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary' } }}>\n                  <TableCell width={60}>{t('common.active')}</TableCell>\n",
+     "<TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary' } }}>"),
+    ('                          {rule.required && (\n                            <Chip label={t(\'drsPage.required\')} size="small" color="error" sx={{ mt: 0.5, height: 18, fontSize: \'0.65rem\' }} />\n                          )}\n',
+     '                          {rule.required && (\n                            <Chip label={t(\'drsPage.required\')} size="small" color="error" sx={{ mt: 0.5, height: 20, fontSize: \'0.72rem\' }} />\n                          )}\n',
+     '<Chip label={t(\'drsPage.required\')} size="small" color="error" sx={{ mt: 0.5, height: 20, fontSize: \'0.72rem\' }} />'),
+    ('                                variant="outlined"\n                                sx={{ height: 22, fontSize: \'0.7rem\' }}\n                              />\n                            )\n                          })}\n                          {(rule.vmids?.length || 0) > 3 && (\n                            <Chip \n                              label={`+${rule.vmids.length - 3}`} \n                              size="small" \n                              sx={{ height: 22, fontSize: \'0.7rem\' }}\n                            />\n',
+     '                                variant="outlined"\n                                sx={{ height: 24, fontSize: \'0.78rem\' }}\n                              />\n                            )\n                          })}\n                          {/* MOAVI: 풀·태그 규칙인데 지금 VM 이 없으면 빈칸 대신 알림 */}\n                          {!rule.vmids?.length && <Typography variant="caption" color="text.secondary">{RT.noVms}</Typography>}\n                          {(rule.vmids?.length || 0) > 3 && (\n                            <Chip \n                              label={`+${rule.vmids.length - 3}`} \n                              size="small" \n                              sx={{ height: 24, fontSize: \'0.78rem\' }}\n                            />\n',
+     '{!rule.vmids?.length && <Typography variant="caption" color="text.secondary">{RT.noVms}</Typography>}'),
+    ('                                size="small"\n                                variant="outlined"\n                                sx={{ height: 22, fontSize: \'0.7rem\' }}\n                              />\n                            ))}\n',
+     '                                size="small"\n                                variant="outlined"\n                                sx={{ height: 24, fontSize: \'0.78rem\' }}\n                              />\n                            ))}\n',
+     "sx={{ height: 24, fontSize: '0.78rem' }}"),
+    ('                                  size="small"\n                                  sx={{ height: 22, fontSize: \'0.7rem\' }}\n                                />\n',
+     '                                  size="small"\n                                  sx={{ height: 24, fontSize: \'0.78rem\' }}\n                                />\n',
+     "sx={{ height: 24, fontSize: '0.78rem' }}"),
+    ('                          variant="outlined"\n                          sx={{ height: 22, fontSize: \'0.7rem\' }}\n                        />\n',
+     '                          variant="outlined"\n                          sx={{ height: 24, fontSize: \'0.78rem\' }}\n                        />\n',
+     "sx={{ height: 24, fontSize: '0.78rem' }}"),
+    ('                            <TableCell>\n                              <Chip label={vm.node} size="small" variant="outlined" sx={{ height: 22, fontSize: \'0.7rem\' }} />\n                            </TableCell>\n',
+     '                            <TableCell>\n                              <Chip label={vm.node} size="small" variant="outlined" sx={{ height: 24, fontSize: \'0.78rem\' }} />\n                            </TableCell>\n',
+     '<Chip label={vm.node} size="small" variant="outlined" sx={{ height: 24, fontSize: \'0.78rem\' }} />'),
+    ('                                <TableCell>\n                                  <Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 22, fontSize: \'0.7rem\' }} />\n                                </TableCell>\n                                <TableCell>\n                                  <ArrowRightIcon fontSize="small" />\n                                </TableCell>\n                                <TableCell>\n                                  <Chip label={m.toNode} size="small" variant="outlined" color="success" sx={{ height: 22, fontSize: \'0.7rem\' }} />\n                                </TableCell>\n',
+     '                                <TableCell>\n                                  <Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 24, fontSize: \'0.78rem\' }} />\n                                </TableCell>\n                                <TableCell>\n                                  <ArrowRightIcon fontSize="small" />\n                                </TableCell>\n                                <TableCell>\n                                  <Chip label={m.toNode} size="small" variant="outlined" color="success" sx={{ height: 24, fontSize: \'0.78rem\' }} />\n                                </TableCell>\n',
+     '<Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 24, fontSize: \'0.78rem\' }} />'),
+])
+n7('src/app/(dashboard)/automation/drs/page.tsx', [
+    ("          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({\n            id: c.id, label: c.name + ' · ' + overview('count', { n: c.recommendations.length }),\n          }))} />\n",
+     "          <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({\n            id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지\n          }))} />\n",
+     "id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지"),
+])
+n7('src/lib/resources/capacity.ts', [
+    ("      if (storage.status !== 'available' || !storage.storage || !storage.node || !(storage.maxdisk && storage.maxdisk > 0)) continue\n      const shared = storage.shared === 1 || storage.shared === true\n",
+     "      if (storage.status !== 'available' || !storage.storage || !storage.node || !(storage.maxdisk && storage.maxdisk > 0)) continue\n      // MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 합계에서 뺀다. 스토리지 화면의 '무제한'과 같은 기준\n      if (storage.maxdisk >= 2 ** 55) continue\n      const shared = storage.shared === 1 || storage.shared === true\n",
+     "// MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 합계에서 뺀다. 스토리지 화면의 '무제한'과 같은 기준"),
+])
+n7('src/lib/resources/overviewBuilder.ts', [
+    ("          // Agréger le stockage (données synchrones) et préparer les requêtes RRD\n          const availableStorages = storages.filter(s => s.status === 'available')\n\n",
+     "          // Agréger le stockage (données synchrones) et préparer les requêtes RRD\n          // MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 사용률 추이에서도 뺀다\n          const availableStorages = storages.filter(s => s.status === 'available' && !(Number(s.maxdisk) >= 2 ** 55))\n\n",
+     "const availableStorages = storages.filter(s => s.status === 'available' && !(Number(s.maxdisk) >= 2 ** 55))"),
+])
+n7('src/app/(dashboard)/infrastructure/inventory/RootInventoryView.tsx', [
+    ('                    <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: \'middle\' }} />\n                    {t(\'inventory.counts.clusters\', { count: clusters.length })}\n                  </Typography>\n',
+     '                    <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: \'middle\' }} />\n                    {/* MOAVI: 트리와 같은 기준 — 노드가 2대 이상인 연결만 클러스터(VM 이 있는 연결 수가 아니라) */}\n                    {t(\'inventory.counts.clusters\', { count: new Set(hosts.map(h => h.connId).filter((id, i, all) => all.indexOf(id) !== i)).size })}\n                  </Typography>\n',
+     "{t('inventory.counts.clusters', { count: new Set(hosts.map(h => h.connId).filter((id, i, all) => all.indexOf(id) !== i)).size })}"),
+])
+n7('src/app/(dashboard)/infrastructure/gpu/components/GpuTileMap.tsx', [
+    ("export function holderText(device: GpuReportDevice, vgpus: (count: number) => string): string | null {\n  if (device.vgpu?.mode === 'sriov') return vgpus(device.vms.filter(x => x.mdev && x.vmStatus === 'running').length)\n  const holder = holderVm(device)\n",
+     "export function holderText(device: GpuReportDevice, vgpus: (count: number) => string): string | null {\n  // MOAVI: SR-IOV 가 아닌 mdev vGPU(P100 등)도 여러 VM 이 나눠 쓰므로 VM 하나 이름이 아니라 vGPU 수로\n  if (device.vgpu?.mode === 'sriov' || device.vms.some(x => x.mdev)) return vgpus(device.vms.filter(x => x.mdev && x.vmStatus === 'running').length)\n  const holder = holderVm(device)\n",
+     "if (device.vgpu?.mode === 'sriov' || device.vms.some(x => x.mdev)) return vgpus(device.vms.filter(x => x.mdev && x.vmStatus === 'running').length)"),
+    ("function holderVm(device: GpuReportDevice): GpuReportDevice['vms'][number] | null {\n  if (device.vgpu?.mode === 'sriov') return null\n  return device.vms.find(x => x.vmStatus === 'running' && !x.hidden) ?? device.vms.find(x => !x.hidden) ?? null\n",
+     "function holderVm(device: GpuReportDevice): GpuReportDevice['vms'][number] | null {\n  if (device.vgpu?.mode === 'sriov' || device.vms.some(x => x.mdev)) return null\n  return device.vms.find(x => x.vmStatus === 'running' && !x.hidden) ?? device.vms.find(x => !x.hidden) ?? null\n",
+     "if (device.vgpu?.mode === 'sriov' || device.vms.some(x => x.mdev)) return null"),
+])
+n7('src/app/(dashboard)/infrastructure/gpu/components/WorkloadsTab.tsx', [
+    ("  }\n  return <Typography variant='body2' color='text.secondary'>-</Typography>\n}\n",
+     "  }\n  // MOAVI: 충돌·템플릿이 아니면 '-' 대신 VM 상태(실행 중·꺼짐)\n  return <Typography variant='body2' color='text.secondary'>{t(`vmStatus.${w.vmStatus === 'running' ? 'running' : 'stopped'}`)}</Typography>\n}\n",
+     "return <Typography variant='body2' color='text.secondary'>{t(`vmStatus.${w.vmStatus === 'running' ? 'running' : 'stopped'}`)}</Typography>"),
+])
+n7('src/app/(dashboard)/operations/task-center/page.jsx', [
+    ("  const approvals = jobs.filter(awaitingApproval)\n  const hints = [\n    tr('protection'), tr('waiting'),\n    complete ? tr('approval', { count: approvals.length }) : tr('missing'),\n    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : tr('missing'),\n    tr('done')\n",
+     "  const approvals = jobs.filter(awaitingApproval)\n  // MOAVI: 목록이 최근 일부뿐이라 나눌 수 없을 때 '데이터 없음'이 아니라 그 이유를\n  const partial = locale === 'ko' ? `최근 ${jobs.length}건만 읽어 나누지 못함` : `Only the latest ${jobs.length} read, not split`\n  const hints = [\n    tr('protection'), tr('waiting'),\n    complete ? tr('approval', { count: approvals.length }) : partial,\n    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial,\n    tr('done')\n",
+     "complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial,"),
+])
+n7('src/app/(dashboard)/operations/events/page.jsx', [
+    ("  ].filter((row, i, all) => row && all.indexOf(row) === i).map(row => ({\n    title: row.category === 'task' ? [row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,\n    detail: [row.connectionName, row.node, row.category === 'task' && row.message].filter(Boolean).join(' · '),\n",
+     "  ].filter((row, i, all) => row && all.indexOf(row) === i).map(row => ({\n    // MOAVI: VM 작업이면 번호(200) 대신 이름(b-prd-web01)\n    title: row.category === 'task' ? [row.entityName || row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,\n    detail: [row.connectionName, row.node, row.category === 'task' && row.message].filter(Boolean).join(' · '),\n",
+     "title: row.category === 'task' ? [row.entityName || row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,"),
+])
+
+
+# 2026-12-31 시험: 무제한 저장소는 합계에서 뺌
+n7('src/lib/resources/capacity.test.ts', [
+    ("\n  it('keeps two clusters apart even when their storages share a name', () => {\n",
+     "\n  // MOAVI: 제한 없는 NFS 는 용량을 2^56 바이트로 알려 합계 사용률을 0% 로 만든다\n  it('leaves out a storage that reports an unbounded size (2^55 bytes or more)', () => {\n    const unbounded = { storage: 'tta-nfs', node: 'pve1', status: 'available', shared: 1, disk: 1024 ** 2, maxdisk: 2 ** 56, plugintype: 'nfs' }\n    const pools = buildStoragePools([snapshot({ storages: [...storages, unbounded] })], new Map(), thresholds)\n\n    expect(pools.map(p => p.name)).not.toContain('tta-nfs')\n    expect(sumPools(pools)).toEqual({ used: 4 * TiB + 145 * GiB, total: 10 * TiB + 200 * GiB })\n  })\n\n  it('keeps two clusters apart even when their storages share a name', () => {\n",
+     "const unbounded = { storage: 'tta-nfs', node: 'pve1', status: 'available', shared: 1, disk: 1024 ** 2, maxdisk: 2 ** 56, plugintype: 'nfs' }"),
+])
+
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:

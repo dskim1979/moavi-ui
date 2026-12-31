@@ -401,7 +401,8 @@ return matchQ && matchLevel && matchCategory && matchConnection
     filtered.find(row => row.level === 'error'), filtered.find(row => row.level === 'warning'),
     filtered.find(row => row.status === 'running')
   ].filter((row, i, all) => row && all.indexOf(row) === i).map(row => ({
-    title: row.category === 'task' ? [row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,
+    // MOAVI: VM 작업이면 번호(200) 대신 이름(b-prd-web01)
+    title: row.category === 'task' ? [row.entityName || row.entity, formatTaskType(row.type, t) || row.typeLabel, row.status === 'running' ? t('eventsPage.statusRunning') : levels[row.level]].filter(Boolean).join(' · ') : row.message,
     detail: [row.connectionName, row.node, row.category === 'task' && row.message].filter(Boolean).join(' · '),
     tone: row.level === 'error' ? 'red' : row.level === 'warning' ? 'amber' : 'blue',
     icon: row.status === 'running' ? 'ri-swap-line' : 'ri-error-warning-line',

@@ -162,7 +162,7 @@ export function Summary({
       <Metric
         title={t('runtime')}
         value={measured(shortest?.status?.runtimeMin)}
-        unit={t('minutes')}
+        unit={shortest?.status?.runtimeMin != null ? t('minutes') : ''}
         icon='battery-charge'
         tone={
           onBattery || badUps.some((u) => health(u) === 'Critical')

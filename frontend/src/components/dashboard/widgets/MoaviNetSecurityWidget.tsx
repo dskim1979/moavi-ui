@@ -47,6 +47,7 @@ const TEXT = {
     cols: ['최근 이상 경로', '종류', '탐지 근거', '마지막 경보'],
     kinds: { exfil: '유출 의심', scan: '스캔 의심', risky: '주의 포트', new: '새 연결', spike: '급증', drop: '급감' } as Record<string, string>,
     more: (n: number) => `외 ${n}개`,
+    notAlerted: '경보 안 함',
     blocked: '막힌 통신', cumulative: '보류 관찰 누적', hits: '회', drift: '설정 불일치', vms: 'VM 방화벽 켜짐', pending: '적용 대기', none: '없음',
     top: '상위 막힌 경로', all: '전체 보기', noBlocked: '막힌 통신이 없습니다', noZones: '영역을 아직 만들지 않았습니다', setZones: '영역 설정',
     noConn: 'Proxmox 연결이 없습니다',
@@ -60,6 +61,7 @@ const TEXT = {
     cols: ['Recent anomalous paths', 'Kind', 'Evidence', 'Last alert'],
     kinds: { exfil: 'Possible exfiltration', scan: 'Possible scan', risky: 'Risky port', new: 'New links', spike: 'Spike', drop: 'Drop' } as Record<string, string>,
     more: (n: number) => `+${n} more`,
+    notAlerted: 'not alerted',
     blocked: 'Blocked', cumulative: 'pending observations', hits: '', drift: 'Drifts', vms: 'VM firewall on', pending: 'Pending changes', none: 'None',
     top: 'Top blocked paths', all: 'All', noBlocked: 'Nothing blocked', noZones: 'No zones yet', setZones: 'Set up zones',
     noConn: 'No Proxmox connection',
@@ -152,7 +154,8 @@ function Body({ conn, connections, sflow, L, ko, onPick }: { conn: string; conne
     return () => ro.disconnect()
   }, [])
   const wide = dims.w >= 620
-  const tall = dims.h >= 470
+  // 기본 높이(9줄)에서 상위 막힌 경로까지 보이게
+  const tall = dims.h >= 300
 
   // 누르면 네트워크 보안의 해당 화면 (링크라 새 탭으로도 열 수 있음)
   const href = (q: Record<string, string>) => `/automation/network?${new URLSearchParams({ connection: conn, ...q })}`
@@ -178,8 +181,9 @@ function Body({ conn, connections, sflow, L, ko, onPick }: { conn: string; conne
   const telemetry = useSWR(sflow ? '/api/v1/orchestrator/sflow?endpoint=health' : null, health, { refreshInterval: 60000, revalidateOnFocus: false })
   const rec = reception(telemetry.data?.agents, conn)
   const issues = useMemo(() => [...(anomalies.data?.anomalies ?? [])].sort((a, b) => LEVEL[a.level] - LEVEL[b.level]), [anomalies.data])
-  const lastAlert = (a: Anomaly) => anomalies.alerts?.filter(x => x.connectionId === conn && x.anomalyId === a.id).map(x => x.lastSeen).sort().at(-1)
-  const clock = (iso?: string) => (iso && Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone }) : '—')
+  // 경보 목록을 아직 못 읽었으면 '—', 읽었는데 없으면 '경보 안 함'(알림 기준 아래이거나 정상으로 표시)
+  const lastAlert = (a: Anomaly) => !anomalies.alerts ? null : anomalies.alerts.filter(x => x.connectionId === conn && x.anomalyId === a.id).map(x => x.lastSeen).sort().at(-1)
+  const clock = (iso?: string | null) => iso === null ? '—' : (iso && Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone }) : L.notAlerted)
   const anomalyError = anomalies.error || anomalies.settingsError
   const hasSample = !!(anomalies.data?.pairsNow?.length || anomalies.data?.talkersNow?.length || issues.length)
   const danger = issues.filter(a => a.level === 'danger').length, warn = issues.filter(a => a.level === 'warn').length
@@ -199,7 +203,7 @@ function Body({ conn, connections, sflow, L, ko, onPick }: { conn: string; conne
   const anomalyHref = (a: Anomaly) => href(a.vmid ? { vm: String(a.vmid) } : { tab: 'dashboard' })
 
   const num = (v: React.ReactNode, unit: string, color?: string) => (
-    <Typography component='span' sx={{ fontSize: wide ? 26 : 20, fontWeight: 800, lineHeight: 1.1, color: color ?? 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
+    <Typography component='span' sx={{ fontSize: wide ? 26 : 18, fontWeight: 800, lineHeight: 1.1, whiteSpace: 'nowrap', color: color ?? 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
       {v}<Box component='span' sx={{ fontSize: 13, fontWeight: 500, color: muted, ml: 0.25 }}>{v === '—' || v === '…' ? '' : unit}</Box>
     </Typography>
   )

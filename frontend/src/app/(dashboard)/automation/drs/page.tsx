@@ -1512,7 +1512,7 @@ return Object.entries(metricsData as any)
         </div>
         {mapCluster && <>
           <DrsScope selected={mapCluster.id} onChange={setMapClusterId} options={clusters.map(c => ({
-            id: c.id, label: c.name + ' · ' + overview('count', { n: c.recommendations.length }),
+            id: c.id, label: c.name + ' · ' + (locale === 'ko' ? '추천 ' : 'recs ') + overview('count', { n: c.recommendations.length }), // MOAVI: 무엇의 개수인지
           }))} />
           <small>{overview('nodes', { n: mapCluster.metrics.nodes.length })}
             {mapCluster.metrics.summary?.total_vms != null && '　·　' + overview('guests', { n: mapCluster.metrics.summary.total_vms })}

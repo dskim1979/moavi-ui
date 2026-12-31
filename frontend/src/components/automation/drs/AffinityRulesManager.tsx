@@ -166,6 +166,7 @@ const RULE_TONE: Record<AffinityRule['type'], { color: string; icon: string }> =
 }
 const RULE_TEXT = {
   ko: {
+    noVms: 'VM 없음',
     total: '전체 규칙', active: (n: number) => `켜짐 ${n}`, required: (n: number) => `필수 ${n}`,
     createSub: '규칙은 DRS 가 VM 을 옮길 때와 규칙 점검 때 지켜집니다',
     s1: '규칙 종류', s2: '이름과 대상 VM', s2h: 'VM 2대 이상', s3: '동작',
@@ -173,6 +174,7 @@ const RULE_TEXT = {
     deleteSub: '지운 규칙은 되돌릴 수 없습니다', analyzeSub: '지금 VM 이 놓인 자리와 규칙을 비교했습니다', byNode: '노드별 VM',
   },
   en: {
+    noVms: 'No VMs',
     total: 'Rules', active: (n: number) => `${n} on`, required: (n: number) => `${n} required`,
     createSub: 'DRS keeps the rule when it moves VMs and when the rule is checked',
     s1: 'Rule type', s2: 'Name and VMs', s2h: 'at least 2 VMs', s3: 'Behaviour',
@@ -393,9 +395,9 @@ export default function AffinityRulesManager({
                   <i className={k.icon} style={{ fontSize: 17 }} aria-hidden="true" />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
-                  <Typography sx={{ fontSize: '1.15rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>
-                  <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+                  <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
+                  <Typography sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }} noWrap>{k.hint}</Typography>
                 </Box>
               </Box>
             ))}
@@ -429,7 +431,7 @@ export default function AffinityRulesManager({
           <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
             <Table size="small">
               <TableHead>
-                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' } }}>
+                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary' } }}>
                   <TableCell width={60}>{t('common.active')}</TableCell>
                   <TableCell>{t('common.name')}</TableCell>
                   <TableCell width={130}>{t('common.type')}</TableCell>
@@ -469,7 +471,7 @@ export default function AffinityRulesManager({
                             {rule.name}
                           </Typography>
                           {rule.required && (
-                            <Chip label={t('drsPage.required')} size="small" color="error" sx={{ mt: 0.5, height: 18, fontSize: '0.65rem' }} />
+                            <Chip label={t('drsPage.required')} size="small" color="error" sx={{ mt: 0.5, height: 20, fontSize: '0.72rem' }} />
                           )}
                         </Box>
                       </TableCell>
@@ -494,15 +496,17 @@ export default function AffinityRulesManager({
                                 label={vm?.name || `ID ${vmid}`}
                                 size="small"
                                 variant="outlined"
-                                sx={{ height: 22, fontSize: '0.7rem' }}
+                                sx={{ height: 24, fontSize: '0.78rem' }}
                               />
                             )
                           })}
+                          {/* MOAVI: 풀·태그 규칙인데 지금 VM 이 없으면 빈칸 대신 알림 */}
+                          {!rule.vmids?.length && <Typography variant="caption" color="text.secondary">{RT.noVms}</Typography>}
                           {(rule.vmids?.length || 0) > 3 && (
                             <Chip 
                               label={`+${rule.vmids.length - 3}`} 
                               size="small" 
-                              sx={{ height: 22, fontSize: '0.7rem' }}
+                              sx={{ height: 24, fontSize: '0.78rem' }}
                             />
                           )}
                         </Stack>
@@ -516,7 +520,7 @@ export default function AffinityRulesManager({
                                 label={node}
                                 size="small"
                                 variant="outlined"
-                                sx={{ height: 22, fontSize: '0.7rem' }}
+                                sx={{ height: 24, fontSize: '0.78rem' }}
                               />
                             ))}
                             {rule.nodes.length > 3 && (
@@ -524,7 +528,7 @@ export default function AffinityRulesManager({
                                 <Chip
                                   label={`+${rule.nodes.length - 3}`}
                                   size="small"
-                                  sx={{ height: 22, fontSize: '0.7rem' }}
+                                  sx={{ height: 24, fontSize: '0.78rem' }}
                                 />
                               </Tooltip>
                             )}
@@ -539,7 +543,7 @@ export default function AffinityRulesManager({
                           size="small"
                           color={rule.fromTag ? 'secondary' : rule.fromPool ? 'info' : 'default'}
                           variant="outlined"
-                          sx={{ height: 22, fontSize: '0.7rem' }}
+                          sx={{ height: 24, fontSize: '0.78rem' }}
                         />
                       </TableCell>
                       <TableCell align="right">
@@ -827,7 +831,7 @@ export default function AffinityRulesManager({
                               <Typography variant="body2">{vm.name} ({vm.vmid})</Typography>
                             </TableCell>
                             <TableCell>
-                              <Chip label={vm.node} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
+                              <Chip label={vm.node} size="small" variant="outlined" sx={{ height: 24, fontSize: '0.78rem' }} />
                             </TableCell>
                           </TableRow>
                         ))}
@@ -869,13 +873,13 @@ export default function AffinityRulesManager({
                                   <Typography variant="body2">{m.name} ({m.vmid})</Typography>
                                 </TableCell>
                                 <TableCell>
-                                  <Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 22, fontSize: '0.7rem' }} />
+                                  <Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 24, fontSize: '0.78rem' }} />
                                 </TableCell>
                                 <TableCell>
                                   <ArrowRightIcon fontSize="small" />
                                 </TableCell>
                                 <TableCell>
-                                  <Chip label={m.toNode} size="small" variant="outlined" color="success" sx={{ height: 22, fontSize: '0.7rem' }} />
+                                  <Chip label={m.toNode} size="small" variant="outlined" color="success" sx={{ height: 24, fontSize: '0.78rem' }} />
                                 </TableCell>
                               </TableRow>
                             ))}

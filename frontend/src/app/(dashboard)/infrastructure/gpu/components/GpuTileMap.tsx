@@ -147,14 +147,15 @@ function Bar({
  * vGPU mode, otherwise the VM (a running one first). Null when nobody does.
  */
 export function holderText(device: GpuReportDevice, vgpus: (count: number) => string): string | null {
-  if (device.vgpu?.mode === 'sriov') return vgpus(device.vms.filter(x => x.mdev && x.vmStatus === 'running').length)
+  // MOAVI: SR-IOV 가 아닌 mdev vGPU(P100 등)도 여러 VM 이 나눠 쓰므로 VM 하나 이름이 아니라 vGPU 수로
+  if (device.vgpu?.mode === 'sriov' || device.vms.some(x => x.mdev)) return vgpus(device.vms.filter(x => x.mdev && x.vmStatus === 'running').length)
   const holder = holderVm(device)
   return holder ? `${holder.vmName ?? ''} #${holder.vmid}` : null
 }
 
 /** The VM that holds a whole card, a running one first; null for a card in vGPU mode or a free one. */
 function holderVm(device: GpuReportDevice): GpuReportDevice['vms'][number] | null {
-  if (device.vgpu?.mode === 'sriov') return null
+  if (device.vgpu?.mode === 'sriov' || device.vms.some(x => x.mdev)) return null
   return device.vms.find(x => x.vmStatus === 'running' && !x.hidden) ?? device.vms.find(x => !x.hidden) ?? null
 }
 

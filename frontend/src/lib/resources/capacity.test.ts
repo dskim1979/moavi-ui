@@ -111,6 +111,15 @@ describe('buildStoragePools', () => {
     expect(sumPools(pools)).toEqual({ used: 4 * TiB + 145 * GiB, total: 10 * TiB + 200 * GiB })
   })
 
+  // MOAVI: 제한 없는 NFS 는 용량을 2^56 바이트로 알려 합계 사용률을 0% 로 만든다
+  it('leaves out a storage that reports an unbounded size (2^55 bytes or more)', () => {
+    const unbounded = { storage: 'tta-nfs', node: 'pve1', status: 'available', shared: 1, disk: 1024 ** 2, maxdisk: 2 ** 56, plugintype: 'nfs' }
+    const pools = buildStoragePools([snapshot({ storages: [...storages, unbounded] })], new Map(), thresholds)
+
+    expect(pools.map(p => p.name)).not.toContain('tta-nfs')
+    expect(sumPools(pools)).toEqual({ used: 4 * TiB + 145 * GiB, total: 10 * TiB + 200 * GiB })
+  })
+
   it('keeps two clusters apart even when their storages share a name', () => {
     const pools = buildStoragePools([snapshot({ storages }), snapshot({ id: 'c2', name: 'DR', storages })], new Map(), thresholds)
 
