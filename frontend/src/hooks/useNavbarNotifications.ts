@@ -5,7 +5,7 @@ import { useRefreshInterval } from './useRefreshInterval'
 export function useActiveAlerts(isEnterprise: boolean) {
   const refreshInterval = useRefreshInterval(30000)
   return useSWRFetch(
-    isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10' : null,
+    isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10&sort=newest' /* MOAVI: 가장 최근에 생긴 것부터 */ : null,
     { refreshInterval }
   )
 }
