@@ -142,6 +142,11 @@ function policy(now: number) {
       updated_at: head.created_at,
       updated_by: AUTHOR,
     },
+    // MOAVI: 엔진처럼 정책을 함께 쓰는 클러스터 목록도 준다 — 네트워크 보안 현황이 이 목록으로 권한을 보므로 없으면 화면이 멈춤
+    clusters: [{
+      connection_id: PROD, active: true, stop_cluster_disabled: false, policy_id: POLICY_ID,
+      created_at: new Date(hourBucket(now) - 14 * DAY).toISOString(), activated_at: new Date(hourBucket(now) - 13 * DAY).toISOString(),
+    }],
     zones: zoneRows(now),
     flows: flowRows(),
     pending_members: [],
@@ -585,7 +590,10 @@ export const resolveMicrosegMock: DemoMockResolver = (method, cleanPath, url) =>
   if (id) return route === 'runs' ? runDetail(id, now) : null
 
   switch (route) {
-    case 'policy': return policy(now)
+    // MOAVI: 규칙 단위 관찰 요약(policy?rule_observations=1) — 데모에는 관찰 중인 규칙이 없음
+    case 'policy': return url.searchParams.get('rule_observations') === '1'
+      ? { version: 7, applied_version: 7, rules: [], pending: [] }
+      : policy(now)
     case 'status': return status(now)
     case 'drifts': return { drifts: DRIFTS }
     case 'preflight': return { checks: CHECKS }

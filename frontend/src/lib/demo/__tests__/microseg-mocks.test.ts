@@ -30,6 +30,10 @@ describe('demo micro-segmentation', () => {
     expect(policy.zones.length).toBeLessThanOrEqual(5)
     expect(policy.flows.length).toBeGreaterThanOrEqual(3)
     expect(policy.policy.tag_prefix).toBe('zone-')
+    // 네트워크 보안 현황은 정책을 함께 쓰는 클러스터 목록으로 권한을 봄 — 없으면 화면이 멈춤
+    expect(policy.clusters.map((c: { connection_id: string }) => c.connection_id)).toEqual([policy.policy.connection_id])
+    const rules = await demoGet(`${BASE}/policy?rule_observations=1`)
+    expect(rules).toMatchObject({ rules: [], pending: [] })
     expect(status.engine.held).toBe(false)
     expect(status.emergency_stop).toBe(false)
     expect(suggestions.suggestions.map((s: any) => s.kind).sort((a: string, b: string) => a.localeCompare(b))).toContain('would_block')

@@ -13072,6 +13072,21 @@ n7('src/app/globals.css', [
 ])
 
 
+# MOAVI: 데모 정책 자료에 클러스터 목록·규칙 관찰 요약 (네트워크 보안 현황이 멈추던 것)
+n7('src/lib/demo/mocks/microseg.ts', [
+    ('    },\n    zones: zoneRows(now),\n',
+     '    },\n    // MOAVI: 엔진처럼 정책을 함께 쓰는 클러스터 목록도 준다 — 네트워크 보안 현황이 이 목록으로 권한을 보므로 없으면 화면이 멈춤\n    clusters: [{\n      connection_id: PROD, active: true, stop_cluster_disabled: false, policy_id: POLICY_ID,\n      created_at: new Date(hourBucket(now) - 14 * DAY).toISOString(), activated_at: new Date(hourBucket(now) - 13 * DAY).toISOString(),\n    }],\n    zones: zoneRows(now),\n',
+     'created_at: new Date(hourBucket(now) - 14 * DAY).toISOString(), activated_at: new Date(hourBucket(now) - 13 * DAY).toISOString(),'),
+    ("  switch (route) {\n    case 'policy': return policy(now)\n    case 'status': return status(now)\n",
+     "  switch (route) {\n    // MOAVI: 규칙 단위 관찰 요약(policy?rule_observations=1) — 데모에는 관찰 중인 규칙이 없음\n    case 'policy': return url.searchParams.get('rule_observations') === '1'\n      ? { version: 7, applied_version: 7, rules: [], pending: [] }\n      : policy(now)\n    case 'status': return status(now)\n",
+     "case 'policy': return url.searchParams.get('rule_observations') === '1'"),
+])
+n7('src/lib/demo/__tests__/microseg-mocks.test.ts', [
+    ("    expect(policy.policy.tag_prefix).toBe('zone-')\n    expect(status.engine.held).toBe(false)\n",
+     "    expect(policy.policy.tag_prefix).toBe('zone-')\n    // 네트워크 보안 현황은 정책을 함께 쓰는 클러스터 목록으로 권한을 봄 — 없으면 화면이 멈춤\n    expect(policy.clusters.map((c: { connection_id: string }) => c.connection_id)).toEqual([policy.policy.connection_id])\n    const rules = await demoGet(`${BASE}/policy?rule_observations=1`)\n    expect(rules).toMatchObject({ rules: [], pending: [] })\n    expect(status.engine.held).toBe(false)\n",
+     'expect(policy.clusters.map((c: { connection_id: string }) => c.connection_id)).toEqual([policy.policy.connection_id])'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
