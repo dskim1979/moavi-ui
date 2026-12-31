@@ -41,6 +41,8 @@ export type ReportTrendPoint = {
 }
 
 export type CapacityReportInput = {
+  /** MOAVI: 줄일 수 있는 VM 의 판단 정책 한 줄 — 있으면 '작성 기준'의 고정 계산식 대신 */
+  policyBasis?: string
   scope: string
   /** Clusters of the scope, listed under it. */
   scopeClusters?: string[]
@@ -381,8 +383,8 @@ export function capacityReportHtml(input: CapacityReportInput, t: ReportTranslat
 
   ${section(t('appendix', { letter: 'D' }), t('basis'))}
   <ul class="small">
-    <li>${e(t('basis1'))}</li>
-    <li>${e(t('basis2'))}</li>
+    ${input.policyBasis ? `<li>${e(input.policyBasis)}</li>` : `<li>${e(t('basis1'))}</li>
+    <li>${e(t('basis2'))}</li>`}
     <li>${e(t('method', { cpuW: th.cpu.warning, cpuC: th.cpu.critical, ramW: th.ram.warning, ramC: th.ram.critical, stW: th.storage.warning, stC: th.storage.critical }))}</li>
   </ul>
 </body></html>`
