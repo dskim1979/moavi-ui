@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Button, Card, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,
+  Alert, Box, Button, Card, Dialog, Divider, FormControl, IconButton, InputLabel, Menu, MenuItem,
   Select, useTheme, alpha
 } from '@mui/material'
 
@@ -27,6 +27,10 @@ import ObjectsTab from './components/ObjectsTab'
 import SecurityGroupsPanel from './components/rules/SecurityGroupsPanel'
 import LoggingTab from './components/LoggingTab'
 import MicrosegTab from './components/microseg/MicrosegTab'
+import MoaviDriftNotice, { DriftTabLabel } from '@/components/moavi/enterprise/network/MoaviDriftNotice'
+import { MonitoringShortcuts, TabActions } from '@/components/moavi/enterprise/network/overview/Overview'
+import { useCollectionSettings } from '@/components/moavi/enterprise/network/overview/useCollectionSettings'
+import { linkedView, type View } from '@/components/moavi/enterprise/network/overview/model'
 import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import MoaviAnomalyTab from '@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab'
 import FlowsTab from './components/flows/FlowsTab'
@@ -49,28 +53,12 @@ const MS_BASE = 100
 const FLOW_BASE = 200
 /** MOAVI 객체 · 설정 > 영역 (읽기만 하는 영역 표) */
 const ZONES_TAB = 90
-const NET_TEXT = {
-  ko: {
-    fwOn: '방화벽 켜짐', fwOff: '방화벽 꺼짐', policyIn: (p: string) => `들어오기 ${p === 'ACCEPT' ? '허용' : p === 'REJECT' ? '거부' : '막음'}`,
-    overview: '현황', zones: '정책', traffic: '통신 기록', firewall: '객체 · 설정', zoneTable: '영역',
-    summary: '한눈에 보기', anomaly: '이상 트래픽', map: '흐름 지도 (영역)', ruleList: '허용 흐름', decide: '막힌 통신', flowOverview: 'sFlow 양', fwRules: 'Proxmox 방화벽 규칙', vmMap: '흐름 지도 (VM)',
-    more: '더보기', moreTitle: '더보기', close: '닫기', logs: '방화벽 로그', drifts: '설정 불일치', history: '적용 이력', flowMap: '흐름 지도',
-    groups: '보안 그룹', ipsets: 'IP 세트', aliases: '별칭', objects: '객체',
-  },
-  en: {
-    fwOn: 'Firewall on', fwOff: 'Firewall off', policyIn: (p: string) => `inbound ${p.toLowerCase()}`,
-    overview: 'Summary', zones: 'Policy', traffic: 'Traffic log', firewall: 'Objects & settings', zoneTable: 'Zones',
-    summary: 'At a glance', anomaly: 'Anomalies', map: 'Flow map (zones)', ruleList: 'Allowed flows', decide: 'Blocked traffic', flowOverview: 'sFlow volume', fwRules: 'Proxmox firewall rules', vmMap: 'Flow map (VMs)',
-    more: 'More', moreTitle: 'More', close: 'Close', logs: 'Firewall logs', drifts: 'Drifts', history: 'Apply history', flowMap: 'Flow map',
-    groups: 'Security groups', ipsets: 'IP sets', aliases: 'Aliases', objects: 'Objects',
-  },
-}
 
 export default function NetworkAutomationPage() {
   const theme = useTheme()
   const { setPageInfo } = usePageTitle()
   const t = useTranslations()
-  const NT = NET_TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const nt = useTranslations('networkView')
   const { isEnterprise, hasFeature } = useLicense()
   const flowsLicensed = hasFeature(Features.SFLOW_MONITORING)
 
@@ -78,7 +66,13 @@ export default function NetworkAutomationPage() {
   // A link (?tab, ?sub, ?connection, ?vm) decides the tab, the sub-tab and the connection the page opens on; read once.
   const params = useSearchParams()
   const [link] = useState(() => parseNetworkLink(params))
-  const [chosenTab, setActiveTab] = useState(link.tab ?? 0)
+  const [initialView, setInitialView] = useState<View | undefined>(() => linkedView(params?.get('tab'), params?.get('sub'), link.vm))
+  const [chosenTab, setActiveTab] = useState(initialView ? TAB.dashboard : link.tab ?? 0)
+  const [action, setAction] = useState<'guide'>()
+  const collection = useCollectionSettings()
+  const [header, setHeader] = useState<HTMLDivElement | null>(null)
+  const [tools, setTools] = useState<'zone' | 'vm' | 'plan' | 'preflight'>()
+  const [target, setTarget] = useState(link.vm)
   // A link to the flows tab without the sFlow licence opens the Dashboard.
   const activeTab = chosenTab === TAB.flows && !flowsLicensed ? TAB.dashboard : chosenTab
   const [rulesSubTab, setRulesSubTab] = useState(0)
@@ -90,15 +84,36 @@ export default function NetworkAutomationPage() {
   const [microsegSubTab, setMicrosegSubTab] = useState<MicrosegSubTab | null>(link.sub)
   const [observationFocus, setObservationFocus] = useState<ObservationFocus | null>(null)
   // MOAVI: 묶음 틀이 그리는 하위 탭 — 마이크로세그(마지막에 본 것 기억)·흐름
-  const [msSub, setMsSub] = useState<MicrosegSubTab>(() => link.sub ?? readStoredSubTab() ?? 'overview')
+  const [msSub, setMsSub] = useState<MicrosegSubTab>(() => {
+    const sub = link.sub ?? readStoredSubTab()
+    return !sub || sub === 'overview' ? 'policy' : sub
+  })
   const [flowSub, setFlowSub] = useState(0)
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null)
   const [mapAnomalyOnly, setMapAnomalyOnly] = useState(false)
+  const [anomalyTarget, setAnomalyTarget] = useState<{ id: string; vmid?: number }>()
+  const [records, setRecords] = useState(false)
+  const one = useTranslations('networkOne')
   const changeTab = (tab: number) => {
+    setAnomalyTarget(undefined)
+    setTools(undefined)
+    setAction(undefined)
+    setInitialView(undefined)
+    setTarget(null)
+    setMapAnomalyOnly(false)
+    setRecords(false)
     setActiveTab(tab)
     setGuestFilter(null)
     setMicrosegSubTab(null)
     setObservationFocus(null)
+  }
+
+  const openMicroseg = (subTab?: MicrosegSubTab, focus?: ObservationFocus) => {
+    if (subTab === 'overview') { changeTab(TAB.dashboard); setInitialView('zone'); return }
+    changeTab(TAB.microseg)
+    setMicrosegSubTab(subTab ?? null)
+    if (subTab) setMsSub(subTab)
+    setObservationFocus(focus ?? null)
   }
 
   // ── Connections ──
@@ -217,44 +232,49 @@ export default function NetworkAutomationPage() {
   const netStatus = !selectedConnection || !currentOptions
     ? undefined
     : currentOptions.enable === 1
-      ? { label: `${NT.fwOn} · ${NT.policyIn(currentOptions.policy_in || 'DROP')}`, tone: 'ok' as const }
-      : { label: NT.fwOff, tone: 'warn' as const }
+      ? { label: `${nt('fwOn')} · ${nt(currentOptions.policy_in === 'ACCEPT' ? 'accept' : currentOptions.policy_in === 'REJECT' ? 'reject' : 'drop')}`, tone: 'ok' as const }
+      : { label: nt('fwOff'), tone: 'warn' as const }
   const shellValue = activeTab === TAB.microseg ? MS_BASE + Math.max(0, MICROSEG_SUBTABS.indexOf(msSub))
     : activeTab === TAB.flows ? FLOW_BASE + flowSub
       : activeTab
   const onShellChange = (v: number) => {
+    if (v === FLOW_BASE + 1 || v === MS_BASE) {
+      changeTab(TAB.dashboard)
+      setInitialView(v === MS_BASE ? 'zone' : 'vm')
+      return
+    }
     if (v >= FLOW_BASE) { if (activeTab !== TAB.flows) changeTab(TAB.flows); setMapAnomalyOnly(false); setFlowSub(v - FLOW_BASE); return }
-    if (v >= MS_BASE) { if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
+    if (v >= MS_BASE) { setRecords(false); if (activeTab !== TAB.microseg) changeTab(TAB.microseg); setMsSub(MICROSEG_SUBTABS[v - MS_BASE]); return }
     changeTab(v)
   }
   // MOAVI: 일하는 순서대로 네 묶음 — 현황(보기) · 정책(허용 흐름 정하고 적용) · 통신 기록(막힌 · 이상 · 양 · 로그) · 객체 · 설정.
   //  지운 화면은 없음: 예전 '더보기'의 화면도 모두 이 네 묶음 안으로 옮김
   const msValue = (sub: MicrosegSubTab) => MS_BASE + MICROSEG_SUBTABS.indexOf(sub)
   const netGroups: MoaviModuleGroup[] = [
-    { key: 'overview', label: NT.overview, icon: 'ri-dashboard-3-line', tabs: [
-      { value: TAB.dashboard, label: NT.summary, icon: 'ri-dashboard-line' },
-      { value: msValue('overview'), label: NT.map, icon: 'ri-map-2-line' },
-      ...(flowsLicensed ? [{ value: FLOW_BASE + 1, label: NT.vmMap, icon: 'ri-flow-chart' }] : []),
+    { key: 'overview', label: nt('overview'), icon: 'ri-dashboard-3-line', tabs: [
+      { value: TAB.dashboard, label: nt('summary'), icon: 'ri-dashboard-line' },
     ] },
-    { key: 'zones', label: NT.zones, icon: 'ri-shield-check-line', tabs: [
-      { value: msValue('policy'), label: NT.ruleList, icon: 'ri-list-check-3' },
-      { value: msValue('history'), label: NT.history, icon: 'ri-history-line' },
-      { value: msValue('drifts'), label: NT.drifts, icon: 'ri-error-warning-line' },
+    { key: 'zones', label: nt('zones'), icon: 'ri-shield-check-line', tabs: [
+      { value: msValue('policy'), label: nt('ruleList'), icon: 'ri-list-check-3' },
+      { value: msValue('history'), label: nt('history'), icon: 'ri-history-line' },
+      { value: msValue('drifts'), label: enterpriseConnection ? <DriftTabLabel connectionId={enterpriseConnection} connections={connections} /> : nt('drifts') },
     ] },
-    { key: 'traffic', label: NT.traffic, icon: 'ri-arrow-left-right-line', tabs: [
-      { value: msValue('observation'), label: NT.decide, icon: 'ri-hand' },
+    { key: 'traffic', label: nt('traffic'), icon: 'ri-arrow-left-right-line', tabs: [
+      // MOAVI: 막기 전에 지켜보는 '관찰'이 맨 앞, 실제로 막힌 것만 '막힌 통신'
+      { value: msValue('observe'), label: nt('observe'), icon: 'ri-eye-line' },
+      { value: msValue('observation'), label: nt('decide'), icon: 'ri-forbid-line' },
       ...(flowsLicensed ? [
-        { value: FLOW_BASE + 2, label: NT.anomaly, icon: 'ri-radar-line' },
-        { value: FLOW_BASE, label: NT.flowOverview, icon: 'ri-bar-chart-box-line' },
+        { value: FLOW_BASE + 2, label: nt('anomaly'), icon: 'ri-radar-line' },
+        { value: FLOW_BASE, label: nt('flowOverview'), icon: 'ri-bar-chart-box-line' },
       ] : []),
-      { value: TAB.logging, label: NT.logs, icon: 'ri-terminal-box-line' },
+      { value: TAB.logging, label: nt('logs'), icon: 'ri-terminal-box-line' },
     ] },
-    { key: 'firewall', label: NT.firewall, icon: 'ri-settings-3-line', tabs: [
-      { value: ZONES_TAB, label: NT.zoneTable, icon: 'ri-layout-grid-line' },
-      { value: TAB.groups, label: NT.groups, icon: 'ri-shield-check-line' },
-      { value: TAB.ipsets, label: NT.ipsets, icon: 'ri-database-2-line' },
-      { value: TAB.aliases, label: NT.aliases, icon: 'ri-price-tag-3-line' },
-      { value: TAB.firewalling, label: NT.fwRules, icon: 'ri-shield-flash-line' },
+    { key: 'firewall', label: nt('firewall'), icon: 'ri-settings-3-line', tabs: [
+      { value: ZONES_TAB, label: nt('zoneTable'), icon: 'ri-layout-grid-line' },
+      { value: TAB.groups, label: nt('groups'), icon: 'ri-shield-check-line' },
+      { value: TAB.ipsets, label: nt('ipsets'), icon: 'ri-database-2-line' },
+      { value: TAB.aliases, label: nt('aliases'), icon: 'ri-price-tag-3-line' },
+      { value: TAB.firewalling, label: nt('fwRules'), icon: 'ri-shield-flash-fill' },
     ] },
   ]
   // 예전 '더보기' 항목은 모두 위 묶음으로 옮김 — 빈 목록이면 단추를 그리지 않음
@@ -264,7 +284,34 @@ export default function NetworkAutomationPage() {
   return (
     <ProviderTenantGuard>
     <EnterpriseGuard requiredFeature={Features.MICROSEGMENTATION} featureName={t('networkPage.featureName')}>
-      <Box sx={{ minHeight: 'calc(100vh - 130px)', display: 'flex', flexDirection: 'column' }}>
+      <Box
+        // Tab으로 이미 선택한 요소를 누르면 브라우저가 :focus-visible을 유지할 수 있다.
+        onPointerDownCapture={event => {
+          const focused = document.activeElement
+          if (focused?.matches(':is(button, [role="button"], tr[tabindex], svg [tabindex], .recharts-surface):focus-visible')
+            && focused.contains(event.target as Node)) event.currentTarget.dataset.pointerFocus = 'true'
+        }}
+        onKeyDownCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
+        onBlurCapture={event => { delete event.currentTarget.dataset.pointerFocus }}
+        sx={{ minHeight: 'calc(100vh - 130px)', minWidth: 0,
+        '&[data-pointer-focus] :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible, &[data-pointer-focus] :focus-visible::before': { outline: 'none !important' },
+        pb: '88px',
+        '& .MuiTab-root': { whiteSpace: 'nowrap' },
+        '& .MuiButton-textPrimary:not(.Mui-disabled), & .MuiButton-outlinedPrimary:not(.Mui-disabled)': {
+          color: theme.palette.mode === 'dark' ? '#a6cdff' : '#144f9f',
+        },
+        '& .MuiButton-outlinedError:not(.Mui-disabled)': { color: theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334' },
+        '& .MuiButton-containedPrimary:not(.Mui-disabled)': { bgcolor: '#185cb6', color: '#fff', '&:hover': { bgcolor: '#124e9f' } },
+        '& :is(button, [role="button"], [tabindex], .recharts-surface):focus:not(:focus-visible)': { outline: 'none' },
+        '& :is(button, [role="button"], [tabindex], .recharts-surface):focus-visible': {
+          outline: '2px solid', outlineColor: theme.palette.mode === 'dark' ? '#8cbaff' : '#154fc5', outlineOffset: -2,
+        },
+        '& svg [tabindex]:focus-visible': { outline: '2px solid ' + (theme.palette.mode === 'dark' ? '#8cbaff' : '#154fc5') + ' !important', outlineOffset: 2 },
+        display: 'flex', flexDirection: 'column',
+      }}>
+
+        {/* 본문 길이가 달라도 머리줄 위치를 유지한다. 창이 열리면 스크롤 보정은 MUI가 맡는다. */}
+        <style>{'html:not(:has(body[style*="overflow: hidden"])) { scrollbar-gutter: stable }'}</style>
 
         {!selectedConnection && !waitingForVm && (
           <Alert severity="info" sx={{ mb: 3 }}>
@@ -278,11 +325,27 @@ export default function NetworkAutomationPage() {
         <MoaviEnterpriseModule
           title={t('network.title')}
           status={netStatus}
+          compactSingle
+          subActions={<>
+            {shellValue === msValue('observation') &&
+              <Button size='small' variant='outlined' onClick={() => setRecords(!records)}>
+                {one(records ? 'backToRecords' : 'recordDetails')}
+              </Button>}
+            {flowsLicensed && selectedConnection &&
+              <MonitoringShortcuts key={selectedConnection} collection={collection} />}
+          </>}
           groups={netGroups}
           value={shellValue}
           onChange={onShellChange}
           actions={
-                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0, pt: 0.75 }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', pt: 0.75 }}>
+                  {activeTab === TAB.dashboard ? <div ref={setHeader} /> :
+                    <TabActions key={selectedConnection} connection={selectedConnection || ''} connections={connections}
+                      licensed={flowsLicensed} firewall={!loadError && currentOptions?.enable === 1}
+                      onOpen={next => {
+                        if (next === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
+                        else { changeTab(TAB.dashboard); setAction(next) }
+                      }} />}
                   <FormControl size="small" sx={{ minWidth: 200 }}>
                     <InputLabel>{t('firewall.connection')}</InputLabel>
                     {/* A group's label ("PVE-PROD + PVE-DR") is cut with an ellipsis; the whole label shows on hover. */}
@@ -290,6 +353,11 @@ export default function NetworkAutomationPage() {
                       value={selectorValue}
                       label={t('firewall.connection')}
                       onChange={(e) => {
+                        setAnomalyTarget(undefined)
+                        setTools(undefined)
+                        setTarget(null)
+                        setAction(undefined)
+                        setRecords(false)
                         setPickedConnection(e.target.value)
                         setVMFirewallData([])
                       }}
@@ -307,7 +375,7 @@ export default function NetworkAutomationPage() {
                     </Select>
                   </FormControl>
                   {groupsShown && connections.map(c => <ClusterGroupProbe key={c.id} connectionId={c.id} onGroup={reportGroup} />)}
-                  <IconButton onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
+                  <IconButton aria-label={t('common.refresh')} title={t('common.refresh')} onClick={loadFirewallData} disabled={loading || !selectedConnection} size="small">
                     <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} />
                   </IconButton>
                   {/* MOAVI: 더보기 — 위 네 묶음에 없는 화면 (지금은 없음) */}
@@ -319,7 +387,7 @@ export default function NetworkAutomationPage() {
                     aria-haspopup="menu"
                     sx={{ textTransform: 'none', borderColor: 'divider', whiteSpace: 'nowrap' }}
                   >
-                    {NT.more}
+                    {nt('more')}
                   </Button>
                   <Menu anchorEl={moreAnchor} open={!!moreAnchor} onClose={() => setMoreAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
                     {moreItems.map((m, i) => [
@@ -339,17 +407,28 @@ export default function NetworkAutomationPage() {
           {moreShown && (
             <Box data-testid="net-more-bar" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 3, py: 1.25, borderBottom: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.04) }}>
               <i className="ri-more-2-line" style={{ opacity: 0.6 }} />
-              <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>{NT.moreTitle}</Box>
+              <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>{nt('more')}</Box>
               <i className="ri-arrow-right-s-line" style={{ opacity: 0.5 }} />
               <i className={moreShown.icon} style={{ color: 'var(--mui-palette-primary-main)' }} />
               <Box component="span" sx={{ fontSize: 14, fontWeight: 600 }}>{moreShown.label}</Box>
-              <Button size="small" onClick={() => onShellChange(TAB.dashboard)} startIcon={<i className="ri-close-line" />} sx={{ ml: 'auto', textTransform: 'none' }}>{NT.close}</Button>
+              <Button size="small" onClick={() => onShellChange(TAB.dashboard)} startIcon={<i className="ri-close-line" />} sx={{ ml: 'auto', textTransform: 'none' }}>{t('common.close')}</Button>
             </Box>
           )}
 
           {/* Tab: Dashboard */}
-          {activeTab === TAB.dashboard && (
+          {(activeTab === TAB.dashboard || records) && (
             <DashboardTab
+              key={selectedConnection}
+              overview={{
+                records, header, action, collection, initialView, targetVm: target ?? undefined, odd: mapAnomalyOnly,
+                firewall: !loadError && currentOptions?.enable === 1,
+                open: where => {
+                  if (where === 'drifts') openMicroseg('drifts')
+                  else if (where === 'zones') changeTab(ZONES_TAB)
+                  else if (where === 'firewall') { changeTab(TAB.firewalling); setRulesSubTab(2) }
+                  else setTools(where)
+                },
+              }}
               securityGroups={securityGroups}
               clusterOptions={clusterOptions}
               clusterRules={clusterRules}
@@ -369,8 +448,11 @@ export default function NetworkAutomationPage() {
               onNavigateTab={changeTab}
               onNavigateRulesSubTab={setRulesSubTab}
               onOpenGuests={filter => { changeTab(TAB.firewalling); setRulesSubTab(2); setGuestFilter(filter ?? null) }}
-              onOpenMicroseg={(subTab, focus) => { changeTab(TAB.microseg); setMicrosegSubTab(subTab ?? null); if (subTab) setMsSub(subTab); setObservationFocus(focus ?? null) }}
-              onOpenAnomaly={() => changeTab(FLOW_BASE + 2)}
+              onOpenMicroseg={openMicroseg}
+              onOpenAnomaly={flowsLicensed ? target => {
+                onShellChange(FLOW_BASE + 2)
+                setAnomalyTarget(target)
+              } : undefined}
             />
           )}
 
@@ -461,25 +543,44 @@ export default function NetworkAutomationPage() {
           {/* MOAVI: 트래픽 › 이상 트래픽 */}
           {activeTab === TAB.flows && flowSub === 2 && (
             <MoaviAnomalyTab
+              key={selectedConnection}
+              initialTarget={anomalyTarget}
               connectionId={selectedConnection || undefined}
               onOpenFirewall={() => onShellChange(TAB.firewalling)}
-              onOpenMap={() => { setMapAnomalyOnly(true); setFlowSub(1) }}
+              onOpenMap={() => { onShellChange(FLOW_BASE + 1); setMapAnomalyOnly(true) }}
               onOpenMicroseg={() => onShellChange(msValue('overview'))} // MOAVI: 스캔 의심 VM 격리
             />
           )}
           {activeTab === TAB.flows && flowSub !== 2 && (
-            <FlowsTab key={mapAnomalyOnly ? 'anomaly' : 'all'} connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={setFlowSub} anomalyOnlyAtStart={mapAnomalyOnly && flowSub === 1} />
+            <FlowsTab key={mapAnomalyOnly ? 'anomaly' : 'all'} connectionId={selectedConnection || undefined} subTab={flowSub} onSubTabChange={sub => onShellChange(FLOW_BASE + sub)} anomalyOnlyAtStart={mapAnomalyOnly && flowSub === 1} />
           )}
 
+          {tools && <Dialog open fullScreen onClose={() => setTools(undefined)} aria-label={nt(tools === 'vm' ? 'vmMap' : 'map')}>
+            <Box sx={{ display: 'flex', alignItems: 'center', px: 3, py: 1, gap: 2, borderBottom: 1, borderColor: 'divider' }}>
+              <Button onClick={() => setTools(undefined)} startIcon={<i className='ri-arrow-left-line' />}>{nt('overview')}</Button>
+              <strong>{nt(tools === 'vm' ? 'vmMap' : 'map')}</strong>
+            </Box>
+            {(tools === 'vm' || tools === 'zone') && enterpriseConnection && (
+              <MoaviDriftNotice connectionId={enterpriseConnection} connections={connections} onOpenDrifts={() => openMicroseg('drifts')} />
+            )}
+            {tools === 'vm' ? flowsLicensed && <FlowsTab connectionId={selectedConnection} subTab={1} onSubTabChange={sub => onShellChange(FLOW_BASE + sub)} anomalyOnlyAtStart={mapAnomalyOnly} /> :
+              <MicrosegTab
+                key={selectedConnection} connectionId={selectedConnection} connectionName={connections.find(c => c.id === selectedConnection)?.name}
+                subTab="overview" initialSubTab="overview" initialTool={tools} targetVm={target == null ? null : linkedVm}
+                onSubTabChange={sub => openMicroseg(sub)} connections={connections} groupedConnections={groupedConnections}
+                onDissociated={followGroup} firewall={{ clusterOptions, clusterRules, nodesList, nodeStatus, firewallMode, onComplete: loadFirewallData }}
+              />}
+          </Dialog>}
+
           {/* Tab: Micro-segmentation (keyed: another connection starts from no state) */}
-          {activeTab === TAB.microseg && (
+          {activeTab === TAB.microseg && !records && (
             <MicrosegTab
               key={selectedConnection}
               connectionId={selectedConnection}
               connectionName={connections.find(c => c.id === selectedConnection)?.name}
               initialSubTab={microsegSubTab ?? undefined}
               subTab={msSub}
-              onSubTabChange={setMsSub}
+              onSubTabChange={sub => sub === 'overview' ? openMicroseg(sub) : setMsSub(sub)}
               initialObservation={observationFocus}
               targetVm={linkedVm}
               connections={connections}

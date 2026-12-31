@@ -12,6 +12,8 @@ const item = (r: any, dash?: any) => ({ alert: rowAlert(r, true), row: r, dash }
 const h = vi.hoisted(() => ({ noc: {} as any, can: true }))
 
 vi.mock('@/contexts/RBACContext', async o => ({ ...(await o<object>()), useRBAC: () => ({ hasPermission: () => h.can }) }))
+vi.mock('@/contexts/LicenseContext', () => ({ Features: { ALERTS: 'alerts' }, useLicense: () => ({ isEnterprise: false, hasFeature: () => false }) }))
+vi.mock('@/hooks/useAlerts', () => ({ useOrchestratorAlerts: () => ({}), useAlertsSummary: () => ({}) }))
 vi.mock('./useNocAlerts', () => ({ useNocAlerts: () => h.noc }))
 
 import { useDashboardAlerts } from './useDashboardAlerts'

@@ -3,12 +3,12 @@
 // MOAVI 정책 > 허용 흐름 — 오른쪽: 고른 영역 한 장
 //  카드 하나: 머리(이름 · 적용됨 / 변경 대기 · 영역 고치기 · 더보기) · 상태 칩 줄(들어오기 ▾ 꺼짐 / 관찰 / 적용 | 나가기 ▾ | 구성원끼리)
 //  · 이 영역으로 막힌 통신 알림 · VM 목록 (칩, 빼기, VM 넣기) · 허용 흐름 표 (방향 · 상대 · 서비스 · 상태 · 설명, 허용 흐름 추가 ▾ · 전체 보기)
-//  상태 바꾸기 · 지우기 같은 쓰기는 원래 확인 창을 그대로 엶 (PolicyPanel 이 넘김). 새 요청 없음.
+//  상태 바꾸기 · 지우기 같은 쓰기는 원래 확인 창을 그대로 엶 (PolicyPanel 이 넘김).
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/enterprise/network/rules/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
 import { useMemo, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { Box, Button, ButtonBase, IconButton, Menu, MenuItem, Typography, alpha, useTheme } from '@mui/material'
 
@@ -18,10 +18,7 @@ import type { DiffKind } from '@/lib/microseg/pendingChanges'
 import { MOAVI_BLUE } from '../../MoaviEnterpriseModule'
 import { pulseService } from '../flowPulse'
 import { useMicrosegSuggestions } from '@/lib/microseg/useMicrosegLists'
-import type { ListSuggestionsParams } from '@/lib/microseg/api'
-
-/** 지도 · 현황 · 새 허용 흐름 창과 같은 읽기 (같은 열쇠라 한 번만 읽힘) */
-const PENDING_OBSERVED: ListSuggestionsParams = { status: 'pending', limit: 200 }
+import { inboundQuery, INBOUND_LIMIT } from './flowAssist'
 
 export type FocusMember = { key: string; name: string; pending: boolean; leaving: boolean; onRemove?: () => void }
 
@@ -29,8 +26,8 @@ const TEXT = {
   ko: {
     in: '들어오기', out: '나가기', members: '구성원끼리', isolateOn: '서로 막음', isolateOff: '서로 허용',
     state: { disabled: '꺼짐', off: '꺼짐', observe: '관찰', enforce: '적용' } as Record<string, string>,
-    stateHint: { disabled: '막지도 기록하지도 않음', observe: '막지 않고 기록만', enforce: '허용 흐름 밖은 막음' } as Record<string, string>,
-    outBlock: '나가기 막기', outReopen: '나가기 다시 관찰', edit: '영역 고치기', more: '더보기', clean: '적용됨', dirty: '변경 대기', vmList: 'VM 목록', addFlow: '허용 흐름 추가', showAll: '전체 보기', flowsTitle: '허용 흐름', drifts: '설정 불일치 보기', del: '영역 지우기',
+    stateHint: { disabled: '막지도 기록하지도 않음', enforce: '허용 흐름 밖은 막음' } as Record<string, string>,
+    outBlock: '나가기 막기', outReopen: '나가기 다시 관찰', edit: '영역 고치기', more: '더보기', clean: '적용됨', dirty: '변경 대기', vmList: 'VM 목록', addFlow: '허용 흐름 추가', showAll: '전체 보기', flowsTitle: '허용 흐름', del: '영역 지우기',
     vms: (n: number) => `VM ${n}`, addVm: 'VM 넣기', noVm: '아직 VM 이 없습니다. VM 넣기로 이 영역에 넣으세요.', loadingVm: 'VM 읽는 중…',
     pending: '적용하면 들어옴', leaving: '적용하면 빠짐', remove: (n: string) => `${n} 빼기`,
     flows: '이 영역의 허용 흐름', flowsHint: '여기 적은 통신만 지나갑니다. 나머지는 들어오기 · 나가기 상태에 따라 막거나 기록합니다.',
@@ -44,8 +41,8 @@ const TEXT = {
   en: {
     in: 'Inbound', out: 'Outbound', members: 'Members', isolateOn: 'isolated', isolateOff: 'may talk',
     state: { disabled: 'off', off: 'off', observe: 'observe', enforce: 'enforce' } as Record<string, string>,
-    stateHint: { disabled: 'neither blocked nor logged', observe: 'logged, not blocked', enforce: 'all but the allowed flows blocked' } as Record<string, string>,
-    outBlock: 'Block outbound', outReopen: 'Observe outbound again', edit: 'Edit zone', more: 'More', clean: 'applied', dirty: 'changes pending', vmList: 'VMs', addFlow: 'Add allowed flow', showAll: 'See all', flowsTitle: 'Allowed flows', drifts: 'See drifts', del: 'Delete zone',
+    stateHint: { disabled: 'neither blocked nor logged', enforce: 'all but the allowed flows blocked' } as Record<string, string>,
+    outBlock: 'Block outbound', outReopen: 'Observe outbound again', edit: 'Edit zone', more: 'More', clean: 'applied', dirty: 'changes pending', vmList: 'VMs', addFlow: 'Add allowed flow', showAll: 'See all', flowsTitle: 'Allowed flows', del: 'Delete zone',
     vms: (n: number) => `${n} VMs`, addVm: 'Add VMs', noVm: 'No VM yet. Add VMs to this zone.', loadingVm: 'Reading VMs…',
     pending: 'joins on apply', leaving: 'leaves on apply', remove: (n: string) => `Remove ${n}`,
     flows: 'Allowed flows of this zone', flowsHint: 'Only these pass. The rest is blocked or logged as the inbound and outbound states say.',
@@ -86,12 +83,15 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   const { zone: z } = p
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
+  const hints = useTranslations('networkHints')
+  const range = useTranslations('networkRange')
   const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [stateMenu, setStateMenu] = useState<HTMLElement | null>(null)
   const [outMenu, setOutMenu] = useState<HTMLElement | null>(null)
   const [addMenu, setAddMenu] = useState<HTMLElement | null>(null)
-  const pending = useMicrosegSuggestions(p.connectionId, PENDING_OBSERVED)
+  const pending = useMicrosegSuggestions(p.connectionId, inboundQuery(z.id))
+  const limited = (pending.data?.length ?? 0) >= INBOUND_LIMIT
   // 이 영역으로 들어오다 막힌(또는 적용하면 막힐) 통신: 서비스 종류 수
   const blocked = useMemo(() => new Set((pending.data ?? []).filter(s => s.dst_zone_id === z.id && (s.direction ?? 'in') === 'in').map(s => `${s.src_zone_id || s.src_ip}>${s.proto}/${s.dport}`)).size, [pending.data, z.id])
   const out = zoneEgress(z)
@@ -116,13 +116,13 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
   }
   const stateChip = (label: string, v: string, text: string, onOpen?: (el: HTMLElement) => void, testid?: string) => {
     const c = chip(v, text)
-    const body = <>{c.text}{onOpen && <i className='ri-arrow-down-s-line' style={{ fontSize: 14, marginLeft: 2 }} />}</>
+    const body = <>{v === 'observe' && <i aria-hidden className='ri-eye-line' style={{ fontSize: 15, marginRight: 4 }} />}{c.text}{onOpen && <i className='ri-arrow-down-s-line' style={{ fontSize: 14, marginLeft: 2 }} />}</>
     const sx = { px: c.px, py: c.py, borderRadius: c.borderRadius, fontSize: c.fontSize, fontWeight: c.fontWeight, color: c.color, bgcolor: c.bgcolor, display: 'inline-flex', alignItems: 'center' } as const
     return (
       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <Typography component='span' sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
         {onOpen
-          ? <ButtonBase data-testid={testid} aria-haspopup='menu' aria-label={`${label} ${text}`} disabled={!p.canWrite} onClick={e => onOpen(e.currentTarget)} sx={sx}>{body}</ButtonBase>
+          ? <ButtonBase title={v === 'observe' ? hints('observe') : undefined} data-testid={testid} aria-haspopup='menu' aria-label={`${label} ${text}`} disabled={!p.canWrite} onClick={e => onOpen(e.currentTarget)} sx={sx}>{body}</ButtonBase>
           : <Box component='span' data-testid={testid} sx={sx}>{body}</Box>}
       </Box>
     )
@@ -144,12 +144,12 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', px: 1.5, py: 1.1, borderBottom: 1, borderColor: line, bgcolor: alpha(color, dark ? 0.26 : 0.16) }}>
           <Box sx={{ width: 11, height: 11, borderRadius: '50%', bgcolor: color, boxShadow: `0 0 0 2px ${dark ? 'rgba(0,0,0,0.3)' : '#fff'}` }} />
           <Typography sx={{ fontSize: 15, fontWeight: 700, minWidth: 0 }} noWrap>{z.name}</Typography>
-          <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
+          <Box component='span' data-testid='moavi-zone-applied' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: dirty ? (dark ? '#ffca75' : '#884400') : (dark ? '#54dec1' : '#06624e'), bgcolor: alpha(dirty ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{dirty ? L.dirty : L.clean}</Box>
           <Box sx={{ flex: 1 }} />
           <Button size='small' variant='outlined' disabled={!p.canWrite} onClick={() => p.onEdit(z)} startIcon={<i className='ri-edit-line' />} sx={{ textTransform: 'none', borderRadius: 2 }}>{L.edit}</Button>
-          <Button size='small' variant='outlined' color='inherit' aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
+          <Button size='small' variant='outlined' color='inherit' title={hints('drifts')} aria-label={L.more} onClick={e => setMenu(e.currentTarget)} endIcon={<i className='ri-arrow-down-s-line' />} sx={{ textTransform: 'none', borderRadius: 2, borderColor: 'divider' }}>{L.more}</Button>
           <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}>{L.drifts}</MenuItem>
+            <MenuItem onClick={() => { setMenu(null); p.onOpenDrifts(z) }}><i aria-hidden className='ri-forbid-2-line' style={{ marginRight: 6, color: dark ? '#ffc56d' : '#995616' }} />{hints('drifts')}</MenuItem>
             <MenuItem disabled={!p.canWrite} onClick={() => { setMenu(null); p.onDelete(z) }} sx={{ color: 'error.main' }}>{L.del}</MenuItem>
           </Menu>
         </Box>
@@ -160,10 +160,11 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           {sep}
           {stateChip(L.members, z.isolate_members ? 'enforce' : 'off', z.isolate_members ? L.isolateOn : L.isolateOff)}
           {/* 막힌(또는 막힐) 통신: 따로 줄을 두지 않고 이 줄 오른쪽에 */}
-          {blocked > 0 && (
-            <ButtonBase data-testid='moavi-zone-blocked' onClick={() => p.onOpenBlocked(z)} sx={{ ml: 'auto', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 1.5, border: 1, borderColor: alpha(theme.palette.error.main, 0.35), bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.07), color: dark ? 'error.light' : 'error.dark', fontSize: 12.5, fontWeight: 600 }}>
-              <i className='ri-error-warning-fill' style={{ fontSize: 15 }} />{L.blocked(blocked)}
-              <Box component='span' sx={{ fontWeight: 500, opacity: 0.85 }}>· {L.openBlocked} →</Box>
+          {!pending.loading && limited && <Typography variant='caption'>{range('inbound', { n: INBOUND_LIMIT })}</Typography>}
+          {!pending.loading && blocked > 0 && (
+            <ButtonBase data-testid='moavi-zone-blocked' onClick={() => p.onOpenBlocked(z)} sx={{ ml: 'auto', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 1.5, border: 1, borderColor: alpha(theme.palette.error.main, 0.35), bgcolor: alpha(theme.palette.error.main, dark ? 0.16 : 0.07), color: dark ? '#ff9ca6' : '#ae2334', fontSize: 12.5, fontWeight: 600 }}>
+              <i className='ri-forbid-2-line' style={{ fontSize: 15 }} />{L.blocked(blocked)}
+              <Box component='span' sx={{ fontWeight: 600 }}>· {L.openBlocked} →</Box>
             </ButtonBase>
           )}
         </Box>
@@ -171,7 +172,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
           {STATES.map(s => (
             <MenuItem key={s} role='menuitemradio' aria-checked={z.state === s} disabled={z.state === s} data-testid={`moavi-zone-state-${s}`} onClick={() => { setStateMenu(null); p.onSetState(z, s) }} sx={{ gap: 1.25, fontSize: 14 }}>
               <Box component='span' sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: tone(s)?.main ?? 'text.disabled' }} />
-              <b>{L.state[s]}</b><Box component='span' sx={{ color: 'text.secondary', fontSize: 12.5 }}>{L.stateHint[s]}</Box>
+              <b>{L.state[s]}</b><Box component='span' sx={{ color: 'text.secondary', fontSize: 12.5 }}>{s === 'observe' ? hints('observe') : L.stateHint[s]}</Box>
             </MenuItem>
           ))}
         </Menu>
@@ -240,7 +241,7 @@ export default function MoaviZoneFocus(p: ZoneFocusProps) {
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>{pulseService(f.proto, f.dport)}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <Box component='span' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: d ? (dark ? 'warning.light' : 'warning.dark') : (dark ? 'success.light' : 'success.dark'), bgcolor: alpha(d ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{d ? L.diff[d] : L.applied}</Box>
+                        <Box component='span' sx={{ px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: d ? (dark ? '#ffca75' : '#884400') : (dark ? '#54dec1' : '#06624e'), bgcolor: alpha(d ? theme.palette.warning.main : theme.palette.success.main, 0.14) }}>{d ? L.diff[d] : L.applied}</Box>
                       </td>
                       <td style={{ color: theme.palette.text.secondary }}>{f.comment || '—'}</td>
                       <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>

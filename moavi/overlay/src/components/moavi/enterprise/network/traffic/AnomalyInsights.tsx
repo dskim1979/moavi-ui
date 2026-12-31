@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Switch, TextField, Typography, alpha } from '@mui/material'
 
 import { adviceOf, type Verdict } from './anomalyAdvice'
@@ -19,7 +19,7 @@ export type NetSettings = {
   updatedAt?: string; updatedBy?: string
 }
 
-const VERDICT_COLOR: Record<Verdict, string> = { block: '#E24B4A', restrict: '#EF9F27', review: '#1668E3', watch: '#1D9E75' }
+const VERDICT_COLOR: Record<Verdict, string> = { block: '#bd3140', restrict: '#975400', review: '#1259b9', watch: '#127453' }
 const VERDICT_ICON: Record<Verdict, string> = { block: 'ri-forbid-2-line', restrict: 'ri-lock-2-line', review: 'ri-search-eye-line', watch: 'ri-eye-line' }
 
 const T = {
@@ -27,9 +27,9 @@ const T = {
     title: '탐지 결과와 권고', sub: '탐지마다 막아야 하는지, 확인 후 판단할지를 알려 줍니다', none: '지금 기간에 찾은 이상이 없습니다',
     block: '막기', isolate: '격리 (마이크로세그멘테이션)', restrict: '허용할 주소만 남기기 (방화벽)', ack: '정상으로 표시', show: 'VM 보기',
     criteria: '탐지 정책 · 알림', alertsOnShort: '알림 켜짐', alertsOffShort: '알림 꺼짐', critTitle: '이상 탐지 정책과 알림', critLead: '평소 = 지난 7일 동안 같은 길이 기간의 평균. 양이 작으면 배수가 커도 알리지 않습니다. 이 기준은 화면과 알림(서버가 5분마다 판정)에 같이 쓰입니다.',
-    exfil: '유출 의심 — 바깥 주소로 (MB 이상)', exfilRatio: '… 그리고 새 주소이거나 평소의 (배 이상)',
-    spikeD: '급증 위험 — (MB 이상)', spikeDR: '… 평소의 (배 이상)', spikeW: '급증 주의 — (MB 이상)', spikeWR: '… 평소의 (배 이상)',
-    dropB: '급감 — 평소 (MB 이상) 오가던 VM 이', dropR: '… 평소의 (비율 이하, 0.2 = 20%)',
+    exfilRatio: '… 그리고 새 주소이거나 평소의 (배 이상)',
+    spikeDR: '… 평소의 (배 이상)', spikeWR: '… 평소의 (배 이상)',
+    dropR: '… 평소의 (비율 이하, 0.2 = 20%)',
     scanT: '스캔 의심 — 대상 (곳 이상)', scanP: '… 또는 포트 (개 이상)',
     risky: '주의 포트 (바깥에서 들어오면 알림)', newLinks: '새 연결 — 7일 동안 없던 연결 (참고)',
     kindsTitle: '탐지할 이상', kindsLead: '끈 종류는 화면에도, 알림에도 나오지 않습니다',
@@ -46,9 +46,9 @@ const T = {
     title: 'Findings and advice', sub: 'For each finding: whether to block it, or check first', none: 'No anomaly in this window',
     block: 'Block', isolate: 'Isolate (micro-segmentation)', restrict: 'Allow listed sources only (firewall)', ack: 'Mark as normal', show: 'Show VM',
     criteria: 'Policy · alerts', alertsOnShort: 'alerts on', alertsOffShort: 'alerts off', critTitle: 'Anomaly policy and alerts', critLead: 'Usual = average of same-length windows over the last 7 days. Small volumes never alert, whatever the ratio. The same criteria drive this screen and the alerts (checked by the server every 5 minutes).',
-    exfil: 'Exfiltration — to an outside address (MB or more)', exfilRatio: '… and a new address or (× the usual or more)',
-    spikeD: 'Spike, danger — (MB or more)', spikeDR: '… (× the usual or more)', spikeW: 'Spike, warning — (MB or more)', spikeWR: '… (× the usual or more)',
-    dropB: 'Drop — a VM usually moving (MB or more)', dropR: '… falls to (ratio or less, 0.2 = 20%)',
+    exfilRatio: '… and a new address or (× the usual or more)',
+    spikeDR: '… (× the usual or more)', spikeWR: '… (× the usual or more)',
+    dropR: '… falls to (ratio or less, 0.2 = 20%)',
     scanT: 'Scan — (targets or more)', scanP: '… or (ports or more)',
     risky: 'Risky ports (alert when reached from outside)', newLinks: 'New links — unseen for 7 days (info)',
     kindsTitle: 'Detect', kindsLead: 'Kinds turned off appear neither on screen nor in alerts',
@@ -68,13 +68,25 @@ export function useAnomalyText() {
 }
 
 /** 탐지 결과마다 권고 · 바로 할 일 */
-export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, canBlock, onAck, onPick, onIsolate, onFirewall }: {
+function bytesText(b: number) {
+  const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+  let v = Math.max(0, b), i = 0
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
+  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+}
+
+export function AnomalyAdviceList({ targetId, targetRef, anomalies, kindLabel, describe, onBlock, canBlock, onAck, ackBusy, onPick, onIsolate, onFirewall, rowsOf }: {
+  targetId?: string
+  targetRef?: React.Ref<HTMLDivElement>
   anomalies: Anomaly[]
   kindLabel: (a: Anomaly) => string
   describe: (a: Anomaly) => string
   onBlock: (a: Anomaly) => void
   canBlock: (a: Anomaly) => boolean
   onAck: (a: Anomaly) => void
+  ackBusy?: boolean
+  /** 이 탐지에 걸린 통신 (출발 → 목적지 · 서비스 · 양) */
+  rowsOf?: (a: Anomaly) => Array<{ key: string; from: string; to: string; service: string; bytes: number }>
   onPick: (vmid: number) => void
   onIsolate?: () => void
   onFirewall?: () => void
@@ -83,9 +95,9 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
   const L = T[ko ? 'ko' : 'en']
   return (
     <Box data-testid='anomaly-advice' sx={{ border: 1, borderColor: 'divider', borderRadius: 4, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 42, gap: 1, flexWrap: 'wrap', px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
         <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{L.title}</Typography>
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.sub}</Typography>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.sub}</Typography>
       </Box>
       {!anomalies.length ? (
         <Typography sx={{ p: 2, fontSize: '0.8rem', color: 'text.secondary' }}>{L.none}</Typography>
@@ -93,26 +105,41 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
         const adv = adviceOf(a, ko)
         const c = VERDICT_COLOR[adv.verdict]
         return (
-          <Box key={a.id} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
+          <Box key={a.id} ref={a.id === targetId ? targetRef : undefined} tabIndex={-1} data-testid={`advice-${a.id}`} data-verdict={adv.verdict} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px minmax(0,1fr)' }, gap: 1.5, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 }, boxShadow: `inset 3px 0 0 ${c}` }}>
             <Box>
               <Chip size='small' icon={<i className={VERDICT_ICON[adv.verdict]} style={{ color: '#fff' }} />} label={adv.title} sx={{ bgcolor: c, color: '#fff', fontWeight: 700 }} />
-              <Typography sx={{ mt: 0.75, fontSize: '0.78rem', fontWeight: 700, color: a.level === 'danger' ? 'var(--mui-palette-error-main)' : 'text.primary' }}>{kindLabel(a)}</Typography>
+              <Typography sx={{ mt: 0.75, fontSize: '0.78rem', fontWeight: 700, color: theme => a.level === 'danger' ? (theme.palette.mode === 'dark' ? '#ff9ca6' : '#ae2334') : 'text.primary' }}>{kindLabel(a)}</Typography>
               <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary', wordBreak: 'break-all' }}>{describe(a)}</Typography>
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Box component='ul' sx={{ m: 0, pl: 2.25, '& li': { fontSize: '0.78rem', mb: 0.25 } }}>
                 {adv.reasons.map((r, i) => <li key={i}>{r}</li>)}
               </Box>
+              {(() => {
+                const rows = rowsOf?.(a) ?? []
+                if (!rows.length) return null
+                return (
+                  <Box data-testid={`advice-rows-${a.id}`} sx={{ mt: 0.75, px: 1.25, py: 0.5, borderRadius: 2, bgcolor: 'action.hover' }}>
+                    {rows.slice(0, 4).map(r => (
+                      <Box key={r.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, py: 0.25 }}>
+                        <Typography sx={{ fontSize: 13, minWidth: 0, wordBreak: 'break-word' }}>{r.from} → {r.to} <Box component='span' sx={{ color: 'text.secondary' }}>· {r.service}</Box></Typography>
+                        <Typography sx={{ fontSize: 13, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{bytesText(r.bytes)}</Typography>
+                      </Box>
+                    ))}
+                    {rows.length > 4 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{ko ? `그 외 ${rows.length - 4}개` : `${rows.length - 4} more`}</Typography>}
+                  </Box>
+                )
+              })()}
               <Box sx={{ display: 'flex', gap: 0.75, mt: 1, flexWrap: 'wrap' }}>
-                {adv.action === 'block' && canBlock(a) && <Button size='small' variant={adv.verdict === 'block' ? 'contained' : 'outlined'} color='error' disableElevation onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.block}</Button>}
+                {adv.action === 'block' && canBlock(a) && <Button size='small' variant={adv.verdict === 'block' ? 'contained' : 'outlined'} color='error' disableElevation onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>}
                 {adv.action === 'restrict' && (canBlock(a)
-                  ? <Button size='small' variant='outlined' color='warning' onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.block}</Button>
-                  : onFirewall && <Button size='small' variant='outlined' color='warning' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.restrict}</Button>)}
-                {adv.action === 'restrict' && onFirewall && canBlock(a) && <Button size='small' variant='text' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.restrict}</Button>}
-                {adv.action === 'isolate' && onIsolate && <Button size='small' variant='outlined' color='error' onClick={onIsolate} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.isolate}</Button>}
-                {adv.action === 'block' && a.kind === 'scan' && onFirewall && <Button size='small' variant='outlined' color='error' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.block}</Button>}
-                <Button size='small' onClick={() => onAck(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25, bgcolor: 'action.hover', color: 'text.secondary' }}>{L.ack}</Button>
-                {a.vmid && <Button size='small' onClick={() => onPick(a.vmid!)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.25 }}>{L.show}</Button>}
+                  ? <Button size='small' variant='outlined' color='warning' onClick={() => onBlock(a)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>
+                  : onFirewall && <Button size='small' variant='outlined' color='warning' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.restrict}</Button>)}
+                {adv.action === 'restrict' && onFirewall && canBlock(a) && <Button size='small' variant='text' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.restrict}</Button>}
+                {adv.action === 'isolate' && onIsolate && <Button size='small' variant='outlined' color='error' onClick={onIsolate} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.isolate}</Button>}
+                {adv.action === 'block' && a.kind === 'scan' && onFirewall && <Button size='small' variant='outlined' color='error' onClick={onFirewall} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.block}</Button>}
+                <Button size='small' disabled={ackBusy} onClick={() => onAck(a)} variant='outlined' color='success' startIcon={<i className='ri-checkbox-circle-line' />} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.ack}</Button>
+                {a.vmid && <Button size='small' onClick={() => onPick(a.vmid!)} sx={{ textTransform: 'none', borderRadius: 5, py: 0.5, px: 1.5, fontSize: 13, fontWeight: 600 }}>{L.show}</Button>}
               </Box>
             </Box>
           </Box>
@@ -126,8 +153,10 @@ export function AnomalyAdviceList({ anomalies, kindLabel, describe, onBlock, can
 export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSaved }: {
   open: boolean; onClose: () => void; settings: NetSettings | null; canEdit: boolean; onSaved: (s: NetSettings) => void
 }) {
-  const ko = useLocale() !== 'en'
-  const L = T[ko ? 'ko' : 'en']
+  const locale = useLocale()
+  const L = T[locale === 'en' ? 'en' : 'ko']
+  const hints = useTranslations('networkHints')
+  const timeZone = useTimeZone()
   const [th, setTh] = useState<Thresholds>(DEFAULT_THRESHOLDS)
   const [rules, setRules] = useState<Rules>(DEFAULT_RULES)
   const [portIn, setPortIn] = useState({ port: '', name: '' })
@@ -205,10 +234,10 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
           </Box>
         </Box>
         <Typography sx={{ fontWeight: 700, fontSize: '0.85rem', borderTop: 1, borderColor: 'divider', pt: 1.5 }}>{L.thTitle}</Typography>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('exfilMB', L.exfil, 1, 'exfil')}{num('exfilRatio', L.exfilRatio, 0.5, 'exfil')}</Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeDangerMB', L.spikeD, 1, 'spike')}{num('spikeDangerRatio', L.spikeDR, 0.5, 'spike')}</Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeWarnMB', L.spikeW, 1, 'spike')}{num('spikeWarnRatio', L.spikeWR, 0.5, 'spike')}</Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('dropBaseMB', L.dropB, 1, 'drop')}{num('dropRatio', L.dropR, 0.05, 'drop')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('exfilMB', hints('exfil'), 1, 'exfil')}{num('exfilRatio', L.exfilRatio, 0.5, 'exfil')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeDangerMB', hints('spikeD'), 1, 'spike')}{num('spikeDangerRatio', L.spikeDR, 0.5, 'spike')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('spikeWarnMB', hints('spikeW'), 1, 'spike')}{num('spikeWarnRatio', L.spikeWR, 0.5, 'spike')}</Box>
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('dropBaseMB', hints('dropB'), 1, 'drop')}{num('dropRatio', L.dropR, 0.05, 'drop')}</Box>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>{num('scanTargets', L.scanT, 1, 'scan')}{num('scanPorts', L.scanP, 1, 'scan')}</Box>
         <Box sx={{ opacity: rules.kinds.risky ? 1 : 0.55 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
@@ -262,7 +291,7 @@ export function AnomalyCriteriaDialog({ open, onClose, settings, canEdit, onSave
             </TextField>
           </Box>
           <FormControlLabel control={<Switch checked={al.mail} disabled={!canEdit || !al.enabled} onChange={e => setAl(v => ({ ...v, mail: e.target.checked }))} />} label={L.mail} />
-          {settings?.updatedAt && <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', new Date(settings.updatedAt).toLocaleString(ko ? 'ko-KR' : 'en-GB'))}</Typography>}
+          {settings?.updatedAt && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{L.updated(settings.updatedBy || '', new Date(settings.updatedAt).toLocaleString(locale, { timeZone, hourCycle: 'h23' }))}</Typography>}
         </Box>
         {msg && <Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)} sx={{ py: 0 }}>{msg.text}</Alert>}
       </DialogContent>

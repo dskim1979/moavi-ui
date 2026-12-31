@@ -18,19 +18,13 @@ function GuestsSummaryWidget({ data, loading }) {
     <Box
       sx={{
         height: '100%',
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid',
-        borderColor: c.borderLight,
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)',
         p: 1.5,
         display: 'grid',
         gridTemplateColumns: '1fr 1fr',
         gap: 2,
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': {
-          borderColor: c.surfaceActive,
-          boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)',
-        },
       }}
     >
       <Box>

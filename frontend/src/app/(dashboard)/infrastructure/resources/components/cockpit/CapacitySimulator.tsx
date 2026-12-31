@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 
-import { Box, Chip, FormControlLabel, Grid, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Box, Chip, FormControlLabel, Grid, IconButton, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { useTranslations } from 'next-intl'
 
@@ -17,7 +17,7 @@ import {
   type ScenarioResult,
 } from '../../algorithms/capacityPlanning'
 import { COLORS } from '../../constants'
-import { SectionCard, UsageBar } from './ui'
+import { EmptyState, SectionCard, UsageBar } from './ui'
 
 // Same height as a small text input (a small Select is 2 px taller by default).
 const SMALL_SELECT_SX = { '& .MuiInputBase-input.MuiSelect-select': { minHeight: '1.4375em', lineHeight: '1.4375em' } }
@@ -63,7 +63,7 @@ function ResultColumn({ title, result, thresholds, highlight }: { title: string;
   )
 }
 
-export default function CapacitySimulator({ clusters, nodes, thresholds, assumptions, onAssumptionsChange, initialClusterId, initialScenario }: {
+export default function CapacitySimulator({ clusters, nodes, thresholds, assumptions, onAssumptionsChange, initialClusterId, initialScenario, onClose }: {
   clusters: ClusterCapacity[]
   nodes: NodeCapacity[]
   thresholds: ResourceThresholds
@@ -72,6 +72,7 @@ export default function CapacitySimulator({ clusters, nodes, thresholds, assumpt
   initialClusterId?: string
   /** Scenario to open on, e.g. the loss of the largest node for a failing N+1. */
   initialScenario?: Scenario
+  onClose?: () => void
 }) {
   const t = useTranslations()
   const [clusterId, setClusterId] = useState<string>(initialClusterId ?? clusters[0]?.id ?? '')
@@ -85,74 +86,82 @@ export default function CapacitySimulator({ clusters, nodes, thresholds, assumpt
   const setTemplate = (vcpu: number, ramGiB: number) => onAssumptionsChange({ ...assumptions, template: { vcpu, ramGiB } })
 
   return (
-    <SectionCard id="cockpit-simulator" icon="ri-flask-line" title={t('resources.cockpit.simulator')} subtitle={t('resources.cockpit.simulatorSub')}>
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 5 }}>
-          <Stack spacing={2.5} sx={{ pt: 1 }}>{/* MOAVI: 이름표 겹침 */}
-            <TextField select size="small" label={t('resources.cluster')} value={scopeId} onChange={e => setClusterId(e.target.value)} sx={SMALL_SELECT_SX} fullWidth>
-              {clusters.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
-            </TextField>
+    <SectionCard id="cockpit-simulator" icon="ri-flask-line" title={t('resources.cockpit.simulator')} subtitle={t('resources.cockpit.simulatorSub')}
+      action={onClose && <IconButton size="small" aria-label={t('common.close')} onClick={onClose}><i className="ri-close-line" /></IconButton>}>
+      {!clusters.length ? <EmptyState icon="ri-server-line" text={t('resources.cockpit.noClusters')} /> : (
+        <Grid container spacing={3}>
+          <Grid size={{ xs: 12, lg: 6 }}>
+            <Stack spacing={3} sx={{ pt: 1 }}>{/* MOAVI: 이름표 겹침 */}
+              <TextField select size="small" label={t('resources.cluster')} value={scopeId} onChange={e => setClusterId(e.target.value)} sx={SMALL_SELECT_SX} fullWidth>
+                {clusters.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+              </TextField>
 
-            <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.6 }}>{t('resources.cockpit.simTemplate')}</Typography>
-            <TextField
-              select size="small" label={t('resources.cockpit.simTemplateSize')} value={preset} sx={SMALL_SELECT_SX} fullWidth
-              onChange={e => {
-                const key = e.target.value as PresetKey
-                if (key !== 'custom') setTemplate(VM_TEMPLATE_PRESETS[key].vcpu, VM_TEMPLATE_PRESETS[key].ramGiB)
-              }}
-            >
-              {(Object.keys(VM_TEMPLATE_PRESETS) as Array<keyof typeof VM_TEMPLATE_PRESETS>).map(key => (
-                <MenuItem key={key} value={key}>
-                  {t('resources.cockpit.simPreset', { name: key.toUpperCase(), vcpu: VM_TEMPLATE_PRESETS[key].vcpu, ram: VM_TEMPLATE_PRESETS[key].ramGiB })}
-                </MenuItem>
-              ))}
-              <MenuItem value="custom">{t('resources.cockpit.simCustom')}</MenuItem>
-            </TextField>
-            <Stack direction="row" spacing={2}>
-              <NumericTextField
-                type="number" size="small" label="vCPU" fullWidth
-                value={assumptions.template.vcpu} fallback={4} min={1} max={512}
-                onChange={v => setTemplate(Math.min(512, Math.max(1, Math.trunc(v))), assumptions.template.ramGiB)}
-              />
-              <NumericTextField
-                type="number" size="small" label={t('resources.cockpit.simRamGiB')} fullWidth
-                value={assumptions.template.ramGiB} fallback={8} min={1} max={8192}
-                onChange={v => setTemplate(assumptions.template.vcpu, Math.min(8192, Math.max(1, Math.trunc(v))))}
-              />
+              <Stack direction={{ xs: 'column', sm: 'row' }} gap={3}>
+                <Stack flex={1} minWidth={0} gap={3}>
+                  <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.6 }}>{t('resources.cockpit.simTemplate')}</Typography>
+                  <TextField
+                    select size="small" label={t('resources.cockpit.simTemplateSize')} value={preset} sx={SMALL_SELECT_SX} fullWidth
+                    onChange={e => {
+                      const key = e.target.value as PresetKey
+                      if (key !== 'custom') setTemplate(VM_TEMPLATE_PRESETS[key].vcpu, VM_TEMPLATE_PRESETS[key].ramGiB)
+                    }}
+                  >
+                    {(Object.keys(VM_TEMPLATE_PRESETS) as Array<keyof typeof VM_TEMPLATE_PRESETS>).map(key => (
+                      <MenuItem key={key} value={key}>
+                        {t('resources.cockpit.simPreset', { name: key.toUpperCase(), vcpu: VM_TEMPLATE_PRESETS[key].vcpu, ram: VM_TEMPLATE_PRESETS[key].ramGiB })}
+                      </MenuItem>
+                    ))}
+                    <MenuItem value="custom">{t('resources.cockpit.simCustom')}</MenuItem>
+                  </TextField>
+                  <Stack direction="row" spacing={2}>
+                    <NumericTextField
+                      type="number" size="small" label="vCPU" fullWidth
+                      value={assumptions.template.vcpu} fallback={4} min={1} max={512}
+                      onChange={v => setTemplate(Math.min(512, Math.max(1, Math.trunc(v))), assumptions.template.ramGiB)}
+                    />
+                    <NumericTextField
+                      type="number" size="small" label={t('resources.cockpit.simRamGiB')} fullWidth
+                      value={assumptions.template.ramGiB} fallback={8} min={1} max={8192}
+                      onChange={v => setTemplate(assumptions.template.vcpu, Math.min(8192, Math.max(1, Math.trunc(v))))}
+                    />
+                  </Stack>
+                  <NumericTextField
+                    type="number" size="small" label={t('resources.cockpit.simMaxRatio')} fullWidth
+                    value={assumptions.maxVcpuRatio} fallback={4} min={1} max={64} parse={Number.parseFloat}
+                    onChange={v => onAssumptionsChange({ ...assumptions, maxVcpuRatio: Math.min(64, Math.max(1, v)) })}
+                  />
+                </Stack>
+                <Stack flex={1} minWidth={0} gap={3}>
+                  <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.6 }}>{t('resources.cockpit.simScenario')}</Typography>
+                  <Stack direction="row" spacing={2}>
+                    <NumericTextField
+                      type="number" size="small" label={t('resources.cockpit.simAddVms')} fullWidth
+                      value={scenario.addVms} fallback={0} min={0} max={10000}
+                      onChange={v => setScenario(s => ({ ...s, addVms: Math.min(10000, Math.max(0, Math.trunc(v))) }))}
+                    />
+                    <NumericTextField
+                      type="number" size="small" label={t('resources.cockpit.simAddNodes')} fullWidth
+                      value={scenario.addNodes} fallback={0} min={0} max={100}
+                      onChange={v => setScenario(s => ({ ...s, addNodes: Math.min(100, Math.max(0, Math.trunc(v))) }))}
+                    />
+                  </Stack>
+                  <FormControlLabel
+                    control={<Switch size="small" checked={scenario.loseLargestNode} onChange={(_e, checked) => setScenario(s => ({ ...s, loseLargestNode: checked }))} />}
+                    label={<Typography variant="body2">{t('resources.cockpit.simLoseNode')}</Typography>}
+                  />
+                </Stack>
+              </Stack>
             </Stack>
-            <NumericTextField
-              type="number" size="small" label={t('resources.cockpit.simMaxRatio')} fullWidth
-              value={assumptions.maxVcpuRatio} fallback={4} min={1} max={64} parse={Number.parseFloat}
-              onChange={v => onAssumptionsChange({ ...assumptions, maxVcpuRatio: Math.min(64, Math.max(1, v)) })}
-            />
-
-            <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.6 }}>{t('resources.cockpit.simScenario')}</Typography>
-            <Stack direction="row" spacing={2}>
-              <NumericTextField
-                type="number" size="small" label={t('resources.cockpit.simAddVms')} fullWidth
-                value={scenario.addVms} fallback={0} min={0} max={10000}
-                onChange={v => setScenario(s => ({ ...s, addVms: Math.min(10000, Math.max(0, Math.trunc(v))) }))}
-              />
-              <NumericTextField
-                type="number" size="small" label={t('resources.cockpit.simAddNodes')} fullWidth
-                value={scenario.addNodes} fallback={0} min={0} max={100}
-                onChange={v => setScenario(s => ({ ...s, addNodes: Math.min(100, Math.max(0, Math.trunc(v))) }))}
-              />
-            </Stack>
-            <FormControlLabel
-              control={<Switch size="small" checked={scenario.loseLargestNode} onChange={(_e, checked) => setScenario(s => ({ ...s, loseLargestNode: checked }))} />}
-              label={<Typography variant="body2">{t('resources.cockpit.simLoseNode')}</Typography>}
-            />
-          </Stack>
-        </Grid>
-        <Grid size={{ xs: 12, md: 7 }}>
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 6 }}><ResultColumn title={t('resources.cockpit.simToday')} result={today} thresholds={thresholds} /></Grid>
-            <Grid size={{ xs: 12, sm: 6 }}><ResultColumn title={t('resources.cockpit.simAfter')} result={after} thresholds={thresholds} highlight /></Grid>
           </Grid>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>{t('resources.cockpit.simMethod')}</Typography>
+          <Grid size={{ xs: 12, lg: 6 }}>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}><ResultColumn title={t('resources.cockpit.simToday')} result={today} thresholds={thresholds} /></Grid>
+              <Grid size={{ xs: 12, sm: 6 }}><ResultColumn title={t('resources.cockpit.simAfter')} result={after} thresholds={thresholds} highlight /></Grid>
+            </Grid>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>{t('resources.cockpit.simMethod')}</Typography>
+          </Grid>
         </Grid>
-      </Grid>
+      )}
     </SectionCard>
   )
 }

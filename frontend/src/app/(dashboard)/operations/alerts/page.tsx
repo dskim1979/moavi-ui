@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useSWRConfig } from 'swr'
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 
 import {
   Alert,
@@ -15,7 +15,6 @@ import {
   Box,
   Button,
   Card,
-  CardContent,
   Chip,
   CircularProgress,
   Dialog,
@@ -24,19 +23,17 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
-  InputAdornment,
   InputLabel,
   Menu,
   MenuItem,
   Select,
-  Slider,
   Stack,
   Switch,
   TextField,
   Tooltip,
   Typography
 } from '@mui/material'
-import { DataGrid, GridColDef, GridRowSelectionModel, gridPaginatedVisibleSortedGridRowIdsSelector, useGridApiRef } from '@mui/x-data-grid'
+import { DataGrid, GridColDef, GridRowSelectionModel, gridFilteredSortedRowIdsSelector, gridPaginatedVisibleSortedGridRowIdsSelector, useGridApiRef } from '@mui/x-data-grid'
 
 import IncidentDialog from '@/components/incidents/IncidentDialog'
 import { useIncidentsEnabled } from '@/components/incidents/useIncidentsEnabled'
@@ -46,29 +43,30 @@ import { useTenant } from '@/contexts/TenantContext'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import { useToast } from '@/contexts/ToastContext'
-import { useOrchestratorAlerts, useAlertsSummary, useAlertRules } from '@/hooks/useAlerts'
+import { useOrchestratorAlerts, useAlertRules } from '@/hooks/useAlerts'
 import { useConnections } from '@/hooks/useConnections'
-import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, moaviBmcSummary, refreshBmcAlerts, useMoaviBmcAlertRows } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보
+import { ackBmcAlerts, deleteBmcAlerts, isBmcAlertId, MoaviStatusCell, refreshBmcAlerts } from '@/components/moavi/moaviBmcAlertRows' // MOAVI: BMC 경보
 import { resolveSelectedRowIds } from '@/utils/gridSelection'
-import EmptyState from '@/components/EmptyState'
 import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
-import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { errorMessage, jsonInit, requireOk, settleCounts } from '@/lib/api/fetchJsonSafe'
 
-import { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction, useVmwareAll, vmwareAlertRows } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)
-import { isReplicaAlertId, useReplicaAlertRows } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
-import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId, useNetAnomalyAlertRows } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
-import MoaviEnterpriseModule, { type MoaviModuleGroup } from '@/components/moavi/enterprise/MoaviEnterpriseModule' // MOAVI: 알림 화면 새 모양
+import { hvAlarmItems, isVmwareAlertId as isVcenterAlertId, postHvAlarmAction } from '@/components/moavi/vmware/vmwareModel' // MOAVI: vCenter·Hyper-V·Nutanix·Citrix XenServer 경보도 같은 표에 (확인·삭제는 MOAVI 안에서만)
+import { isReplicaAlertId } from '@/components/moavi/vmware/replicaAlerts' // MOAVI: Proxmox 복제 실패·지연
+import { ackNetAnomalyAlerts, deleteNetAnomalyAlerts, isNetAnomalyAlertId } from '@/components/moavi/enterprise/network/traffic/netAnomalyAlertRows' // MOAVI: 이상 트래픽 (네트워크 보안)
+import { useTheme } from '@mui/material/styles'
+import { useAlertDisplay } from '@/components/moavi/enterprise/alerts/useAlertDisplay'
+import AlertIncidentLink from '@/components/moavi/enterprise/alerts/AlertIncidentLink'
+import '@/components/moavi/enterprise/alerts/alerts.css'
+import { useInboxSummary } from '@/components/moavi/enterprise/alerts/useInboxSummary'
 import MoaviAlertsSummary from '@/components/moavi/enterprise/alerts/MoaviAlertsSummary'
-import MoaviAlertInbox, { MoaviAlertStatusPills } from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
+import MoaviAlertInbox from '@/components/moavi/enterprise/alerts/MoaviAlertInbox'
 import MoaviAlertRuleCards from '@/components/moavi/enterprise/alerts/MoaviAlertRuleCards'
-import { ruleHits } from '@/components/moavi/enterprise/alerts/alertsModel'
-import { MoaviViewSwitch, useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
-import MoaviAlertFeatureHelp, { alertFeatureText } from '@/components/moavi/alerts/MoaviAlertFeatureHelp' // MOAVI: 기능 설명 (TTA-26-03298 3차 결함 10)
+import { ruleHits, inventoryLink, kindOf, sourceOf, uniqueAlerts, type Kind } from '@/components/moavi/enterprise/alerts/alertsModel'
+import { useMoaviView } from '@/components/moavi/enterprise/network/rules/MoaviViewSwitch'
+import MoaviAlertFeatureHelp from '@/components/moavi/alerts/MoaviAlertFeatureHelp' // MOAVI: 기능 설명 (TTA-26-03298 3차 결함 10)
 import { AlertMessageCell, IncidentButtons, IncidentCell, summarizeDeletes } from './AlertIncidentParts'
 import IncidentsTab from './IncidentsTab'
 import { useAlertIncidents } from './useAlertIncidents'
-import { useIncidentList } from './useIncidentList'
 
 /* --------------------------------
    Types
@@ -95,15 +93,6 @@ interface AlertData {
   _original_status?: string
   _fingerprint?: string
   rule_id?: string
-}
-
-interface AlertSummary {
-  total_active: number
-  critical: number
-  warning: number
-  info: number
-  acknowledged: number
-  resolved_today: number
 }
 
 interface EventRule {
@@ -178,7 +167,7 @@ const TASK_TYPES = [
 
 function useTimeAgo(t: ReturnType<typeof useTranslations>) {
   return (date: string) => {
-    if (!date) return ''
+    if (!date || !Number.isFinite(Date.parse(date))) return '—'
     const now = new Date()
     const past = new Date(date)
     const diff = Math.floor((now.getTime() - past.getTime()) / 1000)
@@ -196,9 +185,9 @@ function useTimeAgo(t: ReturnType<typeof useTranslations>) {
 
 function SeverityChip({ severity, t }: { severity: string; t: ReturnType<typeof useTranslations> }) {
   const config: Record<string, { labelKey: string; color: 'error' | 'warning' | 'info' }> = {
-    critical: { labelKey: 'alerts.criticalSeverity', color: 'error' },
-    warning: { labelKey: 'alerts.warningLevel', color: 'warning' },
-    info: { labelKey: 'alerts.infoLevel', color: 'info' }
+    critical: { labelKey: 'alerts.inboxA.critical', color: 'error' },
+    warning: { labelKey: 'alerts.inboxA.warning', color: 'warning' },
+    info: { labelKey: 'alerts.inboxA.info', color: 'info' }
   }
 
   const cfg = config[severity] || config.info
@@ -209,10 +198,10 @@ return <Chip size="small" label={t(cfg.labelKey)} color={cfg.color} />
 
 function StatusChip({ status, t }: { status: string; t: ReturnType<typeof useTranslations> }) {
   const config: Record<string, { labelKey: string; color: 'error' | 'warning' | 'success' | 'default'; variant: 'filled' | 'outlined' }> = {
-    active: { labelKey: 'alerts.activeStatus', color: 'error', variant: 'filled' },
-    acknowledged: { labelKey: 'alerts.acknowledgedStatus', color: 'warning', variant: 'outlined' },
-    resolved: { labelKey: 'alerts.resolvedStatus', color: 'success', variant: 'outlined' },
-    silenced: { labelKey: 'alerts.silencedStatus', color: 'default', variant: 'outlined' }
+    active: { labelKey: 'alerts.inboxA.active', color: 'error', variant: 'filled' },
+    acknowledged: { labelKey: 'alerts.inboxA.acknowledged', color: 'warning', variant: 'outlined' },
+    resolved: { labelKey: 'alerts.inboxA.resolved', color: 'success', variant: 'outlined' },
+    silenced: { labelKey: 'alerts.inboxA.silenced', color: 'default', variant: 'outlined' }
   }
 
   const cfg = config[status] || { labelKey: '', color: 'default' as const, variant: 'outlined' as const }
@@ -241,18 +230,28 @@ export default function AlertsPage() {
   // Task Type catalogue hides Container/Backup/System/Ceph entries.
   const { currentTenant } = useTenant()
   const isVdcTenant = !!currentTenant && currentTenant.id !== 'default'
-  const visibleTaskTypes = useMemo(
-    () => isVdcTenant ? TASK_TYPES.filter(tt => tt.group === 'VM') : TASK_TYPES,
-    [isVdcTenant],
-  )
+  const visibleTaskTypes = useMemo(() => {
+    const groups: Record<string, string> = { Container: 'drsPage.container', Backup: 'reports.types.backup', System: 'settings.system' }
+    const types = isVdcTenant ? TASK_TYPES.filter(tt => tt.group === 'VM') : TASK_TYPES
+    return types.map(tt => {
+      const key = ['events.taskTypes.', 'tasks.types.'].map(prefix => prefix + tt.id).find(k => t.has(k))
+      return { ...tt, label: key ? t(key) : tt.id, group: groups[tt.group] && t.has(groups[tt.group]) ? t(groups[tt.group]) : tt.group }
+    })
+  }, [isVdcTenant, t])
   const [mounted, setMounted] = useState(false)
   const [tab, setTab] = useState(0)
-  const moaviLocale = useLocale()
   const [alertView, setAlertView] = useMoaviView('alerts.inbox.view') // MOAVI: 묶어서(그림) / 표로
   const [ruleView, setRuleView] = useMoaviView('alerts.rules.view')
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { hasPermission } = useRBAC()
+  const { hasPermission, hasPermissionOn } = useRBAC()
+  const display = useAlertDisplay()
+  const tx = display.t
+  const theme = useTheme()
+  const [kind, setKind] = useState<Kind | null>(null)
+  const [selected, setSelected] = useState<string>()
+  const [muteId, setMuteId] = useState<string>()
+  const [confirming, setConfirming] = useState(false)
   const { mutate: globalMutate } = useSWRConfig()
   const incidentsEnabled = useIncidentsEnabled()
   const [incidentDialog, setIncidentDialog] = useState<{ incidentId: string | null; seedAlertId?: string } | null>(null)
@@ -277,7 +276,9 @@ export default function AlertsPage() {
     open: boolean
     title: string
     message: string
-    onConfirm: () => void
+    targets?: string[]
+    resolving?: boolean
+    onConfirm: () => void | Promise<void>
   }>({ open: false, title: '', message: '', onConfirm: () => {} })
 
   // Filtres
@@ -306,6 +307,13 @@ export default function AlertsPage() {
   }, [incidentsEnabled, wantsIncidentsTab])
 
   useEffect(() => {
+    if (!incidentsEnabled) {
+      setTab(current => current === 2 ? 0 : current)
+      setIncidentDialog(null)
+    }
+  }, [incidentsEnabled])
+
+  useEffect(() => {
     setPageInfo(t('alerts.title'), t('alerts.title'), 'ri-notification-3-line')
 
 return () => setPageInfo('', '', '')
@@ -319,13 +327,14 @@ return () => setPageInfo('', '', '')
     mutate: mutateAlerts
   } = useOrchestratorAlerts(isEnterprise, statusFilter)
 
-  const {
-    data: summaryData,
-    mutate: mutateSummary
-  } = useAlertsSummary(isEnterprise)
+  // 상태별 서버 조회를 유지하면서 상단 집계에는 항상 확인 대기 원본을 쓴다.
+  const pendingQuery = useOrchestratorAlerts(isEnterprise && statusFilter !== 'active', 'active')
+  const pendingData = statusFilter === 'active' ? alertsData : pendingQuery.data
 
   const {
     data: rulesData,
+    isLoading: rulesLoading,
+    error: rulesError,
     mutate: mutateRules
   } = useAlertRules(isEnterprise)
 
@@ -334,6 +343,7 @@ return () => setPageInfo('', '', '')
   // we only join the connection (cluster/host) name from the SWR-cached
   // connections list shared with other pages.
   const { data: connectionsResp } = useConnections()
+  const ruleConnections = (connectionsResp?.data ?? []).filter((c: { type?: string }) => c.type === 'pve')
 
   const connNameById = useMemo(() => {
     const m = new Map<string, string>()
@@ -342,20 +352,20 @@ return () => setPageInfo('', '', '')
   }, [connectionsResp])
 
   // Derive state from SWR data
-  const moaviBmc = useMoaviBmcAlertRows() // MOAVI: 하드웨어(BMC) 경보도 같은 표에
-  const moaviVmw = useVmwareAll() // MOAVI: VMware 연결의 vCenter 경보
-  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])
-  const moaviVmwRows = useMemo(() => moaviVmwAll.filter(r => !r._moaviDeleted), [moaviVmwAll])
-  const moaviVmwDeleted = useMemo(() => moaviVmwAll.filter(r => r._moaviDeleted), [moaviVmwAll])
-  const moaviRepRows = useReplicaAlertRows(moaviLocale !== 'en') // MOAVI: Proxmox 복제
-  const moaviNet = useNetAnomalyAlertRows(moaviLocale !== 'en') // MOAVI: 이상 트래픽
-  const alerts: AlertData[] = [...(alertsData?.data || []), ...(moaviBmc.rows as any[]), ...(moaviVmwRows as any[]), ...(moaviRepRows as any[]), ...(moaviNet.rows as any[])]
-  const orchestratorAvailable = !alertsError
-  const loading = alertsLoading
-
-  const summary: AlertSummary = moaviBmcSummary({ rows: [...moaviBmc.rows, ...moaviVmwRows, ...moaviRepRows, ...moaviNet.rows] }, summaryData) || { // MOAVI: vCenter 경보 수도 // MOAVI: BMC 수 포함
-    total_active: 0, critical: 0, warning: 0, info: 0, acknowledged: 0, resolved_today: 0
-  }
+  const {
+    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,
+    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,
+  } = useInboxSummary(isEnterprise, currentTenant?.id === 'default')
+  const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>
+    uniqueAlerts([...(Array.isArray(data?.data) ? data.data : []), ...extraRows])
+  const alerts = mergeRows(alertsData)
+  const pending = (statusFilter === 'active' ? alerts : mergeRows(pendingData)).filter(a => a.status === 'active')
+  const missing = Math.max(0, (alertsData?.total ?? 0) - (alertsData?.data?.length ?? 0))
+  const loading = alertsLoading || extraLoading
+  const pendingLoading = (statusFilter === 'active' ? alertsLoading : pendingQuery.isLoading) || extraLoading
+  const unavailable = extraError || !!(alertsError || alertsData?.error) || (!loading && !Array.isArray(alertsData?.data))
+  const pendingError = statusFilter === 'active' ? unavailable :
+    extraError || !!(pendingQuery.error || pendingData?.error) || (!pendingLoading && !Array.isArray(pendingData?.data))
 
   const rules: EventRule[] = useMemo(() => {
     if (!rulesData) return []
@@ -366,13 +376,15 @@ return () => setPageInfo('', '', '')
   const revalidateAll = useCallback(() => {
     void refreshBmcAlerts() // MOAVI: BMC 목록도
     void mutateAlerts()
-    void mutateSummary()
+    void refreshSummary()
+    if (statusFilter !== 'active') void pendingQuery.mutate()
     void mutateRules()
-  }, [mutateAlerts, mutateSummary, mutateRules])
+  }, [mutateAlerts, pendingQuery.mutate, statusFilter, mutateRules, refreshSummary])
 
   // The grid's page decides which alerts are asked about; sorting changes it, so it is read from the grid.
   const gridApiRef = useGridApiRef()
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 })
+  const [columnFilterIds, setColumnFilterIds] = useState<string[] | null>(null)
   const [visibleAlertIds, setVisibleAlertIds] = useState<string[]>([])
 
   // The grid reports its state changes while it renders: the page reads the
@@ -383,12 +395,14 @@ return () => setPageInfo('', '', '')
 
       const ids = gridPaginatedVisibleSortedGridRowIdsSelector(gridApiRef).map(String)
 
+      // 사건 열은 현재 쪽만, 일괄 처리는 표의 열 필터까지 적용한 모든 쪽을 본다.
+      const matching = gridApiRef.current.state.filter?.filterModel?.items.length
+        ? gridFilteredSortedRowIdsSelector(gridApiRef).map(String) : null
+      setColumnFilterIds(prev => prev && matching && prev.length === matching.length &&
+        prev.every((id, i) => id === matching[i]) ? prev : matching)
       setVisibleAlertIds(prev => (prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids))
     })
   }, [gridApiRef])
-
-  const { data: incidentTotal } = useIncidentList('all', 1, incidentsEnabled)
-  const incidentCount = incidentTotal?.total ?? 0
 
   const refreshIncidents = useCallback(() => {
     void globalMutate(key => typeof key === 'string' && key.startsWith('/api/v1/incidents'))
@@ -396,10 +410,12 @@ return () => setPageInfo('', '', '')
 
   const filteredAlerts = useMemo(() => {
     return alerts.filter(alert => {
+      if (kind && kindOf(alert) !== kind) return false
       if (search) {
-        const s = search.toLowerCase()
+        const s = search.trim().toLowerCase()
 
-        if (!alert.message?.toLowerCase().includes(s) && !alert.resource?.toLowerCase().includes(s)) return false
+        if (![alert.message, alert.resource, alert.resource_name, display.reason(alert), connNameById.get(alert.connection_id)]
+          .some(value => String(value ?? '').toLowerCase().includes(s))) return false
       }
 
       if (severityFilter !== 'all' && alert.severity !== severityFilter) return false
@@ -408,13 +424,26 @@ return () => setPageInfo('', '', '')
 
 return true
     })
-  }, [alerts, search, severityFilter, statusFilter])
+  }, [alerts, search, severityFilter, statusFilter, kind, display, connNameById])
+
+  useEffect(() => {
+    if (tab !== 0 || !filteredAlerts.length) setColumnFilterIds(null)
+  }, [tab, filteredAlerts.length])
+
+  const batchRows = useMemo(() => {
+    if (alertView !== 'table' || !columnFilterIds) return filteredAlerts
+    const ids = new Set(columnFilterIds)
+    return filteredAlerts.filter(a => ids.has(a.id))
+  }, [alertView, columnFilterIds, filteredAlerts])
 
   // The header "select all" checkbox emits an "exclude" model instead of the
   // selected rows, so the id list has to be resolved against the grid's rows (#568).
   const selectedAlertIds = useMemo(
-    () => resolveSelectedRowIds(selectionModel, filteredAlerts),
-    [selectionModel, filteredAlerts]
+    () => {
+      const ids = new Set(resolveSelectedRowIds(selectionModel, batchRows))
+      return batchRows.filter(a => ids.has(a.id) && !isReplicaAlertId(a.id)).map(a => a.id)
+    },
+    [selectionModel, batchRows]
   )
 
   // Acknowledge, resolve, mute and delete need alerts.manage: without it the alerts are read-only (the server refuses them anyway).
@@ -442,14 +471,15 @@ return true
     setConfirmDialog({
       open: true,
       title: t('alerts.resolveAll'),
-      message: t('alerts.resolveConfirm', { count: ids.length }),
+      message: t('alerts.resolveConfirm', { count: ids.length }) + ' ' + tx('bulk'),
+      targets: ids, resolving: true,
       onConfirm: async () => {
         const hv = ids.filter(isVcenterAlertId)
         const net = ids.filter(isNetAnomalyAlertId)
         const rest = ids.filter(id => !isVcenterAlertId(id) && !isNetAnomalyAlertId(id))
         let failed = 0
         let firstError = ''
-        if (hv.length) await moaviHv('delete', hv, true)
+        if (hv.length && !(await moaviHv('delete', hv, true))) failed += hv.length
         if (net.length && !(await netAction(deleteNetAnomalyAlerts, net))) failed += net.length
         if (rest.length) {
           const res = await Promise.all(rest.map(id => fetch(`/api/v1/orchestrator/alerts/${id}/resolve`, jsonInit('POST')).catch(() => null)))
@@ -537,14 +567,14 @@ return true
 
   // MOAVI: vCenter·Hyper-V·Nutanix·XCP-ng 경보 — 확인·삭제는 MOAVI 안에서만 기록 (관리 서버의 경보는 그대로)
   // MOAVI: 복제 경보는 다음 복제가 성공하면 저절로 풀림
-  const isVmwareAlertId = (id: unknown) => isReplicaAlertId(id)
-  const moaviVmwNote = (_id?: unknown) => showToast(moaviLocale === 'en' ? 'Replica alerts clear by themselves on the next successful sync (VM > Proxmox replica tab).' : '복제 경보는 다음 복제가 성공하면 저절로 풀립니다 (VM 화면 > Proxmox 복제 탭).', 'info')
+  const moaviVmwNote = (_id?: unknown) => showToast(tx('replica'), 'info')
   const moaviHv = async (action: 'ack' | 'unack' | 'delete' | 'restore', ids: unknown[], quiet = false) => {
     try {
       await postHvAlarmAction(action, hvAlarmItems(moaviVmwAll, ids))
       await moaviVmw.reload()
       if (!quiet) showToast(t('common.success'), 'success')
-    } catch (e) { showToast(errorText(e), 'error') }
+      return true
+    } catch (e) { showToast(errorText(e), 'error'); return false }
   }
   // MOAVI: 이상 트래픽 경보 확인·삭제 — 실패하면 알리고 false (성공 알림은 부르는 쪽이)
   const netAction = async (run: (ids: string[]) => Promise<void>, ids: string[]) => {
@@ -560,7 +590,7 @@ return true
   }
   const handleAcknowledgeSingle = async (id: string) => {
     if (isVcenterAlertId(id)) { await moaviHv('ack', [id]); return } // MOAVI: 하이퍼바이저 경보 확인 (MOAVI 안에서)
-    if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
+    if (isReplicaAlertId(id)) { moaviVmwNote(id); return }
     if (isBmcAlertId(id)) { const ok = await ackBmcAlerts([id]); void moaviBmc.mutate(); showToast(ok ? t('common.success') : t('alerts.errors.bmcActionFailed'), ok ? 'success' : 'error'); return } // MOAVI: BMC 확인 (실패하면 false)
     if (isNetAnomalyAlertId(id)) { const ok = await netAction(ackNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 확인 = 7일 정상으로 표시
     if (!isEnterprise) return
@@ -578,7 +608,7 @@ return true
 
   const handleResolveSingle = async (id: string) => {
     if (isVcenterAlertId(id)) { await moaviHv('delete', [id]); return } // MOAVI: 하이퍼바이저 경보 해결 = MOAVI 목록에서 지움 (다시 생기면 새 경보)
-    if (isVmwareAlertId(id)) { moaviVmwNote(id); return }
+    if (isReplicaAlertId(id)) { moaviVmwNote(id); return }
     if (isNetAnomalyAlertId(id)) { const ok = await netAction(deleteNetAnomalyAlerts, [id]); if (ok) showToast(t('common.success'), 'success'); return } // MOAVI: 이상 트래픽 해결 처리
     if (!isEnterprise) return
 
@@ -592,20 +622,39 @@ return true
   }
 
   // (하이퍼바이저 · 복제 · 이상 트래픽 판별 함수가 위에서 정의된 뒤에 셈)
-  const resolvableIds = filteredAlerts
+  const resolvableIds = batchRows
     .filter(a => a.status === 'active' || a.status === 'acknowledged')
     .map(a => a.id)
-    .filter(id => !isBmcAlertId(id) && !isVmwareAlertId(id) && (isVcenterAlertId(id) || isNetAnomalyAlertId(id) || isEnterprise))
+    .filter(id => !isBmcAlertId(id) && !isReplicaAlertId(id) && (isVcenterAlertId(id) || isNetAnomalyAlertId(id) || isEnterprise))
 
-  const handleDeleteAlerts = async (ids: string[]) => {
-    if (ids.some(isVcenterAlertId)) { await moaviHv('delete', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 삭제 (MOAVI 목록에서만)
-    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
-    if (ids.some(isBmcAlertId)) { const ok = await deleteBmcAlerts(ids.filter(isBmcAlertId)); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: BMC 삭제 (이번 발생을 목록에서 지움, 실패하면 알림)
-    if (ids.some(isNetAnomalyAlertId)) { const ok = await netAction(deleteNetAnomalyAlerts, ids); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { if (ok) setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 이상 트래픽 삭제 (실패하면 알림)
+  // 출처마다 다른 기존 처리 경로를 쓰되, 일부 거절을 뒤의 성공 안내로 덮지 않는다.
+  const handleExternal = async (action: 'ack' | 'delete', ids: string[]) => {
+    const hv = ids.filter(isVcenterAlertId)
+    const bmc = ids.filter(isBmcAlertId)
+    const net = ids.filter(isNetAnomalyAlertId)
+    const rest = ids.filter(id => !isVcenterAlertId(id) && !isBmcAlertId(id) && !isNetAnomalyAlertId(id) && !isReplicaAlertId(id))
+    let failed = 0
+    if (hv.length && !(await moaviHv(action, hv, true))) failed += hv.length
+    if (bmc.length) {
+      const ok = await (action === 'ack' ? ackBmcAlerts : deleteBmcAlerts)(bmc)
+      void moaviBmc.mutate()
+      if (!ok) {
+        failed += bmc.length
+        showToast(t('alerts.errors.bmcActionFailed'), 'error')
+      }
+    }
+    if (net.length && !(await netAction(action === 'ack' ? ackNetAnomalyAlerts : deleteNetAnomalyAlerts, net))) failed += net.length
+    if (ids.length > rest.length + failed) setSelectionModel({ type: 'include', ids: new Set() })
+    if (!rest.length && !failed && (action === 'ack' || hv.length)) showToast(t('common.success'), 'success')
+    return { rest, failed }
+  }
+
+  const handleDeleteAlerts = async (targets: string[]) => {
+    const { rest: ids, failed: externalFailures } = await handleExternal('delete', targets)
     if (!isEnterprise || ids.length === 0) return
 
     try {
-      const responses = await Promise.all(ids.map(id => fetch(`/api/v1/orchestrator/alerts/${id}`, jsonInit('DELETE'))))
+      const responses = await Promise.all(ids.map(id => fetch(`/api/v1/orchestrator/alerts/${id}`, jsonInit('DELETE')).catch(() => Response.error())))
 
       // An alert attached to an incident is refused (409) with its own message; any other refusal is a failure.
       const { kept, neutral, deleted, failed, firstError } = await summarizeDeletes(responses)
@@ -620,17 +669,14 @@ return true
 
       if (deleted > 0) setSelectionModel({ type: 'include', ids: new Set() })
       revalidateAll()
-      reportBatch({ succeeded: deleted, failed, firstError }, ids.length, false)
+      reportBatch({ succeeded: deleted, failed: failed + externalFailures, firstError }, targets.length, false)
     } catch (e) {
       showToast(errorText(e), 'error')
     }
   }
 
-  const handleAcknowledgeSelected = async (ids: string[]) => {
-    if (ids.some(isVcenterAlertId)) { await moaviHv('ack', ids.filter(isVcenterAlertId), ids.some(i => !isVcenterAlertId(i))); ids = ids.filter(i => !isVcenterAlertId(i)); if (!ids.length) { setSelectionModel({ type: 'include', ids: new Set() }); return } } // MOAVI: 하이퍼바이저 경보 확인
-    if (ids.some(isVmwareAlertId)) { ids = ids.filter(i => !isVmwareAlertId(i)); if (!ids.length) { moaviVmwNote(); return } } // MOAVI: 복제 경보는 빼고
-    if (ids.some(isBmcAlertId)) { const ok = await ackBmcAlerts(ids.filter(isBmcAlertId)); void moaviBmc.mutate(); if (!ok) showToast(t('alerts.errors.bmcActionFailed'), 'error'); ids = ids.filter(i => !isBmcAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: BMC 확인 (실패하면 알림)
-    if (ids.some(isNetAnomalyAlertId)) { const ok = await netAction(ackNetAnomalyAlerts, ids); ids = ids.filter(i => !isNetAnomalyAlertId(i)); if (!ids.length) { if (ok) { setSelectionModel({ type: 'include', ids: new Set() }); showToast(t('common.success'), 'success') } return } } // MOAVI: 이상 트래픽 확인 (실패하면 알림)
+  const handleAcknowledgeSelected = async (targets: string[]) => {
+    const { rest: ids, failed } = await handleExternal('ack', targets)
     if (!isEnterprise || ids.length === 0) return
 
     const userId = session?.user?.name || 'unknown'
@@ -640,7 +686,7 @@ return true
 
     if (counts.succeeded > 0) setSelectionModel({ type: 'include', ids: new Set() })
     revalidateAll()
-    reportBatch(counts, ids.length, true)
+    reportBatch({ ...counts, failed: counts.failed + failed }, targets.length, true)
   }
 
   // Every delete goes through the confirmation dialog, one row as a batch (TTA-26-03298: single-row delete used to skip it)
@@ -652,6 +698,7 @@ return true
       open: true,
       title: t('common.delete'),
       message: t('alerts.deleteConfirm', { count: ids.length }),
+      targets: ids,
       onConfirm: () => {
         setConfirmDialog(d => ({ ...d, open: false }))
         void handleDeleteAlerts(ids)
@@ -667,14 +714,17 @@ return true
     { key: 'indefinite', labelKey: 'alerts.muteIndefinite' },
   ] as const
 
-  const handleMuteClick = (event: React.MouseEvent<HTMLElement>, fingerprint: string) => {
+  const handleMuteClick = (event: React.MouseEvent<HTMLElement>, fingerprint: string, id: string) => {
+    setMuteId(id)
     setMuteAnchorEl(event.currentTarget)
     setMuteTargetFingerprint(fingerprint)
   }
 
   const handleMuteSelect = async (duration: string) => {
     setMuteAnchorEl(null)
-    if (!muteTargetFingerprint || !isEnterprise) return
+    if (!muteTargetFingerprint || !isEnterprise || !canManageAlerts) return
+    if (!filteredAlerts.some(a => a.id === muteId && a._fingerprint === muteTargetFingerprint &&
+      (a.status === 'active' || a.status === 'acknowledged'))) return showToast(tx('pick'), 'warning')
 
     try {
       await requireOk('/api/v1/alerts/silence', jsonInit('POST', { fingerprint: muteTargetFingerprint, duration }))
@@ -729,7 +779,7 @@ return true
       headerName: t('alerts.resource'),
       width: 220,
       renderCell: (p) => {
-        const vmName = p.row.resource_name
+        const vmName = p.row.resource_name !== p.value && p.row.resource_name
         const connName = connNameById.get(p.row.connection_id)
         return (
           <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', py: 0.5, minWidth: 0 }}>
@@ -745,8 +795,8 @@ return true
         )
       }
     },
-    { field: 'current_value', headerName: t('alerts.value'), width: 80, renderCell: (p) => p.value ? formatAlertValue(p.value, p.row.unit) : '—' },
-    { field: 'last_seen_at', headerName: t('alerts.lastSeen'), width: 120, renderCell: (p) => <Tooltip title={new Date(p.value).toLocaleString()}><span>{timeAgo(p.value)}</span></Tooltip> },
+    { field: 'current_value', headerName: t('alerts.value'), width: 80, renderCell: (p) => p.value || p.row.unit ? display.value(p.value, p.row.unit) : '—' },
+    { field: 'last_seen_at', headerName: t('alerts.lastSeen'), width: 120, renderCell: (p) => <Tooltip title={display.date(p.value)}><span>{timeAgo(p.value)}</span></Tooltip> },
     {
       field: 'actions',
       headerName: t('common.actions'),
@@ -772,6 +822,7 @@ return true
   function renderStatusActions(row: AlertData) {
         const { status, id, _fingerprint } = row
 
+        if (isReplicaAlertId(id)) return <Tooltip title={tx('replica')}><i className="ri-information-line" /></Tooltip>
         if (!canManageAlerts && status !== 'silenced') return null
 
         if (status === 'active') {
@@ -784,7 +835,7 @@ return true
               </Tooltip>
               {_fingerprint && (
                 <Tooltip title={t('alerts.muteAlert')}>
-                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint)}>
+                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint, id)}>
                     <i className="ri-volume-mute-line" />
                   </Button>
                 </Tooltip>
@@ -803,7 +854,7 @@ return true
             <Box sx={{ display: 'flex', gap: 0.5 }}>
               {_fingerprint && (
                 <Tooltip title={t('alerts.muteAlert')}>
-                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint)}>
+                  <Button size="small" onClick={(e) => handleMuteClick(e, _fingerprint, id)}>
                     <i className="ri-volume-mute-line" />
                   </Button>
                 </Tooltip>
@@ -820,13 +871,13 @@ return true
         if (status === 'silenced') {
           const silencedUntil = row.silenced_until
           const tooltipText = silencedUntil
-            ? t('alerts.silencedUntil', { date: new Date(silencedUntil).toLocaleString() })
+            ? t('alerts.silencedUntil', { date: display.date(silencedUntil) })
             : t('alerts.silencedIndefinite')
 
           return (
             <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
               <Tooltip title={tooltipText}>
-                <Chip size="small" icon={<i className="ri-volume-mute-line" />} label={silencedUntil ? timeAgo(silencedUntil) : '∞'} variant="outlined" sx={{ fontSize: '0.7rem' }} />
+                <Chip size="small" icon={<i className="ri-volume-mute-line" />} label={silencedUntil ? display.date(silencedUntil) : '∞'} variant="outlined" sx={{ fontSize: '0.7rem' }} />
               </Tooltip>
               {canManageAlerts && (
                 <>
@@ -868,7 +919,7 @@ return true
     { field: 'enabled', headerName: t('common.active'), width: 80, renderCell: (p) => <Switch size="small" checked={p.value} disabled={!canManageRules} onChange={() => handleToggleRule(p.row.id)} /> },
     { field: 'name', headerName: t('common.name'), width: 200, flex: 1 },
     { field: 'category', headerName: t('alerts.category'), width: 100, renderCell: (p) => {
-      const labels: Record<string, string> = { task: t('alerts.tasksOnly'), log: 'Log', all: t('common.all') }
+      const labels: Record<string, string> = { task: t('alerts.tasksOnly'), log: t('alerts.logsOnly'), all: t('common.all') }
 
 
 return <Chip size="small" label={labels[p.value] || p.value} variant="outlined" />
@@ -881,7 +932,7 @@ return <Chip size="small" label={labels[p.value] || p.value} variant="outlined" 
 return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.value] || 'default'} />
     }},
     { field: 'severity', headerName: t('alerts.alertSeverity'), width: 120, renderCell: (p) => <SeverityChip severity={p.value} t={t} /> },
-    { field: 'notify_email', headerName: 'Email', width: 80, renderCell: (p) => p.value ? <i className="ri-mail-check-line" style={{ color: 'var(--mui-palette-success-main)' }} /> : <i className="ri-mail-close-line" style={{ opacity: 0.3 }} /> },
+    { field: 'notify_email', headerName: tx('mail'), width: 80, renderCell: (p) => p.value ? <i className="ri-mail-check-line" style={{ color: 'var(--mui-palette-success-main)' }} /> : <i className="ri-mail-close-line" style={{ opacity: 0.3 }} /> },
     ...(canManageRules ? [{ field: 'actions', headerName: t('common.actions'), width: 120, sortable: false, renderCell: (p) => (
       <Box sx={{ display: 'flex', gap: 0.5 }}>
         <Tooltip title={t('common.edit')}><Button size="small" onClick={() => openEditRuleDialog(p.row)}><i className="ri-edit-line" /></Button></Tooltip>
@@ -891,18 +942,44 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
   ]
 
   // MOAVI: 묶음·상태·규칙별 울린 수
-  const ko = moaviLocale !== 'en'
-  const moaviGroups: MoaviModuleGroup[] = [
-    { key: 'inbox', label: ko ? '받은 알림' : 'Inbox', icon: 'ri-inbox-line', tabs: [{ value: 0, label: t('alerts.alertsTab', { count: summary.total_active }) }] },
-    ...(incidentsEnabled ? [{ key: 'incidents', label: ko ? '사건' : 'Incidents', icon: 'ri-alarm-warning-line', tabs: [{ value: 2, label: t('incidents.tab', { count: incidentCount }) }] }] : []),
-    { key: 'rules', label: ko ? '규칙' : 'Rules', icon: 'ri-list-settings-line', tabs: [{ value: 1, label: t('alerts.eventRules', { count: rules.length }) }] },
-  ]
-  const moaviStatus = summary.critical > 0
-    ? { label: ko ? `긴급 ${summary.critical}` : `${summary.critical} critical`, tone: 'error' as const }
-    : summary.warning > 0
-      ? { label: ko ? `주의 ${summary.warning}` : `${summary.warning} warning`, tone: 'warn' as const }
-      : { label: ko ? '조용함' : 'All quiet', tone: 'ok' as const }
-  const moaviRuleHits = ruleHits(alerts as any)
+  const moaviRuleHits = ruleHits(pending)
+  const ackIds = filteredAlerts.filter(a => a.status === 'active' && selectedAlertIds.includes(a.id)).map(a => a.id)
+  const resetSelection = () => {
+    setSelected(undefined)
+    setSelectionModel({ type: 'include', ids: new Set() })
+    setPaginationModel(prev => ({ ...prev, page: 0 }))
+  }
+  const showPending = (next: Kind | null, id?: string) => {
+    resetSelection()
+    setKind(next)
+    setSearch('')
+    setSeverityFilter('all')
+    setStatusFilter('active')
+    if (id) { setAlertView('cards'); setSelected(id) }
+  }
+  const confirmAction = async () => {
+    const valid = new Set(confirmDialog.resolving ? resolvableIds : batchRows.map(a => a.id))
+    if (!canManageAlerts || confirmDialog.targets?.some(id => !valid.has(id))) {
+      setConfirmDialog(d => ({ ...d, open: false }))
+      showToast(tx('pick'), 'warning')
+      return
+    }
+    setConfirming(true)
+    try { await confirmDialog.onConfirm() } finally { setConfirming(false) }
+  }
+  const restoreLabel = tx('restore') + ' (' + moaviVmwDeleted.length + ')'
+  const restoreAll = () => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))
+  const switchView = (rules: boolean) => {
+    const table = (rules ? ruleView : alertView) === 'table'
+    return <button className="ma-btn ma-link" data-testid={table ? 'moavi-view-cards' : 'moavi-view-table'}
+      onClick={() => {
+        if (!rules) setColumnFilterIds(null)
+        const change = rules ? setRuleView : setAlertView
+        change(table ? 'cards' : 'table')
+      }}>
+      <i className={table ? 'ri-layout-grid-line' : 'ri-table-line'} />{tx(table ? 'cards' : 'table')}
+    </button>
+  }
 
   // Attendre le montage côté client pour éviter les erreurs d'hydratation
   if (!mounted) {
@@ -916,50 +993,73 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
 
   return (
     <EnterpriseGuard requiredFeature={Features.ALERTS} featureName={t('alerts.title')}>
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-      {!orchestratorAvailable && (
-        <Alert severity="warning" sx={{ flexShrink: 0 }}>
-          {t('alerts.orchestratorUnavailable')}
-        </Alert>
-      )}
-
-      {/* MOAVI: 받은 알림 · 사건 · 규칙 묶음 (도넛 카드 대신 한 줄 요약) */}
-      <MoaviEnterpriseModule
-        title={t('alerts.title')}
-        status={moaviStatus}
-        groups={moaviGroups}
-        value={tab}
-        onChange={setTab}
-      >
-      {tab === 0 && <MoaviAlertsSummary summary={summary} alerts={alerts as any} loading={loading && !alertsData} />}
-
-      <Card variant="outlined" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: tab === 2 || (tab === 0 ? alertView : ruleView) === 'table' ? 560 : 0, borderRadius: 3 }}>
-        {tab === 0 && (
-          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, p: 2 }}>
-            <Stack direction="row" spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-              <TextField size="small" placeholder={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} sx={{ minWidth: 200 }}
-                InputProps={{ startAdornment: <InputAdornment position="start"><i className="ri-search-line" /></InputAdornment> }} />
-              <MoaviAlertStatusPills value={statusFilter} onChange={setStatusFilter} />
-              <FormControl size="small" sx={{ minWidth: 140 }}>
-                <Select value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)}>
-                  <MenuItem value="all">{t('alerts.allSeverities')}</MenuItem>
-                  <MenuItem value="critical">{t('alerts.criticalSeverity')}</MenuItem>
-                  <MenuItem value="warning">{t('alerts.warningLevel')}</MenuItem>
-                  <MenuItem value="info">{t('alerts.infoLevel')}</MenuItem>
-                </Select>
-              </FormControl>
-              <Box sx={{ flex: 1 }} />
+    <Box className="ma-page" data-theme={theme.palette.mode}>
+      <div className="ma-toolbar">
+        <h1>{tab === 0 ? t('alerts.title') : tx(tab === 2 ? 'incidents' : 'rules')}</h1>
+        <MoaviAlertFeatureHelp showIncidents={incidentsEnabled} showRestore={canManageAlerts} />
+        <small className="ma-end"><i className="ri-time-line" /> {tx('server')} · {display.serverDate} {display.zone}</small>
+        <button className="ma-btn" aria-label={t('common.refresh')} onClick={() => {
+          revalidateAll()
+          void moaviNet.mutate()
+          void moaviVmw.reload()
+          void globalMutate('/api/v1/moavi/replicas')
+          if (incidentsEnabled) refreshIncidents()
+        }}><i className="ri-refresh-line" /></button>
+        {tab !== 0 && <button className="ma-btn ma-outline" onClick={() => {
+          setTab(0)
+          if (wantsIncidentsTab) router.replace('/operations/alerts')
+        }}><i className="ri-arrow-left-line" />{tx('inbox')}</button>}
+        {incidentsEnabled && tab !== 2 && <button className="ma-btn ma-outline" onClick={() => setTab(2)}>
+          <i className="ri-folder-open-line" />{tx('incidents')}
+        </button>}
+        {tab !== 1 && <button className="ma-btn ma-outline" onClick={() => setTab(1)}>
+          <i className="ri-settings-3-line" />{tx('rules')}
+        </button>}
+      </div>
+      {tab === 0 && (<>
+        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx('partial')}</Alert>}
+        {statusFilter !== 'active' && missing > 0 && <Alert severity="info">{t('alertRange.listLimited', { n: alertsData.data.length, total: alertsData.total })}</Alert>}
+        <MoaviAlertsSummary alerts={pending} counts={counts} display={display} kind={kind} loading={pendingLoading || summaryLoading} unavailable={pendingError || summaryError}
+          onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />
+        <MoaviAlertInbox
+          display={display} alerts={filteredAlerts} loading={loading} unavailable={unavailable}
+          pending={statusFilter === 'active'} selected={selected} select={setSelected}
+          connName={id => connNameById.get(id)}
+          href={a => connNameById.has(a.connection_id) && hasPermissionOn ? inventoryLink(a, hasPermissionOn) : undefined}
+          timeAgo={timeAgo}
+          onAck={handleAcknowledgeSingle} onResolve={handleResolveSingle} onMute={handleMuteClick}
+          onUnmute={handleUnmute} onDelete={id => requestDeleteSelected([id])} canManage={canManageAlerts}
+          extra={incidentsEnabled ? a => alertIncidents[a.id] ? (
+            <button className="ma-btn ma-link" onClick={() => setIncidentDialog({ incidentId: alertIncidents[a.id].id })}>
+              <i className="ri-links-line" />{tx('linked')}
+            </button>
+          ) : canManageAlerts && sourceOf(a) === 'orchestrator' && (
+            <AlertIncidentLink key={a.id} alertId={a.id} refresh={refreshIncidents}
+              onOpen={(incidentId, seedAlertId) => setIncidentDialog({ incidentId, seedAlertId })} />
+          ) : undefined}
+          restore={canManageAlerts && moaviVmwDeleted.length > 0 && <MenuItem onClick={restoreAll}>{restoreLabel}</MenuItem>}
+          viewButton={switchView(false)}
+          filters={<div className="ma-filters">
+            <label><i className="ri-search-line" />
+              <input type="search" placeholder={tx('search')} aria-label={tx('search')} value={search} onChange={e => { resetSelection(); setSearch(e.target.value) }} />
+            </label>
+            <select aria-label={t('common.status')} value={statusFilter} onChange={e => { resetSelection(); setStatusFilter(e.target.value) }}>
+              {['active', 'acknowledged', 'silenced', 'resolved', 'all'].map(k => <option value={k} key={k}>{tx(k)}</option>)}
+            </select>
+            <select aria-label={t('alerts.severity')} value={severityFilter} onChange={e => { resetSelection(); setSeverityFilter(e.target.value) }}>
+              <option value="all">{t('alerts.allSeverities')}</option>
+              {['critical', 'warning', 'info'].map(k => <option value={k} key={k}>{tx(k)}</option>)}
+            </select>
+          </div>}
+          table={alertView === 'table' && <>
+            <div className="ma-batch">
               {canManageAlerts && resolvableIds.length > 0 && ( // MOAVI: 모두 해결 (TTA-26-03298 3차 결함 1)
                 <Button size="small" variant="outlined" color="success" data-testid="resolve-all" onClick={handleClearAll}>
                   <i className="ri-checkbox-multiple-line" style={{ marginRight: 4 }} /> {t('alerts.resolveAll')} ({resolvableIds.length})
                 </Button>
               )}
               {canManageAlerts && moaviVmwDeleted.length > 0 && ( // MOAVI: MOAVI 에서 지운 하이퍼바이저 경보 되돌리기 (짝 기능)
-                <Tooltip title={alertFeatureText(moaviLocale === 'en').restore}>
-                <Button size="small" variant="text" data-testid="hv-restore" onClick={() => void moaviHv('restore', moaviVmwDeleted.map(r => r.id))}>
-                  <i className="ri-arrow-go-back-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? `Restore removed hypervisor alarms (${moaviVmwDeleted.length})` : `지운 하이퍼바이저 경보 되돌리기 (${moaviVmwDeleted.length})`}
-                </Button>
-                </Tooltip>
+                <Tooltip title={tx('hypervisor')}><Button size="small" data-testid="hv-restore" onClick={restoreAll}>{restoreLabel}</Button></Tooltip>
               )}
               {canManageAlerts && selectedAlertIds.length > 0 && (
                 <Stack direction="row" spacing={1}>
@@ -967,54 +1067,21 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                     const un = moaviVmwRows.filter(r => r.acknowledged_at && selectedAlertIds.includes(r.id)).map(r => r.id)
                     return un.length > 0 ? (
                       <Button size="small" variant="outlined" data-testid="hv-unack" onClick={() => { void moaviHv('unack', un); setSelectionModel({ type: 'include', ids: new Set() }) }}>
-                        <i className="ri-close-line" style={{ marginRight: 4 }} /> {moaviLocale === 'en' ? 'Unacknowledge' : '확인 취소'} ({un.length})
+                        <i className="ri-close-line" style={{ marginRight: 4 }} /> {tx('unack')} ({un.length})
                       </Button>
                     ) : null
                   })()}
-                  <Button size="small" variant="outlined" color="warning" onClick={() => handleAcknowledgeSelected(selectedAlertIds)}>
-                    <i className="ri-check-line" style={{ marginRight: 4 }} /> {t('alerts.acknowledgeSelected')} ({selectedAlertIds.length})
+                  <Button size="small" variant="outlined" color="warning" disabled={!ackIds.length} onClick={() => handleAcknowledgeSelected(ackIds)}>
+                    <i className="ri-check-line" style={{ marginRight: 4 }} /> {t('alerts.acknowledgeSelected')} ({ackIds.length})
                   </Button>
                   <Button size="small" variant="outlined" color="error" onClick={() => requestDeleteSelected(selectedAlertIds)}>
                     <i className="ri-delete-bin-line" style={{ marginRight: 4 }} /> {t('alerts.deleteSelected')} ({selectedAlertIds.length})
                   </Button>
                 </Stack>
               )}
-              <MoaviAlertFeatureHelp showIncidents={incidentsEnabled} showRestore={canManageAlerts} />
-              <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={alertView} onChange={setAlertView} /></Box>
-            </Stack>
-            <Box sx={{ flex: 1, minHeight: 0 }}>
-              {alertView === 'cards' ? (
-                <MoaviAlertInbox
-                  alerts={filteredAlerts as any}
-                  loading={loading}
-                  connName={id => connNameById.get(id)}
-                  timeAgo={timeAgo}
-                  onAck={id => void handleAcknowledgeSingle(id)}
-                  onResolve={id => void handleResolveSingle(id)}
-                  onMute={(e, fp) => handleMuteClick(e as any, fp)}
-                  onUnmute={fp => void handleUnmute(fp)}
-                  onDelete={id => requestDeleteSelected([id])}
-                  canManage={canManageAlerts}
-                  extra={incidentsEnabled ? (a => alertIncidents[a.id] ? (
-                    <IncidentCell summary={alertIncidents[a.id]} onOpen={incidentId => setIncidentDialog({ incidentId })} />
-                  ) : (
-                    <IncidentButtons
-                      alert={a as any}
-                      summary={alertIncidents[a.id]}
-                      canManage={hasPermission('alerts.manage')}
-                      onOpen={(incidentId, seedAlertId) => setIncidentDialog({ incidentId, seedAlertId })}
-                      onAvailability={href => router.push(href)}
-                    />
-                  )) : undefined}
-                />
-              ) : !loading && filteredAlerts.length === 0 ? (
-                <EmptyState
-                  icon="ri-checkbox-circle-line"
-                  title={t('emptyState.noAlerts')}
-                  description={t('emptyState.noAlertsDesc')}
-                  size="large"
-                />
-              ) : (
+            </div>
+            {!loading && !filteredAlerts.length ? <div className="ma-empty">{tx(unavailable ? 'partial' : 'none')}</div> :
+            <Box sx={{ height: 500 }}>
               <DataGrid
                 apiRef={gridApiRef}
                 rows={filteredAlerts}
@@ -1026,6 +1093,8 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 paginationModel={paginationModel}
                 onPaginationModelChange={setPaginationModel}
                 onStateChange={syncVisibleAlertIds}
+                disableRowSelectionExcludeModel
+                isRowSelectable={params => !isReplicaAlertId(params.id)}
                 checkboxSelection={canManageAlerts}
                 rowSelectionModel={selectionModel}
                 onRowSelectionModelChange={(newModel) => setSelectionModel(newModel)}
@@ -1038,8 +1107,11 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                   },
                 }}
               />
-              )}
-            </Box>
+
+            </Box>}
+          </>}
+        />
+        <small className="ma-caption"><i className="ri-information-line" /> {tx('scope')}</small>
             <Menu
               anchorEl={muteAnchorEl}
               open={Boolean(muteAnchorEl)}
@@ -1050,7 +1122,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
               </Typography>
               {/* MOAVI: 잠시 끄기가 무엇을 하는지 (TTA-26-03298 3차 결함 10) */}
               <Typography variant="caption" data-testid="mute-help" sx={{ px: 2, pb: 0.75, color: 'text.secondary', display: 'block', maxWidth: 280, lineHeight: 1.45 }}>
-                {alertFeatureText(moaviLocale === 'en').muteMenu}
+                {tx('silence')}
               </Typography>
               {MUTE_DURATIONS.map(({ key, labelKey }) => (
                 <MenuItem key={key} onClick={() => handleMuteSelect(key)} dense>
@@ -1059,19 +1131,20 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 </MenuItem>
               ))}
             </Menu>
-          </Box>
+          </>
         )}
 
+        {tab !== 0 && <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column', minHeight: 560 }}>
         {tab === 1 && (
-          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, p: 2 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 520, p: 2 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('alerts.rulesDescription')}</Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 {canManageRules && ruleView === 'table' && <Button variant="contained" size="small" onClick={openNewRuleDialog} startIcon={<i className="ri-add-line" />}>{t('common.add')}</Button>}
-                <Box sx={{ mb: -1.25 }}><MoaviViewSwitch value={ruleView} onChange={setRuleView} /></Box>
+                {switchView(true)}
               </Box>
             </Box>
-            {ruleView === 'cards' ? (
+            {rulesError ? <Alert severity="warning">{t('common.error')}</Alert> : rulesLoading ? <CircularProgress /> : ruleView === 'cards' ? (
               <MoaviAlertRuleCards
                 rules={rules}
                 hits={moaviRuleHits}
@@ -1086,7 +1159,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
               <DataGrid
                 rows={rules}
                 columns={ruleColumns}
-                loading={loading}
+                loading={rulesLoading}
                 density="compact"
                 getRowHeight={() => 'auto'}
                 pageSizeOptions={[10, 25, 50]}
@@ -1107,8 +1180,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
         {tab === 2 && incidentsEnabled && (
           <IncidentsTab onOpen={incidentId => setIncidentDialog({ incidentId })} />
         )}
-      </Card>
-      </MoaviEnterpriseModule>
+      </Card>}
 
       <IncidentDialog
         open={incidentDialog !== null}
@@ -1143,6 +1215,9 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
                 </Select>
               </FormControl>
             </Box>
+            <details open={!!(editingRule?.task_types || editingRule?.pattern || editingRule?.exclude_pattern || editingRule?.connection_id || editingRule?.node_pattern)}>
+              <summary style={{ cursor: 'pointer' }}>{tx('filters')}</summary>
+              <Stack spacing={2} sx={{ mt: 2 }}>
             <Autocomplete
               multiple
               options={visibleTaskTypes}
@@ -1174,6 +1249,15 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
             <TextField label={t('alerts.excludePattern')} value={ruleForm.exclude_pattern || ''} onChange={(e) => setRuleForm({ ...ruleForm, exclude_pattern: e.target.value })} fullWidth
               color={moaviRegexBroken(ruleForm.exclude_pattern) ? 'warning' : undefined} focused={moaviRegexBroken(ruleForm.exclude_pattern) || undefined}
               placeholder={t('alerts.excludePatternPlaceholder')} helperText={moaviRegexBroken(ruleForm.exclude_pattern) ? t('alerts.regexInvalidLiteral') : t('alerts.excludePatternHelp')} />
+            {!isVdcTenant && <>
+            <TextField select label={tx('connection')} value={ruleForm.connection_id || ''} onChange={e => setRuleForm({ ...ruleForm, connection_id: e.target.value })}>
+              <MenuItem value="">—</MenuItem>
+              {ruleConnections.map((c: { id: string; name: string }) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+            </TextField>
+            <TextField label={tx('nodePattern')} value={ruleForm.node_pattern || ''} onChange={e => setRuleForm({ ...ruleForm, node_pattern: e.target.value })} />
+            </>}
+              </Stack>
+            </details>
             <FormControl fullWidth>
               <InputLabel>{t('alerts.alertSeverity')}</InputLabel>
               <Select value={ruleForm.severity || 'warning'} label={t('alerts.alertSeverity')} onChange={(e) => setRuleForm({ ...ruleForm, severity: e.target.value as EventRule['severity'] })}>
@@ -1207,7 +1291,7 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
           <Button onClick={() => setConfirmDialog(d => ({ ...d, open: false }))}>
             {t('common.cancel')}
           </Button>
-          <Button variant="contained" color="error" onClick={confirmDialog.onConfirm}>
+          <Button variant="contained" color="error" disabled={confirming || !canManageAlerts} onClick={confirmAction}>
             {t('common.confirm')}
           </Button>
         </DialogActions>

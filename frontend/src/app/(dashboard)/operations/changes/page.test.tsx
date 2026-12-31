@@ -17,6 +17,7 @@ vi.mock('@/contexts/LicenseContext', () => ({
 }))
 vi.mock('@/contexts/ToastContext', () => ({ useToast: () => ({ error: state.toastError, success: vi.fn(), showToast: vi.fn() }) }))
 vi.mock('@/components/guards/EnterpriseGuard', () => ({ default: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/hooks/useRefreshInterval', () => ({ useRefreshInterval: () => 30000 }))
 vi.mock('@/hooks/useChanges', () => ({
   CHANGES_MAX_RECORDS: 5000,
   useAllChanges: () => ({
@@ -55,14 +56,14 @@ afterEach(() => {
 
 async function openPurge() {
   renderWithProviders(<ChangesPage />)
-  await userEvent.click(screen.getByRole('button', { name: 'Purge all changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Clear history' }))
 
   return within(screen.getByRole('dialog'))
 }
 
 async function openSettings() {
   renderWithProviders(<ChangesPage />)
-  await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Retention' }))
 
   return within(screen.getByRole('dialog'))
 }
@@ -119,6 +120,8 @@ describe('change journal writes', () => {
     state.truncated = true
     const dialog = await openPurge()
 
+    expect(dialog.getByText(/all tenants/)).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
     expect(dialog.getByText(/7,?321/)).toBeInTheDocument()
   })
 
@@ -134,15 +137,15 @@ describe('change journal writes', () => {
     state.tenant = 'acme'
     renderWithProviders(<ChangesPage />)
 
-    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retention' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument()
   })
 
   it('hides settings and purge without admin.settings', () => {
     state.perms = []
     renderWithProviders(<ChangesPage />)
 
-    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Purge all changes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retention' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument()
   })
 })

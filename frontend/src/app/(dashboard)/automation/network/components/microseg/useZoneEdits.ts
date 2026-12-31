@@ -183,6 +183,9 @@ export function useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onO
   const saveFlow = (flow: MicrosegFlow | null, values: FlowSaveValues) => write(() => api.saveFlow({ id: flow?.id, version, ...values }))
 
   const deleteFlow = (flow: MicrosegFlow) => write(() => api.deleteFlow(flow.id, version))
+  /** MOAVI: 기존 규칙의 관찰 시작·정지·재개·끝내기·적용 전환·되돌리기 — 초안만 바꾼다(반영은 적용 창의 미리보기·확인) */
+  const stageRuleObservation = (flowId: string, body: Omit<Parameters<typeof api.changeRuleObservation>[1], 'version'>) =>
+    write(() => api.changeRuleObservation(flowId, { version, ...body }))
 
   /** One exception of a zone written alone (the zone panel): created without id, updated with one, through its cluster. */
   const saveException = (zoneId: string, draft: ExceptionDraft) => write(() => apiOf(draft.connectionId ?? (draft.id ? clusterOf(draft.id) : undefined))
@@ -242,6 +245,7 @@ export function useZoneEdits({ connectionId, policy, reloadPolicy, startRun, onO
     deleteZone,
     saveFlow,
     deleteFlow,
+    stageRuleObservation,
     saveException,
     deleteException,
     setZoneState,

@@ -1,20 +1,22 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { srAgo } from '@/components/moavi/enterprise/srDashboard'
+import { split } from './RecoveryLayout'
+import { NetPanel, NetMetrics, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog,
-  DialogActions, DialogContent, DialogTitle, Divider, Drawer, IconButton, InputAdornment,
+  Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog,
+  DialogActions, DialogContent, DialogTitle, TableSortLabel, IconButton, InputAdornment,
   LinearProgress, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
   TextField, Tooltip, Typography, alpha,
 } from '@mui/material'
 
 import EngineGlyph from './EngineGlyph'
 import { snapshotIdentity, snapshotKey } from '@/lib/orchestrator/snapshotIdentity'
-import type { SnapshotIdentity } from '@/lib/orchestrator/site-recovery.types'
+import type { SnapshotIdentity, ReplicationJob } from '@/lib/orchestrator/site-recovery.types'
 import EmptyState from '@/components/EmptyState'
-import { MOAVI_BLUE } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 
 // MOAVI: 스냅샷 탭 위 요약 줄 · 고아 정리 안내 글 (화면 언어)
 const SNAP_TEXT = {
@@ -58,6 +60,8 @@ interface Connection {
 }
 
 interface Props {
+  job?: ReplicationJob
+  jobs?: ReplicationJob[]
   connections: Connection[]
   vmNamesByConn?: Record<string, Record<number, string>>
 }
@@ -70,27 +74,46 @@ function formatBytes(b: number | undefined | null): string {
   return `${(b / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
 }
 
-function formatAge(ts: number): string {
-  if (!ts) return '—'
-  const diff = Math.floor(Date.now() / 1000 - ts)
-  if (diff < 60) return `${diff}s`
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h`
-  return `${Math.floor(diff / 86400)}d`
+// 같은 작업·디스크·스냅샷에서 양쪽이 각각 하나일 때만 묶는다.
+export function pairSnapshots(rows: MirrorSnapshot[], job: ReplicationJob) {
+  const groups = new Map<string, MirrorSnapshot[]>()
+  const disks = new Map((job.vm_ids || []).map(id => [job.vmid_prefix ? String(job.vmid_prefix) + id : String(id), id]))
+  for (const row of rows) {
+    if (row.is_orphan || row.job_id !== job.id) continue
+    const image = row.side === 'target'
+      ? row.image.replace(/^(vm-|base-)([0-9]+)(-disk-)/, (_, prefix, id, suffix) => prefix + (disks.get(id) ?? id) + suffix)
+      : row.image
+    const expected = row.side === 'source' ? job.source_cluster : job.target_cluster
+    const identity = row.side && expected === row.cluster_id && image && row.snapshot
+      ? JSON.stringify([job.id, row.storage_engine || 'rbd', image, row.snapshot])
+      : snapshotKey(row)
+    const group = groups.get(identity) ?? []
+    group.push(row)
+    groups.set(identity, group)
+  }
+  return Array.from(groups.values()).flatMap(group =>
+    group.length === 2 && group.some(s => s.side === 'source') && group.some(s => s.side === 'target')
+      ? [group] : group.map(row => [row]))
 }
 
-export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
+export default function SnapshotsTab({ connections, vmNamesByConn, job, jobs }: Props) {
+  const en = useLocale() === 'en'
+  const w = useTranslations('siteRecovery.workspace')
+  const [search, setSearch] = useState(false)
+  const formatAge = (ts: number) => ts ? srAgo(ts * 1000, en) : '—'
+  const tr = useNetText()
+  const [sort, setSort] = useState({ field: '', desc: false })
   const t = useTranslations()
   const ST = SNAP_TEXT[useLocale() === 'en' ? 'en' : 'ko']
 
   const [snaps, setSnaps] = useState<MirrorSnapshot[] | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ failed?: number; total?: number; reason: string } | null>(null)
   const [q, setQ] = useState('')
   const [clusterFilter, setClusterFilter] = useState<string>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'orphan' | 'active'>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'orphan' | 'active' | 'source' | 'target'>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [detail, setDetail] = useState<MirrorSnapshot | null>(null)
+  const [picked, setDetail] = useState<MirrorSnapshot | null>(null)
   const [detailUsage, setDetailUsage] = useState<{ used_bytes: number; provisioned_bytes: number } | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<MirrorSnapshot[] | null>(null)
@@ -110,7 +133,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
   const [warnings, setWarnings] = useState<MirrorSnapshot[]>([])
   const load = useCallback(async () => {
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       const res = await fetch('/api/v1/orchestrator/replication/snapshots', { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -119,7 +142,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
       setWarnings(rows.filter(row => row.warning))
       setSnaps(rows.filter(row => !row.warning))
     } catch (e: any) {
-      setError(e?.message || 'Failed to load snapshots')
+      setError({ reason: e?.message || '' })
       setSnaps([])
     } finally {
       setLoading(false)
@@ -128,16 +151,19 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
 
   useEffect(() => { void load() }, [load])
 
+  const scoped = useMemo(() => job ? (snaps || []).filter(s => !s.is_orphan && s.job_id === job.id) : snaps || [], [snaps, job])
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase()
-    return (snaps || []).filter(s => {
+    return scoped.filter(s => {
       if (clusterFilter !== 'all' && s.cluster_id !== clusterFilter) return false
       if (statusFilter === 'orphan' && !s.is_orphan) return false
       if (statusFilter === 'active' && s.is_orphan) return false
+      if ((statusFilter === 'source' || statusFilter === 'target') && (s.is_orphan || s.side !== statusFilter)) return false
       if (!qq) return true
       const vmName = s.vmid ? vmNamesByConn?.[s.cluster_id]?.[s.vmid] : undefined
       return (
         s.cluster_name?.toLowerCase().includes(qq) ||
+        connections.find(c => c.id === s.cluster_id)?.name?.toLowerCase().includes(qq) ||
         s.pool?.toLowerCase().includes(qq) ||
         s.image?.toLowerCase().includes(qq) ||
         s.snapshot?.toLowerCase().includes(qq) ||
@@ -145,18 +171,30 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
         (vmName?.toLowerCase().includes(qq) ?? false)
       )
     })
-  }, [snaps, q, clusterFilter, statusFilter, vmNamesByConn])
+    .sort((a,b) => {
+      const field = sort.field as keyof MirrorSnapshot
+      if (!field) return 0
+      const x = a[field], y = b[field]
+      return (sort.desc ? -1 : 1) * (typeof x === 'number' && typeof y === 'number' ? x - y
+        : String(x ?? '').localeCompare(String(y ?? ''), undefined, { numeric: true }))
+    })
+  }, [connections, scoped, q, clusterFilter, statusFilter, vmNamesByConn, sort])
 
+  const points = useMemo(() => {
+    if (!job) return filtered.map(s => [s])
+    const byRow = new Map<MirrorSnapshot, MirrorSnapshot[]>()
+    for (const pair of pairSnapshots(scoped, job)) for (const row of pair) byRow.set(row, pair)
+    return Array.from(new Set(filtered.map(s => byRow.get(s) ?? [s])))
+  }, [job, scoped, filtered])
+  useEffect(() => setPage(0), [q, clusterFilter, statusFilter])
   // Reset page when filters change and current page would be out of range
   useEffect(() => {
-    const maxPage = Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1)
+    const maxPage = Math.max(0, Math.ceil(points.length / rowsPerPage) - 1)
     if (page > maxPage) setPage(0)
-  }, [filtered.length, rowsPerPage, page])
+  }, [points.length, rowsPerPage, page])
 
-  const paged = useMemo(
-    () => filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-    [filtered, page, rowsPerPage]
-  )
+  const pagePoints = points.slice(page * rowsPerPage, (page + 1) * rowsPerPage)
+  const paged = pagePoints.flat()
 
   const totals = useMemo(() => {
     const list = snaps || []
@@ -186,7 +224,8 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
     else setSelected(new Set(selectableFiltered.map(key)))
   }
 
-  const openDetail = useCallback((snapshot: MirrorSnapshot) => { setDetail(snapshot) }, [])
+  const openDetail = useCallback((snapshot: MirrorSnapshot) => { setDetail(prev => prev && key(prev) === key(snapshot) ? null : snapshot) }, [])
+  const detail = picked && paged.find(row => key(row) === key(picked))
 
   useEffect(() => {
     if (!detail) return
@@ -246,7 +285,8 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
     if (failures.length > 0) {
       // The reason matters: "snapshot has dependent clones" tells the operator a
       // test failover still holds it, a bare list of names does not.
-      setError(`${failures.length}/${items.length} snapshot(s) failed to delete: ${failures.map(f => `${f.item.snapshot} (${f.reason})`).join(', ')}`)
+      setError({ failed: failures.length, total: items.length,
+        reason: failures.map(f => f.item.snapshot + ' (' + f.reason + ')').join(', ') })
     }
     setDeleting(false)
     setConfirmDelete(null)
@@ -254,7 +294,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
   }, [load])
 
   const cephConnections = useMemo(() => connections, [connections])
-  const connName = (id: string) => cephConnections.find(c => c.id === id)?.name || id
+  const connName = (id: string) => cephConnections.find(c => c.id === id)?.name || w('unknown')
 
   const selectedList = useMemo(
     () => (snaps || []).filter(s => selected.has(key(s))),
@@ -262,32 +302,127 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
   )
   const orphansInView = useMemo(() => filtered.filter(s => s.is_orphan), [filtered])
 
-  return (
-    <Box>
-      {/* MOAVI: 요약 줄 */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', mb: 2, bgcolor: 'background.paper' }}>
-        {[
-          { icon: 'ri-camera-lens-line', label: ST.total, value: String(totals.all), hint: ST.totalHint, color: MOAVI_BLUE },
-          { icon: 'ri-ghost-line', label: ST.orphans, value: String(totals.orphans), hint: totals.orphans > 0 ? ST.orphansHint : ST.orphansNone, color: totals.orphans > 0 ? SNAP_AMBER : '#1D9E75' },
-          { icon: 'ri-hard-drive-3-line', label: ST.cow, value: formatBytes(totals.cow), hint: ST.cowHint, color: '#7F77DD' },
-          { icon: 'ri-server-line', label: ST.clusters, value: String(totals.clusters), hint: ST.clustersHint, color: '#888780' },
-        ].map((k, i) => (
-          <Box key={k.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.6, borderLeft: { md: i ? '1px solid var(--mui-palette-divider)' : 0 }, borderTop: { xs: i > 1 ? '1px solid var(--mui-palette-divider)' : 0, md: 0 }, borderColor: 'divider' }}>
-            <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(k.color, 0.12), color: k.color, flexShrink: 0 }}>
-              <i className={k.icon} style={{ fontSize: 19 }} aria-hidden='true' />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{k.label}</Typography>
-              <Typography sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2, color: i === 1 && totals.orphans > 0 ? SNAP_AMBER : 'text.primary' }}>{k.value}</Typography>
-              <Typography sx={{ fontSize: '0.68rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
-            </Box>
-          </Box>
-        ))}
-      </Box>
+  const metric = (filter: typeof statusFilter, label: string, value: number, icon: string, color: string, hint?: string) => ({
+    label, value, icon, color, hint, total: totals.all, active: statusFilter === filter && filter !== 'all',
+    onClick: () => { setStatusFilter(filter === statusFilter ? 'all' : filter); setPage(0) }
+  })
+  const heading = (field: keyof MirrorSnapshot, label: string) => (
+    <TableCell key={field} sortDirection={sort.field === field ? sort.desc ? 'desc' : 'asc' : false}>
+      <TableSortLabel active={sort.field === field} direction={sort.field === field && sort.desc ? 'desc' : 'asc'}
+        onClick={() => { setSort({ field, desc: sort.field === field && !sort.desc }); setPage(0) }}>
+        {label}
+      </TableSortLabel>
+    </TableCell>
+  )
+  const info = detail && (
+        <Box sx={{ ...split, mt: 1.5 }}>
+          <NetPanel title={detail.snapshot} icon='database-line' action={
+            <IconButton size='small' aria-label={t('common.close')} onClick={() => setDetail(null)}><i className='ri-close-line' /></IconButton>
+          }>
+            <Box sx={{ ...split, p: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <EngineGlyph engine={detail.storage_engine} />
+                <Typography variant='body2'>{t(`siteRecovery.engine.${detail.storage_engine || 'rbd'}`)}</Typography>
+                {detail.storage_engine === 'zfs' && <Typography variant='body2'>{t('siteRecovery.snapshots.node')}: {detail.node}</Typography>}
+              </Box>
+              <Box>
+                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.cluster')}</Typography>
+                <Typography variant='body2' fontWeight={600}>{detail.cluster_name || connName(detail.cluster_id)}</Typography>
+              </Box>
+              <Box>
+                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.image')}</Typography>
+                <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{detail.pool}/{detail.image}</Typography>
+              </Box>
+              {!!detail.vmid && (
+                <Box>
+                  <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.vm')}</Typography>
+                  <Typography variant='body2'>{detail.vmid}{vmNamesByConn?.[detail.cluster_id]?.[detail.vmid] ? ` · ${vmNamesByConn[detail.cluster_id][detail.vmid]}` : ''}</Typography>
+                </Box>
+              )}
+              <Box>
+                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.created')}</Typography>
+                <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+                  {detail.created_ts ? `${new Date(detail.created_ts * 1000).toLocaleString()} (${formatAge(detail.created_ts)})` : '—'}
+                </Typography>
+              </Box>
 
+
+
+              <Box>
+                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.imageSize')}</Typography>
+                <Typography variant='body2' fontWeight={600}>{formatBytes(detail.provisioned_bytes)}</Typography>
+              </Box>
+
+              <Box>
+                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.cowUsed')}</Typography>
+                {detailLoading ? (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <CircularProgress size={14} />
+                    <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.computing')}</Typography>
+                  </Box>
+                ) : detailUsage ? (
+                  <Typography variant='body2' fontWeight={600} color='primary.main'>{formatBytes(detailUsage.used_bytes)}</Typography>
+                ) : (
+                  <Typography variant='body2' color='text.secondary'>—</Typography>
+                )}
+              </Box>
+            </Box>
+          </NetPanel>
+          <NetPanel title={w('deletable')} icon='shield-line' action={!job &&
+            <Button size='small' onClick={() => { setPage(0); setStatusFilter('orphan') }}>{w('remaining')}</Button>
+          }>
+            <Stack spacing={1.5} sx={{ p: 2 }}>
+              <Alert severity='warning'>{t('siteRecovery.snapshots.cannotDeleteActive')}</Alert>
+              {!job && <b>{w('selected')} · {selectedList.length}</b>}
+              <Box>
+                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.status')}</Typography>
+                <Box sx={{ mt: 0.5 }}>
+                  {detail.is_orphan ? (
+                    <Chip label={t(detail.orphan_reason === 'source_missing' ? 'siteRecovery.snapshots.sourceMissing' : 'siteRecovery.snapshots.orphan')} size='small' sx={{ fontWeight: 600, color: SNAP_AMBER, bgcolor: alpha(SNAP_AMBER, 0.14) }} />
+                  ) : (
+                    <Chip
+                      label={detail.side === 'source' ? t('siteRecovery.snapshots.activeSource') : detail.side === 'target' ? t('siteRecovery.snapshots.activeTarget') : t('siteRecovery.snapshots.active')}
+                      size='small' sx={{ fontWeight: 600, color: 'var(--mui-palette-success-main)', bgcolor: alpha('#1D9E75', 0.12) }}
+                    />
+                  )}
+                </Box>
+                {detail.job_id && (
+                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', mt: 0.5, fontFamily: 'monospace', fontSize: '0.65rem' }}>
+                    {w('reference')} · {(job?.id === detail.job_id ? job : jobs?.find(j => j.id === detail.job_id))?.name || w('unknown')}
+                  </Typography>
+                )}
+              </Box>
+
+              {detail.is_orphan && (
+                <Box sx={{ pt: 1 }}>
+                  <Button
+                    fullWidth variant='outlined' color='error'
+                    startIcon={<i className='ri-delete-bin-line' />}
+                    onClick={() => { setConfirmDelete([detail]); setDetail(null) }}
+                  >
+                    {t('common.delete')}
+                  </Button>
+                </Box>
+              )}
+            </Stack>
+          </NetPanel>
+        </Box>
+      )
+  const check = (row: MirrorSnapshot | undefined, label: string) => row
+    ? <Button aria-label={label} color='success' size='small' onClick={() => openDetail(row)}>✓</Button> : '—'
+  return (
+    <Box sx={{ '& .MuiChip-root, & .MuiButton-root, & .MuiOutlinedInput-root': { borderRadius: '3px' } }}>
+      {!job && <NetMetrics items={[
+        metric('all',tr('전체 복원 지점','Restore points'),totals.all,'time-line','primary.main',ST.clusters + ' ' + totals.clusters),
+        metric('active',tr('활성 작업','In use'),totals.all-totals.orphans,'shield-line','success.main',tr('삭제 불가','Protected')),
+        metric('source',tr('원본 지점','Source points'),snaps?.filter(r => !r.is_orphan && r.side === 'source').length ?? 0,'server-line','primary.main'),
+        metric('target',tr('대상 지점','Target points'),snaps?.filter(r => !r.is_orphan && r.side === 'target').length ?? 0,'database-line','primary.main'),
+        metric('orphan',tr('남은 항목','Unreferenced'),totals.orphans,'alert-line','warning.main',totals.orphans ? ST.orphansHint : ST.orphansNone),
+        { label: ST.cow, value: snaps?.some(r => r.storage_engine === 'zfs' && r.used_bytes != null) ? formatBytes(totals.cow) : '—', icon: 'pie-chart-line', hint: ST.cowHint }
+      ]} />}
       {/* MOAVI: 고아 스냅샷 정리 안내 */}
       {orphansInView.length > 0 && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2, px: 2, py: 1.4, borderRadius: 2.5, border: '1px solid', borderColor: alpha(SNAP_AMBER, 0.45), bgcolor: alpha(SNAP_AMBER, 0.08) }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2, px: 2, py: 1.4, borderRadius: '3px', border: '1px solid', borderColor: alpha(SNAP_AMBER, 0.45), bgcolor: alpha(SNAP_AMBER, 0.08) }}>
           <Box sx={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(SNAP_AMBER, 0.18), color: SNAP_AMBER, flexShrink: 0 }}>
             <i className='ri-brush-3-line' style={{ fontSize: 18 }} aria-hidden='true' />
           </Box>
@@ -316,10 +451,15 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
       )}
 
       {/* Filter bar + actions */}
-      <Card variant='outlined' sx={{ borderRadius: 2.5, mb: 2 }}>
-        <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+      <NetPanel title={job ? <>{w('points')} <small>{connName(job.source_cluster)} → {connName(job.target_cluster)} · {points.length}</small></> : tr('스냅샷 목록','Snapshots') + ' · ' + filtered.length} icon='time-line'
+        sx={{ borderRadius: '10px', '& > div:first-child': { minHeight: 48, fontSize: 16, bgcolor: 'background.paper' } }}
+        action={<>
+          <IconButton size='small' aria-expanded={search} aria-label={w('points') + ' · ' + w('search')} onClick={() => setSearch(!search)}>
+            <i className='ri-search-line' />
+          </IconButton>
+          {search && <>
             <TextField
+              inputProps={{ 'aria-label': t('siteRecovery.snapshots.searchPlaceholder') }}
               value={q}
               onChange={e => setQ(e.target.value)}
               placeholder={t('siteRecovery.snapshots.searchPlaceholder')}
@@ -336,8 +476,12 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
             <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} size='small' sx={{ minWidth: 140 }}>
               <MenuItem value='all'>{t('siteRecovery.snapshots.allStatuses')}</MenuItem>
               <MenuItem value='active'>{t('siteRecovery.snapshots.activeJobs')}</MenuItem>
-              <MenuItem value='orphan'>{t('siteRecovery.snapshots.orphansOnly')}</MenuItem>
+              {!job && <MenuItem value='orphan'>{t('siteRecovery.snapshots.orphansOnly')}</MenuItem>}
+              <MenuItem value='source'>{tr('원본 지점','Source points')}</MenuItem>
+              <MenuItem value='target'>{tr('대상 지점','Target points')}</MenuItem>
             </Select>
+            <Button size='small' onClick={() => { setQ(''); setClusterFilter('all'); setStatusFilter('all'); setSort({ field: '', desc: false }); setPage(0) }}>{w('reset')}</Button>
+          </>}
             <Button size='small' startIcon={<i className='ri-refresh-line' />} onClick={load} disabled={loading}>
               {t('common.refresh')}
             </Button>
@@ -351,11 +495,11 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                 {t('siteRecovery.snapshots.deleteSelected', { count: selectedList.length })}
               </Button>
             )}
-          </Box>
-        </CardContent>
-      </Card>
-
-      {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
+        </>}>
+      {error && <Alert severity='error' sx={{ mb: 2 }}>
+        {error.failed && error.total ? w('snapshotDelete', { failed: error.failed, total: error.total }) : w('snapshotRead')}
+        {error.reason && <details><summary>{w('details')}</summary>{error.reason}</details>}
+      </Alert>}
       {warnings.length > 0 && (
         <Alert severity='warning' sx={{ mb: 2 }}>
           {t('siteRecovery.snapshots.partialInventory')}
@@ -370,16 +514,44 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
       {loading && !snaps && <LinearProgress sx={{ mb: 2 }} />}
 
       {/* Snapshots table */}
-      <Card variant='outlined' sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
         {filtered.length === 0 && !loading ? (
           <Box sx={{ p: 3 }}>
-            <EmptyState
+            {job ? t('siteRecovery.snapshots.none') : <EmptyState
               icon=''
               title={t('siteRecovery.snapshots.none')}
               description={(snaps || []).length === 0 ? t('siteRecovery.snapshots.noneDesc') : t('siteRecovery.snapshots.noneMatchingDesc')}
               size='medium'
-            />
+            />}
           </Box>
+        ) : job ? (
+          <Table size='small' aria-label={w('points')}>
+            <TableHead><TableRow>
+              {heading('created_ts', t('siteRecovery.snapshots.age'))}
+              <TableCell>{w('from')}</TableCell><TableCell>{w('to')}</TableCell>
+              {heading('provisioned_bytes', t('siteRecovery.snapshots.imageSize'))}
+              {heading('snapshot', t('siteRecovery.snapshots.snapshot'))}
+            </TableRow></TableHead>
+            <TableBody>{pagePoints.map(pair => {
+              const source = pair.find(x => x.side === 'source')
+              const target = pair.find(x => x.side === 'target')
+              const main = source ?? pair[0]
+              const opened = !!detail && pair.includes(detail)
+              const toggle = () => opened ? setDetail(null) : openDetail(main)
+              return <Fragment key={key(main)}>
+                <TableRow hover selected={opened} aria-expanded={opened} tabIndex={0} sx={{ cursor: 'pointer' }}
+                  onClick={event => { if (!(event.target as Element).closest('button')) toggle() }}
+                  onKeyDown={event => {
+                    if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); toggle() }
+                  }}>
+                  <TableCell>{formatAge(main.created_ts)}</TableCell>
+                  <TableCell>{check(source, w('from'))}</TableCell><TableCell>{check(target, w('to'))}</TableCell>
+                  <TableCell>{formatBytes(main.provisioned_bytes)}</TableCell>
+                  <TableCell><Button onClick={toggle}>{w(opened ? 'close' : 'details')}</Button></TableCell>
+                </TableRow>
+                {opened && <TableRow><TableCell colSpan={5}>{info}</TableCell></TableRow>}
+              </Fragment>
+            })}</TableBody>
+          </Table>
         ) : (
           <Table size='small'>
             <TableHead>
@@ -393,17 +565,17 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                     disabled={selectableFiltered.length === 0}
                   />
                 </TableCell>
-                <TableCell>{t('siteRecovery.snapshots.cluster')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.engine')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.node')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.pool')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.image')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.vm')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.snapshot')}</TableCell>
-                <TableCell align='right'>{t('siteRecovery.snapshots.age')}</TableCell>
-                <TableCell align='right'>{t('siteRecovery.snapshots.imageSize')}</TableCell>
-                <TableCell align='right'>{t('siteRecovery.snapshots.cowUsed')}</TableCell>
-                <TableCell>{t('siteRecovery.snapshots.status')}</TableCell>
+                {heading('cluster_name', t('siteRecovery.snapshots.cluster'))}
+                {heading('storage_engine', t('siteRecovery.snapshots.engine'))}
+                {heading('node', t('siteRecovery.snapshots.node'))}
+                {heading('pool', t('siteRecovery.snapshots.pool'))}
+                {heading('image', t('siteRecovery.snapshots.image'))}
+                {heading('vmid', t('siteRecovery.snapshots.vm'))}
+                {heading('snapshot', t('siteRecovery.snapshots.snapshot'))}
+                {heading('created_ts', t('siteRecovery.snapshots.age'))}
+                {heading('provisioned_bytes', t('siteRecovery.snapshots.imageSize'))}
+                {heading('used_bytes', t('siteRecovery.snapshots.cowUsed'))}
+                {heading('is_orphan', t('siteRecovery.snapshots.status'))}
                 <TableCell />
               </TableRow>
             </TableHead>
@@ -412,10 +584,15 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                 const k = key(s)
                 const vmName = s.vmid ? vmNamesByConn?.[s.cluster_id]?.[s.vmid] : undefined
                 return (
-                  <TableRow
-                    key={k} hover selected={selected.has(k)}
+                  <Fragment key={k}>
+                  <TableRow aria-expanded={detail === s}
+                    tabIndex={0} onClick={e => { if (!(e.target as Element).closest('button,input,.MuiCheckbox-root')) openDetail(s) }}
+                    onKeyDown={e => {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(s) }
+                    }}
+                    hover selected={selected.has(k) || detail === s}
                     sx={{
-                      '& .MuiTableCell-root': { whiteSpace: 'nowrap' },
+                      '& .MuiTableCell-root': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
                       ...(s.is_orphan && !selected.has(k) ? { bgcolor: alpha(SNAP_AMBER, 0.05), '& > td:first-of-type': { boxShadow: `inset 3px 0 0 ${SNAP_AMBER}` } } : {}),
                     }}
                   >
@@ -444,7 +621,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                     <TableCell>
                       {s.vmid ? (vmName ? `${s.vmid} · ${vmName}` : s.vmid) : '—'}
                     </TableCell>
-                    <TableCell sx={{ fontFamily: '"JetBrains Mono", monospace', fontSize: '0.75rem' }}>{s.snapshot}</TableCell>
+                    <TableCell><Button size='small' onClick={() => openDetail(s)}>{w(detail === s ? 'close' : 'details')}</Button></TableCell>
                     <TableCell align='right'>{formatAge(s.created_ts)}</TableCell>
                     <TableCell align='right'>{formatBytes(s.provisioned_bytes)}</TableCell>
                     <TableCell align='right'>{s.storage_engine === 'zfs' ? formatBytes(s.used_bytes) : '—'}</TableCell>
@@ -481,15 +658,17 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
                       </Box>
                     </TableCell>
                   </TableRow>
+                  {detail === s && <TableRow><TableCell colSpan={13}>{info}</TableCell></TableRow>}
+                  </Fragment>
                 )
               })}
             </TableBody>
           </Table>
         )}
-        {filtered.length > 0 && (
+        {(points.length > rowsPerPage || points.length > 10 && rowsPerPage !== 25) && (
           <TablePagination
             component='div'
-            count={filtered.length}
+            count={points.length}
             page={page}
             onPageChange={(_, p) => setPage(p)}
             rowsPerPage={rowsPerPage}
@@ -497,109 +676,7 @@ export default function SnapshotsTab({ connections, vmNamesByConn }: Props) {
             rowsPerPageOptions={[10, 25, 50, 100]}
           />
         )}
-      </Card>
-
-      {/* Detail drawer */}
-      <Drawer anchor='right' open={!!detail} onClose={() => setDetail(null)} PaperProps={{ sx: { width: { xs: '100%', sm: 420 } } }}>
-        {detail && (
-          <Box>
-            {/* MOAVI: 서랍 머리 — 고아면 노랑, 쓰는 중이면 파랑 */}
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider', bgcolor: alpha(detail.is_orphan ? SNAP_AMBER : MOAVI_BLUE, 0.07), boxShadow: `inset 0 3px 0 ${detail.is_orphan ? SNAP_AMBER : MOAVI_BLUE}` }}>
-              <Box sx={{ width: 38, height: 38, borderRadius: 2, display: 'grid', placeItems: 'center', flexShrink: 0, color: '#fff', bgcolor: detail.is_orphan ? SNAP_AMBER : MOAVI_BLUE }}>
-                <i className={detail.is_orphan ? 'ri-ghost-line' : 'ri-camera-lens-line'} style={{ fontSize: 20 }} aria-hidden='true' />
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant='overline' color='text.secondary' sx={{ lineHeight: 1.4 }}>{t('siteRecovery.snapshots.title')}</Typography>
-                <Typography variant='h6' fontWeight={700} sx={{ fontFamily: 'monospace', fontSize: '0.95rem', wordBreak: 'break-all' }}>{detail.snapshot}</Typography>
-              </Box>
-              <IconButton size='small' onClick={() => setDetail(null)}><i className='ri-close-line' /></IconButton>
-            </Box>
-
-            <Stack spacing={1.25} sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <EngineGlyph engine={detail.storage_engine} />
-                <Typography variant='body2'>{t(`siteRecovery.engine.${detail.storage_engine || 'rbd'}`)}</Typography>
-                {detail.storage_engine === 'zfs' && <Typography variant='body2'>{t('siteRecovery.snapshots.node')}: {detail.node}</Typography>}
-              </Box>
-              <Box>
-                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.cluster')}</Typography>
-                <Typography variant='body2' fontWeight={600}>{detail.cluster_name || connName(detail.cluster_id)}</Typography>
-              </Box>
-              <Box>
-                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.image')}</Typography>
-                <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{detail.pool}/{detail.image}</Typography>
-              </Box>
-              {!!detail.vmid && (
-                <Box>
-                  <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.vm')}</Typography>
-                  <Typography variant='body2'>{detail.vmid}{vmNamesByConn?.[detail.cluster_id]?.[detail.vmid] ? ` · ${vmNamesByConn[detail.cluster_id][detail.vmid]}` : ''}</Typography>
-                </Box>
-              )}
-              <Box>
-                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.created')}</Typography>
-                <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
-                  {detail.created_ts ? `${new Date(detail.created_ts * 1000).toLocaleString()} (${formatAge(detail.created_ts)})` : '—'}
-                </Typography>
-              </Box>
-
-              <Divider />
-
-              <Box>
-                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.imageSize')}</Typography>
-                <Typography variant='body2' fontWeight={600}>{formatBytes(detail.provisioned_bytes)}</Typography>
-              </Box>
-
-              <Box>
-                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.cowUsed')}</Typography>
-                {detailLoading ? (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <CircularProgress size={14} />
-                    <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.computing')}</Typography>
-                  </Box>
-                ) : detailUsage ? (
-                  <Typography variant='body2' fontWeight={600} color='primary.main'>{formatBytes(detailUsage.used_bytes)}</Typography>
-                ) : (
-                  <Typography variant='body2' color='text.secondary'>—</Typography>
-                )}
-              </Box>
-
-              <Divider />
-
-              <Box>
-                <Typography variant='caption' color='text.secondary'>{t('siteRecovery.snapshots.status')}</Typography>
-                <Box sx={{ mt: 0.5 }}>
-                  {detail.is_orphan ? (
-                    <Chip label={t(detail.orphan_reason === 'source_missing' ? 'siteRecovery.snapshots.sourceMissing' : 'siteRecovery.snapshots.orphan')} size='small' sx={{ fontWeight: 600, color: SNAP_AMBER, bgcolor: alpha(SNAP_AMBER, 0.14) }} />
-                  ) : (
-                    <Chip
-                      label={detail.side === 'source' ? t('siteRecovery.snapshots.activeSource') : detail.side === 'target' ? t('siteRecovery.snapshots.activeTarget') : t('siteRecovery.snapshots.active')}
-                      size='small' sx={{ fontWeight: 600, color: 'var(--mui-palette-success-main)', bgcolor: alpha('#1D9E75', 0.12) }}
-                    />
-                  )}
-                </Box>
-                {detail.job_id && (
-                  <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', mt: 0.5, fontFamily: 'monospace', fontSize: '0.65rem' }}>
-                    job: {detail.job_id}
-                  </Typography>
-                )}
-              </Box>
-
-              {detail.is_orphan && (
-                <Box sx={{ pt: 1 }}>
-                  <Button
-                    fullWidth variant='outlined' color='error'
-                    startIcon={<i className='ri-delete-bin-line' />}
-                    onClick={() => { setConfirmDelete([detail]); setDetail(null) }}
-                  >
-                    {t('common.delete')}
-                  </Button>
-                </Box>
-              )}
-            </Stack>
-          </Box>
-        )}
-      </Drawer>
-
+      </NetPanel>
       {/* Confirm delete dialog */}
       <Dialog open={!!confirmDelete} onClose={() => !deleting && setConfirmDelete(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{t('siteRecovery.snapshots.confirmDeleteTitle')}</DialogTitle>

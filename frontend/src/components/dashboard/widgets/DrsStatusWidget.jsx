@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 
 import { drsReasonText } from '@/components/automation/drs/drsReason'
 import { Box, CircularProgress, Typography, useTheme } from '@mui/material'
-import { AreaChart, Area, Tooltip as RTooltip } from 'recharts'
+import { AreaChart, Area, YAxis, Tooltip as RTooltip } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
 import { widgetColors } from './themeColors'
@@ -155,11 +155,9 @@ function DrsClusterCard({ clusterId, clusterMetrics, clusterInfo, drsStatus, the
   return (
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
-        borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,
-        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-        '&:hover': { borderColor: c.surfaceActive, boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
+        bgcolor: 'transparent',
+        border: 0, boxShadow: isDark ? '-1px 0 0 0 #2A4064, 0 -1px 0 0 #2A4064' : '-1px 0 0 0 #DFE5EE, 0 -1px 0 0 #DFE5EE', // MOAVI: 장비 사이에만 선
+        borderRadius: 0, p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75,
       }}
     >
       {/* Header */}
@@ -279,6 +277,7 @@ return (
             <ChartContainer>
               <AreaChart data={trends} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
                 <RTooltip content={<CpuRamTooltip isDark={isDark} />} wrapperStyle={{ backgroundColor: 'transparent', zIndex: 10 }} cursor={{ stroke: '#1668E3', strokeWidth: 1, strokeDasharray: '3 3' }} />
+                <YAxis hide domain={[0, 100]} />{/* MOAVI: 백분율은 0~100 — 값이 일정하면 칸을 가득 채워 보이던 것 */}
                 <Area type="monotone" dataKey="cpu" stroke="#1668E3" fill="#1668E3" fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />
                 <Area type="monotone" dataKey="ram" stroke="#14B8A6" fill="#14B8A6" fillOpacity={0.6} strokeWidth={1.2} dot={false} isAnimationActive={false} />
               </AreaChart>
@@ -431,7 +430,7 @@ return !info || info.isCluster || info.nodes > 1
       height: '100%', overflow: 'auto',
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-      gap: 1, p: 0.5,
+      gap: 0, p: 0, // MOAVI: 장비 사이 선은 각 칸의 왼쪽·위 선
     }}>
       {clusterIds.map((clusterId) => (
         <DrsClusterCard

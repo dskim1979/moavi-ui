@@ -33,13 +33,13 @@ const TEXT = {
 }
 
 function ReauthDialog({ ask, busy, onSubmit, onCancel }: { ask: Ask; busy: boolean; onSubmit: (c: Cred) => void; onCancel: () => void }) {
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const L = TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const ready = password !== '' && (!ask.totp || code.trim() !== '')
   const submit = () => { if (ready && !busy) onSubmit(ask.totp ? { password, totpCode: code.trim() } : { password }) }
   return (
-    <Dialog open onClose={busy ? undefined : onCancel} maxWidth='xs' fullWidth data-testid='admin-reauth'>
+    <Dialog scroll="body" open onClose={busy ? undefined : onCancel} maxWidth='xs' fullWidth data-testid='admin-reauth'>
       <DialogTitle>{L.title}</DialogTitle>
       <DialogContent>
         <Typography variant='body2' sx={{ color: 'text.secondary', mb: 1.5 }}>{ask.title ? `${ask.title} — ` : ''}{L.body}</Typography>
@@ -68,7 +68,7 @@ export function useAdminReauth(): {
   fetch: (url: string, init: { method: string; body?: Record<string, unknown> }, title?: string) => Promise<Response | null>
   dialog: ReactNode
 } {
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const [ask, setAsk] = useState<Ask | null>(null)
   const [busy, setBusy] = useState(false)
   const waiting = useRef<((c: Cred | null) => void) | null>(null)

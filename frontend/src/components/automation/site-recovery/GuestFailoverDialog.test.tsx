@@ -130,11 +130,14 @@ describe('GuestFailoverDialog: failback of one guest', () => {
     const h = render({ mode: 'failback', guestState: 'failed_over' })
 
     expect(screen.getByText('Failback i943-a to the source site')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start failback' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Type i943-a to confirm'), 'i943-a')
     await userEvent.click(screen.getByRole('button', { name: 'Start failback' }))
     expect(h.onStartFailback).toHaveBeenCalled()
     cleanup()
 
     render({ mode: 'failback', guestState: null })
+    await userEvent.type(screen.getByLabelText('Type i943-a to confirm'), 'i943-a')
     expect(screen.getByRole('button', { name: 'Start failback' })).toBeDisabled()
   })
 

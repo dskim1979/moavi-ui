@@ -2,7 +2,8 @@
 
 import { MT, mt } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { useTranslations } from 'next-intl'
+import { portBreakdown } from '@/components/moavi/enterprise/network/traffic/portBreakdown'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, Cell } from 'recharts'
 import ChartContainer from '@/components/ChartContainer'
 
@@ -37,12 +38,14 @@ import {
   useTheme,
 } from '@mui/material'
 
+import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'
+import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'
+import { byteAxis } from '@/components/moavi/enterprise/network/networkDisplay'
 import { formatBytes } from '@/utils/format'
 import NumericTextField from '@/components/ui/NumericTextField'
 import { SFLOW_MIN_SAMPLING } from '@/lib/ssh/sudo'
 import dynamic from 'next/dynamic'
 import {
-  formatElapsed,
   summarizeTelemetry,
   telemetryChip,
   telemetryOf,
@@ -144,9 +147,8 @@ function FlowPanelEmptyState({ totalFlows, activeVMs }: { totalFlows: number; ac
   }
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, py: 4, opacity: 0.5 }}>
-      <CircularProgress size={16} />
-      <Typography variant="body2">{t('networkFlows.waitingForData')}</Typography>
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, py: 4, color: 'text.secondary' }}>
+      <Typography variant="body2">{t('networkView.noRecords')}</Typography>
     </Box>
   )
 }
@@ -160,7 +162,7 @@ const panelSx = (accent: string) => ({
   borderRadius: 1.5, borderColor: 'var(--moavi-panel-line)', borderLeft: `4px solid ${accent}`,
   boxShadow: '0 1px 3px rgba(16,24,40,0.08)', overflow: 'hidden',
 }) as const
-const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
+const panelHeadSx = { mx: -2, mt: -2, mb: 1.5, px: 2, minHeight: 42, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'var(--moavi-panel-head)', borderBottom: '1px solid var(--moavi-panel-line)' } as const
 const panelTitleSx = { fontSize: 14.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.75 } as const
 
 // MOAVI: 표 글자 — 작고 얇아 회색처럼 보이던 것, 13px · 본문색 · 머리 줄 회색 띠
@@ -181,12 +183,17 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   onSubTabChange?: (tab: number) => void
 }> = {}) {
   const t = useTranslations()
+  const locale = useLocale()
+  const timeZone = useTimeZone()
+  const clock = (at: number | string, seconds = false) => new Date(at).toLocaleTimeString(locale, {
+    timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined,
+  })
   const theme = useTheme()
   const [ownSubTab, setSubTab] = useState(0)
   const subTab = onSubTabChange && shownSubTab !== undefined ? shownSubTab : ownSubTab
   // MOAVI: 흐름 지도에서 이상 경로를 빨갛게 — 지도를 볼 때만 읽음 (최근 1시간 · 7일)
   const anomalyData = useAnomalies(connectionId, 3600, subTab === 1).data
-  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.filter(a => a.kind !== 'new' && a.kind !== 'drop').flatMap(a => a.pairKeys)) : null), [anomalyData])
+  const anomalyKeys = useMemo(() => (anomalyData ? new Set(anomalyData.anomalies.flatMap(a => a.pairKeys)) : null), [anomalyData])
 
   const [status, setStatus] = useState<SFlowStatus | null>(null)
   // Per-node telemetry verdict of the orchestrator (roadmap#52): configured
@@ -222,7 +229,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   // Port detail modal
   const [selectedPort, setSelectedPort] = useState<TopPort | null>(null)
   const [portPairs, setPortPairs] = useState<Array<{ src_ip: string; dst_ip: string; bytes: number; packets: number; protocol: string; dst_port: number }>>([])
+  const [pairsLimited, setPairsLimited] = useState(false)
+  const [portPairsFailed, setPortPairsFailed] = useState(false)
   const [portPairsLoading, setPortPairsLoading] = useState(false)
+  const { visiblePairs, otherPairs, otherBytes, outsideBytes } = portBreakdown(portPairs, selectedPort?.bytes ?? 0)
 
   // Search filters
   const [talkerSearch, setTalkerSearch] = useState('')
@@ -230,11 +240,13 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
 
   // Mini time-series for VM detail dialog
   const [vmTimeSeries, setVmTimeSeries] = useState<Array<{ time: number; bytes_in: number; bytes_out: number }>>([])
+  const [vmTsFailed, setVmTsFailed] = useState(false)
   const [vmTsLoading, setVmTsLoading] = useState(false)
 
   // Pair detail modal
   const [selectedPair, setSelectedPair] = useState<IPPair | null>(null)
   const [pairTimeSeries, setPairTimeSeries] = useState<Array<{ time: number; bytes_in: number }>>([])
+  const [pairTsFailed, setPairTsFailed] = useState(false)
   const [pairTsLoading, setPairTsLoading] = useState(false)
 
   const primaryColor = theme.palette.primary.main
@@ -328,12 +340,16 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
 
   // Fetch VM network RRD when VM dialog opens
   useEffect(() => {
-    if (!selectedVM) { setVmTimeSeries([]); return }
+    if (!selectedVM) { setVmTimeSeries([]); setVmTsFailed(false); return }
     if (!selectedVM.connection_id || !selectedVM.node) { setVmTimeSeries([]); return }
+    setVmTsFailed(false)
     setVmTsLoading(true)
     const path = `/nodes/${selectedVM.node}/qemu/${selectedVM.vmid}`
     fetch(`/api/v1/connections/${selectedVM.connection_id}/rrd?path=${encodeURIComponent(path)}&timeframe=hour`)
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error(String(r.status))
+        return r.json()
+      })
       .then(d => {
         const points = Array.isArray(d?.data) ? d.data : []
         setVmTimeSeries(points.filter((p: any) => p.netin != null || p.netout != null).map((p: any) => ({
@@ -342,19 +358,20 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           bytes_out: p.netout || 0,
         })))
       })
-      .catch(() => setVmTimeSeries([]))
+      .catch(() => { setVmTsFailed(true); setVmTimeSeries([]) })
       .finally(() => setVmTsLoading(false))
   }, [selectedVM])
 
   // Fetch IP pair time-series when pair dialog opens
   useEffect(() => {
     if (!selectedPair) { setPairTimeSeries([]); return }
+    setPairTsFailed(false)
     setPairTsLoading(true)
     const now = new Date()
     const from = new Date(now.getTime() - 60 * 60 * 1000)
     fetchSFlow('timeseries/ip', { src_ip: selectedPair.src_ip, dst_ip: selectedPair.dst_ip, from: from.toISOString(), to: now.toISOString() })
       .then(d => setPairTimeSeries(Array.isArray(d) ? d : []))
-      .catch(() => setPairTimeSeries([]))
+      .catch(() => { setPairTsFailed(true); setPairTimeSeries([]) })
       .finally(() => setPairTsLoading(false))
   }, [selectedPair])
 
@@ -362,19 +379,23 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   const handlePortClick = useCallback(async (port: TopPort) => {
     setSelectedPort(port)
     setPortPairs([])
+    setPairsLimited(false)
+    setPortPairsFailed(false)
     setPortPairsLoading(true)
     try {
-      const data = await fetchSFlow('ip-pairs', { n: '200' })
+      const data = await fetchSFlow('ip-pairs', { n: '200', ...scope })
       const pairs = Array.isArray(data) ? data : []
+      setPairsLimited(pairs.length >= 200)
       const filtered = pairs.filter((p: any) => p.dst_port === port.port && p.protocol === port.protocol)
       filtered.sort((a: any, b: any) => b.bytes - a.bytes)
       setPortPairs(filtered)
     } catch {
+      setPortPairsFailed(true)
       setPortPairs([])
     } finally {
       setPortPairsLoading(false)
     }
-  }, [])
+  }, [scope])
 
   // Load node agent status
   const loadAgents = useCallback(async () => {
@@ -504,19 +525,41 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
     )
   }
 
+  const readWarning = <Alert severity="warning" action={<Button size="small" color="inherit" onClick={() => void loadData()}>{t('common.retry')}</Button>}>
+    {t('networkRead.traffic')}
+  </Alert>
+  if (error && !status) return <Box sx={{ p: 2 }}>{readWarning}</Box>
+
+  const talkerQuery = talkerSearch.trim().toLowerCase()
+  const pairQuery = pairSearch.trim().toLowerCase()
+  const talkers = topTalkers.filter(row => !talkerQuery || (row.vm_name || `VM ${row.vmid}`).toLowerCase().includes(talkerQuery) || String(row.vmid).includes(talkerQuery))
+  const pairs = (lensRows ?? topPairs).filter(row => !pairQuery || row.src_ip.toLowerCase().includes(pairQuery) || row.dst_ip.toLowerCase().includes(pairQuery) || String(row.dst_port).includes(pairQuery))
+  const noMatch = <Typography role="status" sx={{ py: 3, textAlign: 'center', color: 'text.secondary', fontSize: 13 }}>{t('networkView.noMatch')}</Typography>
+  const tick = { fontSize: 12, fill: theme.palette.text.secondary }
+  const portAxis = byteAxis(topPorts.reduce((max, p) => Math.max(max, p.bytes || 0), 0))
+  const vmAxis = byteAxis(vmTimeSeries.reduce((max, p) => Math.max(max, p.bytes_in || 0, p.bytes_out || 0), 0))
+  const pairAxis = byteAxis(pairTimeSeries.reduce((max, p) => Math.max(max, p.bytes_in || 0), 0))
+  const detailError = <Alert severity="warning">{t('networkView.readError')}</Alert>
+
   // ── sFlow collector status ──
   const collectorOff = !!(status && !status.enabled)
   const collectorEnabled = !!status?.enabled
   // The agents KPI counts the configured nodes the collector hears from, not
   // the addresses it ever heard: the verdict, when there is one.
-  const telemetryCounts = summarizeTelemetry(health?.agents)
-  const expectedAgents = health?.agents?.length ?? 0
+  // 수신 유예 중에도 현재 미수신인 것은 같다. 상세의 상태 판정과 경보는 그대로 둔다.
+  const scoped = health?.agents?.filter(a => !connectionId || a.connection_id === connectionId) ?? []
+  const allAgents = health?.agents ?? []
+  const telemetryCounts = summarizeTelemetry(allAgents)
+  const multipleConnections = new Set(nodeAgents.map(a => a.connectionId)).size > 1
+  const silent = (telemetryCounts.awaiting ?? 0) + (telemetryCounts.missing ?? 0)
+  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))
+  const expectedAgents = scoped.length
   // MOAVI: 많이 주고받은 VM 막대의 기준
   const talkerMax = Math.max(1, ...topTalkers.map(t => t.bytes_in + t.bytes_out))
-  const activeAgents = expectedAgents > 0 ? (telemetryCounts.receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
+  const activeAgents = expectedAgents > 0 ? (summarizeTelemetry(scoped).receiving ?? 0) : (status?.agents?.filter(a => a.active).length || 0)
   const totalAgents = expectedAgents > 0 ? expectedAgents : (status?.agents?.length || 0)
-  const telemetrySummary = (['receiving', 'awaiting', 'missing', 'identity_unknown', 'host_offline'] as TelemetryState[])
-    .filter(state => (telemetryCounts[state] ?? 0) > 0)
+  const telemetrySummary = (['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable'] as TelemetryState[])
+    .filter(state => state === 'missing' ? silent > 0 : (telemetryCounts[state] ?? 0) > 0)
   // Agents the collector hears from that no node row is keyed on. Before #1066
   // the agent address was left to Open vSwitch, which reports the source of its
   // route to the collector: samples then arrived under an address the table
@@ -527,7 +570,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
   return (
     <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
 
-      {error && <Alert severity="warning" sx={{ mb: 1 }}>{error}</Alert>}
+      {error && readWarning}
 
       {collectorOff && (
         <Alert severity="warning" sx={{ '& .MuiAlert-message': { width: '100%' } }}>
@@ -601,7 +644,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
           {/* KPI — MOAVI: 한 줄 요약 칸 (아이콘 상자 · 큰 숫자) */}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, border: 1, borderColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', borderRadius: 1.5, overflow: 'hidden', bgcolor: 'background.paper', boxShadow: '0 1px 3px rgba(16,24,40,0.08)' }}>
             {[
-              { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toFixed(1) : '0', hint: t('networkFlows.flowsPerSecond') },
+              { icon: 'ri-speed-up-line', color: '#1668E3', label: t('networkFlows.flowRate'), value: status?.flow_rate ? status.flow_rate.toLocaleString(locale, { maximumFractionDigits: 1 }) : '0', hint: t('networkFlows.flowsPerSecond') },
               { icon: 'ri-computer-line', color: '#7F77DD', label: t('networkFlows.activeVms'), value: String(topTalkers.length || status?.active_vms || 0), hint: t('networkFlows.withTraffic') },
               { icon: 'ri-exchange-line', color: '#1D9E75', label: t('networkFlows.totalBandwidth'), value: topTalkers.length > 0 ? formatBytes(topTalkers.reduce((sum, t) => sum + t.bytes_in + t.bytes_out, 0)) : '0 B', hint: t('networkFlows.currentWindow') },
               { icon: 'ri-radar-line', color: activeAgents > 0 && activeAgents === totalAgents ? '#1D9E75' : activeAgents > 0 ? '#EF9F27' : '#888780', label: t('networkFlows.agents'), value: `${activeAgents}/${totalAgents}`, hint: t('networkFlows.sflowAgents') },
@@ -632,13 +675,13 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             <Card variant="outlined" sx={{ ...panelSx('#1D9E75'), '--moavi-panel-line': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.16)' : '#C9D1DD', '--moavi-panel-head': theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#EEF2F7' }}>
               <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                 <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 46, cursor: 'pointer', userSelect: 'none', bgcolor: 'var(--moavi-panel-head)', '&:hover': { bgcolor: 'action.hover' } }}
+                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 42, cursor: 'pointer', userSelect: 'none', bgcolor: 'var(--moavi-panel-head)', '&:hover': { bgcolor: 'action.hover' } }}
                   onClick={() => setAgentsExpanded(prev => !prev)}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <i className="ri-radar-line" style={{ fontSize: 18, color: '#1D9E75' }} />
                     <Typography sx={panelTitleSx}>
-                      {t('networkFlows.sflowAgents')}
+                      {t('networkFlows.sflowAgents')}{multipleConnections && ' · ' + t('topology.allConnections')}
                     </Typography>
                     <Chip
                       label={nodeAgents.length}
@@ -653,9 +696,9 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                         <Chip
                           key={state}
                           data-testid={`telemetry-summary-${state}`}
-                          label={`${telemetryCounts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}
+                          label={state === 'missing' ? `${silent} ${t('networkOne.noTelemetry')}` : `${telemetryCounts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}
                           size="small"
-                          color={chip.color}
+                          color={state === 'missing' ? 'warning' : chip.color}
                           variant={chip.variant}
                           sx={{ height: 20, fontSize: '0.65rem' }}
                         />
@@ -714,19 +757,19 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     the alert and the notification carry, so the operator
                     reads the diagnostics without opening the Alerts page. */}
                 {collectorEnabled && (() => {
-                  const missing = (health?.agents ?? []).filter(a => a.state === 'missing')
+                  const missing = allAgents.filter(a => a.state === 'missing')
                   // Never heard, while an unknown address is: a diagnostic, listed
                   // with its explanation, never an alert.
-                  const unknown = (health?.agents ?? []).filter(a => a.state === 'identity_unknown')
+                  const unknown = allAgents.filter(a => a.state === 'identity_unknown')
                   if (missing.length === 0 && unknown.length === 0) return null
                   return (
                     <Alert severity={missing.length > 0 ? 'error' : 'warning'} sx={{ mx: 1, mb: 1 }} data-testid="telemetry-missing-alert">
                       {missing.length > 0 && (
-                        <AlertTitle sx={{ fontSize: '0.85rem' }}>{t('networkFlows.telemetryMissingTitle', { count: missing.length })}</AlertTitle>
+                        <AlertTitle sx={{ fontSize: '0.85rem' }}>{missing.length + ' ' + t('networkOne.noTelemetry')}</AlertTitle>
                       )}
                       {[...missing, ...unknown].map(a => (
                         <Typography key={`${a.connection_id}-${a.node}`} variant="body2" sx={{ mb: 0.5 }}>
-                          <strong>{a.node}</strong> ({a.agent_ip}): {a.detail}
+                          <strong>{a.node}</strong> ({a.agent_ip}): {detailOf(a.detail)}
                         </Typography>
                       ))}
                       {missing.length > 0 && !health?.alerts_enabled && (
@@ -748,22 +791,15 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <Table size="small" sx={flowTableSx}>
                       <TableHead>
                         <TableRow>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Node</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>IP</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>OVS</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.telemetryColumn')}</TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Target</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Sampling</MT></TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Flow Rate</MT></TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}><MT>Samples</MT></TableCell>
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t('networkFlows.lastReceived')}</TableCell>
+                          {agentColumns.map((key, index) => (
+                            <TableCell key={key} align={index === 6 || index === 7 ? 'right' : 'left'} sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{t(key)}</TableCell>
+                          ))}
                           <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}></TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
                         {Array.from(new Set(nodeAgents.map(a => a.connectionName))).map((connName) => {
                           const connAgents = nodeAgents.filter(a => a.connectionName === connName)
-                          const multipleConnections = new Set(nodeAgents.map(a => a.connectionName)).size > 1
                           return [
                             multipleConnections && (
                               <TableRow key={`header-${connName}`}>
@@ -773,7 +809,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                       {connName}
                                     </Typography>
-                                    <Chip label={`${connAgents.length} nodes`} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
+                                    <Chip label={t('settings.sflow.nodes', { count: connAgents.length })} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
                                   </Box>
                                 </TableCell>
                               </TableRow>
@@ -795,7 +831,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                       <Chip label={agent.ovsVersion ? `OVS ${agent.ovsVersion}` : 'OVS'} size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                                     </MuiTooltip>
                                   ) : (
-                                    <Chip label="No OVS" size="small" color="default" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
+                                    <Chip label={t('settings.sflow.noOvs')} size="small" color="default" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                                   )}
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75 }}>
@@ -803,14 +839,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     const verdict = telemetryOf(health, agent)
                                     const chip = telemetryChip(agent, verdict, collectorEnabled)
                                     return (
-                                      <MuiTooltip title={verdict?.detail || (chip.kind === 'configured' && agent.sflowConfigured ? t('networkFlows.telemetryNotEvaluated') : '')}>
+                                      <MuiTooltip title={detailOf(verdict?.detail) || (chip.kind === 'configured' && agent.sflowConfigured ? t('networkFlows.telemetryNotEvaluated') : '')}>
                                         <Chip
                                           data-testid={`telemetry-${agent.node}`}
                                           data-state={chip.kind}
-                                          label={t(`networkFlows.${chip.labelKey}`)}
+                                          label={chip.kind === 'awaiting' || chip.kind === 'missing' ? t('networkOne.noTelemetry') : t(`networkFlows.${chip.labelKey}`)}
                                           size="small"
-                                          color={chip.color}
-                                          variant={chip.variant}
+                                          color={chip.kind === 'awaiting' || chip.kind === 'missing' ? 'warning' : chip.color}
+                                          variant={chip.kind === 'awaiting' ? 'filled' : chip.variant}
                                           sx={{ height: 20, fontSize: '0.65rem' }}
                                         />
                                       </MuiTooltip>
@@ -835,22 +871,22 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                   const sflowAgent = status?.agents?.find(a => a.agent_ip === agent.ip)
                                   const verdict = telemetryOf(health, agent)
                                   const lastSeen = verdict?.last_seen ?? sflowAgent?.last_seen
-                                  const elapsed = formatElapsed(verdict?.seconds_since_seen)
+                                  const elapsed = elapsedTime(verdict?.seconds_since_seen, locale)
                                   const neverLabel = agent.sflowConfigured && verdict ? t('networkFlows.neverReceived') : '—'
-                                  const lastReceived = lastSeen ? new Date(lastSeen).toLocaleTimeString() : neverLabel
+                                  const lastReceived = lastSeen ? clock(lastSeen, true) : neverLabel
                                   // Counter datagrams are reception too: a DR node
                                   // with every guest off shows 0 samples and keeps
                                   // receiving, so the datagram count is shown next
                                   // to the samples.
                                   const datagrams = verdict?.datagram_count ?? sflowAgent?.datagram_count
                                   return (<>
-                                    <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
-                                      {sflowAgent ? `${sflowAgent.flow_rate.toFixed(1)} f/s` : '—'}
+                                    <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>
+                                      {sflowAgent ? t('networkView.flowRate', { count: sflowAgent.flow_rate }) : '—'}
                                     </TableCell>
                                     <TableCell align="right" sx={{ py: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}>
-                                      {sflowAgent ? sflowAgent.sample_count.toLocaleString() : '—'}
+                                      {sflowAgent ? sflowAgent.sample_count.toLocaleString(locale) : '—'}
                                       {datagrams != null && datagrams > 0 && (
-                                        <Typography variant="caption" display="block" sx={{ fontSize: '0.65rem', color: 'text.disabled' }}>
+                                        <Typography variant="caption" display="block" sx={{ fontSize: 12, color: 'text.secondary' }}>
                                           {t('networkFlows.datagramCount', { count: datagrams })}
                                         </Typography>
                                       )}
@@ -858,7 +894,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                     <TableCell sx={{ py: 0.75, fontSize: '0.75rem', color: 'text.secondary' }} data-testid={`last-received-${agent.node}`}>
                                       {lastReceived}
                                       {elapsed && (
-                                        <Typography variant="caption" display="block" sx={{ fontSize: '0.65rem', color: verdict?.state === 'missing' ? 'error.main' : 'text.disabled' }}>
+                                        <Typography variant="caption" display="block" sx={{ fontSize: 12, color: verdict?.state === 'missing' ? 'error.main' : 'text.secondary' }}>
                                           {t('networkFlows.elapsedAgo', { elapsed })}
                                         </Typography>
                                       )}
@@ -906,23 +942,24 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <i className="ri-bar-chart-horizontal-line" style={{ fontSize: 18, color: '#1668E3' }} />
                     {t('networkFlows.topTalkers')}
                   </Typography>
-                  <Chip label={`${status?.total_flows || 0} flows`} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
+                  <Chip label={t('networkView.flows', { count: status?.total_flows ?? 0 })} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
                 </Box>
                 <TextField
                   size="small"
-                  placeholder={t('common.search')}
+                  placeholder={t('networkView.vmSearch')}
+                  inputProps={{ 'aria-label': t('networkView.vmSearch') }}
                   value={talkerSearch}
                   onChange={(e) => setTalkerSearch(e.target.value)}
                   sx={{ mb: 1 }}
                   fullWidth
                   InputProps={{
-                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 14, opacity: 0.5 }} /></InputAdornment>,
+                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 15 }} /></InputAdornment>,
                     sx: { fontSize: '0.8rem', height: 32 }
                   }}
                 />
                 {topTalkers.length === 0 ? (
                   <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />
-                ) : (
+                ) : !talkers.length ? noMatch : (
                   <TableContainer sx={{ maxHeight: 400 }}>
                     <Table size="small" stickyHeader sx={flowTableSx}>
                       <TableHead>
@@ -934,11 +971,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {topTalkers.filter(t => !talkerSearch || (t.vm_name || `VM ${t.vmid}`).toLowerCase().includes(talkerSearch.toLowerCase()) || String(t.vmid).includes(talkerSearch)).map((talker) => (
+                        {talkers.map((talker) => (
                           <TableRow key={talker.vmid} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedVM(talker)}>
                             <TableCell sx={{ py: 0.75, fontSize: '0.8rem' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                <i className="ri-computer-line" style={{ fontSize: 14, opacity: 0.5 }} />
+                                <i className="ri-computer-line" style={{ fontSize: 15 }} />
                                 <Typography variant="body2" fontWeight={500} sx={{ fontSize: '0.8rem' }}>
                                   {talker.vm_name || `VM ${talker.vmid}`}
                                 </Typography>
@@ -952,10 +989,10 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                                 <Box sx={{ width: `${(talker.bytes_out / talkerMax) * 100}%`, bgcolor: '#1668E3' }} />
                               </Box>
                             </TableCell>
-                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: 'success.main' }}>
+                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums', color: theme.palette.mode === 'dark' ? '#61dfc0' : '#087359' }}>
                               {formatBytes(talker.bytes_in)}
                             </TableCell>
-                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--mui-palette-primary-main)' }}>
+                            <TableCell align="right" sx={{ py: 0.75, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums', color: theme.palette.mode === 'dark' ? '#95c4ff' : '#155abd' }}>
                               {formatBytes(talker.bytes_out)}
                             </TableCell>
                             <TableCell align="right" sx={{ py: 0.75, px: 0.5, width: 70 }}>
@@ -1002,13 +1039,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 </Box>
                 <TextField
                   size="small"
-                  placeholder={t('common.search')}
+                  placeholder={t('networkView.pairSearch')}
+                  inputProps={{ 'aria-label': t('networkView.pairSearch') }}
                   value={pairSearch}
                   onChange={(e) => setPairSearch(e.target.value)}
                   sx={{ mb: 1 }}
                   fullWidth
                   InputProps={{
-                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 14, opacity: 0.5 }} /></InputAdornment>,
+                    startAdornment: <InputAdornment position="start"><i className="ri-search-line" style={{ fontSize: 15 }} /></InputAdornment>,
                     sx: { fontSize: '0.8rem', height: 32 }
                   }}
                 />
@@ -1020,7 +1058,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 )}
                 {topPairs.length === 0 ? (
                   <FlowPanelEmptyState totalFlows={status?.total_flows ?? 0} activeVMs={status?.active_vms ?? 0} />
-                ) : (
+                ) : !pairs.length ? noMatch : (
                   <MicrosegAccessProvider value={microsegAccess}>
                   <TableContainer sx={{ maxHeight: 400 }}>
                     <Table size="small" stickyHeader sx={flowTableSx}>
@@ -1035,9 +1073,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {(lensRows ?? topPairs)
-                          .filter(p => !pairSearch || p.src_ip.includes(pairSearch) || p.dst_ip.includes(pairSearch) || String(p.dst_port).includes(pairSearch))
-                          .map((pair, idx) => (
+                        {pairs.map((pair, idx) => (
                           <TableRow key={idx} hover sx={{ cursor: 'pointer' }} onClick={() => setSelectedPair(pair)}>
                             <TableCell sx={{ py: 0.75, maxWidth: 260 }}>
                               {lens ? (
@@ -1105,11 +1141,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       layout="vertical"
                       margin={{ top: 5, right: 60, left: 10, bottom: 5 }}
                     >
-                      <XAxis type="number" tickFormatter={(v) => formatBytes(v)} tick={{ fontSize: 11 }} />
-                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={140} />
+                      <XAxis type="number" {...portAxis} tickFormatter={(v) => formatBytes(v)} tick={tick} />
+                      <YAxis type="category" dataKey="name" tick={tick} width={140} />
                       <RechartsTooltip
                         cursor={{ fill: theme.palette.action.hover }}
-                        formatter={(value: number) => [formatBytes(value), 'Traffic']}
+                        formatter={(value: number) => [formatBytes(value), t('networkView.volume')]}
                         contentStyle={{
                           fontSize: 12,
                           borderRadius: 8,
@@ -1148,7 +1184,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
             {selectedVM?.vm_name || `VM ${selectedVM?.vmid}`}
             <Chip label={`ID ${selectedVM?.vmid}`} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
           </Box>
-          <IconButton size="small" onClick={() => setSelectedVM(null)}>
+          <IconButton aria-label={t('common.close')} size="small" onClick={() => setSelectedVM(null)}>
             <i className="ri-close-line" />
           </IconButton>
         </DialogTitle>
@@ -1183,12 +1219,12 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               <Box>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
                   <i className="ri-line-chart-line" style={{ fontSize: 14, marginRight: 6 }} />
-                  {t('networkFlows.bandwidthRate')} (1h)
+                  {t('networkFlows.bandwidthRate')} · {t('networkView.hour')}
                 </Typography>
                 {vmTsLoading ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={20} /></Box>
-                ) : vmTimeSeries.length === 0 ? (
-                  <Box sx={{ textAlign: 'center', py: 2, opacity: 0.4 }}>
+                ) : vmTsFailed ? detailError : vmTimeSeries.length === 0 ? (
+                  <Box sx={{ textAlign: 'center', py: 2, color: 'text.secondary' }}>
                     <Typography variant="caption">{t('networkFlows.noTimeSeriesData')}</Typography>
                   </Box>
                 ) : (
@@ -1196,11 +1232,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <ChartContainer>
                       <AreaChart data={vmTimeSeries.map(p => ({ time: p.time * 1000, in: p.bytes_in || 0, out: p.bytes_out || 0 }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} tick={{ fontSize: 10 }} />
-                        <YAxis tickFormatter={(v) => `${formatBytes(v)}/s`} tick={{ fontSize: 10 }} width={70} />
+                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(v)} tick={tick} />
+                        <YAxis {...vmAxis} tickFormatter={(v) => `${formatBytes(v)}/s`} tick={tick} width={94} />
                         <RechartsTooltip
-                          labelFormatter={(v) => new Date(v as number).toLocaleTimeString()}
-                          formatter={(value: number, name: string) => [`${formatBytes(value)}/s`, name === 'in' ? '↓ Inbound' : '↑ Outbound']}
+                          labelFormatter={(v) => clock(v as number, true)}
+                          formatter={(value: number, name: string) => [`${formatBytes(value)}/s`, name === 'in' ? `↓ ${t('networkView.inbound')}` : `↑ ${t('networkView.outbound')}`]}
                           contentStyle={{ fontSize: 11, borderRadius: 8, backgroundColor: theme.palette.background.paper, borderColor: theme.palette.divider, color: theme.palette.text.primary }}
                         />
                         <Area type="monotone" dataKey="in" stroke={theme.palette.success.main} fill={`${theme.palette.success.main}30`} strokeWidth={1.5} isAnimationActive={false} />
@@ -1226,7 +1262,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   {t('networkFlows.flowDetails')}
                 </Typography>
               </Box>
-              <IconButton size="small" onClick={() => setSelectedPair(null)}>
+              <IconButton aria-label={t('common.close')} size="small" onClick={() => setSelectedPair(null)}>
                 <i className="ri-close-line" />
               </IconButton>
             </DialogTitle>
@@ -1259,7 +1295,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 </Box>
                 <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.packets')}</Typography>
-                  <Typography variant="h6" fontWeight={700} fontSize={16}>{selectedPair.packets.toLocaleString()}</Typography>
+                  <Typography variant="h6" fontWeight={700} fontSize={16}>{selectedPair.packets?.toLocaleString(locale) ?? '—'}</Typography>
                 </Box>
                 <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.protocol')}</Typography>
@@ -1275,12 +1311,12 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               <Box>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
                   <i className="ri-line-chart-line" style={{ fontSize: 14, marginRight: 6 }} />
-                  {t('networkFlows.bandwidthRate')} (1h)
+                  {t('networkFlows.bandwidthRate')} · {t('networkView.hour')}
                 </Typography>
                 {pairTsLoading ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={20} /></Box>
-                ) : pairTimeSeries.length === 0 ? (
-                  <Box sx={{ textAlign: 'center', py: 2, opacity: 0.4 }}>
+                ) : pairTsFailed ? detailError : pairTimeSeries.length === 0 ? (
+                  <Box sx={{ textAlign: 'center', py: 2, color: 'text.secondary' }}>
                     <Typography variant="caption">{t('networkFlows.noTimeSeriesData')}</Typography>
                   </Box>
                 ) : (
@@ -1288,11 +1324,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                     <ChartContainer>
                       <AreaChart data={pairTimeSeries.map(p => ({ time: p.time * 1000, bytes: p.bytes_in || 0 }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} tick={{ fontSize: 10 }} />
-                        <YAxis tickFormatter={(v) => formatBytes(v)} tick={{ fontSize: 10 }} width={60} />
+                        <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v) => clock(v)} tick={tick} />
+                        <YAxis {...pairAxis} tickFormatter={(v) => formatBytes(v)} tick={tick} width={82} />
                         <RechartsTooltip
-                          labelFormatter={(v) => new Date(v as number).toLocaleTimeString()}
-                          formatter={(value: number) => [formatBytes(value), 'Traffic']}
+                          labelFormatter={(v) => clock(v as number, true)}
+                          formatter={(value: number) => [formatBytes(value), t('networkView.volume')]}
                           contentStyle={{ fontSize: 11, borderRadius: 8, backgroundColor: theme.palette.background.paper, borderColor: theme.palette.divider, color: theme.palette.text.primary }}
                         />
                         <Area type="monotone" dataKey="bytes" stroke={theme.palette.primary.main} fill={`${theme.palette.primary.main}30`} strokeWidth={1.5} />
@@ -1323,7 +1359,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                   sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11 }}
                 />
               </Box>
-              <IconButton size="small" onClick={() => setSelectedPort(null)}>
+              <IconButton aria-label={t('common.close')} size="small" onClick={() => setSelectedPort(null)}>
                 <i className="ri-close-line" />
               </IconButton>
             </DialogTitle>
@@ -1336,11 +1372,11 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                 </Box>
                 <Box sx={{ flex: 1, p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.packets')}</Typography>
-                  <Typography variant="h6" fontWeight={700} fontSize={16}>{selectedPort.packets.toLocaleString()}</Typography>
+                  <Typography variant="h6" fontWeight={700} fontSize={16}>{selectedPort.packets?.toLocaleString(locale) ?? '—'}</Typography>
                 </Box>
                 <Box sx={{ flex: 1, p: 1.5, borderRadius: 1.5, bgcolor: theme.palette.action.hover }}>
                   <Typography variant="caption" color="text.secondary">{t('networkFlows.shareOfTotal')}</Typography>
-                  <Typography variant="h6" fontWeight={700} fontSize={16}>{selectedPort.percent.toFixed(1)}%</Typography>
+                  <Typography variant="h6" fontWeight={700} fontSize={16}>{selectedPort.percent == null ? '—' : (selectedPort.percent / 100).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 })}</Typography>
                 </Box>
               </Box>
 
@@ -1348,13 +1384,14 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
               <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>
                 <i className="ri-arrow-left-right-line" style={{ fontSize: 14, marginRight: 6 }} />
                 {t('networkFlows.communications')}
+                {pairsLimited && ' · ' + t('networkRange.pairs', { n: 200 })}
               </Typography>
               {portPairsLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
                   <CircularProgress size={24} />
                 </Box>
-              ) : portPairs.length === 0 ? (
-                <Box sx={{ textAlign: 'center', py: 3, opacity: 0.5 }}>
+              ) : portPairsFailed ? detailError : portPairs.length === 0 && !outsideBytes ? (
+                <Box sx={{ textAlign: 'center', py: 3, color: 'text.secondary' }}>
                   <Typography variant="body2">{t('networkFlows.waitingForData')}</Typography>
                 </Box>
               ) : (
@@ -1370,7 +1407,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {portPairs.slice(0, 20).map((pair, i) => {
+                      {visiblePairs.map((pair, i) => {
                         const pct = selectedPort.bytes > 0 ? (pair.bytes / selectedPort.bytes) * 100 : 0
                         return (
                           <TableRow key={i} hover>
@@ -1391,7 +1428,7 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                             </TableCell>
                             <TableCell align="right">
                               <Typography variant="body2" fontSize={12} color="text.secondary">
-                                {pct.toFixed(1)}%
+                                {(pct / 100).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 })}
                               </Typography>
                             </TableCell>
                             <TableCell>
@@ -1409,6 +1446,19 @@ export default function FlowsTab({ connectionId, subTab: shownSubTab, onSubTabCh
                           </TableRow>
                         )
                       })}
+                      {[
+                        { label: t('networkRange.other', { n: otherPairs }), bytes: otherBytes, show: otherPairs > 0 },
+                        { label: t('networkRange.remainder'), bytes: outsideBytes, show: outsideBytes > 0 },
+                      ].filter(row => row.show).map(row => (
+                        <TableRow key={row.label}>
+                          <TableCell colSpan={2}>{row.label}</TableCell>
+                          <TableCell align="right">{formatBytes(row.bytes)}</TableCell>
+                          <TableCell align="right">{selectedPort.bytes > 0
+                            ? (row.bytes / selectedPort.bytes).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 })
+                            : '—'}</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      ))}
                     </TableBody>
                   </Table>
                 </TableContainer>

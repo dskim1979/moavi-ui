@@ -10,20 +10,20 @@
 | 위치 | 하는 일 |
 |---|---|
 | 화면 오른쪽 아래 ✨ 버튼 → 오른쪽 패널 **AI 운영 도우미** | 질문하고 답 받기 |
-| **설정 > 인사이트 > 인공지능** | AI 가 쓸 LLM 서버 연결 |
-| **설정 > 인사이트 > MCP 연동** | 외부 시스템의 MCP 서버 등록, **AI 정기 점검**, **MOAVI MCP 서버**(외부 AI 연결), Pure Storage 어레이 등록 |
+| **설정 > 분석과 연동 > 인공지능과 MCP > 인공지능** | AI 가 쓸 LLM 서버 연결 |
+| **설정 > 분석과 연동 > 인공지능과 MCP > MCP 연동** | 외부 시스템의 MCP 서버 등록, **AI 정기 점검**, **MOAVI MCP 서버**(외부 AI 연결), Pure Storage 어레이 등록 |
 | **VM 배포** 화면 | VM 생성 요청 → 관리자 승인 → 자동 생성 |
 
 ## AI 서버(LLM) 연결 {#llm}
 
 <figure markdown="span">
-  ![설정 > 인사이트 > 인공지능](../assets/manual/screens/settings-ai.webp){ loading=lazy }
-  <figcaption>설정 > 인사이트 > 인공지능</figcaption>
+  ![설정 > 분석과 연동 > 인공지능과 MCP > 인공지능](../assets/manual/screens/settings-ai.webp){ loading=lazy }
+  <figcaption>설정 > 분석과 연동 > 인공지능과 MCP > 인공지능</figcaption>
 </figure>
 
 관리자가 한 번 설정하면 모든 사용자가 AI 운영 도우미를 쓸 수 있습니다.
 
-1. **설정 > 인사이트 > 인공지능** 의 **모델** 하위 탭을 엽니다.
+1. **설정 > 분석과 연동 > 인공지능과 MCP > 인공지능** 의 **모델** 하위 탭을 엽니다.
 2. **AI 어시스턴트 활성화** 를 켭니다.
 3. **LLM 공급자** 의 **공급자** 를 고릅니다.
 
@@ -78,13 +78,13 @@
 ## MCP 연동 {#mcp}
 
 <figure markdown="span">
-  ![설정 > 인사이트 > MCP 연동 — Pure Storage 어레이, AI 정기 점검](../assets/manual/screens/settings-mcp.webp){ loading=lazy }
-  <figcaption>설정 > 인사이트 > MCP 연동 — Pure Storage 어레이, AI 정기 점검</figcaption>
+  ![설정 > 분석과 연동 > 인공지능과 MCP > MCP 연동 — Pure Storage 어레이, AI 정기 점검](../assets/manual/screens/settings-mcp.webp){ loading=lazy }
+  <figcaption>설정 > 분석과 연동 > 인공지능과 MCP > MCP 연동 — Pure Storage 어레이, AI 정기 점검</figcaption>
 </figure>
 
 기관의 다른 시스템(모니터링·로그·자산관리 등, 예: Zabbix·Grafana·Elasticsearch·NetBox)이 MCP 서버를 제공하면, AI 운영 도우미가 그 시스템도 함께 조회해 원인을 분석합니다.
 
-1. **설정 > 인사이트 > MCP 연동** 에서 **MCP 서버 등록** 을 누릅니다.
+1. **설정 > 분석과 연동 > 인공지능과 MCP > MCP 연동** 에서 **MCP 서버 등록** 을 누릅니다.
 2. **이름**, **MCP 서버 주소 (Streamable HTTP)**(예: `http://10.0.0.20:8000/mcp`)를 넣습니다. 이전 방식(HTTP+SSE) 서버도 자동으로 알아봅니다.
 3. 인증이 필요하면 **인증 헤더**(보통 Authorization, Bearer 는 자동으로 붙음)와 **토큰 (선택)** 을 넣습니다.
 4. **연결 시험 · 도구 불러오기** 를 누릅니다.

@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { useTranslations } from 'next-intl'
 import { Box, Chip, IconButton, Menu, MenuItem, Tooltip, Typography, alpha, useTheme } from '@mui/material'
 
-import { GuestGlyph, NodeGlyph, Pager, Section, deviceLabel, usePaged } from '@/components/gpu/GpuInventoryPanel'
+import { GuestGlyph, NodeGlyph, Pager, deviceLabel, usePaged } from '@/components/gpu/GpuInventoryPanel'
 import GpuGauge, { gaugeTone } from '@/components/gpu/GpuGauge'
 import GpuVendorLogo, { gpuVendor } from '@/components/gpu/GpuVendorLogo'
 import { useGpuLatest } from '@/components/gpu/useGpuMetrics'
@@ -20,12 +20,12 @@ import { formatUptime } from '@/utils/format'
 import { useGpuActions } from './GpuActionDialogs'
 import GpuDetailDialog from './GpuDetailDialog'
 import GpuFilters, { NO_FILTER, matchesSearch, type GpuFilterState } from './GpuFilters'
-import { KpiFrame, KpiHead } from './LoadKpis'
+import { Panel } from '@/components/moavi/glance/Glance'
 import { shortModel } from './GpuTileMap'
 import VgpuDetailDialog, { type VgpuDetail } from './VgpuDetailDialog'
 
 // VM (rest), GPU, state, place, uptime, load, GPU memory, actions.
-const COLUMNS = 'minmax(0, 1.3fr) minmax(0, 1fr) 170px minmax(0, 1fr) 90px 130px 150px 76px'
+const COLUMNS = '1.2fr 1.3fr 1.25fr 1.2fr .8fr 1fr 1fr 76px'
 const DEFAULT_THRESHOLDS = { util_pct: 90, memory_pct: 90, temp_c: 85 }
 
 /** The live load of a VM: its busiest GPU, and the GPU memory it uses over what it holds. */
@@ -96,7 +96,8 @@ function StateCell({ w }: { w: GpuWorkload }) {
       </Box>
     )
   }
-  return <Typography variant='body2' color='text.secondary'>-</Typography>
+  // MOAVI: 충돌·템플릿이 아니면 '-' 대신 VM 상태(실행 중·꺼짐)
+  return <Typography variant='body2' color='text.secondary'>{t(`vmStatus.${w.vmStatus === 'running' ? 'running' : 'stopped'}`)}</Typography>
 }
 
 function WorkloadRow({
@@ -145,7 +146,8 @@ function WorkloadRow({
         : {})}
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: COLUMNS },
+        gridTemplateColumns: { xs: '1fr', lg: COLUMNS },
+        '& > *': {minWidth:0,flexWrap:'wrap'}, '& .MuiTypography-root': {whiteSpace:'normal'},
         gap: 1.5,
         alignItems: 'center',
         px: 1.5,
@@ -176,7 +178,7 @@ function WorkloadRow({
       {/* One line: the node, then the pool of the VM when it has one. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
         <NodeGlyph online dark={dark} dotBorder={dotBorder} />
-        <Typography variant='body2' noWrap sx={{ minWidth: 0, flexShrink: w.pool ? 0 : 1 }}>{showCluster ? `${w.connectionName} · ${w.node}` : w.node}</Typography>
+        <Typography variant='body2' noWrap sx={{ minWidth: 0, flexShrink: 1 }}>{showCluster ? `${w.connectionName} · ${w.node}` : w.node}</Typography>
         {w.pool && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0, color: 'text.secondary' }}>
             <i className='ri-folder-2-line' style={{ fontSize: '0.9286rem', opacity: 0.8, flexShrink: 0 }} aria-hidden />
@@ -247,14 +249,14 @@ const STATUSES = ['running', 'stopped'] as const
  * The search and status filters of the tab, set in the page bar next to
  * "Refresh": the page holds their state and hands it to the tab.
  */
-export function WorkloadFilters({ report, value, onChange }: { report: GpuReport; value: GpuFilterState; onChange: (next: GpuFilterState) => void }) {
+export function WorkloadFilters({ report, value, onChange, hideCluster }: { hideCluster?: boolean; report: GpuReport; value: GpuFilterState; onChange: (next: GpuFilterState) => void }) {
   const t = useTranslations()
   const clusters = useMemo(() => [...new Set(workloads(report).map(w => w.connectionName))].sort((a, b) => a.localeCompare(b)), [report])
   return (
     <GpuFilters
       value={value}
       onChange={onChange}
-      clusters={clusters}
+      clusters={hideCluster ? [] : clusters}
       statuses={STATUSES.map(s => ({ value: s, label: t(`gpu.page.vmStatus.${s}`) }))}
     />
   )
@@ -266,7 +268,7 @@ export function WorkloadFilters({ report, value, onChange }: { report: GpuReport
  * share of the card, as the vGPU tab shows it) and from inside the VM for a
  * whole card. A row opens the detail of its GPU.
  */
-export default function WorkloadsTab({ report, filter = NO_FILTER }: { report: GpuReport; filter?: GpuFilterState }) {
+export default function WorkloadsTab({ report, filter = NO_FILTER, controls }: { controls?: ReactNode; report: GpuReport; filter?: GpuFilterState }) {
   const t = useTranslations()
   const theme = useTheme()
   const actions = useGpuActions()
@@ -351,21 +353,14 @@ export default function WorkloadsTab({ report, filter = NO_FILTER }: { report: G
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid='gpu-workloads'>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 1.5 }}>
-        {kpis.map(k => (
-          <KpiFrame key={k.testId} testId={k.testId} color={k.color}>
-            <KpiHead icon={k.icon} color={k.color} label={k.label} />
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
-              <Typography variant='h5' sx={{ fontWeight: 700 }}>{k.value}</Typography>
-              <Typography variant='caption' color='text.secondary'>{k.sub}</Typography>
-            </Box>
-          </KpiFrame>
-        ))}
-      </Box>
-      <Section title={t('gpu.page.tabs.workloads')} icon='ri-computer-line' right={<Typography variant='caption' color='text.secondary'>{rows.length}</Typography>}>
+      <Panel id='workloads' title={t('gpu.page.tabs.workloads')} icon='ri-computer-line' count={rows.length} actions={controls}>
+        <Box sx={{ display:'flex', flexWrap:'wrap', gap:3, px:4, py:2, fontSize:12, color:'text.secondary' }}>
+          {kpis.map(k => <span key={k.testId} data-testid={k.testId} title={k.sub}>{k.label} <b>{k.value}</b>{k.testId==='gpu-workloads-vms' && ' · '+k.sub}</span>)}
+          <span>{t('gpuGlance.shared',{count:report.devices.filter(d=>d.vgpu?.mode==='sriov').length})}</span>
+        </Box>
         {rows.length ? (
           <Box>
-            <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: COLUMNS, gap: 1.5, px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider' }}>
+            <Box sx={{ display: { xs: 'none', lg: 'grid' }, bgcolor:'action.hover', gridTemplateColumns: COLUMNS, gap: 1.5, px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider' }}>
               <Typography {...head}>{t('gpu.colVm')}</Typography>
               <Typography {...head}>{t('gpu.workloads.colGpu')}</Typography>
               <Typography {...head}>{t('gpu.workloads.colState')}</Typography>
@@ -389,7 +384,7 @@ export default function WorkloadsTab({ report, filter = NO_FILTER }: { report: G
             {all.length ? t('gpu.page.noMatch') : report.scope === 'tenant' ? t('gpu.emptyTenant') : t('gpu.emptyAllocations')}
           </Typography>
         )}
-      </Section>
+      </Panel>
       <VgpuDetailDialog
         detail={vgpuOpen}
         thresholds={thresholds}

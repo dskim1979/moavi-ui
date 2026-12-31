@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl'
 import { ClusterIcon, NodeIcon } from '../../../inventory/components/TreeIcons'
 import type { NodeCapacity, ResourceThresholds } from '../../types'
 import { formatBytes } from '../../helpers'
+import { tableLayout } from './tableLayout'
 import { EmptyState, PagedTable, SectionCard, UsageBar, focusRowSx, type RowFocus } from './ui'
 
 // Same gauge as the cluster and pool tables; an offline node has no load to show.
@@ -32,23 +33,22 @@ export default function NodeHeatmap({ nodes, thresholds, showClusters, focus }: 
   const isFocused = (n: NodeCapacity) => Boolean(focus) && (n.key === focus?.key || n.connectionId === focus?.key)
   const sorted = [...nodes].sort((a, b) => a.connectionName.localeCompare(b.connectionName) || a.node.localeCompare(b.node, undefined, { numeric: true }))
 
+  const labels = [
+    t('resources.node'), 'CPU', 'RAM', 'vCPU:pCPU', t('resources.cockpit.colRamAllocated'), t('resources.cockpit.colGuests'),
+  ]
+
   return (
     <SectionCard id="cockpit-nodes" icon="ri-grid-line" title={t('resources.cockpit.nodeMap')} subtitle={t('resources.cockpit.nodeMapSub')} flush>
       {sorted.length === 0 ? (
         <EmptyState icon="ri-grid-line" text={t('resources.noNodeDataAvailable')} />
       ) : (
-        <TableContainer>
+        <TableContainer sx={{ overflow: 'visible' }}>
           <PagedTable items={sorted} focusIndex={focus ? sorted.findIndex(n => isFocused(n)) : undefined} focusNonce={focus?.nonce}>
             {rows => (
-              <Table size="small">
+              <Table size="small" sx={tableLayout(labels)}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ pl: 2.5 }}>{t('resources.node')}</TableCell>
-                    <TableCell sx={{ width: 220 }}>CPU</TableCell>
-                    <TableCell sx={{ width: 220 }}>RAM</TableCell>
-                    <TableCell>vCPU:pCPU</TableCell>
-                    <TableCell>{t('resources.cockpit.colRamAllocated')}</TableCell>
-                    <TableCell sx={{ pr: 2.5 }}>{t('resources.cockpit.colGuests')}</TableCell>
+                    {labels.map(label => <TableCell key={label}>{label}</TableCell>)}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -68,7 +68,7 @@ export default function NodeHeatmap({ nodes, thresholds, showClusters, focus }: 
                             </TableCell>
                           </TableRow>
                         )}
-                        <TableRow key={`row:${isFocused(node) ? focus?.nonce : 0}`} hover sx={focusRowSx(isFocused(node))}>
+                        <TableRow key={`row:${isFocused(node) ? focus?.nonce : 0}`} hover data-focused={isFocused(node)} sx={focusRowSx(isFocused(node))}>
                           <TableCell sx={{ pl: showClusters ? 5 : 2.5, whiteSpace: 'nowrap' }}>
                             <Stack direction="row" alignItems="center" spacing={1}>
                               <NodeIcon status={node.online ? 'online' : 'offline'} size={14} />

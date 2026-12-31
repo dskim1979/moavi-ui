@@ -1,19 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
 /*
    roadmap#188: the action cards and plans of the assistant widget, in the six
-   served locales. de.json has no English fallback, so a key missing there
+   served locales. a locale file has no English fallback, so a key missing there
    shows its raw path on the card.
 */
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 const PLACEHOLDERS: Record<string, string[]> = {
   confirmTitle: ['{action}'],

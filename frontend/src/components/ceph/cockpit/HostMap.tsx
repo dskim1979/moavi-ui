@@ -305,7 +305,7 @@ function CardsMap({ inventory, hosts, ratios, hostFlags, osdFlags, issues, onOpe
 }
 
 /** Hover card of a dense cell. */
-function CellSummary({ osd, flags, issues }: { osd: CephOsd; flags: string[]; issues: OsdIssue[] }) {
+export function CellSummary({ osd, flags, issues }: { osd: CephOsd; flags: string[]; issues: OsdIssue[] }) {
   const t = useTranslations('cephCockpit')
   const percent = usePercent()
   const latency = useLatencyLabel()

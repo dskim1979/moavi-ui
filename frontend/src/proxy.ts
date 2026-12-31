@@ -143,7 +143,7 @@ function crossOriginWriteRefusal(request: NextRequest, pathname: string): NextRe
 }
 
 // i18n configuration
-const locales = ['fr', 'en', 'de', 'zh-CN', 'ko', 'es']
+const locales = ['ko', 'en'] // MOAVI: 한국어·영어만
 const defaultLocale = 'en'
 
 // Routes publiques (pas besoin d'être connecté)

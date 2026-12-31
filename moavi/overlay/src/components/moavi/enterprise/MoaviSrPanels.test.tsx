@@ -43,6 +43,21 @@ describe('MoaviSrBandwidth', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/orchestrator/replication/jobs/j1/throughput?window=7d', expect.anything()))
   })
 
+  it('distinguishes missing records from a period without syncs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
+    renderWithProviders(fresh(<MoaviSrBandwidth jobs={[job({})]} />), { locale: 'ko' })
+    expect(await screen.findByText(/복제 대역폭 기록을 불러오지 못했습니다/)).toBeInTheDocument()
+  })
+
+  it('keeps available records and flags incomplete results', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('/j1/')
+      ? new Response(JSON.stringify([{ timestamp: new Date().toISOString(), bytes_per_sec: 800 }]))
+      : new Response(null, { status: 503 })))
+    renderWithProviders(fresh(<MoaviSrBandwidth jobs={[job({}), job({ id: 'j2' })]} />), { locale: 'ko' })
+    expect(await screen.findByText(/작업 1개의 기록/)).toBeInTheDocument()
+    expect(screen.getByText(/동기화 1회/)).toBeInTheDocument()
+  })
+
   it('says when the period has no sync', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')))
     renderWithProviders(fresh(<MoaviSrBandwidth jobs={[job({})]} />), { locale: 'ko' })

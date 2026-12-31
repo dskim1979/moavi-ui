@@ -1,22 +1,20 @@
 'use client'
 
-// MOAVI: 복구 계획 탭 — MOAVI 엔터프라이즈 디자인 (로직·동작 규칙은 원래대로)
-//  목록: 계획 카드 격자 — 상태 색 띠 · 이름 · 양 끝 엔진이 붙은 원본 → 대상 · 등급별 VM 수 · 마지막 테스트 · 테스트 진행/정리 대기 · 상태
-//  계획 창: 원본 → 대상 미니 토폴로지 · 부팅 순서 단계(1 핵심 → 2 중요 → 3 표준) · 실행 기록 타임라인(화면 언어, 부팅 스크린샷)
-//          동작 버튼은 위험도별 색 — 페일오버 빨강, 테스트 페일오버 파랑, 정리 주황
-
+import { useRecoveryList } from './RecoveryList'
+import { split } from './RecoveryLayout'
+import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+import ExecutionTrace from './ExecutionTrace'
 import { useConfirm } from '@/components/common/useConfirm' // MOAVI: 삭제 전 확인 (TTA-26-03298)
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent,
   DialogContentText, DialogTitle,
-  IconButton, Stack, Tooltip, Typography, alpha
+  Stack, Tooltip, Typography, alpha
 } from '@mui/material'
 
 import EmptyState from '@/components/EmptyState'
-import AppDialogTitle from '@/components/ui/AppDialogTitle'
 import { FlowLine, type LinkState } from '@/components/moavi/enterprise/MoaviDrTopology'
 import { srAgo, srDuration } from '@/components/moavi/enterprise/srDashboard'
 
@@ -42,10 +40,6 @@ function daysSince(dateStr: string | null): number | null {
 }
 
 // MOAVI: 계획 상태 색 (카드 띠·토폴로지 연결선)
-const PLAN_TONE: Record<RecoveryPlanStatus, string> = {
-  ready: '#1D9E75', degraded: '#EF9F27', executing: '#1668E3', failed: '#E24B4A', not_ready: '#888780',
-  failed_over: '#E24B4A', partially_failed_over: '#EF9F27', failing_back: '#1668E3',
-}
 const PLAN_LINK: Record<RecoveryPlanStatus, LinkState> = {
   ready: 'ok', degraded: 'degraded', executing: 'syncing', failed: 'error', not_ready: 'paused',
   failed_over: 'paused', partially_failed_over: 'degraded', failing_back: 'syncing',
@@ -94,9 +88,6 @@ const PlanEngineGlyphs = ({ engines, size = 14 }: { engines: StorageEngine[]; si
   </Box>
 )
 
-// PlanIcon opens the dialog title with the same pictogram as the Recovery Plans tab.
-const PlanIcon = () => <i className='ri-file-shield-2-line' style={{ fontSize: 18, opacity: 0.8, flexShrink: 0 }} />
-
 const tierLabel = (tier: 1 | 2 | 3, t: any) => ({ 1: t('siteRecovery.plans.tierCritical'), 2: t('siteRecovery.plans.tierImportant'), 3: t('siteRecovery.plans.tierStandard') })[tier]
 
 // MOAVI: 등급별 VM 수 (핵심·중요·표준)
@@ -106,7 +97,7 @@ const TierChips = ({ vms, t }: { vms: RecoveryPlan['vms']; t: any }) => (
       const n = vms.filter(v => v.tier === tier).length
       if (!n) return null
       return (
-        <Box key={tier} component='span' sx={{ fontSize: '0.7rem', fontWeight: 600, px: 0.9, py: 0.1, borderRadius: 5, color: TIER_TONE[tier], bgcolor: alpha(TIER_TONE[tier], 0.12) }}>
+        <Box key={tier} component='span' sx={{ fontSize: '0.7rem', fontWeight: 600, px: 0.9, py: 0.1, borderRadius: '3px', color: TIER_TONE[tier], bgcolor: alpha(TIER_TONE[tier], 0.12) }}>
           {tierLabel(tier, t)} {n}
         </Box>
       )
@@ -114,68 +105,8 @@ const TierChips = ({ vms, t }: { vms: RecoveryPlan['vms']; t: any }) => (
   </Box>
 )
 
-// MOAVI: 계획 카드
-const PlanCard = ({ plan, engines, onClick, t, connName }: { plan: RecoveryPlan; engines: StorageEngine[]; onClick: () => void; t: any; connName: (id: string) => string }) => {
-  const en = useLocale() === 'en'
-  const daysSinceTest = daysSince(plan.last_test)
-  const testWarning = daysSinceTest === null || daysSinceTest > 30
-  const tone = PLAN_TONE[plan.status] || '#888780'
-
-  return (
-    <Box
-      onClick={onClick}
-      sx={{
-        cursor: 'pointer', minWidth: 0, bgcolor: 'background.paper', px: 1.75, py: 1.4,
-        border: 1, borderColor: 'divider', borderLeft: `3px solid ${tone}`, borderRadius: '0 10px 10px 0',
-        transition: 'border-color .15s, background-color .15s',
-        '&:hover': { borderColor: alpha(tone, 0.6), borderLeftColor: tone, bgcolor: 'action.hover' },
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant='body2' sx={{ fontWeight: 700, lineHeight: 1.3 }} noWrap>{plan.name}</Typography>
-          {plan.description && <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.3 }} noWrap>{plan.description}</Typography>}
-        </Box>
-        <PlanStatusBadge status={plan.status} t={t} />
-      </Box>
-
-      {/* Source → Destination, each end carrying the engine glyph(s) */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, minWidth: 0, whiteSpace: 'nowrap' }}>
-        <PlanEngineGlyphs engines={engines} />
-        <Typography variant='caption' sx={{ color: 'text.secondary', minWidth: 0 }} noWrap>{connName(plan.source_cluster)}</Typography>
-        <Typography variant='caption' sx={{ color: 'text.disabled' }}>→</Typography>
-        <PlanEngineGlyphs engines={engines} />
-        <Typography variant='caption' sx={{ color: 'text.secondary', minWidth: 0 }} noWrap>{connName(plan.target_cluster)}</Typography>
-      </Box>
-
-      <Box sx={{ mt: 0.9 }}>
-        <TierChips vms={plan.vms} t={t} />
-      </Box>
-
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.9, flexWrap: 'wrap' }}>
-        <Typography variant='caption' sx={{ color: testWarning ? 'warning.main' : 'var(--mui-palette-success-main)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 0.4 }}>
-          <i className={testWarning ? 'ri-alert-line' : 'ri-checkbox-circle-line'} style={{ fontSize: 13 }} />
-          {plan.last_test ? `${t('siteRecovery.plans.lastTest')} ${srAgo(plan.last_test, en)}` : t('siteRecovery.plans.neverTested')}
-        </Typography>
-        {/* Active test: while the plan is executing the test is still running;
-            once it finishes, active_test_execution_id alone means cleanup is due. */}
-        {plan.active_test_execution_id && (
-          plan.status === 'executing' ? (
-            <Chip size='small' color='info' variant='outlined' icon={<i className='ri-test-tube-line' />}
-              label={t('siteRecovery.plans.testRunning')} sx={{ height: 22, fontSize: '0.65rem', ml: 'auto' }} />
-          ) : (
-            <Chip size='small' color='warning' variant='outlined' icon={<i className='ri-eraser-line' />}
-              label={t('siteRecovery.plans.cleanupPending')} sx={{ height: 22, fontSize: '0.65rem', ml: 'auto' }} />
-          )
-        )}
-      </Box>
-    </Box>
-  )
-}
-
-// ── Main Component ─────────────────────────────────────────────────────
-
 interface RecoveryPlansTabProps {
+  training?: boolean
   plans: RecoveryPlan[]
   loading: boolean
   history: RecoveryExecution[]
@@ -194,7 +125,7 @@ interface RecoveryPlansTabProps {
 }
 
 export default function RecoveryPlansTab({
-  plans, loading, history,
+  training = false, plans, loading, history, historyLoading,
   selectedPlanId, onSelectPlan,
   onTestFailover, onFailover, onFailback, onEditPlan, onDeletePlan, onCleanupTest, onHistoryCleared,
   connections, jobs = []
@@ -205,12 +136,13 @@ export default function RecoveryPlansTab({
   const deletePlanAsked = async (plan: RecoveryPlan) => {
     if (!(await confirm({ title: t('siteRecovery.plans.deletePlan'), message: t('siteRecovery.plans.deletePlanNamed', { name: plan.name }) }))) return
     onDeletePlan(plan.id)
-    closeDrawer()
+    onSelectPlan(null)
   }
   const en = useLocale() === 'en'
   const X = EXEC_TEXT[en ? 'en' : 'ko']
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [confirmClearHistory, setConfirmClearHistory] = useState(false)
+  const tr = useNetText()
+  const [expanded, expand] = useState<string>()
+  const [clearTarget, setClearTarget] = useState<string | null>(null)
 
   const selected = useMemo(() => (plans || []).find(p => p.id === selectedPlanId), [plans, selectedPlanId])
   const selectedOrphan = !!selected?.missing_connections?.length
@@ -247,23 +179,69 @@ export default function RecoveryPlansTab({
       if (p.missing_connections?.includes('source')) deleted.add(p.source_cluster)
       if (p.missing_connections?.includes('target')) deleted.add(p.target_cluster)
     }
-    return (id: string) => map.get(id) || (deleted.has(id) ? t('siteRecovery.orphan.connectionName') : id)
+    return (id: string) => map.get(id) || (deleted.has(id) ? t('siteRecovery.orphan.connectionName') : t('siteRecovery.workspace.unknown'))
   }, [connections, plans, t])
 
-  const openPlan = (id: string) => {
-    onSelectPlan(id)
-    setDrawerOpen(true)
-  }
 
-  const closeDrawer = () => {
-    setDrawerOpen(false)
-    onSelectPlan(null)
-  }
+  const state = (p: RecoveryPlan) => p.active_test_execution_id
+    ? p.status === 'executing' ? 'testing' : 'cleanup' : p.status
+  const groups = [
+    ['ready',tr('준비됨','Ready plans'),'check-line','success.main'],
+    ['testing',tr('테스트 중','Testing'),'flask-line','primary.main'],
+    ['cleanup',tr('정리 대기','Awaiting cleanup'),'time-line','warning.main'],
+    ['failed_over',tr('장애 전환됨','Failed over plans'),'route-line','warning.main'],
+    ['failing_back',tr('복귀 중','Returning'),'refresh-line','info.main'],
+    ...(['failed','degraded','executing','not_ready','partially_failed_over'] as const).map(k => [k,t(`siteRecovery.planStatus.${k}`)])
+  ]
+  const list = useRecoveryList(plans || [], {
+    title: training ? t('siteRecovery.workspace.test') : tr('계획 목록','Recovery plans'), icon: 'shield-line', id: p => p.id,
+    selected: selectedPlanId, onClose: () => onSelectPlan(null), onSelect: p => onSelectPlan(p.id),
+    search: p => [p.name,p.description,connName(p.source_cluster),connName(p.target_cluster),...p.vms.flatMap(v => [v.vm_id,v.vm_name])].join(' '),
+    filters: groups.map(([k,label]) => [k,label,p => state(p) === k]),
+    metrics: [
+      { label: tr('복구 계획','Plans'), value: plans?.length || 0, filter: '', icon: 'shield-line',
+        hint: 'VM ' + (plans || []).reduce((n,p) => n+p.vms.length,0) },
+      ...groups.slice(0,5).map(([key,label,icon,color]) => ({
+        label,icon,color,value: (plans || []).filter(p => state(p) === key).length,total: plans?.length,filter: key
+      }))
+    ],
+    columns: [
+      { label: tr('계획 이름','Name'), value: p => p.name, view: p => <><b>{p.name}</b><div>{p.description}</div></> },
+      { label: tr('원본 → 대상','Source → target'), value: p => connName(p.source_cluster), view: p => {
+        const engines = planEngines(p,jobs)
+        return <Box sx={netRow}><PlanEngineGlyphs engines={engines}/>{connName(p.source_cluster)}
+          <Box data-testid={p.id === selectedPlanId ? 'sr-plan-flow' : undefined} data-state={PLAN_LINK[p.status]} sx={{ width: 56 }}>
+            <FlowLine state={PLAN_LINK[p.status] || 'paused'} height={20} compact />
+          </Box>
+          <PlanEngineGlyphs engines={engines}/>{connName(p.target_cluster)}</Box>
+      }},
+      { label: tr('보호 VM','Protected VMs'), value: p => p.vms.length, view: p => <Box sx={netRow}><b>{p.vms.length}</b><TierChips vms={p.vms} t={t}/></Box> },
+      { label: tr('최근 테스트','Last test'), value: p => p.last_test || '', view: p =>
+        <Box title={p.last_test ? new Date(p.last_test).toLocaleString() : undefined} sx={{ color: (daysSince(p.last_test) ?? 31) > 30 ? 'warning.main' : 'text.primary' }}>
+          {p.last_test ? srAgo(p.last_test,en) : t('siteRecovery.plans.neverTested')}
+        </Box> },
+      { label: tr('상태','Status'), value: state, view: p => <Box sx={netRow}>
+        <PlanStatusBadge status={p.status} t={t} />
+        {p.active_test_execution_id && <Chip size='small' color={p.status === 'executing' ? 'info' : 'warning'}
+          label={p.status === 'executing' ? t('siteRecovery.plans.testRunning') : t('siteRecovery.plans.cleanupPending')} />}
+      </Box> },
+      { label: tr('동작','Actions'), view: p =>
+        <Button size='small' onClick={() => list.toggle(p)}>{t(p.id === selectedPlanId ? 'siteRecovery.workspace.close' : 'siteRecovery.workspace.details')}</Button>
+      }
+    ]
+  })
+  const activeId = list.active?.id ?? null
+  useEffect(() => {
+    if (!loading && selectedPlanId !== activeId) {
+      setClearTarget(null)
+      onSelectPlan(activeId)
+    }
+  }, [loading, selectedPlanId, activeId, onSelectPlan])
 
   const handleClearHistory = async () => {
-    setConfirmClearHistory(false)
+    setClearTarget(null)
 
-    if (!selected) return
+    if (!selected || clearTarget !== selected.id) return
 
     await fetch(`/api/v1/orchestrator/replication/plans/${selected.id}/history`, { method: 'DELETE' })
     onHistoryCleared?.()
@@ -273,7 +251,7 @@ export default function RecoveryPlansTab({
     return (
       <Stack spacing={2}>
         {[1, 2].map(i => (
-          <Card key={i} variant='outlined' sx={{ borderRadius: 3, height: 120 }}>
+          <Card key={i} variant='outlined' sx={{ borderRadius: '3px', height: 120 }}>
             <CardContent><Typography color='text.secondary'>{t('common.loading')}</Typography></CardContent>
           </Card>
         ))}
@@ -281,14 +259,10 @@ export default function RecoveryPlansTab({
     )
   }
 
-  const sectionTitle = (text: string) => (
-    <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'text.secondary' }}>{text}</Typography>
-  )
-
   return (
     <Box>
       {confirmDialog}
-      {/* MOAVI: 계획 카드 격자 */}
+      {list.summary}
       {(plans || []).length === 0 ? (
         <EmptyState
           icon=''
@@ -297,80 +271,10 @@ export default function RecoveryPlansTab({
           size='large'
         />
       ) : (
-        <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(320px, 1fr))' } }}>
-          {(plans || []).map(p => (
-            <PlanCard key={p.id} plan={p} engines={planEngines(p, jobs)} onClick={() => openPlan(p.id)} t={t} connName={connName} />
-          ))}
-        </Box>
-      )}
-
-      {/* Plan details: a centred dialog (the guest list, the execution history and
-          its boot screenshots each want width). Below sm the Paper takes the whole screen. */}
-      <Dialog
-        open={drawerOpen}
-        onClose={closeDrawer}
-        fullWidth
-        maxWidth='lg'
-        PaperProps={{
-          sx: {
-            m: { xs: 0, sm: 4 },
-            width: { xs: '100%', sm: 'calc(100% - 64px)' },
-            maxWidth: { xs: '100%', sm: 1180 },
-            height: { xs: '100%', sm: 'auto' },
-            maxHeight: { sm: '90vh' },
-            borderRadius: { xs: 0, sm: 1 }
-          }
-        }}
-      >
-        {!selected ? (
-          <Box sx={{ p: 2.5 }}>
-            <Alert severity='info'>{t('siteRecovery.plans.selectPlan')}</Alert>
-          </Box>
-        ) : (
-          <>
-            {/* The shared dialog header, as everywhere else in the app. */}
-            <AppDialogTitle icon={<PlanIcon />} onClose={closeDrawer}>
-              <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0, maxWidth: '100%' }}>
-                <Box component='span' sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {selected.name}
-                </Box>
-                {selected.description && (
-                  <Box component='span' sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.secondary', fontWeight: 400 }}>
-                    - {selected.description}
-                  </Box>
-                )}
-              </Box>
-            </AppDialogTitle>
-
-            <Box sx={{ px: 2.5, pb: 1, pt: 0.5, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-              {/* MOAVI: 원본 → 대상 미니 토폴로지 + 상태 */}
-              {(() => {
-                const engines = planEngines(selected, jobs)
-                const end = (label: string, name: string, accent: string) => (
-                  <Box sx={{ border: 1, borderColor: 'divider', borderTop: `3px solid ${accent}`, borderRadius: '0 0 8px 8px', px: 1.25, py: 0.9, minWidth: 0, bgcolor: 'background.paper' }}>
-                    <Typography variant='caption' sx={{ color: accent, fontWeight: 600, display: 'block' }}>{label}</Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-                      <PlanEngineGlyphs engines={engines} size={16} />
-                      <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Typography>
-                    </Box>
-                  </Box>
-                )
-                return (
-                  <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 }, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha('#1668E3', 0.03),
-                    mb: sharedWith.length > 0 ? 0.75 : 2,
-                    gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, max-content) minmax(80px, 1fr) minmax(0, max-content) auto' } }}>
-                    {end(t('siteRecovery.protection.source'), connName(selected.source_cluster), '#1668E3')}
-                    <Box data-testid='sr-plan-flow' data-state={PLAN_LINK[selected.status] || 'paused'} sx={{ minWidth: 0 }}>
-                      <FlowLine state={PLAN_LINK[selected.status] || 'paused'} height={24} compact />
-                    </Box>
-                    {end(t('siteRecovery.protection.target'), connName(selected.target_cluster), '#1D9E75')}
-                    <Box sx={{ justifySelf: { xs: 'start', sm: 'end' } }}>
-                      <PlanStatusBadge status={selected.status} t={t} />
-                    </Box>
-                  </Box>
-                )
-              })()}
-
+        list.withDetail(selected && activeId === selected.id && (
+        <Box sx={{ ...split, mt: 1.5 }}>
+          <NetPanel title={selected.name + ' · ' + t('siteRecovery.dashboard.protectedVms')} icon='shield-line'>
+            <Box sx={{ display: 'grid', gap: 1, p: 1 }}>
               {selectedOrphan && (
                 <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-link-unlink' />}>{t('siteRecovery.orphan.planHint')}</Alert>
               )}
@@ -382,21 +286,11 @@ export default function RecoveryPlansTab({
                 </Typography>
               )}
 
-              <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2.25 }}>
-                {/* MOAVI: 부팅 순서 — 등급별 단계 (1 핵심 → 2 중요 → 3 표준), 단계 안은 boot_order 순 */}
-                <Box>
-                  <Box sx={{ mb: 1 }}>{sectionTitle(t('siteRecovery.dashboard.protectedVms'))}</Box>
-                  <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 1, flexDirection: { xs: 'column', md: 'row' } }}>
                     {(([1, 2, 3] as const).filter(tier => selected.vms.some(v => v.tier === tier))).map((tier, i) => {
                       const tierVms = selected.vms.filter(v => v.tier === tier).sort((a, b) => a.boot_order - b.boot_order)
                       return (
                         <Box key={tier} sx={{ display: 'contents' }}>
-                          {i > 0 && (
-                            <Box aria-hidden sx={{ alignSelf: 'center', color: 'text.disabled', transform: { xs: 'rotate(90deg)', md: 'none' } }}>
-                              <i className='ri-arrow-right-s-line' />
-                            </Box>
-                          )}
-                          <Box sx={{ flex: 1, minWidth: 0, border: 1, borderColor: alpha(TIER_TONE[tier], 0.45), borderRadius: 2, p: 1.25 }}>
+                          <Box sx={{ flex: 1, minWidth: 0, border: 1, borderColor: alpha(TIER_TONE[tier], 0.45), borderRadius: '3px', p: 1.25 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.75 }}>
                               <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: TIER_TONE[tier], color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</Box>
                               <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: TIER_TONE[tier] }}>{tierLabel(tier, t)}</Typography>
@@ -404,7 +298,7 @@ export default function RecoveryPlansTab({
                             </Box>
                             <Stack spacing={0.5}>
                               {tierVms.map(vm => (
-                                <Box key={vm.vm_id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.5, border: 1, borderColor: 'divider', borderRadius: 1.5, minWidth: 0 }}>
+                                <Box key={vm.vm_id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', px: 1, py: 0.5, border: 1, borderColor: 'divider', borderRadius: '3px', minWidth: 0 }}>
                                   <Typography variant='caption' sx={{ color: 'text.secondary', width: 22, textAlign: 'center', flexShrink: 0 }}>#{vm.boot_order}</Typography>
                                   <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vm.vm_name}</Typography>
                                   {otherPlansByGuest.has(vm.vm_id) && (
@@ -429,61 +323,8 @@ export default function RecoveryPlansTab({
                       )
                     })}
                   </Box>
-                </Box>
-
-                {/* MOAVI: 실행 기록 타임라인 */}
-                {history && history.length > 0 && (
-                  <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-                      {sectionTitle(t('siteRecovery.plans.executionHistory'))}
-                      <IconButton
-                        size='small'
-                        color='inherit'
-                        aria-label={t('siteRecovery.plans.clearHistory')}
-                        onClick={() => setConfirmClearHistory(true)}
-                        sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
-                      >
-                        <i className='ri-delete-bin-line' />
-                      </IconButton>
-                    </Box>
-                    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
-                      {history.slice(0, 10).map((exec, i) => {
-                        const tone = EXEC_TONE[exec.status] || '#888780'
-                        const took = exec.completed_at ? (Date.parse(exec.completed_at) - Date.parse(exec.started_at)) / 1000 : null
-                        return (
-                          <Box key={exec.id} sx={{ px: 1.5, py: 1, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                              <Box component='span' sx={{ fontSize: '0.7rem', fontWeight: 700, color: tone, bgcolor: alpha(tone, 0.12), px: 0.9, py: 0.15, borderRadius: 5 }}>
-                                {X[exec.status] || exec.status}
-                              </Box>
-                              <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                                {X[exec.type] || exec.type}{exec.scope_vmid ? ` · ${X.scope(exec.scope_vmid)}` : ''}
-                              </Typography>
-                              <Typography variant='caption' sx={{ color: 'text.secondary' }} title={new Date(exec.started_at).toLocaleString()}>
-                                {new Date(exec.started_at).toLocaleString(en ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                                {took != null && took > 0 ? ` · ${X.took(srDuration(took, en))}` : ''}
-                              </Typography>
-                            </Box>
-                            {exec.type === 'test' && (
-                              <ExecutionScreenshots
-                                executionId={exec.id}
-                                vmNameMap={Object.fromEntries((selected.vms || []).map(v => [v.vm_id, v.vm_name]))}
-                              />
-                            )}
-                          </Box>
-                        )
-                      })}
-                    </Box>
-                  </Box>
-                )}
-              </Box>
-            </Box>
-
-            {/* Actions keep their labels: these are the point of the screen and two of
-                them are destructive enough that a bare pictogram would be a trap.
-                MOAVI: 위험도별 색 — 페일오버 빨강, 테스트 페일오버 파랑, 정리 주황 */}
-            <DialogActions sx={{ px: 2.5, pb: 2.5, pt: 1, gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {selectedOrphan ? (
+            <Box sx={{ ...netRow, p: 1.5 }}>
+              {training && (selectedOrphan || selected.status === 'failing_back') ? null : selectedOrphan ? (
                 <Button
                   variant='outlined' size='small' color='error'
                   startIcon={<i className='ri-delete-bin-line' />}
@@ -503,14 +344,14 @@ export default function RecoveryPlansTab({
                   <Button
                     variant='contained' size='small' color='info'
                     startIcon={<i className='ri-arrow-go-back-line' />}
-                    onClick={() => { onFailback(selected.id); closeDrawer() }}
+                    onClick={() => { onFailback(selected.id) }}
                   >
                     {t('siteRecovery.plans.openFailback')}
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button
+                  {!training && <><Button
                     variant='outlined' size='small' color='error'
                     startIcon={<i className='ri-delete-bin-line' />}
                     onClick={() => void deletePlanAsked(selected)}
@@ -526,7 +367,7 @@ export default function RecoveryPlansTab({
                       <Button
                         variant='outlined' size='small'
                         startIcon={<i className='ri-pencil-line' />}
-                        onClick={() => { onEditPlan(selected.id); closeDrawer() }}
+                        onClick={() => { onEditPlan(selected.id) }}
                         disabled={selected.status === 'executing'}
                       >
                         {t('siteRecovery.plans.editPlan')}
@@ -537,11 +378,12 @@ export default function RecoveryPlansTab({
                   <Button
                     variant='outlined' size='small'
                     startIcon={<i className='ri-arrow-go-back-line' />}
-                    onClick={() => { onFailback(selected.id); closeDrawer() }}
+                    onClick={() => { onFailback(selected.id) }}
                   >
                     {t('siteRecovery.plans.failback')}
                   </Button>
-                  <Tooltip
+                  </>}
+                  {training && <><Tooltip
                     title={selected.status === 'failed_over' || selected.status === 'partially_failed_over' ? t('siteRecovery.plans.failedOverTooltip') : t('siteRecovery.plans.testActiveTooltip')}
                     disableHoverListener={!(selected.active_test_execution_id || selected.status === 'executing' || selected.status === 'failed_over' || selected.status === 'partially_failed_over')}
                     arrow
@@ -550,7 +392,7 @@ export default function RecoveryPlansTab({
                       <Button
                         variant='outlined' size='small' color='primary'
                         startIcon={<i className='ri-test-tube-line' />}
-                        onClick={() => { onTestFailover(selected.id); closeDrawer() }}
+                        onClick={() => { onTestFailover(selected.id) }}
                         disabled={!!selected.active_test_execution_id || selected.status === 'executing' || selected.status === 'failed_over' || selected.status === 'partially_failed_over'}
                       >
                         {t('siteRecovery.plans.testFailover')}
@@ -563,11 +405,13 @@ export default function RecoveryPlansTab({
                     <Button
                       variant='contained' size='small' color='warning'
                       startIcon={<i className='ri-eraser-line' />}
-                      onClick={() => { onCleanupTest(selected.id); closeDrawer() }}
+                      onClick={() => { onCleanupTest(selected.id) }}
                     >
                       {t('siteRecovery.failover.cleanup')}
                     </Button>
                   )}
+                  </>}
+                  {!training && <>
                   {/* While a failover runs (the plan is 'executing' from its first
                       guest on) a second one is refused by the engine: say so here */}
                   <Tooltip
@@ -579,28 +423,74 @@ export default function RecoveryPlansTab({
                       <Button
                         variant='contained' size='small' color='error'
                         startIcon={<i className='ri-shield-star-line' />}
-                        onClick={() => { onFailover(selected.id); closeDrawer() }}
+                        onClick={() => { onFailover(selected.id) }}
                         disabled={selected.status === 'failed_over' || selected.status === 'executing'}
                       >
                         {t('siteRecovery.plans.failover')}
                       </Button>
                     </span>
-                  </Tooltip>
+                  </Tooltip></>}
                 </>
               )}
-            </DialogActions>
-          </>
-        )}
-      </Dialog>
-
+            </Box>
+          </NetPanel>
+          <NetPanel title={t('siteRecovery.plans.executionHistory')} icon='file-list-line' action={!!history?.length &&
+                      <Button
+                        size='small'
+                        color='error'
+                        aria-label={t('siteRecovery.plans.clearHistory')}
+                        onClick={() => setClearTarget(selected.id)}
+                        sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                      >
+                        {t('siteRecovery.plans.clearHistory')}
+                      </Button>
+          }>
+            {historyLoading || !history?.length ? <Box sx={{ p: 2, fontSize: 13 }}>
+              {historyLoading ? t('common.loading') : tr('실행 기록이 없습니다.','No executions.')}
+            </Box> : <Box sx={{ overflowWrap: 'anywhere' }}>
+                      {history.map((exec, i) => {
+                        const tone = EXEC_TONE[exec.status] || '#888780'
+                        const took = exec.completed_at ? (Date.parse(exec.completed_at) - Date.parse(exec.started_at)) / 1000 : null
+                        return (
+                          <Box key={exec.id} sx={{ px: 1.5, py: 1, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                              <Box component='span' sx={{ fontSize: '0.7rem', fontWeight: 700, color: tone, bgcolor: alpha(tone, 0.12), px: 0.9, py: 0.15, borderRadius: '3px' }}>
+                                {X[exec.status] || exec.status}
+                              </Box>
+                              <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                                {X[exec.type] || exec.type}{exec.scope_vmid ? ` · ${X.scope(exec.scope_vmid)}` : ''}
+                              </Typography>
+                              <Typography variant='caption' sx={{ color: 'text.secondary' }} title={new Date(exec.started_at).toLocaleString()}>
+                                {new Date(exec.started_at).toLocaleString(en ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                {took != null && took > 0 ? ` · ${X.took(srDuration(took, en))}` : ''}
+                              </Typography>
+                            </Box>
+                            <Button size='small' aria-expanded={expanded === exec.id} onClick={() => expand(expanded === exec.id ? undefined : exec.id)}>
+                              {tr('실행 상세','Execution details')}
+                            </Button>
+                            {expanded === exec.id && <ExecutionTrace executionId={exec.id} status={exec.status} steps={[]} />}
+                            {exec.type === 'test' && (i < 10 || expanded === exec.id) && (
+                              <ExecutionScreenshots
+                                executionId={exec.id}
+                                vmNameMap={Object.fromEntries((selected.vms || []).map(v => [v.vm_id, v.vm_name]))}
+                              />
+                            )}
+                          </Box>
+                        )
+                      })}
+            </Box>}
+          </NetPanel>
+        </Box>
+      )))}
       {/* Clear history confirmation */}
-      <Dialog open={confirmClearHistory} onClose={() => setConfirmClearHistory(false)} maxWidth='sm' fullWidth>
+      <Dialog open={!!clearTarget && clearTarget === selected?.id} onClose={() => setClearTarget(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{t('siteRecovery.plans.clearHistory')}</DialogTitle>
         <DialogContent>
+          <DialogContentText component='div'><b>{selected?.name}</b></DialogContentText>
           <DialogContentText>{t('siteRecovery.plans.clearHistoryConfirm')}</DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConfirmClearHistory(false)}>{t('common.cancel')}</Button>
+          <Button onClick={() => setClearTarget(null)}>{t('common.cancel')}</Button>
           <Button variant='contained' color='error' onClick={handleClearHistory}>
             {t('common.confirm')}
           </Button>

@@ -13,6 +13,7 @@ describe('adviceOf', () => {
     expect(r.verdict).toBe('block')
     expect(r.action).toBe('block')
     expect(r.reasons.join(' ')).toMatch(/한 번도 보낸 적 없는/)
+    expect(r.reasons.join(' ')).toContain('2.0 GiB')
   })
   it('asks to check first when the address is known and the volume is moderate over HTTPS', () => {
     expect(adviceOf(a({ kind: 'exfil', target: '203.0.113.9', bytes: 300 * MB, isNew: false, ratio: 6, service: 'HTTPS', vmid: 101 })).verdict).toBe('review')

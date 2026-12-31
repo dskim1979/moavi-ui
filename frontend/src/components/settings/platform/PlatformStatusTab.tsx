@@ -6,10 +6,10 @@
 // tab is open. Enterprise (Features.PLATFORM_STATUS), provider administrators
 // only: gated in settings/page.jsx and on the routes.
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Alert, Box, Card, CardContent, Chip, CircularProgress, IconButton, LinearProgress, Tab, Tabs, Tooltip, Typography } from '@mui/material'
-import { useLocale, useTranslations } from 'next-intl'
+import { useFormatter, useLocale, useTranslations } from 'next-intl'
 
 import PagedRows from '@/components/ui/PagedRows'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
@@ -482,14 +482,26 @@ function RetentionSection({ retention }: Readonly<{ retention: Record<string, nu
 
 type View = 'overview' | 'database' | 'orchestrator' | 'moaviHa'
 
-export default function PlatformStatusTab() {
+export default function PlatformStatusTab({ jump }: { jump?: { target?: string } } = {}) {
+  const retention = useRef<HTMLDivElement>(null)
+  const format = useFormatter()
+  const h = useTranslations('settingsHub')
   const t = useTranslations('platformStatus')
-  const locale = useLocale()
-  const [view, setView] = useState<View>('overview')
+  const [view, setView] = useState<View>('overview') // MOAVI: 검색에서도 같은 보기 사용
   const { data, error, isLoading, isValidating, mutate } = useSWRFetch<PlatformStatus>(STATUS_URL, {
     refreshInterval: REFRESH_MS,
     revalidateOnFocus: true
   })
+
+  useEffect(() => {
+    if (jump) setView(jump.target === 'ha' ? 'moaviHa' : jump.target === 'database' ? 'database' : 'overview')
+  }, [jump])
+  useEffect(() => {
+    if (jump?.target === 'retention' && view === 'overview' && data?.orchestrator) {
+      retention.current?.focus()
+      retention.current?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [jump, view, !!data?.orchestrator])
 
   if (isLoading && !data) {
     return (
@@ -518,7 +530,7 @@ export default function PlatformStatusTab() {
           {t('summary', {
             version: data.frontend.version,
             host: data.frontend.hostname,
-            time: new Intl.DateTimeFormat(locale, { timeStyle: 'medium' }).format(nowMs)
+            time: format.dateTime(nowMs, { timeStyle: 'medium' })
           })}
         </Typography>
         <Tooltip title={t('refresh')}>
@@ -536,7 +548,7 @@ export default function PlatformStatusTab() {
         <Tab value='overview' label={t('views.overview')} sx={{ minHeight: 40 }} />
         <Tab value='database' label={t('views.database')} sx={{ minHeight: 40 }} />
         {enterprise && <Tab value='orchestrator' label={t('views.orchestrator')} sx={{ minHeight: 40 }} />}
-        <Tab value='moaviHa' label={locale === 'en' ? 'High availability' : '관리 서버 이중화'} sx={{ minHeight: 40 }} data-testid='platform-tab-moavi-ha' />
+        <Tab value='moaviHa' label={h('ha')} sx={{ minHeight: 40 }} data-testid='platform-tab-moavi-ha' />
       </Tabs>
 
       {current === 'overview' && (
@@ -545,7 +557,7 @@ export default function PlatformStatusTab() {
           <ServicesSection services={data.services} node={here} />
           <HostSection host={data.host} disks={data.disks} node={here} />
           <FrontendSection frontend={data.frontend} />
-          {data.orchestrator && <RetentionSection retention={data.orchestrator.retention ?? {}} />}
+          {data.orchestrator && <div ref={retention} tabIndex={-1}><RetentionSection retention={data.orchestrator.retention ?? {}} /></div>}
         </>
       )}
       {current === 'database' && <DatabaseSection database={data.database} nowMs={nowMs} />}

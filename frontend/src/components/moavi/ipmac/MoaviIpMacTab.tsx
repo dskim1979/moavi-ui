@@ -6,12 +6,16 @@
 //  보기 전용 — 예약·할당은 다음 단계. 겹침(다른 VM·노드와 같은 MAC·IP)·IP 확인 안 됨 표시, CSV 내려받기
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ipmac/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, Fragment, useEffect, useMemo, useState } from 'react'
 
 import Link from 'next/link'
-import { useLocale } from 'next-intl'
+import { useSearchParams } from 'next/navigation'
+import { useSWRFetch } from '@/hooks/useSWRFetch'
+import { PageBar, Panel, Summary, Tasks, jumpTo, stack, type Action } from '../glance/Glance'
+import { viewOf } from './MoaviTopologyTabs'
+import { useLocale, useTranslations } from 'next-intl'
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, FormControl, IconButton, InputAdornment, MenuItem, Select,
+  Alert, Box, Button, Chip, CircularProgress, IconButton, InputAdornment, MenuItem, Select,
   Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 
@@ -96,10 +100,10 @@ function Addr({ value, dup, stale, tip, staleTip, staleLabel, onPick }: {
 }) {
   const body = (
     <Box
-      component='span'
+      component={dup ? 'button' : 'span'}
       onClick={dup ? () => onPick(value) : undefined}
       sx={{
-        ...MONO, display: 'inline-flex', alignItems: 'center', gap: 0.5,
+        ...MONO, background: 'none', border: 0, p: 0, overflowWrap: 'anywhere', maxWidth: '100%', display: 'inline-flex', alignItems: 'center', gap: 0.5,
         color: dup ? 'error.main' : stale ? 'text.disabled' : 'text.primary',
         cursor: dup ? 'pointer' : 'default', fontWeight: dup ? 600 : 400,
       }}
@@ -115,16 +119,26 @@ function Addr({ value, dup, stale, tip, staleTip, staleLabel, onPick }: {
 
 const pctText = (n: number | null) => (n == null ? '—' : `${n.toFixed(n < 10 ? 1 : 0)}%`)
 
-export default function MoaviIpMacTab() {
-  const en = useLocale() === 'en'
+export default function MoaviIpMacTab({ children }: {
+  children: (connectionId: string, hv: IpMacHvConn[] | null, network: boolean, toggle: () => void) => ReactNode
+}) {
+  const tr = useTranslations('topologyGlance')
+  const t = useTranslations()
+  const params = useSearchParams()
+  const view = params.get('view')
+  const query = params.get('q') ?? ''
+  const [network, setNetwork] = useState(view === 'network')
+  const [at, setAt] = useState<Date | null>(null)
+  const en = useLocale() !== 'ko'
   const T = en ? TXT.en : TXT.ko
 
-  const [inv, setInv] = useState<PveInventory | null>(null)
+  const inventory = useSWRFetch<{data:PveInventory}>('/api/v1/inventory')
+  const inv = inventory.data?.data
   const [vms, setVms] = useState<VmsPayload | null>(null)
   const [hv, setHv] = useState<IpMacHvConn[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(query)
   const [kind, setKind] = useState<IpMacKind | ''>('')
   const [connId, setConnId] = useState('')
   const [onlyDup, setOnlyDup] = useState(false)
@@ -132,8 +146,8 @@ export default function MoaviIpMacTab() {
   const [page, setPage] = useState(0)
   const [perPage, setPerPage] = useState(20)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const polls = useRef(0)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [revision, setRevision] = useState(0)
+
 
   const getJson = async (url: string) => {
     const res = await fetch(url, { cache: 'no-store' })
@@ -142,50 +156,57 @@ export default function MoaviIpMacTab() {
     return json?.data
   }
 
-  // 다른 하이퍼바이저 — 처음 읽는 연결이 있으면 잠시 뒤 다시 (최대 MAX_POLLS 번)
-  const loadHv = useCallback(async (refresh = false) => {
-    if (timer.current) clearTimeout(timer.current)
-    try {
-      const data: IpMacHvConn[] = await getJson(refresh ? '/api/v1/moavi/ipmac?refresh=1' : '/api/v1/moavi/ipmac')
-      setHv(data ?? [])
-      if ((data ?? []).some(c => c.reading) && polls.current < MAX_POLLS) {
-        polls.current++
-        timer.current = setTimeout(() => loadHv(), 5000)
+  // 구성도와 표가 같은 외부 연결 응답을 사용한다.
+  useEffect(() => {
+    let stopped = false
+    let polls = 0
+    let timer: ReturnType<typeof setTimeout>
+    const loadHv = async (refresh = false) => {
+      try {
+        const list: IpMacHvConn[] = await getJson(refresh ? '/api/v1/moavi/ipmac?refresh=1' : '/api/v1/moavi/ipmac') ?? []
+        if (stopped) return
+        setHv(list)
+        const pending = list.some(c => c.reading) && polls++ < MAX_POLLS
+        timer = setTimeout(() => loadHv(), pending ? 5000 : 60000)
+      } catch {
+        if (stopped) return
+        setHv(prev => prev ?? [])
+        timer = setTimeout(() => loadHv(), 60000)
       }
-    } catch {
-      // 연결 조회 권한이 없거나 실패 — Proxmox 만 보여 줌
-      setHv([])
     }
-  }, [])
-
-  const load = useCallback(async (refresh = false) => {
     setLoading(true)
     setError(null)
-    polls.current = 0
-    const pve = Promise.all([getJson('/api/v1/inventory'), getJson(refresh ? '/api/v1/vms?refresh=1' : '/api/v1/vms')])
-      .then(([i, v]) => { setInv(i ?? {}); setVms(v ?? {}) })
-      .catch((e: any) => setError(e?.message || String(e)))
-    await Promise.all([pve, loadHv(refresh)])
-    setLoading(false)
-  }, [loadHv])
+    const pve = getJson(revision ? '/api/v1/vms?refresh=1' : '/api/v1/vms')
+      .then(v => { if (!stopped) { setVms(v ?? {}); setAt(new Date()) } })
+      .catch(e => { if (!stopped) setError(String(e.message || e)) })
+    void Promise.all([pve, loadHv(revision > 0)]).then(() => { if (!stopped) setLoading(false) })
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [revision])
 
   useEffect(() => {
-    load()
-    return () => { if (timer.current) clearTimeout(timer.current) }
-  }, [load])
+    setQ(query)
+    if (view === 'network') setNetwork(true)
+    if (view === 'ipam' || query) {
+      setKind('')
+      setConnId('')
+      setOnlyDup(false)
+      setOnlyNoIp(false)
+      setCollapsed(new Set())
+    }
+  }, [view, query])
 
-  // 주소의 ?q= (구성도 상세 창의 'IP·MAC 관리에서 보기') → 처음 검색어
+  const ready = !!(vms || error) && hv !== null && !!(inv || inventory.error)
   useEffect(() => {
-    const q0 = new URLSearchParams(window.location.search).get('q')
-    if (q0) setQ(q0)
-  }, [])
+    if (ready && (view || query)) jumpTo(viewOf(view ?? 'ipam'))
+  }, [ready, view, query])
 
   const data = useMemo(() => buildIpMac(fromProxmox(inv, vms?.vms), fromHv(hv)), [inv, vms, hv])
   const kinds = useMemo(() => KIND_ORDER.filter(k => data.hosts.some(h => h.kind === k) || data.vms.some(v => v.kind === k)), [data])
   const counts = useMemo(() => Object.fromEntries(KIND_ORDER.map(k => [k, {
     hosts: data.hosts.filter(h => h.kind === k).length, vms: data.vms.filter(v => v.kind === k).length,
   }])) as Record<IpMacKind, { hosts: number; vms: number }>, [data])
-  const conns = useMemo(() => [...new Map(data.hosts.filter(h => !kind || h.kind === kind).map(h => [h.connId, h.connectionName])).entries()], [data, kind])
+  const conns = [...(inv?.clusters ?? []).map(c => ({id:c.id,name:c.name,kind:'pve' as const})),
+    ...(hv ?? []).map(c => ({id:c.id,name:c.name,kind:c.type as IpMacKind}))]
   const scoped = useMemo(() => ({
     hosts: data.hosts.filter(h => (!kind || h.kind === kind) && (!connId || h.connId === connId)),
     vms: data.vms.filter(v => (!kind || v.kind === kind) && (!connId || v.connId === connId)),
@@ -195,7 +216,7 @@ export default function MoaviIpMacTab() {
 
   useEffect(() => { setPage(0) }, [q, kind, connId, onlyDup, onlyNoIp])
 
-  const pick = (v: string) => { setQ(v); setOnlyDup(false); setOnlyNoIp(false) }
+  const pick = (v: string) => { setCollapsed(new Set()); setQ(v); setOnlyDup(false); setOnlyNoIp(false) }
   const toggle = (key: string) => setCollapsed(prev => {
     const next = new Set(prev)
     if (next.has(key)) next.delete(key); else next.add(key)
@@ -211,18 +232,7 @@ export default function MoaviIpMacTab() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
-  const stat = (label: string, n: number, opts: { warn?: boolean; active?: boolean; onClick?: () => void } = {}) => (
-    <Chip
-      label={`${label} ${n.toLocaleString()}`}
-      size='small'
-      variant={opts.active ? 'filled' : 'outlined'}
-      color={opts.warn && n > 0 ? 'error' : opts.active ? 'primary' : 'default'}
-      onClick={opts.onClick}
-      sx={{ fontWeight: 600 }}
-    />
-  )
-
-  const addrProps = { staleTip: T.staleTip, staleLabel: T.stale, onPick: pick }
+  const addrProps = { staleTip: T.staleTip, staleLabel: T.stale, onPick: (address:string) => {setConnId(''); setKind(''); pick(address)} }
 
   // VM 의 MAC · IP · 네트워크 칸 — 카드별 정보가 있으면 카드마다 한 줄로 맞춤
   const nicLines = (v: IpMacVm) => {
@@ -237,70 +247,73 @@ export default function MoaviIpMacTab() {
     return <Chip size='small' label={T[h.status]} color={color as any} variant='outlined' sx={{ height: 20, fontSize: '0.7rem' }} />
   }
 
-  const shownGroups = groups.slice(page * perPage, page * perPage + perPage)
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(groups.length / perPage) - 1))
+  const shownGroups = groups.slice(currentPage * perPage, currentPage * perPage + perPage)
   const pending = (hv ?? []).filter(c => c.reading)
   const failed = (hv ?? []).filter(c => !c.reading && (!c.ok || c.addrError))
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1, minHeight: 0 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-        <TextField
-          size='small'
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder={T.search}
-          sx={{ minWidth: 320, flex: '1 1 320px', maxWidth: 480 }}
-          InputProps={{ startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment> }}
-        />
-        <FormControl size='small' sx={{ minWidth: 170 }}>
-          <Select value={connId} displayEmpty onChange={e => setConnId(String(e.target.value))}>
-            <MenuItem value=''>{T.allConn}</MenuItem>
-            {conns.map(([id, name]) => <MenuItem key={id} value={id}>{name}</MenuItem>)}
-          </Select>
-        </FormControl>
-        <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
-          <Button size='small' variant='text' onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map(g => g.host.key)))}>
-            {collapsed.size ? T.expandAll : T.collapseAll}
-          </Button>
-          <Button size='small' variant='outlined' onClick={() => load(true)} disabled={loading}
-            startIcon={loading ? <CircularProgress size={14} /> : <i className='ri-refresh-line' />}>{T.refresh}</Button>
-          <Button size='small' variant='outlined' onClick={downloadCsv} disabled={groups.length === 0}
-            startIcon={<i className='ri-download-2-line' />}>{T.csv}</Button>
-        </Box>
-      </Box>
-
-      {/* 하이퍼바이저별로 나눠 보기 — 로고 · 이름 · 노드/VM 수 */}
-      <ToggleButtonGroup
-        exclusive
-        size='small'
-        value={kind}
-        onChange={(_e, v) => { if (v !== null) { setKind(v); setConnId('') } }}
-        sx={{ flexWrap: 'wrap', '& .MuiToggleButton-root': { textTransform: 'none', gap: 1, px: 1.5, py: 0.5 } }}
-      >
-        <ToggleButton value=''>
-          <i className='ri-apps-2-line' style={{ fontSize: 16 }} />
-          <Typography variant='body2' sx={{ fontWeight: 600 }}>{T.allKind}</Typography>
-          <Typography variant='caption' color='text.secondary'>{data.hosts.length} · {data.vms.length}</Typography>
-        </ToggleButton>
-        {kinds.map(k => (
-          <ToggleButton key={k} value={k} sx={{ borderBottom: `3px solid ${KIND_COLOR[k]} !important` }}>
-            <KindLogo kind={k} />
-            <Typography variant='body2' sx={{ fontWeight: 600 }}>{KIND_LABEL[k]}</Typography>
-            <Typography variant='caption' color='text.secondary'>{counts[k]?.hosts ?? 0} · {counts[k]?.vms ?? 0}</Typography>
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-        {stat(T.hosts, sum.hosts)}
-        {stat(T.guests, sum.guests)}
-        {stat(T.macs, sum.macs)}
-        {stat(T.ips, sum.ips)}
-        {stat(T.dupMac, sum.dupMacs, { warn: true, active: onlyDup, onClick: () => { setOnlyDup(v => !v); setOnlyNoIp(false) } })}
-        {stat(T.dupIp, sum.dupIps, { warn: true, active: onlyDup, onClick: () => { setOnlyDup(v => !v); setOnlyNoIp(false) } })}
-        {stat(T.noIp, sum.noIp, { active: onlyNoIp, onClick: () => { setOnlyNoIp(v => !v); setOnlyDup(false) } })}
-      </Box>
-
+  const show = (filter = '', value = '') => {
+    pick(value)
+    setOnlyDup(filter === 'dup')
+    setOnlyNoIp(filter === 'unknown')
+    jumpTo('ipam')
+  }
+  const pveScope = (!kind || kind === 'pve') && (!connId || inv?.clusters?.some(c=>c.id===connId))
+  const hvKnown = hv?.some(c=>c.ok && (!connId || connId===c.id) && (!kind || kind===c.type))
+  const hostsKnown = (pveScope && !!inv?.clusters) || hvKnown
+  const known = (pveScope && !!vms?.vms) || hvKnown
+  const value = (n:number) => known ? n : null
+  const tasks: Action[] = []
+  for (const key of ['dupIps','dupMacs'] as const) {
+    const first = [...scoped.hosts,...scoped.vms].find(row => row[key].length)?.[key][0]
+    if (first) tasks.push({label:key === 'dupIps' ? T.dupIp : T.dupMac, note:first,
+      tone:key === 'dupIps'?'red':'amber', icon:key === 'dupIps'?'ri-alert-line':'ri-link', action:tr('compare'),
+      onClick:()=>{setConnId('');setKind('');show('',first)}})
+  }
+  if (sum.noIp) tasks.push({label:tr('unknown',{count:sum.noIp}), note:scoped.vms.filter(v=>!v.template&&!v.ips.length&&!v.staleIps.length).slice(0,2).map(v=>v.name).join(' · '),
+    tone:'blue', icon:'ri-search-line',action:tr('list'),onClick:()=>show('unknown')})
+  const search = (width:number) => <TextField size='small' type='search' value={q} placeholder={tr('find')} title={T.search}
+    inputProps={{'aria-label':tr('find')}} sx={{width,maxWidth:'100%'}}
+    InputProps={{startAdornment:<InputAdornment position='start'><i className='ri-search-line'/></InputAdornment>}}
+    onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)show('',q)}}/>
+  const actions = <>
+    {search(205)}
+    <Select size='small' displayEmpty value={kind} inputProps={{'aria-label':tr('types')}} onChange={e=>setKind(e.target.value as IpMacKind | '')}>
+      <MenuItem value=''>{tr('types')}</MenuItem>
+      {kinds.map(k=><MenuItem value={k} key={k}><KindLogo kind={k}/>{KIND_LABEL[k]} · {counts[k].hosts} / {counts[k].vms}</MenuItem>)}
+    </Select>
+    <ToggleButtonGroup exclusive size='small' value={onlyDup?'dup':onlyNoIp?'unknown':'all'}
+      sx={{'& button':{fontSize:12,py:'4px',px:'9px'}}}
+      onChange={(_,v)=>{setOnlyDup(v==='dup');setOnlyNoIp(v==='unknown');setCollapsed(new Set())}}>
+      <ToggleButton value='all'>{T.allKind}</ToggleButton><ToggleButton value='dup'>{tr('overlap')}</ToggleButton>
+      <ToggleButton value='unknown'>{T.noIp}</ToggleButton>
+    </ToggleButtonGroup>
+    <Button size='small' variant='outlined' onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map(g => g.host.key)))}>
+      {collapsed.size ? T.expandAll : T.collapseAll}
+    </Button>
+    <Button size='small' variant='outlined' aria-label={T.csv} onClick={downloadCsv} disabled={!groups.length}
+      startIcon={<i className='ri-download-2-line' />}>CSV</Button>
+  </>
+  return <Box sx={stack}>
+    <PageBar title={t('navigation.topology')} at={at} busy={loading}
+      refresh={()=>{void inventory.mutate(); setRevision(n=>n+1)}}>
+      {search(240)}
+      <Select size='small' value={connId} displayEmpty inputProps={{'aria-label':T.allConn}} sx={{maxWidth:230}}
+        onChange={e=>{setConnId(e.target.value);setKind('')}}>
+        <MenuItem value=''>{T.allConn}</MenuItem>
+        {conns.map(c=><MenuItem key={c.id} value={c.id}><KindLogo kind={c.kind}/>{c.name}</MenuItem>)}
+      </Select>
+      <Button variant='outlined' startIcon={<i className='ri-price-tag-3-line'/>} onClick={()=>jumpTo('ipam')}>{tr('ipam')}</Button>
+    </PageBar>
+    <Summary items={[
+      {label:T.hosts,icon:'ri-server-line',tone:'blue',value:hostsKnown?sum.hosts:null,unit:tr('unit'),note:hostsKnown&&tr('hosts',{total:conns.filter(c=>(!connId||c.id===connId)&&(!kind||c.kind===kind)).length,online:scoped.hosts.filter(h=>h.status==='online').length}),onClick:()=>jumpTo('infra')},
+      {label:tr('guests'),icon:'ri-computer-line',tone:'green',value:value(sum.guests),unit:tr('unit'),note:known&&[tr('running')+' '+scoped.vms.filter(v=>v.status==='running').length,tr('stopped')+' '+scoped.vms.filter(v=>v.status==='stopped').length].join(' · '),onClick:()=>show()},
+      {label:T.colIp,icon:'ri-link',tone:'purple',value:value(sum.ips),unit:tr('count'),note:known&&T.colMac+' '+sum.macs,onClick:()=>show()},
+      {label:tr('overlap'),icon:'ri-error-warning-line',tone:'red',value:value(sum.dupIps+sum.dupMacs),unit:tr('count'),note:known&&('IP '+sum.dupIps+' · MAC '+sum.dupMacs),onClick:()=>show('dup')},
+      {label:T.noIp,icon:'ri-search-line',tone:'amber',value:value(sum.noIp),unit:tr('unit'),note:sum.noIp?tr('check'):null,onClick:()=>show('unknown')}
+    ]}/>
+    <Tasks items={tasks}/>
+    {inventory.error && <Alert severity='error'>{T.fail}</Alert>}
       {error && <Alert severity='error'>{T.fail}: {error}</Alert>}
       {vms?.ipIndexWarming && <Alert severity='info'>{T.warming}</Alert>}
       {vms?.partial && <Alert severity='warning'>{T.partial}</Alert>}
@@ -315,50 +328,46 @@ export default function MoaviIpMacTab() {
         </Alert>
       ))}
 
-      <Card sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <TableContainer sx={{ flex: 1, minHeight: 0 }}>
-          <Table size='small' stickyHeader>
+      {children(connId,hv,network,()=>setNetwork(v=>!v))}
+      <Panel id='ipam' title={tr('ipam')} icon='ri-list-unordered' count={groups.reduce((n,g)=>n+g.vms.length,0)} actions={actions}>
+        <TableContainer sx={{'@media (max-width: 760px)':{
+          '& thead': {display:'block',position:'absolute',width:'1px',height:'1px',overflow:'hidden',clipPath:'inset(50%)'},
+          '&& tbody td:first-child, && tbody td:last-child': {flex:'0 0 46px'},
+          '&& tbody td:nth-child(2)': {flex:'1 1 calc(100% - 48px)', minWidth:0},
+          '&& tbody td[data-label]': {textAlign:'left'},
+          '& td[data-label]::before': {display:'block',content:'attr(data-label)',fontSize:11,color:'text.secondary',mb:1}
+        }}}>
+          <Table size='small'>
             <TableHead>
               <TableRow>
                 <TableCell sx={{ width: 36 }} />
-                <TableCell>{T.colVm}</TableCell>
+                <TableCell>{T.hosts} / {T.colVm}</TableCell>
+                <TableCell>{tr('status')}</TableCell>
                 <TableCell align='right' sx={{ width: 70 }}>{T.colCpu}</TableCell>
                 <TableCell align='right' sx={{ width: 80 }}>{T.colMem}</TableCell>
-                <TableCell>{T.colMac}</TableCell>
-                <TableCell>{T.colIp}</TableCell>
+                {/* MOAVI: IPv6(fe80:…:cabb) 가 중간에서 끊기지 않게 */}
+                <TableCell sx={{ minWidth: 290 }}>{T.colIp}</TableCell>
+                {/* MAC 한 줄(17자)이 두 줄로 잘리지 않게 */}
+                <TableCell sx={{ minWidth: 170 }}>{T.colMac}</TableCell>
                 <TableCell>{T.colNet}</TableCell>
+                <TableCell>{tr('open')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {loading && !inv && !hv && (
-                <TableRow><TableCell colSpan={7} align='center' sx={{ py: 6 }}><CircularProgress size={24} /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} align='center' sx={{ py: 6 }}><CircularProgress size={24} /></TableCell></TableRow>
               )}
               {!loading && shownGroups.length === 0 && (
-                <TableRow><TableCell colSpan={7} align='center' sx={{ py: 6, color: 'text.secondary' }}>{T.empty}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} align='center' sx={{ py: 6, color: 'text.secondary' }}>{T.empty} <Button onClick={()=>{setKind('');setConnId('');pick('')}}>{t('moaviGlance.reset')}</Button></TableCell></TableRow>
               )}
-              {shownGroups.map(({ host: h, vms: list, total }, gi) => {
+              {shownGroups.map(({ host: h, vms: list, total }) => {
                 const open = !collapsed.has(h.key)
-                const firstOfKind = gi === 0 || shownGroups[gi - 1].host.kind !== h.kind
                 return (
                   <Fragment key={h.key}>
-                    {/* 하이퍼바이저 구역 머리 — 종류가 바뀌는 곳마다 */}
-                    {firstOfKind && (
-                      <TableRow>
-                        <TableCell colSpan={7} sx={{ py: 1, borderLeft: `4px solid ${KIND_COLOR[h.kind]}`, bgcolor: 'background.default' }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <KindLogo kind={h.kind} size={22} />
-                            <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{KIND_LABEL[h.kind]}</Typography>
-                            <Typography variant='caption' color='text.secondary'>
-                              {T.hosts} {counts[h.kind]?.hosts ?? 0} · {T.guests} {counts[h.kind]?.vms ?? 0}
-                            </Typography>
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    )}
                     {/* 노드 줄 — 노드 정보와 노드의 IP·MAC */}
-                    <TableRow sx={{ bgcolor: 'action.hover', verticalAlign: 'top', '& td': { borderBottomColor: 'divider' } }}>
+                    <TableRow sx={{ bgcolor: 'primary.lighterOpacity', verticalAlign: 'middle', '& td': { borderBottomColor: 'divider' } }}>
                       <TableCell sx={{ px: 0.5, borderLeft: `4px solid ${KIND_COLOR[h.kind]}` }}>
-                        <IconButton size='small' onClick={() => toggle(h.key)}>
+                        <IconButton size='small' aria-label={h.name} aria-expanded={open} onClick={() => toggle(h.key)}>
                           <i className={open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />
                         </IconButton>
                       </TableCell>
@@ -372,45 +381,46 @@ export default function MoaviIpMacTab() {
                               </Typography>
                             </Tooltip>
                           ) : <Typography variant='body2' sx={{ fontWeight: 700 }}>{h.name}</Typography>}
-                          {statusChip(h)}
                           <Typography variant='caption' color='text.secondary'>
                             {[KIND_LABEL[h.kind], h.connectionName, h.cluster].filter(Boolean).join(' · ')}
                           </Typography>
                           <Chip size='small' label={T.vmCount(list.length, total)} sx={{ height: 20, fontSize: '0.7rem' }} />
                         </Box>
                       </TableCell>
-                      <TableCell align='right'><Typography variant='body2'>{pctText(h.cpuPct)}</Typography></TableCell>
-                      <TableCell align='right'><Typography variant='body2'>{pctText(h.memPct)}</Typography></TableCell>
-                      <TableCell>
+                      <TableCell data-label={tr('status')}>{statusChip(h)}</TableCell>
+                      <TableCell data-label={T.colCpu} align='right'><Typography variant='body2'>{pctText(h.cpuPct)}</Typography></TableCell>
+                      <TableCell data-label={T.colMem} align='right'><Typography variant='body2'>{pctText(h.memPct)}</Typography></TableCell>
+                      <TableCell data-label={T.colIp}>
+                        {h.ips.length === 0
+                          ? <Typography variant='body2' color='text.disabled'>—</Typography>
+                          : h.ips.map(ip => <Box key={ip}><Addr value={ip} dup={h.dupIps.includes(ip)} tip={T.dupIpTip} {...addrProps} /></Box>)}
+                      </TableCell>
+                      <TableCell data-label={T.colMac}>
                         {h.macs.length === 0
                           ? <Tooltip title={h.kind === 'pve' ? T.noMacPve : ''}><Typography variant='body2' color='text.disabled'>—</Typography></Tooltip>
                           : h.nics.filter(n => n.mac).map((n, i) => (
                             <Box key={`${n.mac}-${i}`}><Addr value={n.mac} dup={h.dupMacs.includes(n.mac)} tip={T.dupMacTip} {...addrProps} /></Box>
                           ))}
                       </TableCell>
-                      <TableCell>
-                        {h.ips.length === 0
-                          ? <Typography variant='body2' color='text.disabled'>—</Typography>
-                          : h.ips.map(ip => <Box key={ip}><Addr value={ip} dup={h.dupIps.includes(ip)} tip={T.dupIpTip} {...addrProps} /></Box>)}
-                      </TableCell>
-                      <TableCell>
+                      <TableCell data-label={T.colNet}>
                         {h.nics.filter(n => n.label || n.network).map((n, i) => (
                           <Typography key={i} variant='caption' component='div' color='text.secondary' sx={{ lineHeight: 1.7 }}>
                             {[n.label, n.network].filter(Boolean).join(' · ')}
                           </Typography>
                         ))}
                       </TableCell>
+                      <TableCell>{h.href && <IconButton size="small" component={Link} href={h.href} aria-label={T.open}><i className="ri-arrow-right-up-line"/></IconButton>}</TableCell>
                     </TableRow>
 
                     {open && list.length === 0 && total > 0 && (
-                      <TableRow><TableCell /><TableCell colSpan={6}><Typography variant='caption' color='text.secondary'>{T.noVm}</Typography></TableCell></TableRow>
+                      <TableRow><TableCell /><TableCell colSpan={8}><Typography variant='caption' color='text.secondary'>{T.noVm}</Typography></TableCell></TableRow>
                     )}
 
                     {/* VM 줄 */}
                     {open && list.map(v => {
                       const lines = nicLines(v)
                       return (
-                        <TableRow key={v.key} hover sx={{ verticalAlign: 'top' }}>
+                        <TableRow key={v.key} hover sx={{ verticalAlign: 'middle' }}>
                           <TableCell sx={{ borderLeft: `4px solid ${KIND_COLOR[v.kind]}33` }} />
                           <TableCell sx={{ pl: 3 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -425,16 +435,10 @@ export default function MoaviIpMacTab() {
                               {!v.template && v.guestType === 'lxc' && <Chip size='small' label={T.ct} variant='outlined' sx={{ height: 18, fontSize: '0.7rem' }} />}
                             </Box>
                           </TableCell>
-                          <TableCell align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.cpuPct) : '—'}</Typography></TableCell>
-                          <TableCell align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.memPct) : '—'}</Typography></TableCell>
-                          <TableCell>
-                            {v.nics.length > 0
-                              ? lines.map(l => <Box key={l.key} sx={{ minHeight: 22 }}>{l.mac ? <Addr value={l.mac} dup={v.dupMacs.includes(l.mac)} tip={T.dupMacTip} {...addrProps} /> : <Typography variant='body2' color='text.disabled'>—</Typography>}</Box>)
-                              : v.macs.length === 0
-                                ? <Typography variant='body2' color='text.disabled'>—</Typography>
-                                : v.macs.map(m => <Box key={m}><Addr value={m} dup={v.dupMacs.includes(m)} tip={T.dupMacTip} {...addrProps} /></Box>)}
-                          </TableCell>
-                          <TableCell>
+                          <TableCell data-label={tr('status')}><Chip size='small' color={v.status==='running'?'success':'default'} label={v.status==='unknown'?T.unknown:tr(v.status)} /></TableCell>
+                          <TableCell data-label={T.colCpu} align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.cpuPct) : '—'}</Typography></TableCell>
+                          <TableCell data-label={T.colMem} align='right'><Typography variant='body2' color='text.secondary'>{v.status === 'running' ? pctText(v.memPct) : '—'}</Typography></TableCell>
+                          <TableCell data-label={T.colIp}>
                             {v.nics.length > 0
                               ? lines.map(l => (
                                 <Box key={l.key} sx={{ minHeight: 22 }}>
@@ -453,11 +457,19 @@ export default function MoaviIpMacTab() {
                                 </>
                               )}
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={T.colMac}>
+                            {v.nics.length > 0
+                              ? lines.map(l => <Box key={l.key} sx={{ minHeight: 22 }}>{l.mac ? <Addr value={l.mac} dup={v.dupMacs.includes(l.mac)} tip={T.dupMacTip} {...addrProps} /> : <Typography variant='body2' color='text.disabled'>—</Typography>}</Box>)
+                              : v.macs.length === 0
+                                ? <Typography variant='body2' color='text.disabled'>—</Typography>
+                                : v.macs.map(m => <Box key={m}><Addr value={m} dup={v.dupMacs.includes(m)} tip={T.dupMacTip} {...addrProps} /></Box>)}
+                          </TableCell>
+                          <TableCell data-label={T.colNet}>
                             {v.nics.length > 0
                               ? lines.map(l => <Typography key={l.key} variant='caption' component='div' color='text.secondary' sx={{ minHeight: 22, lineHeight: '22px' }}>{l.net || '—'}</Typography>)
                               : <Typography variant='body2' color='text.disabled'>—</Typography>}
                           </TableCell>
+                          <TableCell>{v.href && <IconButton size="small" component={Link} href={v.href} aria-label={T.open}><i className="ri-arrow-right-up-line"/></IconButton>}</TableCell>
                         </TableRow>
                       )
                     })}
@@ -470,16 +482,15 @@ export default function MoaviIpMacTab() {
         <TablePagination
           component='div'
           count={groups.length}
-          page={Math.min(page, Math.max(0, Math.ceil(groups.length / perPage) - 1))}
+          page={currentPage}
           onPageChange={(_, p) => setPage(p)}
           rowsPerPage={perPage}
           onRowsPerPageChange={e => { setPerPage(Number(e.target.value)); setPage(0) }}
           rowsPerPageOptions={[10, 20, 50, 100]}
           labelRowsPerPage={T.rows}
         />
-      </Card>
+      </Panel>
 
       <Typography variant='caption' color='text.secondary'>{T.note}</Typography>
     </Box>
-  )
 }

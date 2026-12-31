@@ -22,8 +22,8 @@ afterEach(() => cleanup())
 
 describe('LocaleProvider', () => {
   it('exposes the initial locale and the locale catalog', () => {
-    const { result } = render('fr')
-    expect(result.current).toMatchObject({ locale: 'fr', locales, localeNames, localeFlags, isPending: false })
+    const { result } = render('en')
+    expect(result.current).toMatchObject({ locale: 'en', locales, localeNames, localeFlags, isPending: false })
   })
 
   it('falls back to the default locale', () => {

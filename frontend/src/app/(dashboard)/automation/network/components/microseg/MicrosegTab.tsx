@@ -22,6 +22,7 @@ import MicrosegBanner from './MicrosegBanner'
 import EmergencyStopButton from './EmergencyStopButton'
 import MicrosegErrorAlert from './MicrosegErrorAlert'
 import ObservationPanel from './ObservationPanel'
+import MoaviObserveTab from '@/components/moavi/enterprise/network/observe/MoaviObserveTab'
 import PlanDialog from './PlanDialog'
 import PolicyPanel from './PolicyPanel'
 import PreflightPanel from './PreflightPanel'
@@ -55,7 +56,8 @@ function SubTabContent({ tab, ...props }: { tab: MicrosegSubTab } & MicrosegSubT
     <Box role='tabpanel' id={`microseg-panel-${tab}`} aria-labelledby={`microseg-tab-${tab}`} sx={{ pt: 3, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {tab === 'overview' && <ZoneMap {...props} />}
       {tab === 'policy' && <PolicyPanel {...props} />}
-      {tab === 'observation' && <ObservationPanel {...props} />}
+      {tab === 'observation' && <ObservationPanel {...props} lockKind={props.moaviView ? props.observationFocus?.kind ?? 'blocked' : undefined} />}
+      {tab === 'observe' && <MoaviObserveTab {...props} />}
       {tab === 'drifts' && <DriftsPanel {...props} />}
       {tab === 'history' && <HistoryPanel {...props} />}
     </Box>
@@ -69,6 +71,7 @@ type Props = {
   /** What the deployment wizard needs; without it a failed pre-flight check has no wizard to open. */
   firewall?: FirewallWizardData
   /** The sub-tab to open on, from a link or a line of the Dashboard's "To do" list; else the one last shown. */
+  initialTool?: 'zone' | 'plan' | 'preflight'
   initialSubTab?: MicrosegSubTab
   /** MOAVI: 하위 탭을 페이지 틀(묶음 탭)이 그릴 때 — 고른 하위 탭과 바꿀 때 알림. 주면 안쪽 탭 줄은 그리지 않음 */
   subTab?: MicrosegSubTab
@@ -89,7 +92,7 @@ const NO_CONNECTIONS: NamedConnection[] = []
 const NOT_GROUPED: string[] = []
 
 /** The Micro-segmentation tab of /automation/network: banner, first run guide and the five sub-tabs. */
-export default function MicrosegTab({ connectionId, connectionName, firewall, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
+export default function MicrosegTab({ connectionId, connectionName, firewall, initialTool, initialSubTab, subTab: shownSubTab, onSubTabChange, initialObservation = null, targetVm, connections = NO_CONNECTIONS, groupedConnections = NOT_GROUPED, onDissociated }: Props) {
   const t = useTranslations('microsegPilot')
   const { data: policy, loading, error, reload } = useMicrosegPolicy(connectionId || null)
   // The clusters sharing the policy of the selected connection (the connection alone until the backend answers).
@@ -120,13 +123,13 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   // Resumed on every cluster of the group, once the group has answered.
   useResumeRuns(connectionId, connectionName || connectionId, startRun, { ids: group.ids, loading: group.loading, clusterName })
   // The plan window is opened by the banner, the pending changes bar and the first run guide.
-  const [planOpen, setPlanOpen] = useState(false)
+  const [planOpen, setPlanOpen] = useState(initialTool === 'plan')
   const onOpenPlan = useCallback(() => setPlanOpen(true), [])
   const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null)
   const moaviKo = useLocale() !== 'en'
   const [settingsOpen, setSettingsOpen] = useState(false)
   const onOpenSettings = useCallback(() => setSettingsOpen(true), [])
-  const [preflightOpen, setPreflightOpen] = useState(false)
+  const [preflightOpen, setPreflightOpen] = useState(initialTool === 'preflight')
   const onOpenPreflight = useCallback(() => setPreflightOpen(true), [])
   const [wizardOpen, setWizardOpen] = useState(false)
   // The zone a zone panel opened the Drifts sub-tab on (cleared by any other way to a sub-tab).
@@ -215,7 +218,8 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
   }
 
   const actionButtons = (<>
-          <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end' }} />
+          <Box ref={setActionsSlot} data-testid='microseg-actions-slot' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end',
+            '&:has([data-testid="observation-filters"])': { minHeight: 30, order: 1, flexBasis: '100%' } }} />
           <MoaviAutoAssign connectionId={connectionId} zones={policy.zones} canWrite={access.canWriteOn(connectionId)} onSaved={reload} />
           <CheckNowButton
             connectionId={connectionId}
@@ -279,7 +283,7 @@ export default function MicrosegTab({ connectionId, connectionName, firewall, in
           // Never narrower than the five sub-tabs from md up: the actions go to the next line instead of the tabs scrolling.
           sx={{ flex: '1 1 auto', minWidth: { xs: 0, md: 'max-content' } }}
         >
-          {MICROSEG_SUBTABS.map(tab => (
+          {MICROSEG_SUBTABS.filter(tab => tab !== 'observe').map(tab => (  // MOAVI 관찰 탭은 페이지 틀 안에서만
             <Tab
               key={tab}
               value={tab}

@@ -148,6 +148,10 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
   // The log picker: first on the row of the filters once a log is picked, alone above the hint before.
   const picker = (
     <Autocomplete
+      openText={t('networkView.open')}
+      clearText={t('networkView.clear')}
+      closeText={t('common.close')}
+      noOptionsText={t('networkView.noMatch')}
       options={options}
       value={target}
       onChange={(_, v) => { if (v?.kind !== 'microseg' || microsegAvailable) setTarget(v) }}
@@ -172,9 +176,9 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
             <Tooltip title={unavailable ? unavailableReason : ''} placement="right">
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, pointerEvents: 'auto' }}>
                 <Box sx={{ width: 18, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>{glyph(o)}</Box>
-                <Typography variant="body2" noWrap>{o.label}</Typography>
+                <Typography variant="body2" sx={{ overflowWrap: 'anywhere', fontWeight: 600 }}>{o.label}</Typography>
                 {caption(o) && (
-                  <Typography variant="caption" noWrap sx={{ color: 'text.disabled', ml: 'auto', pl: 2 }}>{caption(o)}</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', ml: 'auto', pl: 2, overflowWrap: 'anywhere' }}>{caption(o)}</Typography>
                 )}
               </Box>
             </Tooltip>
@@ -226,7 +230,7 @@ export default function LoggingTab({ selectedConnection, nodesList, securityGrou
         <Box sx={{ py: 8, textAlign: 'center' }}>
           <i className="ri-terminal-box-line" style={{ fontSize: 36, opacity: 0.3 }} />
           <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>{t('firewallLog.pickTarget')}</Typography>
-          <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', mt: 0.5, maxWidth: 520, mx: 'auto' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5, maxWidth: 520, mx: 'auto' }}>
             {t('firewallLog.pickTargetHint')}
           </Typography>
         </Box>

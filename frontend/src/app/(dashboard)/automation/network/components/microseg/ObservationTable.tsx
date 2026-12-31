@@ -11,7 +11,7 @@ import { destinationKey, groupByDestination, maxHits, type ObservationGroup } fr
 import ObservationRow, { destinationName, OBSERVATION_COLUMNS, type ObservationRowProps } from './ObservationRow'
 
 const HEAD_SX = { py: 0.75, px: 1, whiteSpace: 'nowrap', fontWeight: 600 } as const
-const VISUALLY_HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+const VISUALLY_HIDDEN = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
 type Props = {
   rows: MicrosegSuggestion[]
@@ -72,6 +72,7 @@ function GroupHeader({ group, color, collapsed, onToggle }: { group: Observation
  */
 export default function ObservationTable({ rows, zones, guestName, gatewayName, selected, busy, now, allChecked, someChecked, canSelect, onToggleAll, onToggle, onResolve, onOpenDetails, exceptionOf, nextFlow, collapsed, onToggleGroup, clusterOf }: Props) {
   const t = useTranslations('microsegPilot.observation')
+  const one = useTranslations('networkOne')
   const max = maxHits(rows)
 
   // An outbound destination outside any zone is its guest or its address; an inbound one outside any zone is unknown.
@@ -110,7 +111,7 @@ export default function ObservationTable({ rows, zones, guestName, gatewayName, 
               <TableCell sx={HEAD_SX}>{t('columns.service')}</TableCell>
               <TableCell sx={HEAD_SX}>{t('columns.hits')}</TableCell>
               <TableCell sx={HEAD_SX}>{t('columns.lastSeen')}</TableCell>
-              <TableCell sx={HEAD_SX}>{t('columns.status')}</TableCell>
+              <TableCell sx={HEAD_SX}>{one('verdict')}</TableCell>
               <TableCell sx={{ ...HEAD_SX, textAlign: 'right' }}>{t('columns.actions')}</TableCell>
             </TableRow>
           </TableHead>

@@ -6,12 +6,19 @@ import type { MicrosegFlow, MicrosegZone } from '@/lib/microseg/types'
 
 import MoaviZoneFocus from './MoaviZoneFocus'
 
-vi.mock('next-intl', () => ({ useLocale: () => 'ko' }))
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl')
+  const messages = (await import('@/messages/ko.json')).default
+  return { useLocale: () => 'ko', useTranslations: (namespace: 'networkHints' | 'networkRange') => createTranslator({ locale: 'ko', messages, namespace }) }
+})
+const query = vi.hoisted(() => ({ size: 1 }))
 vi.mock('@/lib/microseg/useMicrosegLists', () => ({
-  useMicrosegSuggestions: () => ({ data: [
+  useMicrosegSuggestions: (_: string, params: { zone?: string; direction?: string; limit: number }) => ({ data: [
+    ...Array.from({ length: query.size }, (_, i) => ({ id: String(i), dst_zone_id: 'other', direction: 'in' })),
+    ...Array.from({ length: query.size - 1 }, (_, i) => ({ id: String(i), dst_zone_id: 'db', direction: 'in', src_zone_id: 'web', proto: 'tcp', dport: String(i) })),
     { id: 's1', dst_zone_id: 'db', src_zone_id: 'web', src_ip: '', proto: 'tcp', dport: '5355', direction: 'in' },
     { id: 's2', dst_zone_id: 'web', src_zone_id: 'db', src_ip: '', proto: 'tcp', dport: '80', direction: 'in' },
-  ] }),
+  ].filter(s => s.dst_zone_id === params.zone && s.direction === params.direction).slice(0, params.limit) }),
 }))
 
 const zone = (id: string, o: Partial<MicrosegZone> = {}) => ({ id, name: id, state: 'enforce', egress_state: 'off', isolate_members: false, color: '#888', ...o } as MicrosegZone)
@@ -28,7 +35,7 @@ function setup() {
   return { h, remove }
 }
 
-afterEach(cleanup)
+afterEach(() => { query.size = 1; cleanup() })
 
 describe('MoaviZoneFocus', () => {
   it('들어오기 칩에서 상태를 고르고, 지금 상태는 누를 수 없음', () => {
@@ -72,4 +79,11 @@ describe('MoaviZoneFocus', () => {
     fireEvent.click(screen.getByText(/막힌\(또는 막힐\) 통신 1종류/))
     expect(h.onOpenBlocked).toHaveBeenCalled()
   })
+})
+
+it('전체 200건 밖에 있던 목적 영역을 서버에서 좁히고 한도를 표시한다', () => {
+  query.size = 250
+  setup()
+  expect(screen.getByTestId('moavi-zone-blocked')).toHaveTextContent('200종류')
+  expect(screen.getByText('이 영역에 들어온 최근 200건 기준')).toBeTruthy()
 })

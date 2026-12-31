@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import useSWR from 'swr'
 
 import {
-  Alert, Box, Button, Chip, CircularProgress
+  Alert, Box, Button, CircularProgress
 } from '@mui/material'
 
 import { Typography } from '@mui/material'
@@ -13,7 +13,8 @@ import { Typography } from '@mui/material'
 import ReplicationStorageDiscovery, { type StorageDiscoveryState } from '@/components/automation/site-recovery/ReplicationStorageDiscovery'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import MoaviDrTab from '@/components/moavi/dr/MoaviDrTab' // MOAVI: VMware·Citrix XenServer → Proxmox 복제의 DR
-import MoaviEnterpriseModule, { type MoaviModuleGroup, type MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
+import RecoveryNavigation from '@/components/automation/site-recovery/RecoveryNavigation'
+import type { MoaviModuleTone } from '@/components/moavi/enterprise/MoaviEnterpriseModule'
 import ProviderTenantGuard from '@/components/guards/ProviderTenantGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import { usePageTitle } from '@/contexts/PageTitleContext'
@@ -70,16 +71,12 @@ const fetcher = (url: string) => fetch(url).then(res => {
 // MOAVI: 엔터프라이즈 모듈 셸의 업무 묶음·상태 문구
 const MOAVI_SR_TEXT = {
   ko: {
-    clusterDr: 'Proxmox 클러스터 간 DR', hypervisor: 'VMware → Proxmox DR', subtitle: 'Proxmox 클러스터 간 복제와 VMware → Proxmox 재해 복구',
-    overview: '현황', jobs: '복제 작업', points: '복원 지점', plans: '복구 계획', emergency: '긴급 복구', simulation: '장애 시뮬레이션',
-    hvGroups: '복제 작업', hvTests: '테스트 VM', hvDrills: 'DR 훈련',
+    subtitle: 'Proxmox 클러스터 간 복제와 VMware → Proxmox 재해 복구',
     ok: '보호 정상', none: '보호 대상 없음', degraded: '사이트 연결 불안정', down: '사이트 연결 끊김',
     errors: (n: number) => `복제 오류 ${n}건`,
   },
   en: {
-    clusterDr: 'Cluster-to-cluster DR', hypervisor: 'VMware → Proxmox DR', subtitle: 'Replication between Proxmox clusters and VMware → Proxmox disaster recovery',
-    overview: 'Overview', jobs: 'Replication jobs', points: 'Restore points', plans: 'Recovery plans', emergency: 'Emergency recovery', simulation: 'Failure simulation',
-    hvGroups: 'Replication jobs', hvTests: 'Test VMs', hvDrills: 'DR drills',
+    subtitle: 'Replication between Proxmox clusters and VMware → Proxmox disaster recovery',
     ok: 'Protected', none: 'Nothing protected yet', degraded: 'Site link degraded', down: 'Sites disconnected',
     errors: (n: number) => `${n} replication ${n === 1 ? 'error' : 'errors'}`,
   },
@@ -213,43 +210,6 @@ export default function SiteRecoveryPage() {
       setTabInitialized(true)
     }
   }, [discoveryLoading, jobsLoading, plansLoading, healthLoading, canAccessRecovery, tabInitialized])
-
-  // MOAVI: 복제하는 쪽에 따라 두 묶음 — 'Proxmox 클러스터 간 DR'(Ceph·ZFS, 원래의 보호·복구·검증) · 'VMware → Proxmox DR'(다른 하이퍼바이저)
-  //  탭 번호는 원래 그대로 (0~5 클러스터 간, 6~9 VMware 등 → Proxmox)
-  const moduleGroups: MoaviModuleGroup[] = [
-    {
-      key: 'cluster', label: M.clusterDr, icon: 'ri-git-repository-line',
-      tabs: [
-        { value: 0, icon: 'ri-dashboard-line', label: M.overview, disabled: !canAccessRecovery },
-        {
-          value: 1, icon: 'ri-refresh-line', disabled: !canAccessRecovery,
-          label: (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              {M.jobs}
-              {errorCount > 0 && <Chip size='small' label={errorCount} color='error' sx={{ height: 18, fontSize: '0.65rem' }} />}
-            </Box>
-          ),
-        },
-        { value: 2, icon: 'ri-history-line', label: M.points, disabled: !canAccessRecovery },
-        { value: 3, icon: 'ri-file-shield-2-line', label: M.plans, disabled: !canAccessRecovery },
-        { value: 4, icon: 'ri-alarm-warning-line', label: M.emergency, disabled: !canAccessRecovery },
-        { value: 5, icon: 'ri-flask-line', label: M.simulation },
-      ],
-    },
-    // VMware(·XCP-ng) 에서 Proxmox 로 복제한 VM — Ceph 사이트 없이도 씀
-    {
-      key: 'hypervisor', label: M.hypervisor, icon: 'ri-shield-flash-line',
-      tabs: [
-        // Proxmox 클러스터 간 DR 과 같은 여섯 칸 · 같은 아이콘
-        { value: 6, icon: 'ri-dashboard-line', label: M.overview },
-        { value: 7, icon: 'ri-refresh-line', label: M.jobs },
-        { value: 8, icon: 'ri-history-line', label: M.points },
-        { value: 9, icon: 'ri-file-shield-2-line', label: M.plans },
-        { value: 10, icon: 'ri-alarm-warning-line', label: M.emergency },
-        { value: 11, icon: 'ri-flask-line', label: M.simulation },
-      ],
-    },
-  ]
 
   const moduleStatus = useMemo((): { label: string; tone: MoaviModuleTone } | undefined => {
     if (!health) return undefined
@@ -853,47 +813,18 @@ export default function SiteRecoveryPage() {
         {(connectionsData?.data || []).map(connection => (
           <ReplicationStorageDiscovery key={connection.id} connectionId={connection.id} onChange={updateDiscovery} />
         ))}
-        <MoaviEnterpriseModule
-          title={t('siteRecovery.title')}
-          status={tab < 6 ? moduleStatus : undefined} // MOAVI: 상태 칩은 클러스터 간 DR 묶음에서만
-          groups={moduleGroups}
-          value={tab}
-          onChange={v => {
-            // Recovery remains usable during a site outage.
-            if (!canAccessRecovery && v !== 5 && v < 6) return
-            setTab(v)
-          }}
-          actions={canAccessRecovery && tab < 6 ? (
-            <>
-            <Button
-              variant='outlined'
-              size='small'
-              startIcon={<i className='ri-add-line' />}
-              onClick={() => setCreatePlanOpen(true)}
-              disabled={!jobs?.length}
-            >
-              {t('siteRecovery.createPlan.title')}
-            </Button>
-            <Button
-              variant='contained'
-              size='small'
-              startIcon={<i className='ri-add-line' />}
-              onClick={() => setCreateJobOpen(true)}
-              disabled={!canCreateProtection}
-            >
-              {t('siteRecovery.createJob.title')}
-            </Button>
-            </>
-          ) : tab >= 6 ? (
-            <>
-            <Button variant='outlined' size='small' startIcon={<i className='ri-add-line' />} onClick={() => setHvNewPlan(n => n + 1)} data-testid='dr-header-new-plan'>
-              {t('siteRecovery.createPlan.title')}
-            </Button>
-            <Button variant='contained' size='small' startIcon={<i className='ri-add-line' />} onClick={() => setHvNewJob(n => n + 1)} data-testid='dr-header-new-job'>
-              {t('siteRecovery.createJob.title')}
-            </Button>
-            </>
-          ) : undefined}
+        <RecoveryNavigation tab={tab} select={setTab} available={canAccessRecovery} hasPlans={!!plans?.length}
+          status={moduleStatus} errors={errorCount}
+          createJob={<Button variant='contained' startIcon={<i className='ri-add-line' />}
+            disabled={tab < 6 && !canCreateProtection} data-testid={tab >= 6 ? 'dr-header-new-job' : undefined}
+            onClick={() => tab >= 6 ? setHvNewJob(n => n + 1) : setCreateJobOpen(true)}>
+            {t('siteRecovery.createJob.title')}
+          </Button>}
+          createPlan={<Button variant='contained' startIcon={<i className='ri-add-line' />}
+            disabled={tab < 6 && !jobs?.length} data-testid={tab >= 6 ? 'dr-header-new-plan' : undefined}
+            onClick={() => tab >= 6 ? setHvNewPlan(n => n + 1) : setCreatePlanOpen(true)}>
+            {t('siteRecovery.createPlan.title')}
+          </Button>}
         >
         {tab < 6 && discoveryLoading && <Alert severity='info' icon={<CircularProgress size={18} />}>{t('siteRecovery.discoveryLoading')}</Alert>}
         {operationError && <Alert severity='error' onClose={() => setOperationError(null)}>{operationError}</Alert>}
@@ -928,11 +859,12 @@ export default function SiteRecoveryPage() {
         )}
 
         {tab === 2 && canAccessRecovery && (
-          <SnapshotsTab connections={connections} vmNamesByConn={vmNamesByConn} />
+          <SnapshotsTab jobs={jobs || []} connections={connections} vmNamesByConn={vmNamesByConn} />
         )}
 
-        {tab === 3 && canAccessRecovery && (
+        {(tab === 3 || (tab === 5 && !!plans?.length)) && canAccessRecovery && (
           <RecoveryPlansTab
+            training={tab === 5}
             plans={plans || []}
             loading={plansLoading}
             history={planHistory || []}
@@ -976,7 +908,7 @@ export default function SiteRecoveryPage() {
 
         {tab >= 6 && tab <= 11 && <MoaviDrTab view={(['dashboard', 'jobs', 'points', 'plans', 'emergency', 'simulation'] as const)[tab - 6]} newJobSignal={hvNewJob} newPlanSignal={hvNewPlan} />}
 
-        </MoaviEnterpriseModule>
+        </RecoveryNavigation>
 
         {/* Dialogs */}
         <GuestFailoverDialog

@@ -24,11 +24,11 @@ const StyledMain = styled.main<{ isContentCompact: boolean }>`
     max-inline-size: ${themeConfig.compactContentWidth}px;
   `}
 
-  /* Docked vertical nav (wider than its 1200px breakpoint): the content sits against it so the
-     selected menu item runs straight into the page block */
-  @media (min-width: 1201px) {
-    &.${verticalLayoutClasses.content}:not(.${verticalLayoutClasses.contentCompact}) {
-      padding-inline-start: 0;
+  &.${verticalLayoutClasses.content} {
+    padding-inline: 16px;
+
+    @media (max-width: 600px) {
+      padding-inline: 8px;
     }
   }
 

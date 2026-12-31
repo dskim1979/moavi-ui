@@ -28,8 +28,8 @@ function KpiVmsWidget({ data, loading }) {
     <Tooltip title={kinds}>
     <Box
       sx={{
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',
         display: 'flex', alignItems: 'center', gap: 1.5,
       }}

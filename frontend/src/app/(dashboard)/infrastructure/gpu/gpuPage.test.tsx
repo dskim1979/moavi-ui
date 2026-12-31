@@ -117,7 +117,9 @@ describe('LoadDashboard', () => {
     // Held at its power limit (229 of 230 W), not hot: an AI load, not counted.
     expect(screen.getByTestId('gpu-load-throttled').textContent).toContain('0of 1 GPU measured')
     expect(screen.getByText('1 target not read')).toBeTruthy()
-    expect(screen.queryByTestId('gpu-line-chart')).toBeNull()
+    expect(await screen.findAllByTestId('gpu-line-chart')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Temperature and power trends' }))
+    expect(screen.getAllByTestId('gpu-line-chart')).toHaveLength(4)
     const card = screen.getByTestId('gpu-card')
     expect(card.getAttribute('data-measured')).toBe('true')
     expect(within(card).getByLabelText('NVIDIA')).toBeTruthy()
@@ -167,7 +169,7 @@ describe('LoadDashboard', () => {
   it('narrows to the page filters', async () => {
     renderWithProviders(<LoadDashboard report={REPORT} scope={{ connId: 'other' }} />)
     await screen.findByTestId('gpu-load')
-    expect(screen.getByTestId('gpu-load-util').textContent).toContain('0 %')
+    expect(screen.getByTestId('gpu-load-util').textContent).toContain('No data')
   })
 
   it('invites to configure when nothing is measured', async () => {
@@ -560,3 +562,21 @@ describe('vGPU', () => {
   })
 })
 
+
+describe('GPU overview cards', () => {
+  it('shares search, keeps detail actions and scrolls to the requested card after the readings arrive', async () => {
+    renderWithProviders(
+      <OverviewTab report={REPORT} target='workloads'>
+        <WorkloadsTab report={REPORT}/>
+      </OverviewTab>
+    )
+    await screen.findByTestId('gpu-workloads')
+    await waitFor(()=>expect(document.activeElement?.id).toBe('workloads'))
+    expect(fetchMock.mock.calls.filter(([url])=>url.includes('/metrics/latest'))).toHaveLength(1)
+    const input=screen.getByRole('searchbox')
+    fireEvent.change(input,{target:{value:'unmatched'}})
+    expect(screen.queryByTestId('gpu-card')).toBeNull()
+    fireEvent.click(screen.getByText('Reset filters'))
+    expect(screen.getByTestId('gpu-card')).toBeTruthy()
+  })
+})

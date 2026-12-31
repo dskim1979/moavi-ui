@@ -12,8 +12,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Card,
-  CardContent,
   Checkbox,
   Chip,
   CircularProgress,
@@ -31,14 +29,13 @@ import {
   MenuItem,
   Select,
   Switch,
-  Tab,
-  Tabs,
   TextField,
   Tooltip,
   Typography,
 } from '@mui/material'
-import { DataGrid } from '@mui/x-data-grid'
+import { Action, Bars, Columns, Grid, Header, Icon, Panel, Person, Pick, Review, Search, Summary, Tag, Tool, stamp, useCards } from '@/components/moavi/security/Glance'
 
+import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useLicense, Features } from '@/contexts/LicenseContext'
 import { useRBAC } from '@/contexts/RBACContext'
@@ -53,7 +50,7 @@ import { redirectToLoginOnce } from '@/hooks/useSWRFetch'
 import { assignmentOrigin, summarizeUserRoles } from '@/lib/rbac/userRoleSummary'
 import { isValidUserEmail, userWriteErrorText } from './userErrors'
 import { useAdminReauth } from '@/components/moavi/security/useAdminReauth' // MOAVI: 관리 작업 본인 확인 (TTA-26-03298 3차 결함 6)
-import { InviteUsersDialog, SendEmailLinkDialog, useMailReady } from '@/components/moavi/security/UserEmailLinkDialogs' // MOAVI: 초대 · 재설정 링크 (3차 결함 2 · 11)
+import { InviteUsersDialog, SendEmailLinkDialog, MailNotReady, useMailReady } from '@/components/moavi/security/UserEmailLinkDialogs' // MOAVI: 초대 · 재설정 링크 (3차 결함 2 · 11)
 
 /* --------------------------------
    Helpers
@@ -84,7 +81,7 @@ function RoleChip({ roles, t }) {
   const list = Array.isArray(roles) ? roles : []
   const { distinctRoles, divergentAcrossTenants } = summarizeUserRoles(list)
   if (distinctRoles.length === 0) {
-    return <Chip size='small' label={t ? t('usersPage.noRole') : 'No role'} variant='outlined' sx={{ opacity: 0.5 }} />
+    return <Tag tone='grey'>{t('usersPage.noRole')}</Tag>
   }
 
   // Tenants holding different roles (e.g. tenant_admin on tenant-1 +
@@ -115,7 +112,7 @@ function RoleChip({ roles, t }) {
       label={roleLabel(first, t)}
       sx={{
         bgcolor: first.color ? `${first.color}20` : undefined,
-        color: first.color || undefined,
+        color: moaviText(first.color) || undefined,
         borderColor: first.color || undefined,
       }}
       variant='outlined'
@@ -134,18 +131,6 @@ function RoleChip({ roles, t }) {
 }
 
 const PROVIDER_LABELS = { oidc: 'SSO', ldap: 'LDAP' }
-
-function AuthProviderChip({ provider, t }) {
-  if (provider === 'ldap') {
-    return <Chip size='small' label={t('usersPage.ldapAuth')} variant='outlined' icon={<i className='ri-server-line' style={{ fontSize: 14 }} />} />
-  }
-
-  if (provider === 'oidc') {
-    return <Chip size='small' label={t('usersPage.oidcAuth')} variant='outlined' icon={<i className='ri-shield-keyhole-line' style={{ fontSize: 14 }} />} />
-  }
-
-return <Chip size='small' label={t('usersPage.localAuth')} variant='outlined' icon={<i className='ri-user-line' style={{ fontSize: 14 }} />} />
-}
 
 /* --------------------------------
    API tokens outliving their creator (issue #632)
@@ -618,7 +603,7 @@ return
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={onClose} maxWidth='sm' fullWidth>
       <DialogTitle>{isEdit ? (t ? t('common.edit') : 'Edit') : (t ? t('common.add') : 'Add')}</DialogTitle>
       <DialogContent>
         {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
@@ -1020,7 +1005,7 @@ return
   }
 
   return (
-    <Dialog open={open} onClose={onClose}>
+    <Dialog scroll="body" open={open} onClose={onClose}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-error-warning-line' style={{ color: 'var(--mui-palette-error-main)' }} />
         {t ? t('usersPage.deleteUser') : 'Delete user'}
@@ -1116,7 +1101,7 @@ function Disable2FADialog({ open, onClose, user, onSuccess, t }) {
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={handleClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className='ri-lock-unlock-line' style={{ color: 'var(--mui-palette-error-main)' }} />
         {t('twoFactor.adminDisableConfirmTitle', { email: expectedEmail })}
@@ -1194,7 +1179,7 @@ function Require2FADialog({ open, mode, onClose, user, onSuccess, t }) {
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth>
+    <Dialog scroll="body" open={open} onClose={handleClose} maxWidth='sm' fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <i className={isRequire ? 'ri-shield-keyhole-line' : 'ri-shield-cross-line'} />
         {t(titleKey, { email: user?.email || '' })}
@@ -1229,7 +1214,11 @@ function Require2FADialog({ open, mode, onClose, user, onSuccess, t }) {
    re-checks with requireSuperAdminCaller() regardless.
 -------------------------------- */
 
-function AdminSessionsTab({ t }) {
+function AdminSessionsTab({ t, initial, refreshUsers }) {
+  const g = useTranslations('securityGlance')
+  const locale = useLocale()
+  const [search, setSearch] = useState(initial)
+  const [hidden, setHidden] = useState([])
   const { data, error: fetchError, isLoading, mutate } = useAdminSessions(true)
   // Only used to hand the caller's id to RevokeSessionsDialog, which decides
   // whether a revoke-all targets the caller themselves (warning + redirect).
@@ -1243,38 +1232,46 @@ function AdminSessionsTab({ t }) {
   // MOAVI: 세션 종료 단추의 고르기 메뉴 (이 세션 / 이 사용자의 모든 세션)
   const [revokeMenu, setRevokeMenu] = useState(null)
 
-  const handleRevoke = (row) => {
+  const handleRevoke = row => {
     setSessionToRevoke(row)
     setRevokeDialogOpen(true)
   }
 
-  const handleRevoked = useCallback((sessionId) => {
-    // Optimistically drop the row without a full network round-trip.
-    // mutate() will reconcile on next SWR revalidation.
-    mutate(prev => {
-      if (!prev?.data) return prev
-      return { ...prev, data: prev.data.filter(s => s.id !== sessionId) }
-    }, false)
-  }, [mutate])
+  const handleRevoked = useCallback(
+    sessionId => {
+      // Optimistically drop the row without a full network round-trip.
+      // mutate() will reconcile on next SWR revalidation.
+      mutate(prev => {
+        if (!prev?.data) return prev
+        return { ...prev, data: prev.data.filter(s => s.id !== sessionId) }
+      }, false)
+      refreshUsers()
+    },
+    [mutate, refreshUsers]
+  )
 
   const [revokeAllDialogOpen, setRevokeAllDialogOpen] = useState(false)
   const [userToRevokeAll, setUserToRevokeAll] = useState(null)
 
-  const handleRevokeAllForUser = (row) => {
+  const handleRevokeAllForUser = row => {
     // RevokeSessionsDialog expects a user shape ({ id, email }); the sessions
     // row carries both, under session-listing names.
     setUserToRevokeAll({ id: row.userId, email: row.userEmail })
     setRevokeAllDialogOpen(true)
   }
 
-  const handleAllRevoked = useCallback((userId) => {
-    // Optimistically drop every session row of that user without a full
-    // network round-trip. mutate() will reconcile on next SWR revalidation.
-    mutate(prev => {
-      if (!prev?.data) return prev
-      return { ...prev, data: prev.data.filter(s => s.userId !== userId) }
-    }, false)
-  }, [mutate])
+  const handleAllRevoked = useCallback(
+    userId => {
+      // Optimistically drop every session row of that user without a full
+      // network round-trip. mutate() will reconcile on next SWR revalidation.
+      mutate(prev => {
+        if (!prev?.data) return prev
+        return { ...prev, data: prev.data.filter(s => s.userId !== userId) }
+      }, false)
+      refreshUsers()
+    },
+    [mutate, refreshUsers]
+  )
 
   const [revokeEveryDialogOpen, setRevokeEveryDialogOpen] = useState(false)
 
@@ -1284,60 +1281,56 @@ function AdminSessionsTab({ t }) {
         field: 'userEmail',
         headerName: t('sessions.userHeader'),
         flex: 1,
-        minWidth: 200,
         renderCell: params => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-            <Typography variant='body2' noWrap sx={{ fontWeight: 600 }}>{params.row.userEmail}</Typography>
+            <Typography variant='body2' noWrap sx={{ fontWeight: 600 }}>
+              {params.row.userEmail}
+            </Typography>
             {/* The listing is "every session in the installation", including the
                 caller's own — mark it the way the profile card marks its current
                 session, so a revoke click here is never a surprise. */}
-            {params.row.current && (
-              <Chip label={t('sessions.currentChip')} size='small' color='success' />
-            )}
+            {params.row.current && <Chip label={t('sessions.currentChip')} size='small' color='success' />}
           </Box>
-        ),
+        )
       },
       {
         field: 'tenantName',
         headerName: t('sessions.tenantHeader'),
-        width: 160,
         renderCell: params => (
-          <Typography variant='body2' noWrap>{params.row.tenantName}</Typography>
-        ),
+          <Typography variant='body2' noWrap>
+            {params.row.tenantName}
+          </Typography>
+        )
       },
       {
         field: 'createdAt',
         headerName: t('sessions.signedInLabel'),
-        width: 160,
         renderCell: params => (
           <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {new Date(params.row.createdAt).toLocaleString()}
+            {stamp(params.row.createdAt, locale)}
           </Typography>
-        ),
+        )
       },
       {
         field: 'lastSeenAt',
         headerName: t('sessions.lastActiveLabel'),
-        width: 150,
         renderCell: params => (
           <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {timeAgo(params.row.lastSeenAt, t)}
+            <span title={stamp(params.row.lastSeenAt, locale)}>{timeAgo(params.row.lastSeenAt, t)}</span>
           </Typography>
-        ),
+        )
       },
       {
         field: 'ipAddress',
         headerName: t('sessions.ipLabel'),
-        width: 140,
         renderCell: params => (
           // No monospace on the IP — project-wide convention.
           <Typography variant='body2'>{params.row.ipAddress || t('common.unknown')}</Typography>
-        ),
+        )
       },
       {
         field: 'device',
         headerName: t('sessions.deviceHeader'),
-        width: 170,
         sortable: false,
         renderCell: params => {
           const parts = [params.row.browser, params.row.os].filter(Boolean)
@@ -1345,15 +1338,17 @@ function AdminSessionsTab({ t }) {
           return (
             <Tooltip title={params.row.userAgent || t('common.unknown')} slotProps={tooltipSlotProps}>
               {/* No monospace on the device label — project-wide convention. */}
-              <Typography variant='body2' noWrap>{label}</Typography>
+              <Typography variant='body2' noWrap>
+                {label}
+              </Typography>
             </Tooltip>
           )
-        },
+        }
       },
       {
         field: 'actions',
         headerName: t('common.actions'),
-        width: 110,
+        width: '9%',
         sortable: false,
         renderCell: params => (
           <>
@@ -1371,40 +1366,43 @@ function AdminSessionsTab({ t }) {
               </IconButton>
             </Tooltip>
           </>
-        ),
-      },
+        )
+      }
     ],
-    [t]
-  )
 
+    [t, locale]
+  )
+  const filtered = sessions.filter(r =>
+    [r.userEmail, r.tenantName, r.ipAddress, r.browser, r.os, r.userAgent]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase())
+  )
   return (
     <>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-          {sessions.length} {t('sessions.columnHeader').toLowerCase()}
-        </Typography>
-        {/* Visible whenever anything is revocable — one session or a
-            hundred. The DELETE is total (caller included), so even a lone
-            own session is a valid target; the dialog says so and the
-            confirm ends on the /login redirect. */}
-        {sessions.length > 0 && (
-          <Button
-            variant='outlined'
-            color='error'
-            size='small'
-            startIcon={<i className='ri-logout-box-line' />}
-            onClick={() => setRevokeEveryDialogOpen(true)}
-          >
-            {t('sessions.adminRevokeEveryButton')}
-          </Button>
-        )}
-      </Box>
-
-      {loadError && <Alert severity='error' sx={{ mb: 2 }}>{loadError}</Alert>}
-      {truncated && <Alert severity='warning' sx={{ mb: 2 }}>{t('sessions.adminAllTruncatedWarning')}</Alert>}
-
-      <Box sx={{ flex: 1, minHeight: 400 }}>
-        {!isLoading && sessions.length === 0 && !loadError ? (
+      <Panel
+        title={g('devices')}
+        icon='computer'
+        count={isLoading || loadError ? null : filtered.length}
+        tools={
+          <>
+            <Search label={g('findSession')} value={search} set={setSearch} />
+            <Columns columns={columns} hidden={hidden} set={setHidden} />
+            <Tool icon='refresh' label={g('refresh')} onClick={() => mutate()} />
+            {!!sessions.length && (
+              <Button color='error' variant='outlined' size='small' onClick={() => setRevokeEveryDialogOpen(true)}>
+                {t('sessions.adminRevokeEveryButton')}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {truncated && <Alert severity='warning'>{t('sessions.adminAllTruncatedWarning')}</Alert>}
+        {loadError ? (
+          <Alert severity='error'>{loadError}</Alert>
+        ) : isLoading ? (
+          <TableSkeleton rows={3} columns={6} />
+        ) : !sessions.length ? (
           <EmptyState
             icon='ri-device-line'
             title={t('sessions.adminAllEmptyTitle')}
@@ -1412,30 +1410,9 @@ function AdminSessionsTab({ t }) {
             size='large'
           />
         ) : (
-          <DataGrid
-            rows={sessions}
-            columns={columns}
-            loading={isLoading}
-            pageSizeOptions={[10, 25, 50]}
-            disableRowSelectionOnClick
-            rowHeight={52}
-            columnHeaderHeight={40}
-            sx={{
-              border: 'none',
-              '& .MuiDataGrid-cell': {
-                display: 'flex',
-                alignItems: 'center',
-                overflow: 'hidden',
-              },
-              '& .MuiDataGrid-columnHeaders': {
-                borderBottom: '1px solid',
-                borderColor: 'divider',
-              },
-            }}
-          />
+          <Grid key={search} columns={columns} rows={filtered} hidden={hidden} />
         )}
-      </Box>
-
+      </Panel>
       <RevokeSingleSessionDialog
         open={revokeDialogOpen}
         onClose={() => setRevokeDialogOpen(false)}
@@ -1445,11 +1422,27 @@ function AdminSessionsTab({ t }) {
       />
 
       <Menu anchorEl={revokeMenu?.anchor || null} open={!!revokeMenu} onClose={() => setRevokeMenu(null)}>
-        <MenuItem data-testid='session-revoke-one' onClick={() => { const row = revokeMenu.row; setRevokeMenu(null); handleRevoke(row) }}>
-          <i className='ri-logout-circle-r-line' style={{ marginRight: 8 }} />{t('sessions.adminRevokeOneMenu')}
+        <MenuItem
+          data-testid='session-revoke-one'
+          onClick={() => {
+            const row = revokeMenu.row
+            setRevokeMenu(null)
+            handleRevoke(row)
+          }}
+        >
+          <i className='ri-logout-circle-r-line' style={{ marginRight: 8 }} />
+          {t('sessions.adminRevokeOneMenu')}
         </MenuItem>
-        <MenuItem data-testid='session-revoke-all' onClick={() => { const row = revokeMenu.row; setRevokeMenu(null); handleRevokeAllForUser(row) }}>
-          <i className='ri-logout-box-line' style={{ marginRight: 8 }} />{t('sessions.adminRevokeMenu')}
+        <MenuItem
+          data-testid='session-revoke-all'
+          onClick={() => {
+            const row = revokeMenu.row
+            setRevokeMenu(null)
+            handleRevokeAllForUser(row)
+          }}
+        >
+          <i className='ri-logout-box-line' style={{ marginRight: 8 }} />
+          {t('sessions.adminRevokeMenu')}
         </MenuItem>
       </Menu>
       <RevokeSessionsDialog
@@ -1461,11 +1454,7 @@ function AdminSessionsTab({ t }) {
         t={t}
       />
 
-      <RevokeEverySessionDialog
-        open={revokeEveryDialogOpen}
-        onClose={() => setRevokeEveryDialogOpen(false)}
-        t={t}
-      />
+      <RevokeEverySessionDialog open={revokeEveryDialogOpen} onClose={() => setRevokeEveryDialogOpen(false)} t={t} />
     </>
   )
 }
@@ -1487,27 +1476,17 @@ export default function UsersPage() {
   // load the tenants list.
   const isInDefaultTenant = (session?.user?.tenantId || 'default') === 'default'
   const enableTenantMgmt = showTenants && isInDefaultTenant
-  const [activeTab, setActiveTab] = useState(0)
-
-  // The Sessions tab (index 1) only exists for super admins. Derived rather
-  // than reset via an effect (a synchronous setState in a bare useEffect
-  // triggers react-hooks/set-state-in-effect and an extra render): if
-  // isAdmin is false — on load before RBAC resolves, or because the flag
-  // flips while that tab is active — this renders tab 0 immediately,
-  // without ever landing on a blank card for tab 1.
-  const effectiveTab = isAdmin ? activeTab : 0
-
   const { setPageInfo } = usePageTitle()
 
   useEffect(() => {
     setPageInfo(t('navigation.users'), t('security.users'), 'ri-user-line')
 
-return () => setPageInfo('', '', '')
+    return () => setPageInfo('', '', '')
   }, [setPageInfo, t])
 
   // SWR data fetching
   const { data: usersData, error: usersError, isLoading: usersLoading, mutate: mutateUsers } = useUsers()
-  const { data: assignmentsData, mutate: mutateAssignments } = useRbacAssignments()
+  const { data: assignmentsData, error: assignmentsError, mutate: mutateAssignments } = useRbacAssignments()
   const { data: rolesData } = useRbacRoles(showRbac)
   const { data: tenantsData } = useTenants(enableTenantMgmt)
   const tenantsList = tenantsData?.data || []
@@ -1539,7 +1518,7 @@ return () => setPageInfo('', '', '')
 
   const rbacRoles = rolesData?.data || []
   const loading = usersLoading
-  const error = usersError ? (usersError.message || t('errors.loadingError')) : ''
+  const error = usersError ? usersError.message || t('errors.loadingError') : ''
 
   // Revalidate all data after mutations (create/edit/delete)
   const revalidateAll = useCallback(() => {
@@ -1553,12 +1532,12 @@ return () => setPageInfo('', '', '')
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [userToDelete, setUserToDelete] = useState(null)
 
-  const handleEdit = (user) => {
+  const handleEdit = user => {
     setSelectedUser(user)
     setUserDialogOpen(true)
   }
 
-  const handleDelete = (user) => {
+  const handleDelete = user => {
     setUserToDelete(user)
     setDeleteDialogOpen(true)
   }
@@ -1572,422 +1551,438 @@ return () => setPageInfo('', '', '')
   const mailReady = useMailReady(isAdmin !== false)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [linkTarget, setLinkTarget] = useState(null) // { user, kind }
-  const ko = useLocale() !== 'en'
+  const locale = useLocale()
 
   const [disable2FADialogOpen, setDisable2FADialogOpen] = useState(false)
   const [userToDisable2FA, setUserToDisable2FA] = useState(null)
 
-  const handleDisable2FA = (user) => {
+  const handleDisable2FA = user => {
     setUserToDisable2FA(user)
     setDisable2FADialogOpen(true)
   }
 
-  const handle2FADisabled = useCallback((userId) => {
-    // Optimistically flip totp_enabled to false for the row without a full
-    // network round-trip. mutateUsers() will reconcile on next SWR revalidation.
-    mutateUsers(prev => {
-      if (!prev?.data) return prev
-      return {
-        ...prev,
-        data: prev.data.map(u => u.id === userId ? { ...u, totp_enabled: false } : u),
-      }
-    }, false)
-  }, [mutateUsers])
+  const handle2FADisabled = useCallback(
+    userId => {
+      // Optimistically flip totp_enabled to false for the row without a full
+      // network round-trip. mutateUsers() will reconcile on next SWR revalidation.
+      mutateUsers(prev => {
+        if (!prev?.data) return prev
+        return {
+          ...prev,
+          data: prev.data.map(u => (u.id === userId ? { ...u, totp_enabled: false } : u))
+        }
+      }, false)
+    },
+    [mutateUsers]
+  )
 
   const [require2FADialogOpen, setRequire2FADialogOpen] = useState(false)
   const [require2FADialogMode, setRequire2FADialogMode] = useState('require') // 'require' | 'clear'
   const [userToRequire2FA, setUserToRequire2FA] = useState(null)
 
-  const handleRequire2FA = (user) => {
+  const handleRequire2FA = user => {
     setUserToRequire2FA(user)
     setRequire2FADialogMode('require')
     setRequire2FADialogOpen(true)
   }
 
-  const handleClearRequire2FA = (user) => {
+  const handleClearRequire2FA = user => {
     setUserToRequire2FA(user)
     setRequire2FADialogMode('clear')
     setRequire2FADialogOpen(true)
   }
 
-  const handle2FARequirementChanged = useCallback((userId, isRequired) => {
-    mutateUsers(prev => {
-      if (!prev?.data) return prev
-      return {
-        ...prev,
-        data: prev.data.map(u => u.id === userId ? { ...u, require_2fa_enrollment: isRequired } : u),
-      }
-    }, false)
-  }, [mutateUsers])
-
-  const columns = useMemo(
-    () => [
-      {
-        field: 'email',
-        headerName: t('usersPage.emailHeader'),
-        flex: 1,
-        minWidth: 200,
-        renderCell: params => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, width: '100%' }}>
-            <Box
-              sx={{
-                width: 32,
-                height: 32,
-                borderRadius: '50%',
-                bgcolor: 'action.hover',
-                color: 'text.secondary',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <i className='ri-user-line' style={{ fontSize: 16 }} />
-            </Box>
-            <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
-              <Typography variant='body2' noWrap sx={{ fontWeight: 600, lineHeight: 1.3 }}>{params.row.email}</Typography>
-              {params.row.name && (
-                <Typography variant='caption' noWrap sx={{ color: 'text.secondary', lineHeight: 1.2 }}>{params.row.name}</Typography>
-              )}
-            </Box>
-          </Box>
-        ),
-      },
-      // Colonne RBAC - seulement si la feature est disponible
-      ...(showRbac ? [{
-        field: 'roles',
-        headerName: t('navigation.rbacRoles'),
-        width: 200,
-        renderCell: params => <RoleChip roles={params.row.roles} t={t} />,
-      }] : []),
-      // Tenants (multi-tenancy view) - Enterprise only.
-      ...(showTenants ? [{
-        field: 'tenants',
-        headerName: t('usersPage.tenantsHeader'),
-        width: 240,
-        sortable: false,
-        renderCell: params => {
-          // Super admins are members of every tenant by design — listing
-          // 1 000 chips would cripple the row. Render a single capped chip
-          // that conveys the rule, and skip the per-tenant breakdown.
-          if (params.row.is_super_admin) {
-            return (
-              <Tooltip title={t('usersPage.tenantsAllTooltip')}>
-                <Chip
-                  size='small'
-                  label={t('usersPage.tenantsAll')}
-                  color='primary'
-                  variant='filled'
-                  icon={<i className='ri-shield-keyhole-line' style={{ fontSize: 14 }} />}
-                />
-              </Tooltip>
-            )
-          }
-          const list = Array.isArray(params.row.tenants) ? params.row.tenants : []
-          if (list.length === 0) {
-            return <Typography variant='body2' sx={{ color: 'text.secondary', fontStyle: 'italic' }}>{t('usersPage.tenantsNone')}</Typography>
-          }
-          // Cap chip rendering at 3 to keep row height stable — anything
-          // beyond gets folded into a "+N" chip whose tooltip lists the
-          // overflow names so you can still inspect on demand.
-          const visible = list.slice(0, 3)
-          const overflow = list.slice(3)
-          return (
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}>
-              {visible.map(t2 => (
-                <Chip
-                  key={t2.id}
-                  size='small'
-                  label={t2.name}
-                  color={t2.isDefault ? 'primary' : 'default'}
-                  variant={t2.isDefault ? 'filled' : 'outlined'}
-                />
-              ))}
-              {overflow.length > 0 && (
-                <Tooltip title={overflow.map(t2 => t2.name).join(', ')}>
-                  <Chip
-                    size='small'
-                    label={`+${overflow.length}`}
-                    variant='outlined'
-                    sx={{ opacity: 0.8 }}
-                  />
-                </Tooltip>
-              )}
-            </Box>
-          )
-        },
-      }] : []),
-      {
-        field: 'auth_provider',
-        headerName: t('usersPage.authHeader'),
-        width: 100,
-        renderCell: params => <AuthProviderChip provider={params.row.auth_provider} t={t} />,
-      },
-      {
-        field: 'totp_enabled',
-        headerName: t('twoFactor.columnHeader'),
-        width: 70,
-        sortable: true,
-        renderCell: params => {
-          const tooltipSlot = {
-            tooltip: {
-              sx: {
-                bgcolor: 'background.paper', '--mui-palette-text-primary': 'var(--moavi-ink)', '--mui-palette-text-secondary': 'var(--moavi-ink-2)', '--mui-palette-text-disabled': 'var(--moavi-ink-3)',
-                color: 'text.primary',
-                border: '1px solid',
-                borderColor: 'divider',
-                boxShadow: 1,
-              },
-            },
-          }
-          if (params.row.totp_enabled) {
-            return (
-              <Tooltip title={t('twoFactor.statusEnabled')} slotProps={tooltipSlot}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-                  <i className='ri-shield-check-line' style={{ fontSize: 18, color: 'var(--mui-palette-success-main)' }} />
-                </Box>
-              </Tooltip>
-            )
-          }
-          if (params.row.require_2fa_enrollment) {
-            return (
-              <Tooltip title={t('twoFactor.requirementPending')} slotProps={tooltipSlot}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-                  <i className='ri-time-line' style={{ fontSize: 18, color: 'var(--mui-palette-warning-main)' }} />
-                </Box>
-              </Tooltip>
-            )
-          }
-          return (
-            <Typography variant='body2' sx={{ color: 'text.disabled', textAlign: 'center', width: '100%' }}>
-              {'–'}
-            </Typography>
-          )
-        },
-      },
-      {
-        field: 'enabled',
-        headerName: t('common.status'),
-        width: 130,
-        renderCell: params => {
-          // MOAVI: 초대 메일을 받고 아직 비밀번호를 정하지 않은 사용자
-          const invited = params.row.auth_provider === 'credentials' && params.row.password_set === false
-          if (invited && params.row.enabled) {
-            const live = !!params.row.invite_expires_at
-            return (
-              <Tooltip title={live ? (ko ? `초대 링크 ${new Date(params.row.invite_expires_at).toLocaleString()} 까지` : `Invitation link until ${new Date(params.row.invite_expires_at).toLocaleString()}`) : (ko ? '초대 링크 기간이 지났습니다 — 다시 보내기' : 'The invitation link expired — resend it')}>
-                <Chip size='small' variant='outlined' color={live ? 'info' : 'warning'} data-testid='user-invite-status'
-                  icon={<i className='ri-mail-line' style={{ fontSize: 14 }} />}
-                  label={live ? (ko ? '초대됨 · 수락 대기' : 'Invited') : (ko ? '초대 만료' : 'Invite expired')} />
-              </Tooltip>
-            )
-          }
-          return (
-            <Chip
-              size='small'
-              label={params.row.enabled ? t('common.active') : t('common.inactive')}
-              color={params.row.enabled ? 'success' : 'default'}
-              variant='outlined'
-            />
-          )
-        },
-      },
-      {
-        field: 'last_login_at',
-        headerName: t('audit.actions.login'),
-        width: 160,
-        renderCell: params => (
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {timeAgo(params.row.last_login_at, t)}
-          </Typography>
-        ),
-      },
-      {
-        field: 'created_at',
-        headerName: t('common.date'),
-        width: 120,
-        renderCell: params => (
-          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {new Date(params.row.created_at).toLocaleDateString()}
-          </Typography>
-        ),
-      },
-      {
-        field: 'active_session_count',
-        headerName: t('sessions.columnHeader'),
-        width: 90,
-        sortable: true,
-        renderCell: params => (
-          <Typography
-            variant='body2'
-            sx={{ textAlign: 'center', width: '100%', opacity: params.row.active_session_count ? 0.85 : 0.35 }}
-          >
-            {params.row.active_session_count ?? 0}
-          </Typography>
-        ),
-      },
-      {
-        field: 'actions',
-        headerName: t('common.actions'),
-        width: 150,
-        sortable: false,
-        renderCell: params => (
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            <Tooltip title={t('common.edit')}>
-              <IconButton size='small' onClick={() => handleEdit(params.row)}>
-                <i className='ri-edit-line' />
-              </IconButton>
-            </Tooltip>
-            {/* MOAVI: 초대 다시 보내기 (수락 전) · 비밀번호 재설정 링크 보내기 (로컬 비밀번호 계정, 본인 제외) */}
-            {params.row.auth_provider === 'credentials' && params.row.enabled && params.row.id !== session?.user?.id && (
-              params.row.password_set === false ? (
-                <Tooltip title={ko ? '초대 다시 보내기' : 'Resend invitation'}>
-                  <IconButton size='small' color='info' data-testid='user-resend-invite' onClick={() => setLinkTarget({ user: params.row, kind: 'invite' })}>
-                    <i className='ri-mail-send-line' />
-                  </IconButton>
-                </Tooltip>
-              ) : (
-                <Tooltip title={ko ? '비밀번호 재설정 링크 보내기' : 'Send password reset link'}>
-                  <IconButton size='small' data-testid='user-send-reset-link' onClick={() => setLinkTarget({ user: params.row, kind: 'reset' })}>
-                    <i className='ri-lock-password-line' />
-                  </IconButton>
-                </Tooltip>
-              )
-            )}
-            {/* Disable 2FA: only visible when the row has 2FA enabled and is not the current session user */}
-            {params.row.totp_enabled && params.row.id !== session?.user?.id && (
-              <Tooltip title={t('twoFactor.adminDisableMenu')}>
-                <IconButton
-                  size='small'
-                  color='warning'
-                  onClick={() => handleDisable2FA(params.row)}
-                >
-                  <i className='ri-lock-unlock-line' />
-                </IconButton>
-              </Tooltip>
-            )}
-            {/* Require 2FA: only visible when the row has NO 2FA AND no pending requirement AND is not the current session user */}
-            {!params.row.totp_enabled && !params.row.require_2fa_enrollment && params.row.id !== session?.user?.id && (
-              <Tooltip title={t('twoFactor.adminRequireMenu')}>
-                <IconButton
-                  size='small'
-                  color='info'
-                  onClick={() => handleRequire2FA(params.row)}
-                >
-                  <i className='ri-shield-keyhole-line' />
-                </IconButton>
-              </Tooltip>
-            )}
-            {/* Cancel 2FA requirement: only visible when the row has a pending requirement (and no 2FA yet) */}
-            {!params.row.totp_enabled && params.row.require_2fa_enrollment && params.row.id !== session?.user?.id && (
-              <Tooltip title={t('twoFactor.adminClearRequirementMenu')}>
-                <IconButton
-                  size='small'
-                  color='inherit'
-                  onClick={() => handleClearRequire2FA(params.row)}
-                >
-                  <i className='ri-shield-cross-line' />
-                </IconButton>
-              </Tooltip>
-            )}
-            {/* Hide delete on your own row — self-delete is refused by the backend */}
-            {params.row.id !== session?.user?.id && (
-              <Tooltip title={t('common.delete')}>
-                <IconButton
-                  size='small'
-                  color='error'
-                  onClick={() => handleDelete(params.row)}
-                >
-                  <i className='ri-delete-bin-line' />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Box>
-        ),
-      },
-    ],
-    [t, ko, showRbac, showTenants, session?.user?.id, handleDisable2FA, handleRequire2FA, handleClearRequire2FA]
+  const handle2FARequirementChanged = useCallback(
+    (userId, isRequired) => {
+      mutateUsers(prev => {
+        if (!prev?.data) return prev
+        return {
+          ...prev,
+          data: prev.data.map(u => (u.id === userId ? { ...u, require_2fa_enrollment: isRequired } : u))
+        }
+      }, false)
+    },
+    [mutateUsers]
   )
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-      <Card variant='outlined' sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <Tabs value={effectiveTab} onChange={(e, v) => setActiveTab(v)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <Tab label={t('navigation.users')} icon={<i className='ri-user-line' />} iconPosition='start' />
-          {isAdmin && (
-            <Tab label={t('sessions.adminAllTab')} icon={<i className='ri-device-line' />} iconPosition='start' />
-          )}
-        </Tabs>
-
-        <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          {effectiveTab === 0 && (
-            <>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                  {users.length} {t('navigation.users').toLowerCase()}
-                </Typography>
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                  {/* MOAVI: 사용자 초대 — 메일 발송(설정 > 알림 > 메일)이 준비되지 않았으면 막고 까닭을 보임 */}
-                  <Tooltip title={!mailReady.loading && !mailReady.ready ? (mailReady.message || (ko ? '메일 발송이 설정되지 않았습니다' : 'Email is not set up')) : ''}>
-                    <span>
-                      <Button variant='outlined' size='small' data-testid='users-invite' startIcon={<i className='ri-mail-send-line' />}
-                        disabled={mailReady.loading || !mailReady.ready} onClick={() => setInviteOpen(true)}>
-                        {ko ? '초대' : 'Invite'}
-                      </Button>
-                    </span>
-                  </Tooltip>
-                  <Button
-                    variant='contained'
-                    size='small'
-                    startIcon={<i className='ri-add-line' />}
-                    onClick={handleAdd}
-                  >
-                    {t('common.add')}
-                  </Button>
-                </Box>
-              </Box>
-
-              {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
-
-              <Box sx={{ flex: 1, minHeight: 400 }}>
-                {!loading && users.length === 0 && !error ? (
-                  <EmptyState
-                    icon="ri-user-line"
-                    title={t('emptyState.noUsers')}
-                    description={t('emptyState.noUsersDesc')}
-                    action={{ label: t('common.add'), onClick: handleAdd, icon: 'ri-add-line' }}
-                    size="large"
-                  />
+  const g = useTranslations('securityGlance')
+  const [updated, mark] = useState(null)
+  useEffect(() => {
+    if (usersData) mark(Date.now())
+  }, [usersData])
+  const cards = useCards(isAdmin ? 'users,sessions' : 'users', !loading)
+  const [sessionFilter, setSessionFilter] = useState({ email: '', id: 0 })
+  const [filters, apply] = useState({})
+  const [hidden, setHidden] = useState([])
+  const [menu, setMenu] = useState(null)
+  const target = menu?.user
+  const self = u => u.id === session?.user?.id
+  const state = u =>
+    !u.enabled
+      ? 'inactive'
+      : u.auth_provider === 'credentials' && u.password_set === false
+        ? u.invite_expires_at
+          ? 'pending'
+          : 'expired'
+        : 'active'
+  const factor = u => (u.totp_enabled ? 'registered' : u.require_2fa_enrollment ? 'waiting' : 'unregistered')
+  const provider = u => PROVIDER_LABELS[u.auth_provider] || g('local')
+  const tenant = u =>
+    u.is_super_admin ? t('usersPage.tenantsAll') : u.tenants?.map(v => v.name).join(', ') || t('usersPage.tenantsNone')
+  const roles = u => (showRbac ? u.roles.map(v => roleLabel(v, t)).join(' ') : '')
+  const statuses = { active: g('active'), pending: g('pending'), expired: g('expired'), inactive: g('inactive') }
+  const tones = { active: 'green', pending: 'blue', expired: 'red', inactive: 'grey' }
+  const matching = users.filter(
+    u =>
+      (!filters.state ||
+        state(u) === filters.state ||
+        (filters.state === 'invited' && ['pending', 'expired'].includes(state(u)))) &&
+      (!filters.provider || provider(u) === filters.provider) &&
+      (!filters.factor || factor(u) === filters.factor) &&
+      [u.email, u.name, roles(u), showTenants ? tenant(u) : '']
+        .join(' ')
+        .toLowerCase()
+        .includes(filters.search?.trim().toLowerCase() || '')
+  )
+  const totals = Object.fromEntries(Object.keys(statuses).map(k => [k, users.filter(u => state(u) === k).length]))
+  const waiting = users.filter(u => factor(u) === 'waiting').length
+  const multiple = users.filter(u => u.active_session_count > 1)
+  const complete = users.every(u => Number.isFinite(u.active_session_count))
+  const review = values => {
+    apply(values)
+    cards.go('users')
+  }
+  const sessions = (email = '') => {
+    setSessionFilter(prev => ({ email, id: prev.id + 1 }))
+    cards.go('sessions')
+  }
+  const cols = [
+    {
+      field: 'email',
+      headerName: g('user'),
+      width: '21%',
+      renderCell: ({ row }) => <Person user={row} self={self(row)} onClick={() => handleEdit(row)} />
+    },
+    ...(showRbac
+      ? [
+          {
+            field: 'roles',
+            headerName: g('role'),
+            width: '11%',
+            value: roles,
+            renderCell: ({ row }) => (assignmentsError ? g('missing') : <RoleChip roles={row.roles} t={t} />)
+          }
+        ]
+      : []),
+    ...(showTenants
+      ? [
+          {
+            field: 'tenants',
+            headerName: g('tenant'),
+            value: tenant,
+            renderCell: ({ row }) => (
+              <span title={row.is_super_admin ? t('usersPage.tenantsAllTooltip') : tenant(row)}>
+                {row.is_super_admin || !row.tenants?.length ? (
+                  tenant(row)
                 ) : (
-                  <DataGrid
-                    rows={users}
-                    columns={columns}
-                    loading={loading}
-                    pageSizeOptions={[10, 25, 50]}
-                    disableRowSelectionOnClick
-                    rowHeight={52}
-                    columnHeaderHeight={40}
-                    sx={{
-                      border: 'none',
-                      '& .MuiDataGrid-cell': {
-                        display: 'flex',
-                        alignItems: 'center',
-                        overflow: 'hidden',
-                      },
-                      '& .MuiDataGrid-columnHeaders': {
-                        borderBottom: '1px solid',
-                        borderColor: 'divider',
-                      },
-                    }}
-                  />
+                  <>
+                    <span style={{ fontWeight: row.tenants[0].isDefault ? 650 : 400 }}>{row.tenants[0].name}</span>
+                    {row.tenants.length > 1 ? ' +' + (row.tenants.length - 1) : ''}
+                  </>
                 )}
-              </Box>
-            </>
+              </span>
+            )
+          }
+        ]
+      : []),
+    {
+      field: 'auth_provider',
+      headerName: g('auth'),
+      width: '7%',
+      value: provider,
+      renderCell: ({ row }) => provider(row)
+    },
+    {
+      field: 'totp_enabled',
+      headerName: g('factor'),
+      width: '10%',
+      value: factor,
+      renderCell: ({ row }) => (
+        <span
+          style={{
+            color: row.totp_enabled
+              ? 'var(--sg-green)'
+              : row.require_2fa_enrollment
+                ? 'var(--sg-amber)'
+                : 'var(--sg-grey)'
+          }}
+        >
+          <Icon name={row.totp_enabled ? 'shield-check' : row.require_2fa_enrollment ? 'time' : 'shield'} />{' '}
+          {g(factor(row))}
+        </span>
+      )
+    },
+    {
+      field: 'enabled',
+      headerName: g('status'),
+      value: state,
+      renderCell: ({ row }) => {
+        const k = state(row)
+        return (
+          <Tag
+            tone={tones[k]}
+            data-testid={['pending', 'expired'].includes(k) ? 'user-invite-status' : undefined}
+            title={
+              k === 'pending'
+                ? g('expires', { time: stamp(row.invite_expires_at, locale) })
+                : k === 'expired'
+                  ? g('resend')
+                  : ''
+            }
+          >
+            {statuses[k]}
+          </Tag>
+        )
+      }
+    },
+    {
+      field: 'last_login_at',
+      headerName: g('lastLogin'),
+      renderCell: ({ row }) => <span title={stamp(row.last_login_at, locale)}>{timeAgo(row.last_login_at, t)}</span>
+    },
+    { field: 'created_at', headerName: g('created'), renderCell: ({ row }) => stamp(row.created_at, locale, 'date') },
+    {
+      field: 'active_session_count',
+      headerName: g('sessions'),
+      width: '6%',
+      renderCell: ({ row }) =>
+        isAdmin && row.active_session_count > 0 ? (
+          <button className='sg-link' onClick={() => sessions(row.email)}>
+            {row.active_session_count}
+          </button>
+        ) : (
+          (row.active_session_count ?? g('missing'))
+        )
+    },
+    {
+      field: 'actions',
+      headerName: g('manage'),
+      width: '9%',
+      sortable: false,
+      renderCell: ({ row }) => (
+        <>
+          <Tool icon='edit' label={t('common.edit')} onClick={() => handleEdit(row)} />
+          {!self(row) && (
+            <Tool icon='more-2' label={g('more')} onClick={e => setMenu({ anchor: e.currentTarget, user: row })} />
           )}
-          {effectiveTab === 1 && <AdminSessionsTab t={t} />}
-        </CardContent>
-      </Card>
-
+        </>
+      )
+    }
+  ]
+  const pick = (k, label, options) => (
+    <Pick value={filters[k] || ''} set={v => apply({ ...filters, [k]: v })} label={label} options={options} />
+  )
+  const groups = { state: u => statuses[state(u)], provider, tenant }
+  const expired = users.filter(u => state(u) === 'expired' && !self(u))
+  const ready = !loading && !error && !!usersData
+  return (
+    <Box className='sg'>
+      <Header
+        title={t('navigation.users')}
+        badge={ready ? g('accounts', { n: users.length }) : null}
+        updated={updated}
+        onRefresh={() => {
+          revalidateAll()
+          mailReady.reload()
+        }}
+      >
+        {isAdmin && <Action label={g('manageSessions')} icon='computer' onClick={() => sessions()} />}
+        <Tooltip title={!mailReady.ready ? mailReady.message || g('checkMail') : ''}>
+          <span>
+            <Action
+              icon='mail'
+              label={g('invite')}
+              data-testid='users-invite'
+              disabled={mailReady.loading || !mailReady.ready}
+              onClick={() => setInviteOpen(true)}
+            />
+          </span>
+        </Tooltip>
+        <Action primary icon='add' label={g('addUser')} onClick={handleAdd} />
+      </Header>
+      <MailNotReady mail={mailReady} en={locale !== 'ko'} />
+      {error && <Alert severity='error'>{error}</Alert>}
+      {loading && <TableSkeleton rows={4} columns={6} />}
+      {ready && (
+        <>
+          <Summary
+            segments={Object.keys(statuses).map(k => [totals[k], tones[k]])}
+            items={[
+              {
+                icon: 'group',
+                title: g('allUsers'),
+                value: users.length,
+                unit: 'people',
+                hint: g('activeCounts', totals),
+                onClick: () => review({})
+              },
+              {
+                icon: 'user',
+                tone: 'green',
+                title: g('activeAccounts'),
+                value: totals.active,
+                unit: 'people',
+                hint: g('exclude'),
+                onClick: () => review({ state: 'active' })
+              },
+              {
+                icon: 'shield-check',
+                tone: 'teal',
+                title: g('registered2'),
+                value: users.filter(u => u.totp_enabled).length,
+                unit: 'people',
+                hint: g('waitCount', { n: waiting }),
+                onClick: () => review({ factor: 'registered' })
+              },
+              {
+                icon: 'mail',
+                tone: 'amber',
+                title: g('invited'),
+                value: totals.pending + totals.expired,
+                unit: 'people',
+                hint: g('inviteCounts', totals),
+                onClick: () => review({ state: 'invited' })
+              },
+              {
+                icon: 'computer',
+                tone: 'purple',
+                title: g('live'),
+                value: complete ? users.reduce((n, u) => n + u.active_session_count, 0) : null,
+                hint: complete ? g('online', { n: users.filter(u => u.active_session_count > 0).length }) : '',
+                onClick: isAdmin ? () => sessions() : undefined
+              }
+            ]}
+          />
+          <Review
+            tasks={[
+              {
+                icon: 'mail',
+                tone: 'red',
+                title: g('expiredCount', { n: expired.length }),
+                value: expired.length,
+                hint: g('needLink'),
+                action: expired.length === 1 ? g('resend') : g('review'),
+                onClick: () =>
+                  expired.length === 1
+                    ? setLinkTarget({ user: expired[0], kind: 'invite' })
+                    : review({ state: 'expired' })
+              },
+              {
+                icon: 'shield-keyhole',
+                tone: 'amber',
+                title: g('wait2', { n: waiting }),
+                value: waiting,
+                hint: g('nextLogin'),
+                action: g('reviewWaiting'),
+                onClick: () => review({ factor: 'waiting' })
+              },
+              isAdmin && {
+                icon: 'computer',
+                tone: 'purple',
+                title: g('multi', { n: multiple.length }),
+                value: complete ? multiple.length : null,
+                hint: g('reviewLogins'),
+                action: g('viewSessions'),
+                onClick: () => sessions()
+              }
+            ]}
+          >
+            <Panel icon='bar-chart-horizontal' title={g('states')} tools={<small>{g('allBase')}</small>}>
+              <Bars unit='people' rows={Object.keys(statuses).map(k => [statuses[k], totals[k], tones[k]])} />
+            </Panel>
+          </Review>
+        </>
+      )}
+      <Panel
+        id='users'
+        icon='group'
+        title={g('listUsers')}
+        count={ready ? matching.length : null}
+        tools={
+          <>
+            <Search label={g('findUser')} value={filters.search || ''} set={search => apply({ ...filters, search })} />
+            {pick('group', g('group'), {
+              '': g('none'),
+              state: g('status'),
+              provider: g('provider'),
+              ...(showTenants ? { tenant: g('tenant') } : {})
+            })}
+            {pick('state', g('status'), { '': g('allStates'), ...statuses, invited: g('invited') })}
+            {pick('provider', g('provider'), { '': g('provider'), [g('local')]: g('local'), LDAP: 'LDAP', SSO: 'SSO' })}
+            {pick('factor', g('factor'), {
+              '': g('factor'),
+              registered: g('registered'),
+              waiting: g('waiting'),
+              unregistered: g('unregistered')
+            })}
+            <Columns columns={cols} hidden={hidden} set={setHidden} />
+            <Tool
+              label={g('reset')}
+              icon='arrow-go-back'
+              onClick={() => {
+                apply({})
+                setHidden([])
+              }}
+            />
+          </>
+        }
+      >
+        {ready &&
+          (users.length ? (
+            <Grid
+              key={JSON.stringify(filters)}
+              rows={matching}
+              columns={cols}
+              hidden={hidden}
+              group={groups[filters.group]}
+            />
+          ) : (
+            <EmptyState
+              icon='ri-user-line'
+              title={t('emptyState.noUsers')}
+              description={t('emptyState.noUsersDesc')}
+              action={{ label: g('addUser'), onClick: handleAdd, icon: 'ri-add-line' }}
+              size='large'
+            />
+          ))}
+      </Panel>
+      {isAdmin && (
+        <Panel {...cards.fold('sessions')} title={g('live')} icon='computer'>
+          <AdminSessionsTab key={sessionFilter.id} initial={sessionFilter.email} t={t} refreshUsers={mutateUsers} />
+        </Panel>
+      )}
+      <Menu open={!!menu} anchorEl={menu?.anchor || null} onClose={() => setMenu(null)} onClick={() => setMenu(null)}>
+        {target?.auth_provider === 'credentials' && target.enabled && !self(target) && (
+          <MenuItem
+            data-testid={target.password_set === false ? 'user-resend-invite' : 'user-send-reset-link'}
+            onClick={() => setLinkTarget({ user: target, kind: target.password_set === false ? 'invite' : 'reset' })}
+          >
+            {target.password_set === false ? g('resend') : g('resetLink')}
+          </MenuItem>
+        )}
+        {target &&
+          !self(target) &&
+          (target.totp_enabled ? (
+            <MenuItem onClick={() => handleDisable2FA(target)}>{t('twoFactor.adminDisableMenu')}</MenuItem>
+          ) : target.require_2fa_enrollment ? (
+            <MenuItem onClick={() => handleClearRequire2FA(target)}>
+              {t('twoFactor.adminClearRequirementMenu')}
+            </MenuItem>
+          ) : (
+            <MenuItem onClick={() => handleRequire2FA(target)}>{t('twoFactor.adminRequireMenu')}</MenuItem>
+          ))}
+        {target && !self(target) && <MenuItem onClick={() => handleDelete(target)}>{t('common.delete')}</MenuItem>}
+      </Menu>
       {/* Dialogs */}
       <UserDialog
         open={userDialogOpen}
@@ -2004,8 +1999,22 @@ return () => setPageInfo('', '', '')
         tenantsList={tenantsList}
       />
 
-      <InviteUsersDialog open={inviteOpen} onClose={() => setInviteOpen(false)} onDone={revalidateAll} mail={mailReady} />
-      <SendEmailLinkDialog open={!!linkTarget} onClose={() => { setLinkTarget(null); revalidateAll() }} user={linkTarget?.user ?? null} kind={linkTarget?.kind ?? 'reset'} mail={mailReady} />
+      <InviteUsersDialog
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        onDone={revalidateAll}
+        mail={mailReady}
+      />
+      <SendEmailLinkDialog
+        open={!!linkTarget}
+        onClose={() => {
+          setLinkTarget(null)
+          revalidateAll()
+        }}
+        user={linkTarget?.user ?? null}
+        kind={linkTarget?.kind ?? 'reset'}
+        mail={mailReady}
+      />
 
       <DeleteDialog
         open={deleteDialogOpen}

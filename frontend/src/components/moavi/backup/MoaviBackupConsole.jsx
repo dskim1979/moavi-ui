@@ -6,6 +6,7 @@
 //  MOAVI_BACKUP_CONSOLE 가 꺼져 있으면(정식 빌드) 기존 화면과 똑같이 그림
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/backup/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { useTranslations } from 'next-intl'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 import {
@@ -29,7 +30,7 @@ import { BackupPoliciesView, BackupServersView } from './BackupInfrastructure'
 import BackupRestoreWizard from './BackupRestoreWizard'
 import BackupServerAdmin from './BackupServerAdmin'
 import { scheduleText, useBackupText } from './text'
-import { useBackupConsoleData, useBackupOverview, useLatestBackups, useProtectedGuests } from './useBackupConsoleData'
+import { PBS_TASK_LIMIT, useBackupConsoleData, useBackupOverview, useLatestBackups, useProtectedGuests } from './useBackupConsoleData'
 
 const ViewContext = createContext(null)
 
@@ -100,6 +101,7 @@ function ConsoleFrame({
   const tx = useBackupText()
   const toast = useToast()
   const rbac = useRBAC()
+  const range = useTranslations('jobRange')
   const narrow = useMediaQuery(theme.breakpoints.down('md'))
   const withJobs = !isVdcTenant
   const [view, setView] = useState(isVdcTenant ? 'points' : 'dashboard')
@@ -449,6 +451,9 @@ function ConsoleFrame({
 
             {data?.errors?.length > 0 && <Alert severity='warning'>{tx('loadPartial', { names: data.errors.join(', ') })}</Alert>}
             {(view === 'jobs' || sessionRows) && data?.unreachable?.length > 0 && <Alert severity='warning'>{tx('unreachable', { nodes: data.unreachable.join(', ') })}</Alert>}
+            {(view === 'dashboard' || view === 'jobs' || sessionRows) && data?.limitedPbs?.length > 0 && (
+              <Alert severity='info'>{range('pbs', { names: data.limitedPbs.join(', '), n: PBS_TASK_LIMIT })}</Alert>
+            )}
             {sessionRows && data?.truncated?.length > 0 && <Alert severity='info'>{tx('truncated', { nodes: data.truncated.join(', ') })}</Alert>}
 
             {view === 'dashboard' && withJobs && (

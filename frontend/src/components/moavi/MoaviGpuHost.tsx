@@ -136,7 +136,7 @@ function hostRows(h: HostInfo, H: HostTxt): { key: string; label: string; state:
 }
 
 export function HostDialog({ nodes, initial, onClose }: { nodes: HostNode[]; initial: { connId: string; node: string } | null; onClose: () => void }) {
-  const H = HOST_TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const H = HOST_TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [target, setTarget] = useState(initial ? `${initial.connId}/${initial.node}` : '')
   const [info, setInfo] = useState<HostInfo | null>(null)
   const [loading, setLoading] = useState(false)
@@ -270,7 +270,7 @@ export function HostDialog({ nodes, initial, onClose }: { nodes: HostNode[]; ini
         {info?.setup?.log && (
           <Box>
             <Typography variant='body2' fontWeight={700} sx={{ mb: 0.5 }}>{H.log}</Typography>
-            <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>
+            <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {info.setup.log}
             </Box>
           </Box>
@@ -292,7 +292,7 @@ export function HostDialog({ nodes, initial, onClose }: { nodes: HostNode[]; ini
 
 /** upstream GPU 화면(v1.5.0~) 툴바용 버튼 — NVIDIA GPU 가 있는 노드를 MOAVI GPU 목록에서 찾아 호스트 준비 창을 엶 */
 export function MoaviGpuHostButton() {
-  const H = HOST_TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const H = HOST_TEXT[useLocale() !== 'ko' ? 'en' : 'ko']
   const [nodes, setNodes] = useState<HostNode[] | null>(null)
   const [open, setOpen] = useState<{ connId: string; node: string } | null | undefined>(undefined)
 

@@ -1017,6 +1017,7 @@ return null
           serverDetails: pbsServers,
           recentErrors: pbsRecentErrors.slice(0, 10),
         },
+        alertsTotal: filteredAlerts.length,
         alerts: filteredAlerts.slice(0, 20),
         // MOAVI: 관제 화면과 대시보드가 같은 경보를 세도록 — 자르지 않은 목록과, 엔진에는 없는 경보 표시
         alertRows: (() => {

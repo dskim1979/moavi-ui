@@ -2316,7 +2316,7 @@ export default function DeployWizard({ open, onClose, image, prefillBlueprint, r
         {canMinimize && (
           <Box sx={{ ml: 'auto' }}>
             <Tooltip title={t('templates.deploy.progress.minimize')}>
-              <IconButton size="small" onClick={onClose} aria-label="minimize">
+              <IconButton size="small" onClick={onClose} aria-label={t('templates.deploy.progress.minimize')}>
                 <i className="ri-subtract-line" style={{ fontSize: 20 }} />
               </IconButton>
             </Tooltip>

@@ -1,16 +1,18 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
-import { renderWithProviders, screen, waitFor } from '@/__tests__/setup/renderWithProviders'
+import { ResponsiveContainer } from 'recharts'
+import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/setup/renderWithProviders'
 
 const { fetchRrd, buildSeriesFromRrd } = vi.hoisted(() => ({
   fetchRrd: vi.fn(),
   buildSeriesFromRrd: vi.fn(),
 }))
 
-vi.mock('../../inventory/helpers', () => ({ fetchRrd, buildSeriesFromRrd }))
-vi.mock('../../inventory/components/RrdCharts', () => ({
-  AreaPctChart: ({ data }: { data: unknown[] }) => <div data-testid="pct-chart">{data.length}</div>,
-  AreaBpsChart2: () => <div data-testid="bps-chart" />,
+vi.mock('../../inventory/helpers', () => ({
+  fetchRrd, buildSeriesFromRrd, formatBps: String, formatRrdTick: String, formatRrdTooltipTs: String,
+}))
+vi.mock('@/components/ChartContainer', () => ({
+  default: ({ children }: { children: React.ReactElement }) => <div data-testid="vm-series"><ResponsiveContainer width={360} height={180}>{children}</ResponsiveContainer></div>,
 }))
 
 import VmDetailDrawer from './VmDetailDrawer'
@@ -34,6 +36,11 @@ describe('VmDetailDrawer', () => {
     expect(screen.getByText('web-01')).toBeInTheDocument()
     await waitFor(() => expect(fetchRrd).toHaveBeenCalledWith('c1', '/nodes/pve1/qemu/100', 'hour'))
     await waitFor(() => expect(buildSeriesFromRrd).toHaveBeenCalledWith(raw))
+    expect(await screen.findAllByTestId('vm-series')).toHaveLength(4)
+    const periods = screen.getAllByRole('button', { pressed: false })
+    expect(periods).toHaveLength(4)
+    fireEvent.click(periods[2])
+    await waitFor(() => expect(fetchRrd).toHaveBeenLastCalledWith('c1', '/nodes/pve1/qemu/100', 'month'))
   })
 
   it('does not fetch anything without a VM', () => {

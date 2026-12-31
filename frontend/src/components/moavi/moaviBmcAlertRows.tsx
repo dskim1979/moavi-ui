@@ -10,7 +10,7 @@
 
 import type { ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Box, Tooltip, Typography } from '@mui/material'
 
 import { useSWRFetch } from '@/hooks/useSWRFetch'
@@ -18,8 +18,8 @@ import { ackBmcAlerts, BMC_ALERTS_PAGE_URL, deleteBmcAlerts, isBmcAlertId, refre
 
 export { isBmcAlertId, ackBmcAlerts, deleteBmcAlerts, refreshBmcAlerts }
 
-export function useMoaviBmcAlertRows() {
-  const { data, mutate } = useSWRFetch<any>(BMC_ALERTS_PAGE_URL, { refreshInterval: 60_000 })
+export function useMoaviBmcAlertRows(enabled = true) {
+  const { data, mutate, error, isLoading } = useSWRFetch<any>(enabled ? BMC_ALERTS_PAGE_URL : null, { refreshInterval: 60_000 })
   const rows = (Array.isArray(data?.data) ? data.data : []).map((a: any) => {
     const original = a.ack ? 'acknowledged' : 'active'
     return {
@@ -46,7 +46,7 @@ export function useMoaviBmcAlertRows() {
       _moaviBmc: true,
     }
   })
-  return { rows, mutate }
+  return { rows, mutate, error, isLoading }
 }
 
 /** 원래 요약에 BMC 수를 더함 — 원래 요약이 없어도 BMC 가 있으면 요약을 만듦 (없으면 undefined → 화면 기본값) */
@@ -65,14 +65,15 @@ export function moaviBmcSummary(b: { rows: any[] }, s: any) {
 
 /** 상태 칸: 원래 상태 표시 + 확인했으면 '누구 · 언제' */
 export function MoaviStatusCell({ row, children }: { row: any; children: ReactNode }) {
-  const en = useLocale() === 'en'
+  const fmt = useFormatter()
+  const t = useTranslations()
   const by = row?.acknowledged_by || row?.acknowledgedBy
   const at = row?.acknowledged_at || row?.acknowledgedAt
-  const when = at ? new Date(at).toLocaleString(en ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+  const when = at && Number.isFinite(new Date(at).getTime()) ? fmt.dateTime(new Date(at), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
   if (!by && !when) return <>{children}</>
   const text = [by, when].filter(Boolean).join(' · ')
   return (
-    <Tooltip title={`${en ? 'Acknowledged by' : '확인'}: ${text}`}>
+    <Tooltip title={`${t('alerts.inboxA.acknowledged')}: ${text}`}>
       <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', py: 0.5, minWidth: 0 }}>
         {children}
         <Typography variant='caption' noWrap sx={{ color: 'text.secondary', lineHeight: 1.2, mt: 0.25, fontSize: '0.65rem' }}>{text}</Typography>

@@ -4,13 +4,14 @@ import React, { useState } from 'react'
 
 import { useRouter } from 'next/navigation'
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useFormatter, useTranslations } from 'next-intl'
 import {
   Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, IconButton, List, ListItemButton, ListItemText, Typography, useTheme
 } from '@mui/material'
 
 import { widgetColors } from './themeColors'
+import { dashboardPreview } from '@/components/moavi/enterprise/alerts/dashboardPreview'
 import { formatAlertValue } from '@/lib/alerts/formatAlertValue'
 import { moaviText } from '@/lib/moavi/theme/readableColor'
 import { useVmwareReading, useVmwareTotals } from '@/components/moavi/vmware/vmwareModel' // MOAVI: 다른 하이퍼바이저도 합쳐서
@@ -27,12 +28,13 @@ function translateAlertMessage(alert, t) {
 }
 
 function AlertDetailDialog({ alert, open, onClose, onNavigate, router, t }) {
+  const fmt = useFormatter()
   if (!alert) return null
 
   const severityConfig = {
-    crit: { label: t('alerts.critical'), color: 'error' },
-    warn: { label: t('alerts.warning'), color: 'warning' },
-    info: { label: t('alerts.infoLevel'), color: 'info' },
+    crit: { label: t('alerts.inboxA.critical'), color: 'error' },
+    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },
+    info: { label: t('alerts.inboxA.info'), color: 'info' },
   }
 
   const cfg = severityConfig[alert.severity] || severityConfig.info
@@ -72,7 +74,7 @@ return null
     alert.metric && { label: t('alerts.detail.metric'), value: alert.metric },
     alert.currentValue != null && { label: t('alerts.detail.currentValue'), value: formatAlertValue(alert.currentValue, alert.unit) },
     alert.threshold != null && { label: t('alerts.detail.threshold'), value: formatAlertValue(alert.threshold, alert.unit) },
-    alert.time && { label: t('alerts.detail.time'), value: new Date(alert.time).toLocaleString() },
+    alert.time && { label: t('alerts.detail.time'), value: fmt.dateTime(new Date(alert.time), { dateStyle: 'medium', timeStyle: 'medium' }) },
   ].filter(Boolean)
 
   return (
@@ -117,7 +119,10 @@ return null
   )
 }
 
-function AlertsListDialog({ alerts, open, onClose, t, router }) {
+function AlertsListDialog({ data, open, onClose, t, router }) {
+  const { alerts, total, remaining, partial } = dashboardPreview(data)
+  const [checks, setChecks] = useState(false)
+  const rows = checks ? data?.dashboardChecks ?? [] : alerts
   const [selectedAlert, setSelectedAlert] = useState(null)
 
   function getAlertLink(alert) {
@@ -134,8 +139,9 @@ return null
   }
 
   function timeAgo(date) {
-    const now = new Date()
-    const past = new Date(date)
+    if (!date) return '—'
+    const now = Date.now()
+    const past = new Date(date).getTime()
     const diff = Math.floor((now - past) / 1000)
 
     if (diff < 60) return t('time.justNow')
@@ -146,9 +152,9 @@ return t('time.daysAgo', { count: Math.floor(diff / 86400) })
   }
 
   const severityConfig = {
-    crit: { label: t('alerts.critical'), color: 'error' },
-    warn: { label: t('alerts.warning'), color: 'warning' },
-    info: { label: t('alerts.infoLevel'), color: 'info' },
+    crit: { label: t('alerts.inboxA.critical'), color: 'error' },
+    warn: { label: t('alerts.inboxA.warning'), color: 'warning' },
+    info: { label: t('alerts.inboxA.info'), color: 'info' },
   }
 
   return (
@@ -157,21 +163,28 @@ return t('time.daysAgo', { count: Math.floor(diff / 86400) })
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <i className='ri-alarm-warning-line' style={{ fontSize: '1.4286rem' }} />
-            {t('alerts.title')} ({alerts.length})
+            {checks ? t('alertRange.local') : t('alerts.title')} ({checks ? rows.length : total ?? '—'})
           </Box>
           <IconButton size='small' onClick={onClose}>
             <i className='ri-close-line' />
           </IconButton>
         </DialogTitle>
         <Divider />
+        {!!data?.dashboardChecks?.length && <Button size='small' onClick={() => setChecks(!checks)}>
+          {checks ? t('alerts.inboxA.active') : t('alertRange.local') + ' (' + data.dashboardChecks.length + ')'}
+        </Button>}
+        {!checks && (remaining > 0 || partial) && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, py: 1, flexWrap: 'wrap' }}>
+          <Typography variant='body2'>{partial || !alerts.length ? t('alerts.inboxA.partial') : t('alertRange.recent', { n: alerts.length, total })}</Typography>
+          <Button size='small' href='/operations/alerts'>{t('alertRange.open')}</Button>
+        </Box>}
         <DialogContent sx={{ p: 0 }}>
-          {alerts.length === 0 ? (
+          {rows.length === 0 ? (
             <Box sx={{ p: 3, textAlign: 'center' }}>
-              <Typography variant='body2' sx={{ color: 'text.secondary' }}>{t('alerts.noActiveAlerts')}</Typography>
+              <Typography variant='body2' sx={{ color: 'text.secondary' }}>{partial || total ? t('alerts.inboxA.partial') : total == null || data?.readingAlerts ? t('common.loading') : t('alerts.noActiveAlerts')}</Typography>
             </Box>
           ) : (
             <List dense disablePadding>
-              {alerts.map((alert, idx) => {
+              {rows.map((alert, idx) => {
                 const cfg = severityConfig[alert.severity] || severityConfig.info
 
                 return (
@@ -235,10 +248,16 @@ function KpiAlertsWidget({ data, loading }) {
   const ko = useLocale() !== 'en'
   const readingText = useVmwareReading() ? (ko ? '그 외 읽는 중' : 'Other loading') : ''
   const alertsSummary = vmw && !pveAlerts.complete ? { ...pveAlerts, crit: (pveAlerts.crit || 0) + vmw.alarmsRed, warn: (pveAlerts.warn || 0) + vmw.alarms - vmw.alarmsRed } : pveAlerts
-  const alerts = data?.alerts || []
+  const { total, partial } = dashboardPreview(data)
   const hasCrit = alertsSummary.crit > 0
   const hasWarn = alertsSummary.warn > 0
-  const totalAlerts = (alertsSummary.crit || 0) + (alertsSummary.warn || 0)
+  const unknown = data?.inbox && total == null
+  const hint = partial ? t('alerts.inboxA.partial') : data?.readingAlerts || unknown ? t('common.loading') : readingText
+  const breakdown = [
+    `${alertsSummary.crit || 0} ${t('alerts.inboxA.critical')}`,
+    `${alertsSummary.warn || 0} ${t('alerts.inboxA.warning')}`,
+    alertsSummary.info > 0 && `${alertsSummary.info} ${t('alerts.inboxA.info')}`,
+  ].filter(Boolean).join(' • ')
 
   const color = hasCrit ? '#DC2626' : hasWarn ? '#D97706' : '#16A34A'
 
@@ -246,11 +265,6 @@ function KpiAlertsWidget({ data, loading }) {
     <>
       {hasCrit && (
         <style>{`
-          @keyframes kpiAlertPulse {
-            0% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.45); }
-            70% { box-shadow: 0 0 0 10px rgba(244, 67, 54, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }
-          }
           @keyframes kpiIconShake {
             0%, 100% { transform: rotate(0deg); }
             20% { transform: rotate(-8deg); }
@@ -258,6 +272,7 @@ function KpiAlertsWidget({ data, loading }) {
             60% { transform: rotate(-5deg); }
             80% { transform: rotate(5deg); }
           }
+          @media (prefers-reduced-motion: reduce) { .moavi-kpi-alert-icon { animation: none !important; } }
         `}</style>
       )}
       <ButtonBase
@@ -268,45 +283,44 @@ function KpiAlertsWidget({ data, loading }) {
       >
         <Box
           sx={{
-            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-            border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+            bgcolor: 'transparent',
+            border: 0,
             borderRadius: 'var(--proxcenter-card-radius)', p: 1.5, height: '100%',
             display: 'flex', alignItems: 'center', gap: 1.5,
           }}
         >
           <Box sx={{
             width: 56, height: 56, borderRadius: '50%',
-            bgcolor: `${color}18`,
+            bgcolor: 'transparent', // MOAVI: 원 배경·물결 없이 아이콘 색으로
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             flexShrink: 0,
-            ...(hasCrit && { animation: 'kpiAlertPulse 2s ease-in-out infinite' }),
           }}>
-            <i className='ri-alarm-warning-line' style={{
-              fontSize: '1.7143rem', color: moaviText(color),
+            <i className='ri-alarm-warning-line moavi-kpi-alert-icon' aria-hidden style={{
+              fontSize: '2.2143rem', color: moaviText(color),
               ...(hasCrit && { animation: 'kpiIconShake 3s ease-in-out infinite' }),
             }} />
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              {t('dashboard.widgets.alerts')}
+              {data?.inbox ? t('alerts.title') + ' · ' + t('alerts.inboxA.active') : t('dashboard.widgets.alerts')}
             </Typography>
             <Typography sx={{ fontSize: '1.2857rem', fontWeight: 800, color: moaviText(color), lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-              {hasCrit ? `${alertsSummary.crit} ${t('alerts.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.warning')}` : t('dashboard.widgets.alertsOk')}
+              {unknown ? '—' : data?.inbox && total ? total : partial && !total ? '—' : hasCrit ? `${alertsSummary.crit} ${t('alerts.inboxA.critical')}` : hasWarn ? `${alertsSummary.warn} ${t('alerts.inboxA.warning')}` : t('dashboard.widgets.alertsOk')}
             </Typography>
             <Typography sx={{ fontSize: '0.7143rem', color: 'text.secondary' }}>
-              {hasCrit || hasWarn ? `${alertsSummary.crit || 0} ${t('alerts.critical')} \u2022 ${alertsSummary.warn || 0} ${t('alerts.warning')}` : readingText ? '' : t('alerts.noActiveAlerts')}{readingText && `${hasCrit || hasWarn ? ' \u2022 ' : ''}${readingText}`}
+              {[unknown ? '' : total ? breakdown : !hint && t('alerts.noActiveAlerts'), hint].filter(Boolean).join(' • ')}
             </Typography>
           </Box>
         </Box>
       </ButtonBase>
 
-      <AlertsListDialog
-        alerts={alerts}
+      {dialogOpen && <AlertsListDialog
+        data={data}
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         t={t}
         router={router}
-      />
+      />}
     </>
   )
 }

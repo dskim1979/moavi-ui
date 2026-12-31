@@ -34,9 +34,9 @@ describe('ObservationFilters layout', () => {
     expect(Number.parseFloat(getComputedStyle(select).paddingRight)).toBeGreaterThanOrEqual(28)
   })
 
-  it('lets a filter grow from the width of its content, never from zero', () => {
+  it('reserves a stable width while the actions are loading', () => {
     open()
     const root = screen.getByRole('combobox', { name: 'Cluster' }).closest('.MuiInputBase-root') as HTMLElement
-    expect(root).toHaveStyle({ flexGrow: '1', flexShrink: '1', flexBasis: 'auto' })
+    expect(root).toHaveStyle({ flexGrow: '0', flexShrink: '1', flexBasis: '174px' })
   })
 })

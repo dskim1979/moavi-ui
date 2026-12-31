@@ -1,6 +1,7 @@
 'use client'
 
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
+import { DrsFoldTools } from '@/components/moavi/enterprise/drs/DrsLayout'
 import { useState } from 'react'
 import { paletteColor } from '@/utils/paletteColor'
 import { useLocale, useTranslations } from 'next-intl'
@@ -9,8 +10,6 @@ import { drsFailMessage } from './drsError'
 
 import {
   Box,
-  Card,
-  CardContent,
   Typography,
   Button,
   Chip,
@@ -36,10 +35,8 @@ import {
   alpha,
 } from '@mui/material'
 // RemixIcon replacements for @mui/icons-material
-const AddIcon = (props: any) => <i className="ri-add-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const EditIcon = (props: any) => <i className="ri-pencil-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const DeleteIcon = (props: any) => <i className="ri-delete-bin-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
-const LocalOfferIcon = (props: any) => <i className="ri-price-tag-3-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const InfoIcon = (props: any) => <i className="ri-information-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const ShieldCheckIcon = (props: any) => <i className="ri-shield-check-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
 const CheckDoubleIcon = (props: any) => <i className="ri-check-double-line" style={{ fontSize: props?.fontSize === 'small' ? 18 : 20, color: paletteColor(props?.sx?.color), ...props?.style }} />
@@ -144,6 +141,7 @@ function analyzeRule(rule: AffinityRule, vms: VMInfo[], allNodes: string[]): Rul
 }
 
 interface AffinityRulesManagerProps {
+  scope?: React.ReactNode
   rules: AffinityRule[]
   vms: VMInfo[]
   nodes: string[]
@@ -152,6 +150,7 @@ interface AffinityRulesManagerProps {
   onUpdateRule: (id: string, rule: Partial<AffinityRule>) => Promise<void>
   onDeleteRule: (id: string) => Promise<void>
   onEnforceRule?: (ruleId: string) => Promise<any>
+  onAnalysis?: (rule: AffinityRule, satisfied: boolean) => void
   loading?: boolean
 }
 
@@ -167,7 +166,7 @@ const RULE_TONE: Record<AffinityRule['type'], { color: string; icon: string }> =
 }
 const RULE_TEXT = {
   ko: {
-    sub: 'VM 들을 어느 노드에 둘지 DRS 가 지킬 규칙입니다',
+    noVms: 'VM 없음',
     total: '전체 규칙', active: (n: number) => `켜짐 ${n}`, required: (n: number) => `필수 ${n}`,
     createSub: '규칙은 DRS 가 VM 을 옮길 때와 규칙 점검 때 지켜집니다',
     s1: '규칙 종류', s2: '이름과 대상 VM', s2h: 'VM 2대 이상', s3: '동작',
@@ -175,7 +174,7 @@ const RULE_TEXT = {
     deleteSub: '지운 규칙은 되돌릴 수 없습니다', analyzeSub: '지금 VM 이 놓인 자리와 규칙을 비교했습니다', byNode: '노드별 VM',
   },
   en: {
-    sub: 'Placement rules DRS keeps when it places VMs',
+    noVms: 'No VMs',
     total: 'Rules', active: (n: number) => `${n} on`, required: (n: number) => `${n} required`,
     createSub: 'DRS keeps the rule when it moves VMs and when the rule is checked',
     s1: 'Rule type', s2: 'Name and VMs', s2h: 'at least 2 VMs', s3: 'Behaviour',
@@ -203,6 +202,7 @@ function RulePicture({ type }: { type: AffinityRule['type'] }) {
 }
 
 export default function AffinityRulesManager({
+  scope,
   rules,
   vms,
   nodes,
@@ -211,10 +211,11 @@ export default function AffinityRulesManager({
   onUpdateRule,
   onDeleteRule,
   onEnforceRule,
+  onAnalysis,
   loading = false,
 }: AffinityRulesManagerProps) {
   const t = useTranslations()
-  const RT = RULE_TEXT[useLocale() === 'en' ? 'en' : 'ko']
+  const RT = RULE_TEXT[useLocale() === 'ko' ? 'ko' : 'en']
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<AffinityRule | null>(null)
   const [saving, setSaving] = useState(false)
@@ -328,6 +329,7 @@ export default function AffinityRulesManager({
 
   const openAnalyzeDialog = (rule: AffinityRule) => {
     const result = analyzeRule(rule, vms, nodes)
+    onAnalysis?.(rule, result.satisfied)
     setAnalyzingRule(rule)
     setAnalysis(result)
     setAnalyzeDialogOpen(true)
@@ -364,41 +366,20 @@ export default function AffinityRulesManager({
 
   if (loading) {
     return (
-      <Card variant="outlined" sx={{ borderRadius: 2 }}>
-        <CardContent sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </CardContent>
-      </Card>
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress />
+      </Box>
     )
   }
 
   return (
     <>
-      <Card variant="outlined" sx={{ borderRadius: 3 }}>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 2, flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha('#1668E3', 0.12), color: 'var(--mui-palette-primary-main)' }}>
-                <LocalOfferIcon />
-              </Box>
-              <Box>
-                <Typography variant="h6" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
-                  {t('drs.affinityRules')}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{RT.sub}</Typography>
-              </Box>
-            </Box>
-            <Button
-              variant="contained"
-              disableElevation
-              startIcon={<AddIcon />}
-              onClick={openCreateDialog}
-              size="small"
-              sx={{ bgcolor: '#1668E3', textTransform: 'none' }}
-            >
-              {t('drs.addRule')}
-            </Button>
-          </Box>
+      <DrsFoldTools>
+        {scope}
+        <button type="button" className="da-btn primary" onClick={openCreateDialog}>
+          <i className="ri-add-line" aria-hidden="true" />{t('drsOverview.addRule')}
+        </button>
+      </DrsFoldTools>
 
           {/* MOAVI: 종류별 규칙 수 */}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden', mb: 2 }}>
@@ -414,9 +395,9 @@ export default function AffinityRulesManager({
                   <i className={k.icon} style={{ fontSize: 17 }} aria-hidden="true" />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
-                  <Typography sx={{ fontSize: '1.15rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>
-                  <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled' }} noWrap>{k.hint}</Typography>
+                  <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }} noWrap>{k.label}</Typography>
+                  <Typography sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2 }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }} noWrap>{k.hint}</Typography>
                 </Box>
               </Box>
             ))}
@@ -450,7 +431,7 @@ export default function AffinityRulesManager({
           <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
             <Table size="small">
               <TableHead>
-                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' } }}>
+                <TableRow sx={{ '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary' } }}>
                   <TableCell width={60}>{t('common.active')}</TableCell>
                   <TableCell>{t('common.name')}</TableCell>
                   <TableCell width={130}>{t('common.type')}</TableCell>
@@ -490,7 +471,7 @@ export default function AffinityRulesManager({
                             {rule.name}
                           </Typography>
                           {rule.required && (
-                            <Chip label={t('drsPage.required')} size="small" color="error" sx={{ mt: 0.5, height: 18, fontSize: '0.65rem' }} />
+                            <Chip label={t('drsPage.required')} size="small" color="error" sx={{ mt: 0.5, height: 20, fontSize: '0.72rem' }} />
                           )}
                         </Box>
                       </TableCell>
@@ -515,15 +496,17 @@ export default function AffinityRulesManager({
                                 label={vm?.name || `ID ${vmid}`}
                                 size="small"
                                 variant="outlined"
-                                sx={{ height: 22, fontSize: '0.7rem' }}
+                                sx={{ height: 24, fontSize: '0.78rem' }}
                               />
                             )
                           })}
+                          {/* MOAVI: 풀·태그 규칙인데 지금 VM 이 없으면 빈칸 대신 알림 */}
+                          {!rule.vmids?.length && <Typography variant="caption" color="text.secondary">{RT.noVms}</Typography>}
                           {(rule.vmids?.length || 0) > 3 && (
                             <Chip 
                               label={`+${rule.vmids.length - 3}`} 
                               size="small" 
-                              sx={{ height: 22, fontSize: '0.7rem' }}
+                              sx={{ height: 24, fontSize: '0.78rem' }}
                             />
                           )}
                         </Stack>
@@ -537,7 +520,7 @@ export default function AffinityRulesManager({
                                 label={node}
                                 size="small"
                                 variant="outlined"
-                                sx={{ height: 22, fontSize: '0.7rem' }}
+                                sx={{ height: 24, fontSize: '0.78rem' }}
                               />
                             ))}
                             {rule.nodes.length > 3 && (
@@ -545,7 +528,7 @@ export default function AffinityRulesManager({
                                 <Chip
                                   label={`+${rule.nodes.length - 3}`}
                                   size="small"
-                                  sx={{ height: 22, fontSize: '0.7rem' }}
+                                  sx={{ height: 24, fontSize: '0.78rem' }}
                                 />
                               </Tooltip>
                             )}
@@ -560,7 +543,7 @@ export default function AffinityRulesManager({
                           size="small"
                           color={rule.fromTag ? 'secondary' : rule.fromPool ? 'info' : 'default'}
                           variant="outlined"
-                          sx={{ height: 22, fontSize: '0.7rem' }}
+                          sx={{ height: 24, fontSize: '0.78rem' }}
                         />
                       </TableCell>
                       <TableCell align="right">
@@ -603,11 +586,9 @@ export default function AffinityRulesManager({
               </TableBody>
             </Table>
           </TableContainer>
-        </CardContent>
-      </Card>
 
       {/* Create/Edit Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog scroll="body" open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <MoaviDialogHead
           icon={editingRule ? 'ri-edit-2-line' : RULE_TONE[formData.type].icon}
           accent={RULE_TONE[formData.type].color}
@@ -647,7 +628,7 @@ export default function AffinityRulesManager({
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               size="small"
-              placeholder="Ex: DB Cluster Anti-Affinity"
+              placeholder={t('drsOverview.ruleExample')}
             />
 
 
@@ -760,7 +741,7 @@ export default function AffinityRulesManager({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteConfirmId} onClose={() => { setDeleteConfirmId(null); setDeleteError(null) }} PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog scroll="body" open={!!deleteConfirmId} onClose={() => { setDeleteConfirmId(null); setDeleteError(null) }} PaperProps={{ sx: { borderRadius: 3 } }}>
         <MoaviDialogHead icon="ri-delete-bin-line" accent="#E24B4A" title={t('drs.deleteAffinityRule')} subtitle={RT.deleteSub} />
         <DialogContent>
           <Typography sx={{ mt: 2 }}>
@@ -782,7 +763,7 @@ export default function AffinityRulesManager({
       </Dialog>
 
       {/* Rule Analysis Dialog */}
-      <Dialog
+      <Dialog scroll="body"
         open={analyzeDialogOpen}
         onClose={() => { setAnalyzeDialogOpen(false); setAnalyzingRule(null); setAnalysis(null) }}
         maxWidth="sm"
@@ -850,7 +831,7 @@ export default function AffinityRulesManager({
                               <Typography variant="body2">{vm.name} ({vm.vmid})</Typography>
                             </TableCell>
                             <TableCell>
-                              <Chip label={vm.node} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
+                              <Chip label={vm.node} size="small" variant="outlined" sx={{ height: 24, fontSize: '0.78rem' }} />
                             </TableCell>
                           </TableRow>
                         ))}
@@ -892,13 +873,13 @@ export default function AffinityRulesManager({
                                   <Typography variant="body2">{m.name} ({m.vmid})</Typography>
                                 </TableCell>
                                 <TableCell>
-                                  <Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 22, fontSize: '0.7rem' }} />
+                                  <Chip label={m.fromNode} size="small" variant="outlined" color="error" sx={{ height: 24, fontSize: '0.78rem' }} />
                                 </TableCell>
                                 <TableCell>
                                   <ArrowRightIcon fontSize="small" />
                                 </TableCell>
                                 <TableCell>
-                                  <Chip label={m.toNode} size="small" variant="outlined" color="success" sx={{ height: 22, fontSize: '0.7rem' }} />
+                                  <Chip label={m.toNode} size="small" variant="outlined" color="success" sx={{ height: 24, fontSize: '0.78rem' }} />
                                 </TableCell>
                               </TableRow>
                             ))}

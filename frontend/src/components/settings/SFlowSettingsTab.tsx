@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
+import { agentColumns } from '@/components/moavi/enterprise/network/agentColumns'
+import { elapsedTime, telemetryDetail } from '@/components/moavi/enterprise/network/telemetryText'
 import {
   Alert,
   AlertTitle,
@@ -31,7 +33,7 @@ import {
 import NumericTextField from '@/components/ui/NumericTextField'
 import { NodeGlyph } from '@/components/ui/glyphs'
 import { useSWRFetch } from '@/hooks/useSWRFetch'
-import { formatElapsed, summarizeTelemetry, telemetryChip, telemetryOf, type TelemetryHealth, type TelemetryState } from '@/lib/sflow/telemetryState'
+import { summarizeTelemetry, telemetryChip, telemetryOf, type TelemetryHealth, type TelemetryState } from '@/lib/sflow/telemetryState'
 import { SFLOW_MIN_SAMPLING } from '@/lib/ssh/sudo'
 
 /** What the collector answers: whether it listens, and the agents it hears. */
@@ -70,7 +72,7 @@ function outcomeSeverity(r: ConfigResult): 'success' | 'warning' | 'error' {
   return r.configured > 0 ? 'warning' : 'error'
 }
 
-const SUMMARY_STATES: TelemetryState[] = ['receiving', 'awaiting', 'missing', 'identity_unknown', 'host_offline']
+const SUMMARY_STATES: TelemetryState[] = ['receiving', 'missing', 'identity_unknown', 'host_offline', 'collector_unavailable']
 
 /** One line of the configure dialog: the label on the left, its control on the right. */
 function DialogLine({ label, children }: { label: string; children: React.ReactNode }) {
@@ -90,6 +92,9 @@ function DialogLine({ label, children }: { label: string; children: React.ReactN
  */
 export default function SFlowSettingsTab() {
   const t = useTranslations()
+  const locale = useLocale()
+  const timeZone = useTimeZone()
+  const detailOf = (detail?: string) => telemetryDetail(detail, locale, duration => t('networkOne.silent', { duration }))
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
@@ -158,7 +163,8 @@ export default function SFlowSettingsTab() {
   const collectorOff = !!collector && !collector.enabled
   const collectorOn = !!collector?.enabled
   const counts = summarizeTelemetry(health?.agents)
-  const summary = SUMMARY_STATES.filter(state => (counts[state] ?? 0) > 0)
+  const silent = (counts.awaiting ?? 0) + (counts.missing ?? 0)
+  const summary = SUMMARY_STATES.filter(state => state === 'missing' ? silent > 0 : (counts[state] ?? 0) > 0)
   // Agents the collector hears that no node row is keyed on (an agent address other than the node's).
   const unmatched = (collector?.agents ?? []).filter(a => a.active && !nodeAgents.some(n => n.ip === a.agent_ip))
   const missing = (health?.agents ?? []).filter(a => a.state === 'missing')
@@ -182,7 +188,7 @@ export default function SFlowSettingsTab() {
         <Table size='small' data-testid='sflow-agents-table'>
           <TableHead>
             <TableRow>
-              {['Node', 'IP', 'OVS', t('networkFlows.telemetryColumn'), t('settings.sflow.target'), t('settings.sflow.sampling'), t('settings.sflow.flowRate'), t('settings.sflow.samples'), t('networkFlows.lastReceived'), ''].map((label, i) => (
+              {[...agentColumns.map(key => t(key)), ''].map((label, i) => (
                 <TableCell key={i} align={i === 6 || i === 7 ? 'right' : 'left'} sx={{ fontWeight: 600, fontSize: '0.75rem', py: 0.5 }}>{label}</TableCell>
               ))}
             </TableRow>
@@ -207,7 +213,7 @@ export default function SFlowSettingsTab() {
                   const chip = telemetryChip(agent, verdict, collectorOn)
                   const heard = collector?.agents?.find(a => a.agent_ip === agent.ip)
                   const lastSeen = verdict?.last_seen ?? heard?.last_seen
-                  const elapsed = formatElapsed(verdict?.seconds_since_seen)
+                  const elapsed = elapsedTime(verdict?.seconds_since_seen, locale)
                   const never = agent.sflowConfigured && verdict ? t('networkFlows.neverReceived') : '-'
                   const datagrams = verdict?.datagram_count ?? heard?.datagram_count
                   return (
@@ -225,8 +231,8 @@ export default function SFlowSettingsTab() {
                           : <Chip label={t('settings.sflow.noOvs')} size='small' variant='outlined' sx={{ height: 20, fontSize: '0.65rem' }} />}
                       </TableCell>
                       <TableCell sx={{ py: 0.75 }}>
-                        <Tooltip title={verdict?.detail || (chip.kind === 'configured' && agent.sflowConfigured ? t('networkFlows.telemetryNotEvaluated') : '')}>
-                          <Chip data-testid={`telemetry-${agent.node}`} data-state={chip.kind} label={t(`networkFlows.${chip.labelKey}`)} size='small' color={chip.color} variant={chip.variant} sx={{ height: 20, fontSize: '0.65rem' }} />
+                        <Tooltip title={detailOf(verdict?.detail) || (chip.kind === 'configured' && agent.sflowConfigured ? t('networkFlows.telemetryNotEvaluated') : '')}>
+                          <Chip data-testid={`telemetry-${agent.node}`} data-state={chip.kind} label={chip.kind === 'awaiting' || chip.kind === 'missing' ? t('networkOne.noTelemetry') : t(`networkFlows.${chip.labelKey}`)} size='small' color={chip.kind === 'awaiting' || chip.kind === 'missing' ? 'warning' : chip.color} variant={chip.kind === 'awaiting' ? 'filled' : chip.variant} sx={{ height: 20, fontSize: '0.65rem' }} />
                         </Tooltip>
                         {agent.portMapError && <Typography variant='caption' display='block' sx={{ color: 'warning.main', fontSize: '0.65rem', mt: 0.25 }}>{agent.portMapError}</Typography>}
                       </TableCell>
@@ -238,7 +244,7 @@ export default function SFlowSettingsTab() {
                         {datagrams != null && datagrams > 0 && <Typography component='span' variant='caption' sx={{ ml: 0.75, color: 'text.disabled' }}>{t('networkFlows.datagramCount', { count: datagrams })}</Typography>}
                       </TableCell>
                       <TableCell sx={{ py: 0.75, fontSize: '0.75rem', color: 'text.secondary', whiteSpace: 'nowrap' }} data-testid={`last-received-${agent.node}`}>
-                        {lastSeen ? new Date(lastSeen).toLocaleTimeString() : never}
+                        {lastSeen ? new Date(lastSeen).toLocaleTimeString(locale, { timeZone, hourCycle: 'h23' }) : never}
                         {elapsed && <Typography component='span' variant='caption' sx={{ ml: 0.75, color: verdict?.state === 'missing' ? 'error.main' : 'text.disabled' }}>{t('networkFlows.elapsedAgo', { elapsed })}</Typography>}
                       </TableCell>
                       <TableCell sx={{ py: 0.75 }}>
@@ -286,9 +292,9 @@ export default function SFlowSettingsTab() {
                   <Chip
                     key={state}
                     data-testid={`telemetry-summary-${state}`}
-                    label={`${counts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}
+                    label={state === 'missing' ? `${silent} ${t('networkOne.noTelemetry')}` : `${counts[state]} ${t(`networkFlows.${chip.labelKey}`).toLowerCase()}`}
                     size='small'
-                    color={chip.color}
+                    color={state === 'missing' ? 'warning' : chip.color}
                     variant={chip.variant}
                     sx={{ height: 20, fontSize: '0.65rem' }}
                   />
@@ -332,10 +338,10 @@ export default function SFlowSettingsTab() {
           )}
           {collectorOn && (missing.length > 0 || unknown.length > 0) && (
             <Alert severity={missing.length > 0 ? 'error' : 'warning'} sx={{ mx: 1, mb: 1 }} data-testid='telemetry-missing-alert'>
-              {missing.length > 0 && <AlertTitle sx={{ fontSize: '0.85rem' }}>{t('networkFlows.telemetryMissingTitle', { count: missing.length })}</AlertTitle>}
+              {missing.length > 0 && <AlertTitle sx={{ fontSize: '0.85rem' }}>{missing.length + ' ' + t('networkOne.noTelemetry')}</AlertTitle>}
               {[...missing, ...unknown].map(a => (
                 <Typography key={`${a.connection_id}-${a.node}`} variant='body2' sx={{ mb: 0.5 }}>
-                  <strong>{a.node}</strong> ({a.agent_ip}): {a.detail}
+                  <strong>{a.node}</strong> ({a.agent_ip}): {detailOf(a.detail)}
                 </Typography>
               ))}
               {missing.length > 0 && !health?.alerts_enabled && <Typography variant='caption' color='text.secondary'>{t('networkFlows.telemetryAlertsOff')}</Typography>}

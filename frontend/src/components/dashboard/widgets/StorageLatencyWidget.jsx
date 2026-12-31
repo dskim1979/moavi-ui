@@ -115,11 +115,9 @@ function StorageLatencyWidget({ data, loading: dashboardLoading, config, onUpdat
     <Box
       sx={{
         height: '100%', display: 'flex', flexDirection: 'column', gap: 0.75,
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
       }}
     >
       {/* A noContainer widget shows no title outside edit mode: this line is

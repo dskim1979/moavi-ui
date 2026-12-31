@@ -1,5 +1,6 @@
 'use client'
 
+import { DrsHistoryTools } from '@/components/moavi/enterprise/drs/DrsLayout'
 import { useMemo, useState } from 'react'
 
 import Box from '@mui/material/Box'
@@ -42,6 +43,7 @@ import {
 } from './migrationHistory'
 
 interface Props {
+  timeZone?: string
   /** Every migration the orchestrator returned, any order, any status. */
   migrations: MigrationHistoryEntry[]
   connectionNames: Record<string, string>
@@ -65,7 +67,7 @@ const ROW_COLUMNS = '76px minmax(140px, 240px) minmax(80px, 120px) minmax(90px, 
  * day, one line per move with the reason it was decided. The task center
  * lists the same migrations as generic jobs; this is the DRS-side reading.
  */
-const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeStatus = {}, loading = false }: Props) => {
+const MigrationHistoryTab = ({ timeZone, migrations, connectionNames, vmStatus = {}, nodeStatus = {}, loading = false }: Props) => {
   const t = useTranslations()
   const locale = useLocale()
   const theme = useTheme()
@@ -114,7 +116,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
     [filtered, safePage, rowsPerPage]
   )
 
-  const days = useMemo(() => groupByDay(pageRows), [pageRows])
+  const days = useMemo(() => groupByDay(pageRows, timeZone), [pageRows, timeZone])
 
   // Only offer the cluster filter when there is something to choose between.
   const clusterOptions = useMemo(
@@ -222,8 +224,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
 
       <Card variant='outlined' sx={{ borderRadius: 3 }}>
         <CardContent>
-          {/* Filters */}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
+          <DrsHistoryTools active={[cluster !== ALL, status !== ALL, search.trim()].filter(Boolean).length}>
             {clusterOptions.length > 1 && (
               <FormControl size='small' sx={{ minWidth: 220 }}>
                 <InputLabel id='drs-history-cluster-label'>{t('drsPage.clusterLabel')}</InputLabel>
@@ -271,7 +272,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                 )
               }}
             />
-          </Box>
+          </DrsHistoryTools>
 
           {days.length === 0 ? (
             <Typography variant='body2' color='text.secondary' sx={{ py: 2, textAlign: 'center' }}>
@@ -288,7 +289,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                     <i className='ri-calendar-line' style={{ fontSize: 14, color: 'var(--mui-palette-primary-main)' }} aria-hidden='true' />
                     {day.key === 'unknown'
                       ? t('drsPage.historyUnknownDate')
-                      : formatDate(day.date, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                      : formatDate(day.date, locale, { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                   </Typography>
 
                   {/* MOAVI: 날짜별 타임라인 — 왼쪽 세로 줄, 줄마다 결과 색 점 */}
@@ -301,6 +302,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                       return (
                         <Box
                           key={entry.id}
+                          className="da-log"
                           sx={{
                             display: 'grid',
                             gridTemplateColumns: ROW_COLUMNS,
@@ -323,7 +325,7 @@ const MigrationHistoryTab = ({ migrations, connectionNames, vmStatus = {}, nodeS
                         >
                           {/* Time */}
                           <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                            {formatTime(new Date(entry.started_at), locale, { hour: '2-digit', minute: '2-digit' })}
+                            {formatTime(new Date(entry.started_at), locale, { timeZone, hour: '2-digit', minute: '2-digit' })}
                           </Typography>
 
                           {/* Guest */}

@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import {
   Alert, Box, CircularProgress, MenuItem, Typography,
 } from '@mui/material'
@@ -25,38 +25,10 @@ type Cfg = { enabled: boolean; email: boolean; emailMinSeverity: 'warning' | 'cr
 type Mail = { available: boolean; enabled: boolean; host: string; defaultRecipients: string[] }
 type LastMail = { at: number; ok: boolean; count: number; to: number; error?: string } | null
 
-const TEXT = {
-  ko: {
-    title: '하드웨어(BMC) 알림',
-    intro: '하드웨어 감시(설정 > 하드웨어(BMC))의 서버 이상·BMC 무응답·복구를 ‘메일’ 탭의 기본 수신자에게 메일 발송. 여러 건은 한 통으로, 변경 즉시 저장.',
-    mailOn: '하드웨어 알림 메일 보내기', minSev: '보낼 등급', minWarn: '주의 이상', minCrit: '위험만',
-    remind: '계속되면 다시 알림', remindN: (h: number) => (h ? `${h}시간마다` : '안 함'), recovery: '복구되면 알림', lang: '메일 언어',
-    monitorOff: '하드웨어 감시 꺼짐, 메일 미발송 — 설정 > 하드웨어(BMC) 에서 켜기',
-    mailOff: '‘메일’ 탭의 메일 알림(SMTP)이 꺼져 있어 하드웨어 메일도 미발송.',
-    noRcpt: '기본 수신자 없음 — ‘메일’ 탭의 ‘기본 수신자’에 주소 입력 후 저장',
-    rcpt: (n: number) => `받는 사람: ‘메일’ 탭의 기본 수신자 ${n}명`,
-    testHint: '시험 메일은 ‘메일’ 탭의 [테스트 전송]으로 보냅니다 (같은 SMTP·보내는 사람).',
-    lastMail: (t: string, ok: boolean, n: number, to: number) => `마지막 하드웨어 알림 메일 ${t} — ${ok ? `보냄 (${n}건, ${to}명)` : '실패'}`,
-    saved: '저장했습니다', err: '오류',
-  },
-  en: {
-    title: 'Hardware (BMC) alerts',
-    intro: 'Emails server problems, unresponsive BMCs and recoveries from hardware monitoring (Settings > Hardware (BMC)) to the default recipients of the Mail tab. Items are batched; changes save immediately.',
-    mailOn: 'Email hardware alerts', minSev: 'Send for', minWarn: 'Warning and above', minCrit: 'Critical only',
-    remind: 'Remind while ongoing', remindN: (h: number) => (h ? `every ${h} h` : 'never'), recovery: 'Email on recovery', lang: 'Mail language',
-    monitorOff: 'Hardware monitoring is off, so no mail is sent — turn it on under Settings > Hardware (BMC).',
-    mailOff: 'Email notifications (SMTP) on the Mail tab are off, so hardware alert mail is not sent either.',
-    noRcpt: 'No default recipients — add addresses on the Mail tab and save.',
-    rcpt: (n: number) => `Recipients: the ${n} default recipient(s) of the Mail tab`,
-    testHint: 'Send a test mail with [Send test] on the Mail tab (same SMTP server and sender).',
-    lastMail: (t: string, ok: boolean, n: number, to: number) => `Last hardware alert mail ${t} — ${ok ? `sent (${n} item(s), ${to} recipient(s))` : 'failed'}`,
-    saved: 'Saved', err: 'Error',
-  },
-}
-
 export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => void }) {
-  const locale = useLocale() === 'en' ? 'en' : 'ko'
-  const L = TEXT[locale]
+  const t = useTranslations('settingsMail')
+  const common = useTranslations('common')
+  const format = useFormatter()
   const [cfg, setCfg] = useState<Cfg | null>(null)
   const [mail, setMail] = useState<Mail | null>(null)
   const [lastMail, setLastMail] = useState<LastMail>(null)
@@ -75,12 +47,12 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
       const res = await fetch(API)
       if (res.status === 401 || res.status === 403) { setHidden(true); return }
       const j = await res.json()
-      if (!res.ok) throw new Error(j.error || `${L.err} (${res.status})`)
+      if (!res.ok) throw new Error(j.error || `${common('error')} (${res.status})`)
       apply(j)
     } catch (e: any) {
       setMsg({ ok: false, text: e?.message || String(e) })
     }
-  }, [L])
+  }, [common])
 
   useEffect(() => { load() }, [load])
   useEffect(() => { if (hidden) onHidden?.() }, [hidden]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,7 +63,7 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
     try {
       const res = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
       const j = await res.json()
-      if (!res.ok) throw new Error(j.error || `${L.err} (${res.status})`)
+      if (!res.ok) throw new Error(j.error || `${common('error')} (${res.status})`)
       apply(j)
     } catch (e: any) {
       setMsg({ ok: false, text: e?.message || String(e) })
@@ -106,32 +78,32 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
   }
 
   const set = (k: keyof Cfg, v: any) => { setCfg(c => (c ? { ...c, [k]: v } : c)); save({ [k]: v }) }
-  const fmt = (ms: number) => new Date(ms).toLocaleString(locale === 'en' ? 'en-GB' : 'ko-KR', { hour12: false })
+  const fmt = (ms: number) => format.dateTime(ms, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })
 
   return (
-    <SettingSection icon='ri-server-line' title={L.title} desc={L.intro} action={busy === 'save' ? <CircularProgress size={14} /> : undefined}>
+    <SettingSection icon='ri-server-line' title={t('title')} desc={t('intro')} action={busy === 'save' ? <CircularProgress size={14} /> : undefined}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, px: 3, py: 1, '&:empty': { display: 'none' } }}>
-        {!cfg.enabled && <Alert severity='warning'>{L.monitorOff}</Alert>}
-        {mail.available && !mail.enabled && <Alert severity='info'>{L.mailOff}</Alert>}
-        {mail.available && mail.enabled && !mail.defaultRecipients.length && <Alert severity='warning'>{L.noRcpt}</Alert>}
+        {!cfg.enabled && <Alert severity='warning'>{t('monitorOff')}</Alert>}
+        {mail.available && !mail.enabled && <Alert severity='info'>{t('mailOff')}</Alert>}
+        {mail.available && mail.enabled && !mail.defaultRecipients.length && <Alert severity='warning'>{t('noRcpt')}</Alert>}
 
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2.5 }}>
-        <SwitchRow label={L.mailOn} checked={cfg.email} onChange={v => set('email', v)} />
-        <SwitchRow label={L.recovery} checked={cfg.notifyRecovery} onChange={v => set('notifyRecovery', v)} disabled={!cfg.email} />
-        <SettingRow label={L.minSev}>
-          <SmallSelect label={L.minSev} width={180} value={cfg.emailMinSeverity} onChange={v => set('emailMinSeverity', v)} disabled={!cfg.email}>
-            <MenuItem value='warning'>{L.minWarn}</MenuItem>
-            <MenuItem value='critical'>{L.minCrit}</MenuItem>
+        <SwitchRow label={t('mailOn')} checked={cfg.email} onChange={v => set('email', v)} />
+        <SwitchRow label={t('recovery')} checked={cfg.notifyRecovery} onChange={v => set('notifyRecovery', v)} disabled={!cfg.email} />
+        <SettingRow label={t('minSev')}>
+          <SmallSelect label={t('minSev')} width={180} value={cfg.emailMinSeverity} onChange={v => set('emailMinSeverity', v)} disabled={!cfg.email}>
+            <MenuItem value='warning'>{t('minWarn')}</MenuItem>
+            <MenuItem value='critical'>{t('minCrit')}</MenuItem>
           </SmallSelect>
         </SettingRow>
-        <SettingRow label={L.remind}>
-          <SmallSelect label={L.remind} width={180} value={cfg.remindHours} onChange={v => set('remindHours', Number(v))} disabled={!cfg.email}>
-            {REMIND.map(h => <MenuItem key={h} value={h}>{L.remindN(h)}</MenuItem>)}
+        <SettingRow label={t('remind')}>
+          <SmallSelect label={t('remind')} width={180} value={cfg.remindHours} onChange={v => set('remindHours', Number(v))} disabled={!cfg.email}>
+            {REMIND.map(h => <MenuItem key={h} value={h}>{h ? t('hours', { n: h }) : t('never')}</MenuItem>)}
           </SmallSelect>
         </SettingRow>
-        <SettingRow label={L.lang}>
-          <SmallSelect label={L.lang} width={180} value={cfg.locale} onChange={v => set('locale', v)} disabled={!cfg.email}>
+        <SettingRow label={t('lang')}>
+          <SmallSelect label={t('lang')} width={180} value={cfg.locale} onChange={v => set('locale', v)} disabled={!cfg.email}>
             <MenuItem value='ko'>한국어</MenuItem>
             <MenuItem value='en'>English</MenuItem>
           </SmallSelect>
@@ -140,12 +112,12 @@ export default function MoaviBmcMailSettings({ onHidden }: { onHidden?: () => vo
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, px: 3, py: 1 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-          {mail.defaultRecipients.length > 0 && <Typography variant='caption' color='text.secondary'>{L.rcpt(mail.defaultRecipients.length)}</Typography>}
-          <Typography variant='caption' color='text.secondary'>{L.testHint}</Typography>
+          {mail.defaultRecipients.length > 0 && <Typography variant='caption' color='text.secondary'>{t('rcpt', { n: mail.defaultRecipients.length })}</Typography>}
+          <Typography variant='caption' color='text.secondary'>{t('testHint')}</Typography>
         </Box>
         {lastMail && (
           <Typography variant='caption' color={lastMail.ok ? 'text.secondary' : 'error.main'}>
-            {L.lastMail(fmt(lastMail.at), lastMail.ok, lastMail.count, lastMail.to)}{lastMail.error ? ` — ${lastMail.error}` : ''}
+            {t(lastMail.ok ? 'sent' : 'failed', { time: fmt(lastMail.at), n: lastMail.count, to: lastMail.to })}{lastMail.error ? ` — ${lastMail.error}` : ''}
           </Typography>
         )}
         {msg && <Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Alert>}

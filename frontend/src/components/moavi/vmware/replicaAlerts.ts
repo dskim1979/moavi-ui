@@ -2,6 +2,7 @@
 //  다음 복제가 성공하면 저절로 사라짐 (확인·해결 버튼은 안내만)
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/vmware/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
+import { useTimeZone } from 'next-intl'
 import useSWR from 'swr'
 
 export const REPLICA_ALERT_PREFIX = 'rep-'
@@ -13,7 +14,7 @@ const ACTIVE = new Set(['pending', 'planning', 'enabling_cbt', 'preparing_disks'
 const LATE_MS = 2 * 3_600_000
 
 /** 복제 목록 → 알림 행 (원래 경보 화면과 같은 모양) */
-export function replicaAlertRows(list: ReplicaRow[], now = Date.now(), ko = true) {
+export function replicaAlertRows(list: ReplicaRow[], now = Date.now(), ko = true, timeZone = 'Asia/Seoul') {
   const rows: any[] = []
   // 같은 VM 의 복제를 새로 시작했으면 예전 실패는 지난 일 — 그 VM 의 가장 최근 복제만 경보로
   const vmKey = (r: ReplicaRow) => `${r.sourceConnectionId ?? ''}|${r.sourceVmId}`
@@ -28,7 +29,7 @@ export function replicaAlertRows(list: ReplicaRow[], now = Date.now(), ko = true
       continue
     }
     if (r.lastError) {
-      rows.push(row(r, 'critical', ko ? `Proxmox 복제 실패 — 예비본은 마지막 성공(${r.lastSyncAt ? new Date(r.lastSyncAt).toLocaleString('ko-KR') : '-'}) 상태: ${r.lastError}` : `Proxmox replica failed — the copy is as of the last success: ${r.lastError}`, r.lastErrorAt || r.lastSyncAt || r.startedAt))
+      rows.push(row(r, 'critical', ko ? `Proxmox 복제 실패 — 예비본은 마지막 성공(${r.lastSyncAt ? new Date(r.lastSyncAt).toLocaleString('ko-KR', { timeZone }) : '-'}) 상태: ${r.lastError}` : `Proxmox replica failed — the copy is as of the last success: ${r.lastError}`, r.lastErrorAt || r.lastSyncAt || r.startedAt))
       continue
     }
     // 예약 시각을 2시간 넘게 지났는데 새 복제가 없음 (MOAVI 가 꺼져 있었거나 자리를 못 잡음)
@@ -63,7 +64,8 @@ const fetchJson = async (url: string) => {
 }
 
 /** 알림 화면이 쓰는 훅 (권한이 없으면 빈 목록) */
-export function useReplicaAlertRows(ko = true) {
-  const { data } = useSWR<{ data: ReplicaRow[] }>('/api/v1/moavi/replicas', fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
-  return replicaAlertRows(Array.isArray(data?.data) ? data!.data : [], Date.now(), ko)
+export function useReplicaAlertRows(ko = true, enabled = true) {
+  const timeZone = useTimeZone()
+  const { data } = useSWR<{ data: ReplicaRow[] }>(enabled ? '/api/v1/moavi/replicas' : null, fetchJson, { refreshInterval: 60_000, revalidateOnFocus: false })
+  return replicaAlertRows(Array.isArray(data?.data) ? data!.data : [], Date.now(), ko, timeZone)
 }

@@ -35,8 +35,11 @@ describe('menuData permissions', () => {
     expect(item?.permissions).toContain(permission)
   })
 
-  // MOAVI removed the compliance entry from the menu (menuData.ts).
-  it('does not list /security/compliance', () => {
-    expect(findByHref(menuData(), '/security/compliance')).toBeNull()
+  it('keeps the four security pages separate and gates compliance', () => {
+    const items = menuData()
+    for (const page of ['users', 'rbac', 'audit', 'compliance']) {
+      expect(findByHref(items, '/security/' + page)?.permissions).toContain('admin.' + page)
+    }
+    expect(findByHref(items, '/security/compliance')).toMatchObject({ requiredFeature: 'compliance' })
   })
 })

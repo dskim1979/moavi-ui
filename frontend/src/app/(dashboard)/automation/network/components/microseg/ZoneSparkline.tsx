@@ -102,7 +102,7 @@ export default function ZoneSparkline({ state, series, outSeries = null, outStat
     )
   }
 
-  const hour = (i: number) => format.dateTime(new Date(from + i * stepMs), { hour: '2-digit', minute: '2-digit' })
+  const hour = (i: number) => format.dateTime(new Date(from + i * stepMs), { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
 
   return (
     <Box data-zone-sparkline sx={{ minWidth: 0 }}>

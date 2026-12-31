@@ -280,7 +280,7 @@ export default function DriftsPanel({ connectionId, policy, reloadPolicy, onOpen
       </Box>
 
       {waiting && <Alert severity='info' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{tm('waitingFirstCheck')}</Alert>}
-      {!waiting && visible.length === 0 && <Alert severity='success' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{t('empty')}</Alert>}
+      {!error && !waiting && visible.length === 0 && <Alert severity='success' sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>{t('empty')}</Alert>}
       {!waiting && visible.length > 0 && (
         <>
           <Box data-testid='drift-kinds' role='toolbar' aria-label={t('kindsLabel')} sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>

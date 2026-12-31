@@ -11,6 +11,7 @@ import { getDateLocale } from '@/lib/i18n/date'
 import { OTHER_COLOR, SERIES_COLORS, type ChartData } from '@/lib/gpu/pressure'
 
 type Props = {
+  embedded?: boolean
   title: string
   unit: string
   data: ChartData
@@ -29,20 +30,20 @@ export function formatTick(seconds: number, locale: string, withDate: boolean): 
   const d = new Date(seconds * 1000)
   return withDate
     ? d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
-    : d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', ...(locale==='ko-KR' && {hourCycle:'h23'}) })
 }
 
 /**
  * One measure of the GPUs over time, one line per GPU. One axis only: the
  * four measures (load, memory, temperature, power) are four charts.
  */
-export default function GpuLineChart({ title, unit, data, domain, threshold, withDate, height = 190, color }: Props) {
+export default function GpuLineChart({ embedded, title, unit, data, domain, threshold, withDate, height = 190, color }: Props) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const locale = getDateLocale(useLocale())
   const colors = dark ? SERIES_COLORS.dark : SERIES_COLORS.light
   const colorOf = (i: number | null) => color ?? (i === null ? OTHER_COLOR : colors[i])
-  const axisTick = { fontSize: 10, fill: theme.palette.text.secondary }
+  const axisTick = { fontSize: 12, fill: theme.palette.text.secondary }
   const labels = new Map(data.series.map(s => [s.key, s.label]))
   // Gradient ids are document-wide: one prefix per chart instance.
   const gradient = useId().replace(/:/g, '')
@@ -50,11 +51,11 @@ export default function GpuLineChart({ title, unit, data, domain, threshold, wit
   const fillOpacity = data.series.length > 3 ? 0.12 : 0.3
 
   return (
-    <Box data-testid='gpu-line-chart' sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-      <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{title}</Typography>
+    <Box data-testid='gpu-line-chart' sx={{ border: embedded ? 0 : 1, borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+      {!embedded && <Typography variant='subtitle2' sx={{ fontWeight: 700 }}>{title}</Typography>}
       <Box sx={{ mx: -1 }}>
         <ChartContainer height={height}>
-          <AreaChart data={data.rows} margin={{ top: 6, right: 12, left: 4, bottom: 0 }}>
+          <AreaChart data={data.rows} margin={{ top: 16, right: 36, left: 10, bottom: 4 }}>
             <defs>
               {data.series.map(s => (
                 <linearGradient key={s.key} id={`${gradient}-${s.key}`} x1='0' y1='0' x2='0' y2='1'>
@@ -81,13 +82,13 @@ export default function GpuLineChart({ title, unit, data, domain, threshold, wit
                 stroke={theme.palette.warning.main}
                 strokeDasharray='4 4'
                 ifOverflow='extendDomain'
-                label={{ value: threshold.label, position: 'insideTopRight', fontSize: 10, fill: theme.palette.text.secondary }}
+                label={{ value: threshold.label, position: 'insideTopRight', fontSize: 12, fill: theme.palette.text.secondary }}
               />
             )}
             <RTooltip
               cursor={{ stroke: theme.palette.text.disabled, strokeWidth: 1 }}
               contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8, fontSize: 12 }}
-              labelFormatter={v => new Date(Number(v) * 1000).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              labelFormatter={v => new Date(Number(v) * 1000).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(locale==='ko-KR' && {hourCycle:'h23'}) })}
               formatter={(value, key) => [value === null || value === undefined ? '-' : `${value}${unit}`, labels.get(String(key)) ?? String(key)]}
               itemSorter={item => -Number(item.value ?? 0)}
             />

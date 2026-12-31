@@ -41,8 +41,9 @@ vi.mock('@/hooks/useHostFirewallRules', () => ({
   }),
 }))
 vi.mock('./components/DashboardTab', () => ({
-  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg }: { loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => (
+  default: ({ loadError, connectionName, onOpenGuests, onOpenMicroseg, onOpenAnomaly }: { onOpenAnomaly: (target: { id: string; vmid: number }) => void; loadError?: string | null; connectionName?: string; onOpenGuests?: (f?: string) => void; onOpenMicroseg?: (s?: string) => void }) => (
     <div data-connection={connectionName}>
+      <button onClick={() => onOpenAnomaly({ id: 'scan', vmid: 101 })}>open anomaly</button>
       dashboard tab{loadError ? ` (error: ${loadError})` : ''}
       <button onClick={() => onOpenGuests?.('unprotected')}>todo guests</button>
       <button onClick={() => onOpenMicroseg?.('drifts')}>todo drifts</button>
@@ -66,6 +67,10 @@ vi.mock('./components/RulesTab', async () => {
 vi.mock('./components/ObjectsTab', () => ({ default: ({ loadError }: { loadError?: string | null }) => <div>objects tab{loadError ? ` (error: ${loadError})` : ''}</div> }))
 vi.mock('./components/rules/SecurityGroupsPanel', () => ({ default: ({ loadError }: { loadError?: string | null }) => <div>groups tab{loadError ? ` (error: ${loadError})` : ''}</div> }))
 vi.mock('./components/LoggingTab', () => ({ default: () => <div>logging tab</div> }))
+vi.mock('@/components/moavi/enterprise/network/traffic/MoaviAnomalyTab', () => ({
+  useAnomalySettings: () => ({}),
+  default: ({ initialTarget }: { initialTarget?: { vmid: number } }) => <div>anomaly detail {initialTarget?.vmid}</div>,
+}))
 vi.mock('./components/flows/FlowsTab', () => ({ default: () => <div>flows tab</div> }))
 vi.mock('./components/microseg/MicrosegTab', () => ({ default: ({ initialSubTab }: { initialSubTab?: string }) => <div data-subtab={initialSubTab ?? ''}>microseg tab</div> }))
 
@@ -101,19 +106,44 @@ function goTo(tab: string) {
 }
 
 describe('network page header', () => {
+  it('renders the linked anomaly, and clears the target on a normal tab change', async () => {
+    renderWithProviders(<NetworkAutomationPage />)
+    fireEvent.click(await screen.findByText('open anomaly'))
+    expect(await screen.findByText('anomaly detail 101')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Anomalies' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Summary' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Traffic log' }))
+    expect(await screen.findByText('anomaly detail')).toBeInTheDocument()
+  })
+
   it('puts the connection selector on the row of the tabs, at its right end', async () => {
     renderWithProviders(<NetworkAutomationPage />)
     await screen.findByText(/dashboard tab/)
 
-    // MOAVI: the row of the tabs of the section shown (the sections are a row of their own above it)
-    const tablist = screen.getAllByRole('tablist').find(el => el.closest('.MuiTabs-root'))!
+    // 현황은 상위 탭 한 줄에 연결 선택을 둔다.
+    const tablist = screen.getByRole('tablist')
+    expect(screen.getAllByRole('tab')).toHaveLength(4)
     const selector = screen.getByRole('combobox')
-    const row = tablist.closest('.MuiTabs-root')!.parentElement!
+    const row = tablist.parentElement!
     expect(row.contains(selector)).toBe(true)
-    expect(row.contains(screen.getByRole('button', { name: '' }))).toBe(true)
+    expect(row.contains(screen.getByRole('button', { name: 'Refresh' }))).toBe(true)
     const children = [...row.children]
-    expect(children[0]).toBe(tablist.closest('.MuiTabs-root'))
+    expect(children[0]).toBe(tablist)
     expect(children[children.length - 1].contains(selector)).toBe(true)
+  })
+
+  it('keeps setup, rule creation and the connection in the top row on every other group', async () => {
+    renderWithProviders(<NetworkAutomationPage />)
+    await screen.findByText(/dashboard tab/)
+    const row = screen.getByRole('tablist').parentElement!
+    for (const tab of ['Logging', 'Micro-segmentation', 'Aliases']) {
+      goTo(tab)
+      expect(row).toContainElement(screen.getByRole('combobox'))
+      expect(row).toContainElement(screen.getByRole('button', { name: /Setup .*\/6/ }))
+      expect(row).toContainElement(screen.getByRole('button', { name: 'Create rule' }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Setup .*\/6/ }))
+    expect(await screen.findByText(/dashboard tab/)).toBeInTheDocument()
   })
 
   it('still selects the connection and refreshes from the selector', async () => {
@@ -121,7 +151,7 @@ describe('network page header', () => {
     await screen.findByText(/dashboard tab/)
 
     expect(screen.getByRole('combobox')).toHaveTextContent('lab')
-    expect(screen.getByRole('button', { name: '' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
   })
 
   it('shows no StatCard and no firewall load error above the tabs, on any tab', async () => {

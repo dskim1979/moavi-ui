@@ -11,7 +11,7 @@ import { prisma } from '@/lib/db/prisma'
 import { orchestratorFetch } from '@/lib/orchestrator/client'
 import { hasServerFeature } from '@/lib/auth/requireEnterprise'
 import { Features } from '@/lib/license/features'
-import { DEFAULT_RULES, DEFAULT_THRESHOLDS, WEEK_S, parseRules, type Rules, detectAnomalies, parseThresholds, serviceNameOf, type Anomaly, type Pair, type Talker, type Thresholds } from '@/components/moavi/enterprise/network/traffic/anomalyModel'
+import { DEFAULT_RULES, DEFAULT_THRESHOLDS, NEW_LINKS_ID, WEEK_S, newPairAckId, parseRules, type Rules, detectAnomalies, parseThresholds, serviceNameOf, type Anomaly, type Pair, type Talker, type Thresholds } from '@/components/moavi/enterprise/network/traffic/anomalyModel'
 import { adviceOf } from '@/components/moavi/enterprise/network/traffic/anomalyAdvice'
 
 const db = prisma as any
@@ -112,7 +112,16 @@ export async function ackAlerts(ids: string[], by: string, days = 7): Promise<{ 
     const r: any[] = await db.$queryRawUnsafe(`SELECT connection_id, anomaly_id FROM moavi_netanomaly_alerts WHERE id = $1`, id)
     if (!r[0]) continue
     try {
-      await orchestratorFetch('/sflow/acks', { method: 'PUT', body: { id: r[0].anomaly_id, connection_id: r[0].connection_id, note: 'MOAVI alerts', days, by } })
+      if (r[0].anomaly_id === NEW_LINKS_ID) {
+        // MOAVI: 새 연결은 지금 보이는 연결마다 따로 표시 — 그 뒤 새로 생긴 연결은 다시 알림
+        const now = (await detectFor(r[0].connection_id, await getSettings())).find(a => a.id === NEW_LINKS_ID)
+        for (const k of now?.pairKeys ?? []) {
+          const [src, dst, proto, port] = k.split('|')
+          await orchestratorFetch('/sflow/acks', { method: 'PUT', body: { id: newPairAckId(k), connection_id: r[0].connection_id, note: `새 연결 — ${src} → ${dst} ${serviceNameOf(Number(port), proto)} (알림에서 확인)`, days, by } })
+        }
+      } else {
+        await orchestratorFetch('/sflow/acks', { method: 'PUT', body: { id: r[0].anomaly_id, connection_id: r[0].connection_id, note: 'MOAVI alerts', days, by } })
+      }
     } catch {
       failed.push(id)
       continue
@@ -166,7 +175,7 @@ async function detectFor(connId: string, s: NetAnomalySettings): Promise<Anomaly
   const acked = new Set([...asList<any>(acksConn), ...asList<any>(acksAll)].map(a => a.id))
   const found = detectAnomalies({
     talkersNow: asList<Talker>(tNow), talkersWeek: asList<Talker>(tWeek), pairsNow: asList<Pair>(pNow), pairsWeek: asList<Pair>(pWeek),
-    windowS: w, service: serviceNameOf, thresholds: s.thresholds, rules: s.rules,
+    windowS: w, service: serviceNameOf, thresholds: s.thresholds, rules: s.rules, acked,
   })
   return found.filter(a => !acked.has(a.id) && LEVEL_RANK[a.level] <= LEVEL_RANK[s.alerts.minLevel])
 }

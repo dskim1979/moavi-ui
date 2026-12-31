@@ -2,63 +2,49 @@
 
 import {
   Box,
-  Card,
-  CardContent,
-  Chip,
+  Skeleton,
   Stack,
   Typography,
-  useTheme,
 } from '@mui/material'
-import { alpha } from '@mui/material/styles'
 import { useTranslations } from 'next-intl'
-import { ComposedChart, Area, XAxis, YAxis, Tooltip as RTooltip } from 'recharts'
-import ChartContainer from '@/components/ChartContainer'
-
+import ResourceAreaChart from './ResourceAreaChart'
 import type { NetworkMetrics } from '../types'
 import { COLORS } from '../constants'
 import { formatBytesPerSec } from '../helpers'
-import { NetworkIcon } from './icons'
+import { EmptyState, SectionCard } from './cockpit/ui'
 
 export default function NetworkIoCard({ metrics, loading }: { metrics: NetworkMetrics | null; loading?: boolean }) {
-  const theme = useTheme()
   const t = useTranslations()
 
-  if (!metrics || !metrics.trends?.length) return null
-
   return (
-    <Card variant="outlined">
-      <CardContent sx={{ p: 2.5 }}>
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-          <NetworkIcon sx={{ color: COLORS.network, fontSize: 20 }} />
-          <Typography variant="h6" fontWeight={700}>{t('resources.networkIo')}</Typography>
-          <Chip size="small" label={`${t('resources.netIn')}: ${formatBytesPerSec(metrics.totalIn)} / ${t('resources.netOut')}: ${formatBytesPerSec(metrics.totalOut)}`} sx={{ height: 22, fontSize: '0.65rem', bgcolor: alpha(COLORS.network, 0.1), color: COLORS.network }} />
-        </Stack>
-
-        <Box sx={{ width: '100%', height: 200 }}>
-          <ChartContainer>
-            <ComposedChart data={metrics.trends}>
-              <defs>
-                <linearGradient id="netInGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLORS.info} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={COLORS.info} stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="netOutGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLORS.network} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={COLORS.network} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="t" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-              <YAxis tick={{ fontSize: 10 }} tickFormatter={v => formatBytesPerSec(v)} />
-              <RTooltip
-                contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8 }}
-                formatter={(v: any, name: string) => [formatBytesPerSec(v), name]}
-              />
-              <Area type="monotone" dataKey="netin" name={t('resources.netIn')} stroke={COLORS.info} fill="url(#netInGrad)" strokeWidth={2} dot={false} />
-              <Area type="monotone" dataKey="netout" name={t('resources.netOut')} stroke={COLORS.network} fill="url(#netOutGrad)" strokeWidth={2} dot={false} />
-            </ComposedChart>
-          </ChartContainer>
-        </Box>
-      </CardContent>
-    </Card>
+    <SectionCard icon="ri-exchange-line" title={t('resources.networkIo')} subtitle={t('resources.overview.recent')} fill>
+      {loading ? <Skeleton height={220} /> : !metrics ? (
+        <EmptyState icon="ri-exchange-line" text={t('resources.overview.empty')} />
+      ) : (
+        <>
+          <Stack direction="row" gap="30px" flexWrap="wrap" sx={{ px: '6px' }}>
+            {(['netIn', 'netOut'] as const).map(key => (
+              <Box key={key}>
+                <Typography variant="caption" color="text.secondary">
+                  <Box component="span" sx={{ display: 'inline-block', mr: '6px', width: 9, height: 9, borderRadius: '50%',
+                    bgcolor: key === 'netIn' ? COLORS.info : COLORS.network }} />{t(`resources.${key}`)}
+                </Typography>
+                <Typography fontSize={22} fontWeight={700}>{formatBytesPerSec(key === 'netIn' ? metrics.totalIn : metrics.totalOut)}</Typography>
+              </Box>
+            ))}
+          </Stack>
+          {!metrics.trends?.length ? <EmptyState icon="ri-line-chart-line" text={t('resources.noTrendData')} /> : (
+            <Box sx={{ width: '100%', flex: 1, minHeight: 240, position: 'relative' }}>
+              <Box sx={{ position: 'absolute', inset: 0 }}>
+                <ResourceAreaChart data={metrics.trends} lines={[
+                  { key: 'netin', label: t('resources.netIn'), color: COLORS.info },
+                  { key: 'netout', label: t('resources.netOut'), color: COLORS.network },
+                ]} />
+              </Box>
+            </Box>
+          )}
+        </>
+      )}
+    </SectionCard>
   )
 }

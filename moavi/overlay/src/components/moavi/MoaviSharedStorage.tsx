@@ -1,7 +1,7 @@
 'use client'
 
-// MOAVI 공유 스토리지 — 스토리지 화면(/storage/overview)의 탭 내용 (한국어·영문)
-//  탭은 components/moavi/MoaviStorageTabs.tsx 가 그림: 스토리지 현황 | SAN 상태 | 공유 스토리지 추가 | 멀티패스 설정
+// MOAVI 공유 스토리지 — 스토리지 화면(/storage/overview)의 관리 대화 상자 (한국어·영문)
+//  components/moavi/MoaviStorageTabs.tsx 에서 열기: SAN 상태 | 공유 스토리지 추가 | 멀티패스 설정
 //  ① SAN 상태: 노드별 FC HBA(WWPN 복사)·iSCSI 세션·멀티패스 경로·LUN, 끊긴 경로 강조, 재스캔 (GET/POST /api/v1/moavi/storage/san)
 //  ② 공유 스토리지 추가: NFS · iSCSI · 공유 LVM(FC·iSCSI 멀티패스 장치) 마법사 (…/storage/shared, …/storage/san)
 //  ③ 멀티패스 설정: 관리자가 제조사 문서의 권장값(device 항목)을 직접 넣음(비우면 기본값) → 미리보기 → 노드 한 대씩 적용
@@ -9,22 +9,22 @@
 //  지우는 기능은 SAN 상태의 '공유 LVM 해제' 뿐 — 남은 VM 디스크(LV)가 있으면 서버가 거절. 계획: moavi/docs/shared-storage-wizard.md
 // moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
 
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, InputLabel, LinearProgress,
   MenuItem, Radio, RadioGroup, Select, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   TextField, Tooltip, Typography,
 } from '@mui/material'
 
-import { usePVEConnections } from '@/hooks/useConnections'
+const OpenMultipath = createContext<() => void>(() => {})
 
 const TEXT = {
   ko: {
     conn: '클러스터 연결', refresh: '새로 고침', err: '오류',
     sshOff: '노드 SSH 꺼짐 — SAN 상태 조회 불가. 설정 > 연결에서 SSH 켜기 (NFS·iSCSI 등록은 SSH 불필요)',
-    nodes: '노드', fc: 'FC HBA', iscsi: 'iSCSI', mp: '멀티패스', luns: 'LUN (멀티패스 장치)', noLun: '멀티패스 장치 없음. LUN 매핑·조닝 후 재스캔, 멀티패스 설정 탭에서 설정 적용·LUN 등록.',
+    nodes: '노드', fc: 'FC HBA', iscsi: 'iSCSI', mp: '멀티패스', luns: 'LUN (멀티패스 장치)', noLun: '멀티패스 장치 없음. LUN 매핑·조닝 후 재스캔, 멀티패스 설정 창에서 설정 적용·LUN 등록.',
     wwpn: 'WWPN', state: '상태', speed: '속도', driver: '드라이버', copy: '복사', copied: '복사했습니다', iqn: '이니시에이터 IQN', sessions: '세션',
     mpInstalled: '설치', mpActive: '실행', mpConf: '설정 파일', none: '없음', yes: '예', no: '아니오',
     colDev: '장치 (WWID)', colSize: '크기', colVendor: '제조사·모델', colPaths: '경로 (노드별 정상/전체)', colUse: '사용', allNodes: '모든 노드', notAll: '일부 노드만', free: '비어 있음',
@@ -78,12 +78,12 @@ const TEXT = {
     stepStorage: '스토리지 등록 해제', stepVg: 'VG·PV 삭제', stepLun: '멀티패스 해제', deletedPaths: '경로 장치 삭제', close: '닫기',
     noConn: 'Proxmox VE 연결이 없습니다.',
     newLuns: '멀티패스 미등록 LUN', newLunsHelp: '재스캔으로 보이는 SAN 디스크 중 아직 멀티패스로 묶지 않은 것. 등록하면 위 LUN 목록에 들어가고 공유 LVM 을 만들 수 있음.',
-    mpNotReady: (n: string) => `멀티패스 설정이 적용되지 않은 노드: ${n} — 멀티패스 설정 탭에서 먼저 적용`, goMp: '멀티패스 설정으로',
+    mpNotReady: (n: string) => `멀티패스 설정이 적용되지 않은 노드: ${n} — 멀티패스 설정 창에서 먼저 적용`, goMp: '멀티패스 설정으로',
   },
   en: {
     conn: 'Cluster connection', refresh: 'Refresh', err: 'Error',
     sshOff: 'Node SSH is off — SAN status unavailable. Enable SSH in Settings > Connections (NFS and iSCSI work without SSH).',
-    nodes: 'Nodes', fc: 'FC HBA', iscsi: 'iSCSI', mp: 'Multipath', luns: 'LUNs (multipath devices)', noLun: 'No multipath devices. Rescan after LUN mapping and zoning, then apply the setup and register the LUNs in the Multipath setup tab.',
+    nodes: 'Nodes', fc: 'FC HBA', iscsi: 'iSCSI', mp: 'Multipath', luns: 'LUNs (multipath devices)', noLun: 'No multipath devices. Rescan after LUN mapping and zoning, then apply the setup and register the LUNs in the Multipath setup dialog.',
     wwpn: 'WWPN', state: 'State', speed: 'Speed', driver: 'Driver', copy: 'Copy', copied: 'Copied', iqn: 'Initiator IQN', sessions: 'Sessions',
     mpInstalled: 'Installed', mpActive: 'Running', mpConf: 'Config file', none: 'None', yes: 'Yes', no: 'No',
     colDev: 'Device (WWID)', colSize: 'Size', colVendor: 'Vendor / model', colPaths: 'Paths (healthy/total per node)', colUse: 'Use', allNodes: 'All nodes', notAll: 'Some nodes only', free: 'Free',
@@ -137,7 +137,7 @@ const TEXT = {
     stepStorage: 'Storage removed', stepVg: 'VG/PV removed', stepLun: 'Multipath released', deletedPaths: 'path devices deleted', close: 'Close',
     noConn: 'No Proxmox VE connections.',
     newLuns: 'LUNs not yet in multipath', newLunsHelp: 'SAN disks seen after a rescan that are not grouped by multipath yet. Register them to move them into the LUN list above and create a shared LVM.',
-    mpNotReady: (n: string) => `Multipath setup not applied on: ${n} — apply it in the Multipath setup tab first`, goMp: 'Open Multipath setup',
+    mpNotReady: (n: string) => `Multipath setup not applied on: ${n} — apply it in the Multipath setup dialog first`, goMp: 'Open Multipath setup',
   },
 }
 type Txt = typeof TEXT.ko
@@ -184,7 +184,7 @@ function RemoveDialog({ connId, L, lun, onClose, reload }: { connId: string; L: 
   const stepName = (s: string) => (s === 'storage' ? L.stepStorage : s === 'vg' ? L.stepVg : L.stepLun)
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth>
+    <Dialog open onClose={busy ? undefined : onClose} maxWidth='md' fullWidth scroll='body'>
       <DialogTitle>{L.removeTitle(lun.name)}</DialogTitle>
       <DialogContent sx={{ display: 'grid', gap: 1.5 }}>
         {error && <Alert severity='error'>{error}</Alert>}
@@ -275,10 +275,10 @@ function StatusTab({ connId, L, san, loading, reload }: { connId: string; L: Txt
                 <TableBody>
                   {luns.map(l => (
                     <TableRow key={l.wwid}>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>{l.name}{l.name !== l.wwid && <><br />{l.wwid}</>}</TableCell>
-                      <TableCell>{gb(l.sizeBytes)}</TableCell>
-                      <TableCell>{l.vendor} {l.product}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={L.colDev} sx={{ fontFamily: 'monospace', fontSize: 12 }}>{l.name}{l.name !== l.wwid && <><br />{l.wwid}</>}</TableCell>
+                      <TableCell data-label={L.colSize}>{gb(l.sizeBytes)}</TableCell>
+                      <TableCell data-label={L.colVendor}>{l.vendor} {l.product}</TableCell>
+                      <TableCell data-label={L.colPaths}>
                         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                           {nodes.filter(n => n.ssh && !n.error).map(n => {
                             const p = l.nodes[n.node]
@@ -289,7 +289,7 @@ function StatusTab({ connId, L, san, loading, reload }: { connId: string; L: Txt
                         {!l.onAllNodes && <Typography variant='caption' color='warning.main'>{L.notAll}</Typography>}
                         {l.failedPaths > 0 && <Typography variant='caption' color='error.main' sx={{ ml: 1 }}>{L.failedPaths(l.failedPaths)}</Typography>}
                       </TableCell>
-                      <TableCell>{l.inUse || <Typography variant='caption' color='text.secondary'>{L.free}</Typography>}</TableCell>
+                      <TableCell data-label={L.colUse}>{l.inUse || <Typography variant='caption' color='text.secondary'>{L.free}</Typography>}</TableCell>
                       <TableCell align='right'>
                         {(!l.inUse || /^LVM VG /.test(l.inUse)) && <Button size='small' color='error' onClick={() => setRemoving(l)} startIcon={<i className='ri-delete-bin-line' />}>{L.remove}</Button>}
                       </TableCell>
@@ -313,15 +313,15 @@ function StatusTab({ connId, L, san, loading, reload }: { connId: string; L: Txt
         </Card>
       )}
 
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' } }}>
+      <Box sx={{ display: 'grid', gap: 1 }}>
         {nodes.map(n => (
-          <Card key={n.node} variant='outlined'>
+          <Card component='details' key={n.node} variant='outlined'>
+            <summary className='st-node-title'>
+              <b>{n.node}</b>
+              {n.error ? <Chip size='small' color='error' label={L.nodeErr} /> :
+                <small>{L.fc} {n.fc.length} · {L.iscsi} {n.iscsi.length} · {L.mp} {n.maps.length}</small>}
+            </summary>
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                <i className='ri-server-line' />
-                <Typography variant='subtitle1' fontWeight={700}>{n.node}</Typography>
-                {n.error && <Chip size='small' color='error' label={L.nodeErr} sx={{ height: 20 }} />}
-              </Box>
               {n.error ? <Typography variant='body2' color='error.main'>{n.error}</Typography> : (
                 <>
                   <Typography variant='subtitle2' fontWeight={700}>{L.fc}</Typography>
@@ -331,14 +331,14 @@ function StatusTab({ connId, L, san, loading, reload }: { connId: string; L: Txt
                       <TableBody>
                         {n.fc.map((h: any) => (
                           <TableRow key={h.host}>
-                            <TableCell>{h.host}</TableCell>
-                            <TableCell sx={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                            <TableCell data-label={'HBA'}>{h.host}</TableCell>
+                            <TableCell data-label={L.wwpn} sx={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
                               {h.wwpn}
-                              <Tooltip title={L.copy}><Button size='small' sx={{ minWidth: 0, ml: 0.5, p: 0.25 }} onClick={() => copy(h.wwpn)}><i className='ri-file-copy-line' /></Button></Tooltip>
+                              <Tooltip title={L.copy}><Button size='small' aria-label={L.copy} sx={{ minWidth: 0, ml: 0.5, p: 0.25 }} onClick={() => copy(h.wwpn)}><i className='ri-file-copy-line' /></Button></Tooltip>
                             </TableCell>
-                            <TableCell><Chip size='small' label={h.state || '—'} color={/online/i.test(h.state) ? 'success' : 'error'} sx={{ height: 20 }} /></TableCell>
-                            <TableCell>{h.speed}</TableCell>
-                            <TableCell>{h.driver}</TableCell>
+                            <TableCell data-label={L.state}><Chip size='small' label={h.state || '—'} color={/online/i.test(h.state) ? 'success' : 'error'} sx={{ height: 20 }} /></TableCell>
+                            <TableCell data-label={L.speed}>{h.speed}</TableCell>
+                            <TableCell data-label={L.driver}>{h.driver}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -347,7 +347,7 @@ function StatusTab({ connId, L, san, loading, reload }: { connId: string; L: Txt
                   <Typography variant='subtitle2' fontWeight={700}>{L.iscsi}</Typography>
                   <Typography variant='body2' sx={{ fontFamily: 'monospace', fontSize: 12 }}>
                     {L.iqn}: {n.iqn || '—'}
-                    {n.iqn && <Button size='small' sx={{ minWidth: 0, ml: 0.5, p: 0.25 }} onClick={() => copy(n.iqn)}><i className='ri-file-copy-line' /></Button>}
+                    {n.iqn && <Button size='small' aria-label={L.copy} sx={{ minWidth: 0, ml: 0.5, p: 0.25 }} onClick={() => copy(n.iqn)}><i className='ri-file-copy-line' /></Button>}
                   </Typography>
                   <Typography variant='body2' sx={{ mb: 1 }}>
                     {L.sessions}: {n.iscsi.length ? n.iscsi.map((s: any) => `${s.portal} → ${s.target}`).join(', ') : L.none}
@@ -600,14 +600,15 @@ function NodeResults({ L, res }: { L: Txt; res: any }) {
   )
 }
 
-// multipath-tools 가 없는 노드가 있으면 등록 전에 멀티패스 설정 탭으로 안내
+// multipath-tools 가 없는 노드가 있으면 등록 전에 멀티패스 설정 창으로 안내
 function MpReady({ L, san }: { L: Txt; san: any }) {
+  const open = useContext(OpenMultipath)
   const notReady = (san?.nodes || []).filter((n: any) => n.ssh && !n.error && !n.multipath?.installed).map((n: any) => n.node)
   if (!notReady.length) return null
-  return <Alert severity='warning' action={<Button size='small' href='?tab=multipath'>{L.goMp}</Button>}>{L.mpNotReady(notReady.join(', '))}</Alert>
+  return <Alert severity='warning' action={<Button size='small' onClick={open}>{L.goMp}</Button>}>{L.mpNotReady(notReady.join(', '))}</Alert>
 }
 
-// 멀티패스로 쓸 LUN 등록 표 — 멀티패스 설정 탭 ②와 공유 스토리지 추가(공유 LVM) 장치 단계가 같이 씀
+// 멀티패스로 쓸 LUN 등록 표 — 멀티패스 설정 창 ②와 공유 스토리지 추가(공유 LVM) 장치 단계가 같이 씀
 function RegisterLuns({ connId, L, san, reloadSan, onlyNew }: { connId: string; L: Txt; san: any; reloadSan: () => void; onlyNew?: boolean }) {
   const [pick, setPick] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -639,10 +640,10 @@ function RegisterLuns({ connId, L, san, reloadSan, onlyNew }: { connId: string; 
                   <TableCell padding='checkbox'>
                     <Checkbox size='small' checked={pick.includes(c.wwid)} onChange={e => setPick(e.target.checked ? [...pick, c.wwid] : pick.filter(x => x !== c.wwid))} />
                   </TableCell>
-                  <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>{c.wwid}{c.registered && <Chip size='small' label={L.registered} sx={{ ml: 1, height: 18 }} />}</TableCell>
-                  <TableCell>{gb(c.sizeBytes)}</TableCell>
-                  <TableCell>{c.vendor} {c.model} · {c.tran}</TableCell>
-                  <TableCell>
+                  <TableCell data-label={'WWID'} sx={{ fontFamily: 'monospace', fontSize: 12 }}>{c.wwid}{c.registered && <Chip size='small' label={L.registered} sx={{ ml: 1, height: 18 }} />}</TableCell>
+                  <TableCell data-label={L.colSize}>{gb(c.sizeBytes)}</TableCell>
+                  <TableCell data-label={L.colVendor}>{c.vendor} {c.model} · {c.tran}</TableCell>
+                  <TableCell data-label={L.colPaths}>
                     <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                       {reachable.map(n => <Chip key={n} size='small' variant={c.nodes[n] ? 'filled' : 'outlined'} color={c.nodes[n] >= 2 ? 'success' : c.nodes[n] ? 'warning' : 'default'} label={`${n} ${c.nodes[n] || 0}`} sx={{ height: 20 }} />)}
                     </Box>
@@ -675,7 +676,7 @@ function Section({ no, title, action, children }: { no: string; title: string; a
   )
 }
 
-const preSx = { m: 0, p: 1.5, borderRadius: 1, bgcolor: 'action.hover', fontSize: 12, overflow: 'auto', maxHeight: 320, fontFamily: 'monospace' }
+const preSx = { m: 0, p: 1.5, borderRadius: 1, bgcolor: 'action.hover', fontSize: 12, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'monospace' }
 
 // 노드에 이미 있는 멀티패스 설정 — 파일 유무·노드 간 같은지·내용·실제 적용 값(이 SAN 장비 항목) (읽기만)
 function CurrentConf({ L, cur, loading, error, vendors }: { L: Txt; cur: any; loading: boolean; error: string; vendors: string[] }) {
@@ -703,16 +704,16 @@ function CurrentConf({ L, cur, loading, error, vendors }: { L: Txt; cur: any; lo
               {nodes.map(n => (
                 <Fragment key={n.node}>
                   <TableRow hover>
-                    <TableCell sx={{ fontWeight: 600 }}>{n.node}</TableCell>
+                    <TableCell data-label={L.nodes} sx={{ fontWeight: 600 }}>{n.node}</TableCell>
                     {n.error ? <TableCell colSpan={6}><Typography variant='body2' color='error.main'>{L.nodeErr}: {n.error}</Typography></TableCell> : (
                       <>
-                        <TableCell>{n.exists ? `${n.size.toLocaleString()} B` : <Typography component='span' variant='body2' color='text.secondary'>{L.curNoFile}</Typography>}
+                        <TableCell data-label={L.curFile}>{n.exists ? `${n.size.toLocaleString()} B` : <Typography component='span' variant='body2' color='text.secondary'>{L.curNoFile}</Typography>}
                           {n.confd?.length > 0 && <Tooltip title={n.confd.join('\n')}><Chip size='small' color='warning' variant='outlined' label={`conf.d ${n.confd.length}`} sx={{ ml: 1, height: 20 }} /></Tooltip>}
                         </TableCell>
-                        <TableCell>{n.exists ? <Chip size='small' variant='outlined' color={n.moavi ? 'primary' : 'default'} label={n.moavi ? L.curMoavi : L.curManual} sx={{ height: 20 }} /> : '—'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{n.exists ? new Date(n.mtime * 1000).toLocaleString() : '—'}</TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>{n.exists ? n.sum : '—'}</TableCell>
-                        <TableCell><Chip size='small' color={n.active ? 'success' : 'warning'} label={n.active ? L.active : L.inactive} sx={{ height: 20 }} /></TableCell>
+                        <TableCell data-label={L.curWriter}>{n.exists ? <Chip size='small' variant='outlined' color={n.moavi ? 'primary' : 'default'} label={n.moavi ? L.curMoavi : L.curManual} sx={{ height: 20 }} /> : '—'}</TableCell>
+                        <TableCell data-label={L.curModified} sx={{ whiteSpace: 'nowrap' }}>{n.exists ? new Date(n.mtime * 1000).toLocaleString() : '—'}</TableCell>
+                        <TableCell data-label={'sha256'} sx={{ fontFamily: 'monospace', fontSize: 12 }}>{n.exists ? n.sum : '—'}</TableCell>
+                        <TableCell data-label={'multipathd'}><Chip size='small' color={n.active ? 'success' : 'warning'} label={n.active ? L.active : L.inactive} sx={{ height: 20 }} /></TableCell>
                         <TableCell align='right'>
                           <Button size='small' onClick={() => setOpen(open === n.node ? '' : n.node)} endIcon={<i className={open === n.node ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'} />}>{open === n.node ? L.curHide : L.curView}</Button>
                         </TableCell>
@@ -854,7 +855,7 @@ function MultipathTab({ connId, L, san, reloadSan }: { connId: string; L: Txt; s
                     {models.map(x => <Chip key={`${x.vendor}|${x.product}`} size='small' variant='outlined' color='primary' clickable onClick={() => addTemplate(x)} icon={<i className='ri-add-line' />} label={`${x.vendor} ${x.product}`} />)}
                   </Box>
                 )}
-                <TextField value={custom} onChange={e => setCustom(e.target.value)} multiline minRows={6} maxRows={20} fullWidth
+                <TextField value={custom} onChange={e => setCustom(e.target.value)} multiline minRows={5} fullWidth
                   placeholder={L.customPlaceholder} inputProps={{ spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12.5, lineHeight: 1.6 } }} />
                 <Typography variant='caption' color='text.secondary'>{L.customHelp}</Typography>
               </Box>
@@ -892,7 +893,7 @@ function MultipathTab({ connId, L, san, reloadSan }: { connId: string; L: Txt; s
         </CardContent>
       </Card>
 
-      <Dialog open={confirm !== null} onClose={() => setConfirm(null)} maxWidth='md' fullWidth>
+      <Dialog open={confirm !== null} onClose={() => setConfirm(null)} maxWidth='md' fullWidth scroll='body'>
         <DialogTitle>{L.confirmTitle}</DialogTitle>
         <DialogContent sx={{ display: 'grid', gap: 1.5 }}>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -904,7 +905,7 @@ function MultipathTab({ connId, L, san, reloadSan }: { connId: string; L: Txt; s
             <>
               {anyFile && <Alert severity='warning'>{L.keepOff}</Alert>}
               <Typography variant='caption' color='text.secondary'>/etc/multipath.conf</Typography>
-              <Box component='pre' sx={{ ...preSx, maxHeight: 420 }}>{confirm}</Box>
+              <Box component='pre' sx={preSx}>{confirm}</Box>
             </>
           )}
           {iscsiTimeout && <Typography variant='body2'>· {L.iscsiTimeoutDone}</Typography>}
@@ -918,45 +919,63 @@ function MultipathTab({ connId, L, san, reloadSan }: { connId: string; L: Txt; s
   )
 }
 
-export const SHARED_TABS = { ko: ['SAN 상태', '공유 스토리지 추가', '멀티패스 설정'], en: ['SAN status', 'Add shared storage', 'Multipath setup'] }
+export type AdminPanel = 'san' | 'add' | 'multipath'
 
-/** tab: 0 SAN 상태 · 1 공유 스토리지 추가 · 2 멀티패스 설정 */
-export default function MoaviSharedStorage({ tab }: { tab: 0 | 1 | 2 }) {
-  const en = useLocale() === 'en'
-  const L = TEXT[en ? 'en' : 'ko']
-  const { data: connData } = usePVEConnections()
-  const connections: any[] = useMemo(() => (connData as any)?.data || [], [connData])
-  const [connId, setConnId] = useState('')
-  const [san, setSan] = useState<any>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => { if (!connId && connections.length) setConnId(String(connections[0].id)) }, [connections, connId])
-
-  const loadSan = useCallback(async () => {
+export function useSanStatus(connId: string) {
+  const [revision, setRevision] = useState(0)
+  const [result, setResult] = useState<{ id: string; san?: any; error?: string; revision: number }>()
+  const reload = useCallback(() => setRevision(n => n + 1), [])
+  useEffect(() => {
     if (!connId) return
-    setLoading(true)
-    try { setSan(await api(`/api/v1/moavi/storage/san?connId=${encodeURIComponent(connId)}`)); setError('') }
-    catch (e: any) { setError(e.message) } finally { setLoading(false) }
-  }, [connId])
-  useEffect(() => { setSan(null); loadSan() }, [loadSan])
+    let current = true
+    api('/api/v1/moavi/storage/san?connId=' + encodeURIComponent(connId))
+      .then(san => { if (current) setResult({ id: connId, san, revision }) })
+      .catch(e => { if (current) setResult({ id: connId, error: e.message, revision }) })
+    return () => { current = false }
+  }, [connId, revision])
+  const active = result?.id === connId ? result : undefined
+  return { san: active?.san, error: active?.error, loading: !!connId && active?.revision !== revision, reload }
+}
 
-  if (connData && !connections.length) return <Alert severity='info'>{L.noConn}</Alert>
+export default function MoaviSharedStorage({ panel, connections, connId, select, status, open, refresh }: {
+  panel: AdminPanel
+  connections: { id: string; name: string }[] | undefined
+  connId: string
+  select: (id: string) => void
+  status: ReturnType<typeof useSanStatus>
+  open: (panel: AdminPanel) => void
+  refresh: () => void
+}) {
+  const t = useTranslations('storageAtGlance')
+  const L = TEXT[useLocale() === 'ko' ? 'ko' : 'en']
+  const { san, error, loading, reload } = status
+  if (!connections) return <LinearProgress />
+  if (!connections.length) return <Alert severity='info'>{L.noConn}</Alert>
+  const reloadAll = () => { reload(); refresh() }
 
   return (
-    // 위 여백: 선택칸 라벨(테두리 위로 올라감)이 스크롤 영역에 잘리지 않게
-    <Box sx={{ display: 'grid', gap: 2, overflow: 'auto', pt: 1.5 }}>
-      <FormControl size='small' sx={{ minWidth: 260, maxWidth: 360 }}>
-        <InputLabel>{L.conn}</InputLabel>
-        <Select label={L.conn} value={connId} onChange={e => setConnId(String(e.target.value))}>
-          {connections.map(c => <MenuItem key={c.id} value={String(c.id)}>{c.name}</MenuItem>)}
-        </Select>
-      </FormControl>
-      {error && <Alert severity='error'>{error}</Alert>}
-      {!san && loading && <LinearProgress />}
-      {connId && tab === 0 && <StatusTab connId={connId} L={L} san={san} loading={loading} reload={loadSan} />}
-      {connId && tab === 1 && <AddTab connId={connId} L={L} san={san} reloadSan={loadSan} />}
-      {connId && tab === 2 && <MultipathTab connId={connId} L={L} san={san} reloadSan={loadSan} />}
-    </Box>
+    <OpenMultipath.Provider value={() => open('multipath')}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2, pt: 1.5 }}>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <FormControl size='small' sx={{ minWidth: 'min(260px,100%)', maxWidth: '100%' }}>
+            <InputLabel id='san-connection'>{L.conn}</InputLabel>
+            <Select labelId='san-connection' label={L.conn} value={connId} onChange={e => select(String(e.target.value))}>
+              {connections.map(c => <MenuItem key={c.id} value={String(c.id)}>{c.name}</MenuItem>)}
+            </Select>
+          </FormControl>
+          {panel === 'san' && <>
+            <Button onClick={() => open('multipath')}>{L.goMp}</Button>
+            <Button onClick={() => open('add')}>{t('add')}</Button>
+          </>}
+        </Box>
+        {error && <Alert severity='error'>{error}</Alert>}
+        {!san && loading && <LinearProgress />}
+        <Fragment key={connId}>
+          {connId && panel === 'san' && <StatusTab connId={connId} L={L} san={san} loading={loading} reload={reloadAll} />}
+          {connId && panel === 'add' && <AddTab connId={connId} L={L} san={san} reloadSan={reloadAll} />}
+          {connId && panel === 'multipath' && <MultipathTab connId={connId} L={L} san={san} reloadSan={reloadAll} />}
+        </Fragment>
+      </Box>
+    </OpenMultipath.Provider>
   )
 }

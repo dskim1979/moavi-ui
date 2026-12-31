@@ -1,5 +1,7 @@
 'use client'
 
+import { NetPanel, netDialog } from '@/components/moavi/enterprise/network/NetPanels'
+
 // MOAVI Proxmox 로 복제 — VMware VM 은 그대로 운영하고 Proxmox 에 꺼진 예비본을 주기적으로 맞춰 둠
 //  ReplicaDialog: 대상 클러스터·노드·스토리지(블록)·브리지·예약(매일 02:00 등, 백업처럼) → POST /api/v1/migrations { migrationType: warm, cutoverMode: manual, replica: true }
 //  ReplicaPanel: VM 화면의 'Proxmox 복제' 탭 — 상태 · 지금 복제 · 주기 · 장애 시 켜기 · 이관으로 전환 · 끝내기
@@ -144,7 +146,7 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
       {value.kind === 'daily' && (
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
           {value.times.map(t => (
-            <Box key={t} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 3, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)', fontSize: 12, fontWeight: 600 }}>
+            <Box key={t} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 3, bgcolor: 'action.hover', color: 'var(--mui-palette-success-main)', fontSize: 12, fontWeight: 600 }}>
               {t}
               {value.times.length > 1 && <Box component='span' role='button' aria-label='remove' onClick={() => onChange({ ...value, times: value.times.filter(x => x !== t) })} sx={{ cursor: 'pointer', opacity: 0.7 }}>×</Box>}
             </Box>
@@ -175,8 +177,15 @@ export function SchedulePicker({ value, onChange }: { value: ReplicaSchedule; on
   )
 }
 
+function TargetSection({ enabled, title, children }: { enabled: boolean; title: string; children: React.ReactNode }) {
+  if (!enabled) return <>{children}</>
+  return <NetPanel title={title} icon='server-line' sx={{ mb: 1.5 }}><Box sx={{ p: 1.5 }}>{children}</Box></NetPanel>
+}
+
 /** 복제 시작 창 */
-export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }: {
+export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job, sourceName, onBack }: {
+  sourceName?: string
+  onBack?: () => void
   open: boolean; onClose: () => void; connId: string; vm: { mor: string; name: string }
   /** MOAVI: 여러 VM 을 같은 설정으로 한꺼번에 (사이트 복구의 보호 추가) — 주면 vm 대신 */
   vms?: Array<{ mor: string; name: string }>
@@ -266,15 +275,31 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
 
   const sel = { size: 'small' as const, fullWidth: true, select: true }
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} maxWidth='sm' fullWidth>
-      <DialogTitle sx={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{job ? (ko ? `보낼 노드 정하기 — 복제 작업 '${job.name}'` : `Choose the target — job '${job.name}'`) : L.title} — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</DialogTitle>
-      <DialogContent>
-        {list.length > 1 && (
+    <Dialog open={open} onClose={() => !busy && onClose()} maxWidth={onBack ? 'lg' : 'sm'} fullWidth sx={onBack ? netDialog : undefined}>
+      <DialogTitle sx={{ fontSize: 16, overflowWrap: 'anywhere', display: 'flex', alignItems: 'center', gap: 1 }}><i className='ri-shield-check-line' style={{ color: REPLICA_GREEN }} />{job ? (ko ? `보낼 노드 정하기 — 복제 작업 '${job.name}'` : `Choose the target — job '${job.name}'`) : L.title}{!onBack && <> — {list.length > 1 ? L.manyVms(list.length) : list[0].name}</>}</DialogTitle>
+      <DialogContent sx={{ overflowWrap: 'anywhere' }}>
+        <Box sx={onBack ? { display: 'grid', alignItems: 'start', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1.5fr)' } } : { display: 'contents' }}>
+        {onBack && <NetPanel title={(ko ? '원본 VMware' : 'VMware source') + ' · ' + list.length} icon='computer-line'
+          action={<Button size='small' disabled={busy || prep.busy} onClick={onBack}>{ko ? '다시 선택' : 'Reselect'}</Button>}>
+          <Box sx={{ p: 2, display: 'grid', gap: 1, maxHeight: 420, overflow: 'auto', fontSize: 13 }}>
+            <strong>{sourceName}</strong>
+            {list.map(v => <Box key={v.mor}>{v.name}</Box>)}
+          </Box>
+        </NetPanel>}
+        <Box sx={{ minWidth: 0 }}>
+        {!onBack && list.length > 1 && (
           <Box data-testid='rep-many' sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
-            {list.map(v => <Chip key={v.mor} size='small' label={v.name} />)}
+            {list.map(v => <Chip key={v.mor} size='small' title={v.name} label={v.name} />)}
           </Box>
         )}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2, rowGap: 2.5, pt: 1.5 }}>
+        {onBack && list.length > 1 && <Box data-testid='rep-many' sx={{ mb: 1 }}>{L.manyVms(list.length)}</Box>}
+        {job && (conns.error || nodes.error || storages.error || nets.error) && (
+          <Alert severity='error'>{ko ? '복제 대상 정보를 모두 불러오지 못했습니다. 창을 닫고 다시 시도하세요.' : 'Could not load all replication target details. Close this dialog and try again.'}</Alert>
+        )}
+        {job && conns.data && !conns.error && !clusterList.length && <Alert severity='info'>{ko ? '사용할 수 있는 Proxmox 연결이 없습니다. 설정에서 연결을 확인하세요.' : 'No Proxmox connections available. Check Connections in Settings.'}</Alert>}
+        {job && nodes.data && !nodes.error && !nodeList.length && <Alert severity='info'>{ko ? '선택한 클러스터에 사용할 수 있는 노드가 없습니다.' : 'No nodes available in the selected cluster.'}</Alert>}
+        <TargetSection enabled={!!onBack} title={ko ? 'Proxmox 복제 대상' : 'Proxmox target'}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2.5, pt: 1.5 }}>
           <TextField {...sel} label={L.cluster} value={cluster} onChange={e => { setCluster(e.target.value); setNode(''); setStorage(''); setBridge('') }} inputProps={{ 'data-testid': 'rep-cluster' }}>
             {clusterList.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </TextField>
@@ -299,10 +324,13 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
               sx={{ textTransform: 'none', fontSize: 12, ...(firstRun === k && { bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }) }} data-testid={`rep-first-${k}`}>{k === 'now' ? L.firstRunNow : L.firstRunSchedule}</Button>
           ))}
         </Box>
+        </TargetSection>
+        <TargetSection enabled={!!onBack} title={ko ? '게스트 변환 준비' : 'Conversion readiness'}>
         <FormControlLabel sx={{ mt: 1.5 }} control={<Checkbox size='small' checked={convert} onChange={e => setConvert(e.target.checked)} />} label={<Typography sx={{ fontSize: 12 }}>{L.convert}</Typography>} />
-        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)' }}>{L.intro} {L.firstNow}</Alert>
-        <Box data-testid='rep-node-check' sx={{ mt: 2, p: 1.25, borderRadius: 1.5, border: 1, borderColor: nodeOk ? '#5DCAA5' : check.data || check.error ? '#EF9F27' : 'divider', bgcolor: nodeOk ? '#E1F5EE' : 'transparent' }}>
-          {!check.data && !check.error && <Typography sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1 }}><CircularProgress size={12} />{L.nodeChecking}</Typography>}
+        <Alert severity='success' icon={<i className='ri-shield-check-line' />} sx={{ mt: 2, fontSize: 12, bgcolor: '#E1F5EE', color: 'var(--mui-palette-success-main)' }}>{L.intro}</Alert>
+        <Box data-testid='rep-node-check' sx={{ mt: 2, p: 1.25, borderRadius: 1.5, border: 1, borderColor: nodeOk ? '#5DCAA5' : check.data || check.error ? '#EF9F27' : 'divider', bgcolor: nodeOk ? 'action.hover' : 'transparent' }}>
+          {onBack && !checkKey && <Typography variant='body2'>{ko ? '대상 클러스터와 노드를 선택하면 점검합니다.' : 'Select a target cluster and node to run checks.'}</Typography>}
+          {(!onBack || !!checkKey) && !check.data && !check.error && <Typography sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1 }}><CircularProgress size={12} />{L.nodeChecking}</Typography>}
           {check.error && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{String(check.error.message || check.error)}</Typography>}
           {nodeOk && <Typography sx={{ fontSize: 12, color: 'var(--mui-palette-success-main)', fontWeight: 600 }}>✓ {L.nodeReady} ({node})</Typography>}
           {check.data && !nodeOk && (
@@ -322,10 +350,15 @@ export function ReplicaDialog({ open, onClose, connId, vm, vms, onStarted, job }
           )}
           {check.data?.source?.message && <Typography sx={{ fontSize: 11, mt: 0.75, color: check.data.source.blocked ? 'error.main' : 'var(--mui-palette-warning-main)' }}>{check.data.source.message}</Typography>}
         </Box>
-        <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{L.needs}</Typography>
+        <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1.5 }}>{job
+          ? (ko ? 'VMware 원본은 ESXi 또는 vCenter 6.5 이상이어야 합니다. 첫 복제 전에 원본 VM에 스냅샷이 없는지 확인하세요. 복제에는 디스크 변경 추적(CBT)을 사용합니다.' : 'VMware requires ESXi or vCenter 6.5 or later. Check that the source VM has no snapshots before the first copy. Replication uses changed block tracking (CBT).')
+          : L.needs}</Typography>
+        </TargetSection>
+        </Box>
+        </Box>
         {error && <Alert severity='error' sx={{ mt: 1.5, fontSize: 12, whiteSpace: 'pre-line' }}>{error}</Alert>}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button onClick={onClose} disabled={busy}>{L.cancel}</Button>
         <Button variant='contained' onClick={start} disabled={busy || !cluster || !node || !storage || !canStart} sx={{ bgcolor: REPLICA_GREEN, '&:hover': { bgcolor: '#085041' } }} data-testid='rep-start'>
           {busy ? <CircularProgress size={16} color='inherit' /> : L.start}

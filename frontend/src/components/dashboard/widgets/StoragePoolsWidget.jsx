@@ -75,8 +75,8 @@ function StoragePoolsWidget({ data, loading, config }) {
       <Box
         sx={{
           height: '100%',
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+          bgcolor: 'transparent',
+          border: 0,
           borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
@@ -91,12 +91,10 @@ function StoragePoolsWidget({ data, loading, config }) {
       <Box
         sx={{
           height: '100%',
-          bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-          border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+          bgcolor: 'transparent',
+          border: 0,
           borderRadius: 'var(--proxcenter-card-radius)', p: 2,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'border-color 0.2s, box-shadow 0.2s',
-          '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
         }}
       >
         <Alert severity='info' sx={{ width: '100%' }}>{t('common.noData')}</Alert>
@@ -108,15 +106,13 @@ function StoragePoolsWidget({ data, loading, config }) {
     <Box
       sx={{
         height: '100%',
-        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
-        border: '1px solid', borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        bgcolor: 'transparent',
+        border: 0,
         borderRadius: 'var(--proxcenter-card-radius)', p: 1.5,
         overflow: 'auto',
-        transition: 'border-color 0.2s, box-shadow 0.2s',
-        '&:hover': { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.08)' },
       }}
     >
-      {storages.slice(0, 8).map((storage, idx) => {
+      {storages.map((storage, idx) => {
         const usagePct = storage.total ? Math.round((storage.used / storage.total) * 100) : 0
         const color = usagePct > 90 ? '#DC2626' : usagePct > 75 ? '#D97706' : '#16A34A'
 

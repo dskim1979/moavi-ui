@@ -89,7 +89,7 @@ describe('drift list', () => {
     expect(line.textContent).toContain('103 · pve1')
     expect(within(line).getByTestId('drift-zone').textContent).toBe('web')
     expect(within(await row('Network card firewall off: db-1')).getByText('none')).toBeTruthy()
-    expect(line.textContent).toMatch(/Nov 2, 2026, 12:00\sPM/)
+    expect(line.textContent).toMatch(/11\/02\/2026, 12:00:00/)
   })
 
   it('names a guest with its status glyph, taken from the inventory by type and vmid', async () => {
@@ -124,7 +124,7 @@ describe('drift list', () => {
 
   it('says it reads the last full run, with its time', async () => {
     setup()
-    expect(await screen.findByText(/As of the last full run, Nov 2, 2026, 12:00\sPM/)).toBeTruthy()
+    expect(await screen.findByText(/As of the last full run, 11\/02\/2026, 12:00:00/)).toBeTruthy()
   })
 
   it('says so when no full run happened yet', async () => {
@@ -136,13 +136,14 @@ describe('drift list', () => {
     setup()
     mock.routes['GET /drifts'] = () => reply(200, { drifts: [], computed: false })
     expect(await screen.findByText('Waiting for the first full check')).toBeTruthy()
-    expect(screen.queryByText('No drift: Proxmox matches the policy.')).toBeNull()
+    expect(screen.queryByText(/^No drift:/)).toBeNull()
     expect(driftRows()).toHaveLength(0)
   })
 
   it('says there is no drift', async () => {
     setup([])
-    expect(await screen.findByText('No drift: Proxmox matches the policy.')).toBeTruthy()
+    const result = await screen.findByText(/^No drift: the cluster firewall is on\./)
+    expect(result).toHaveTextContent('This list checks the cluster firewall only')
   })
 
   it('pages each group 10 rows at a time', async () => {

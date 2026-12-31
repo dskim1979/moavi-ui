@@ -206,7 +206,7 @@ export function AttachDialog({ device, onClose, onDone }: { device: GpuReportDev
             {!vms && !loadError && <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={22} /></Box>}
             {vms && vms.length === 0 && <Typography variant='body2' color='text.secondary'>{t('noCandidate')}</Typography>}
             {vms && vms.length > 0 && (
-              <Box role='radiogroup' aria-label={t('pickVm')} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, maxHeight: 320, overflow: 'auto' }}>
+              <Box role='radiogroup' aria-label={t('pickVm')} sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
                 {vms.map(v => (
                   <Box
                     key={v.vmid}

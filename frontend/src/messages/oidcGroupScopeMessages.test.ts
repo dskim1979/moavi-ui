@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // The tenant / vDC columns of the OIDC group mapping. `oidc.groupMappingDesc`
 // is listed too because the ldap block carries a key of that exact name earlier

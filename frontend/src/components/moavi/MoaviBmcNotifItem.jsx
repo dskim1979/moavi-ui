@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Box, Chip, IconButton, ListItemIcon, Tooltip, Typography } from '@mui/material'
 
 import { ackBmcAlerts, ackText } from './moaviBmcAck'
@@ -34,6 +34,7 @@ export function moaviBmcNotifications(resp) {
 
 export default function MoaviBmcNotifItem({ notif, timeAgo, onOpen }) {
   const en = useLocale() === 'en'
+  const level = useTranslations('alerts.inboxA')
   const [busy, setBusy] = useState(false)
   const color = notif.severity === 'crit' ? 'error' : 'warning'
   // '[BMC] 서버: 시스템 종합 상태 Critical — 원인: …' → 첫 줄 상태, 아래 줄 원인(최대 3줄, 전체는 도움말)
@@ -79,7 +80,7 @@ ${isSec ? (en ? 'Sign-in lockout — stays until acknowledged; unlock or check u
           )}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
             <Chip size='small' color={color} sx={{ height: 16, fontSize: '0.55rem', fontWeight: 700 }}
-              label={notif.severity === 'crit' ? (en ? 'CRITICAL' : '위험') : (en ? 'WARNING' : '주의')} />
+              label={level(notif.severity === 'crit' ? 'critical' : 'warning')} />
             <Typography variant='caption' sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
               {isVm ? 'VM' : 'BMC'} · {notif.server}{notif.node ? ` (${notif.node})` : ''}
             </Typography>

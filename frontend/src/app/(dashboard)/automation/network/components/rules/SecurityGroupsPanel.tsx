@@ -1,7 +1,7 @@
 'use client'
 
 import { paletteAlpha } from '../paletteAlpha'
-import { Fragment, useRef, useState, useMemo } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 
 import {
@@ -680,13 +680,14 @@ export default function SecurityGroupsPanel({
       {/* SG flat table */}
       {filteredSections.length > 0 ? (
         <TableContainer component={Paper} sx={{ border: `1px solid ${paletteAlpha(theme, 'divider', 0.1)}` }}>
-          <Table size="small">
-            <RulesTableHead withLogs />
-            <TableBody>
-              {filteredSections.map(section => (
-                <Fragment key={section.id}>{renderSectionRow(section)}{renderSGRuleRows(section)}</Fragment>
-              ))}
-            </TableBody>
+          <Table size="small" sx={{ minWidth: 960 }}>
+            {filteredSections.map(section => (
+              <TableBody key={section.id}>
+                {renderSectionRow(section)}
+                {expandedSections.has(section.id) && section.rules.length > 0 && <RulesTableHead withLogs grouped />}
+                {renderSGRuleRows(section)}
+              </TableBody>
+            ))}
           </Table>
         </TableContainer>
       ) : (

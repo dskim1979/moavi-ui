@@ -41,7 +41,7 @@ export interface HistoryFilters {
 export interface HistoryDay {
   /** Local calendar day, YYYY-MM-DD, stable across re-renders for React keys. */
   key: string
-  /** Midnight of that day, local time, for the day header. */
+  /** A timestamp in the group for server-time headers, local midnight otherwise. */
   date: Date
   entries: MigrationHistoryEntry[]
 }
@@ -114,18 +114,19 @@ const dayKeyOf = (d: Date): string => {
  * inside each day. An entry with an unusable start time lands in a trailing
  * "unknown" group rather than being dropped.
  */
-export function groupByDay(entries: MigrationHistoryEntry[]): HistoryDay[] {
+export function groupByDay(entries: MigrationHistoryEntry[], timeZone?: string): HistoryDay[] {
+  const serverDay = timeZone ? new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }) : null
   const days: HistoryDay[] = []
   const byKey = new Map<string, HistoryDay>()
 
   for (const e of entries) {
     const t = asTime(e.started_at)
     const date = t === null ? new Date(0) : new Date(t)
-    const key = t === null ? 'unknown' : dayKeyOf(date)
+    const key = t === null ? 'unknown' : serverDay?.format(date) ?? dayKeyOf(date)
     let day = byKey.get(key)
 
     if (!day) {
-      day = { key, date: new Date(date.getFullYear(), date.getMonth(), date.getDate()), entries: [] }
+      day = { key, date: serverDay ? date : new Date(date.getFullYear(), date.getMonth(), date.getDate()), entries: [] }
       byKey.set(key, day)
       days.push(day)
     }

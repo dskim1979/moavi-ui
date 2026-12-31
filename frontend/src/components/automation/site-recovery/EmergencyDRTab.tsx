@@ -1,5 +1,8 @@
 'use client'
 
+import { useRecoveryList } from './RecoveryList'
+import { split, sheet } from './RecoveryLayout'
+import { NetPanel, netRow, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
 import { useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -11,7 +14,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardHeader,
   Chip,
   CircularProgress,
   Dialog,
@@ -25,18 +27,12 @@ import {
   Skeleton,
   Snackbar,
   Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Tooltip,
   Typography,
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 
-import { srAgo } from '@/components/moavi/enterprise/srDashboard'
+import { srAgo, srDuration } from '@/components/moavi/enterprise/srDashboard'
 
 import type { ReplicationJob, RecoveryPlan, RecoveryPlanGuestState, VMRestorePoints } from '@/lib/orchestrator/site-recovery.types'
 import { countGuestsFailedOver, guestStateOf } from '@/lib/site-recovery/emergencyActions'
@@ -44,7 +40,6 @@ import { GuestGlyph } from '@/components/ui/glyphs'
 
 /** The title of the first case that holds: the reason a row action reads as it does. */
 // MOAVI: 계획 상태 색(묶음 왼쪽 띠)·등급 색(알약)
-const EMG_PLAN_TONE: Record<string, string> = { success: '#1D9E75', error: '#E24B4A', info: '#1668E3', warning: '#EF9F27' }
 const EMG_TIER_TONE: Record<number, string> = { 1: '#E24B4A', 2: '#EF9F27', 3: '#888780' }
 const EMG_TEXT = {
   ko: { banner: '원본 사이트에 장애가 나면 VM 한 대씩 DR 사이트에서 바로 켤 수 있습니다. 계획 전체를 넘기려면 긴급 페일오버를 쓰세요.' },
@@ -379,6 +374,222 @@ export default function EmergencyDRTab({
   // MOAVI: 화면 언어로 'N분 전'
   const formatLastSync = (ls: string | null) => (ls ? srAgo(ls, en) : '-')
 
+
+  const tr = useNetText()
+  const all = [...Object.values(planGroups).flatMap(g => g.vms), ...standaloneVMs]
+  const id = (vm: DRReadyVM) => `${vm.jobId}:${vm.vmId}`
+  const started = (vm: DRReadyVM) => ['running','paused'].includes(replicaState(vm))
+  const healthy = (vm: DRReadyVM) => vm.jobStatus === 'synced' && !started(vm)
+  const states: [string,string,(vm: DRReadyVM) => boolean,string,string][] = [
+    ['team',tr('계획 소속','In plans'),v => !!v.planId,'shield-line','primary.main'],
+    ['solo',tr('독립 VM','Standalone VMs'),v => !v.planId,'box-3-line','info.main'],
+    ['healthy',tr('정상 복제','Healthy replicas'),healthy,'check-line','success.main'],
+    ['on',tr('켜진 예비본','Started replicas'),started,'play-line','warning.main'],
+    ['off',tr('꺼진 예비본','Stopped replicas'),v => replicaState(v) === 'stopped','pause-line','primary.main']
+  ]
+  const controls = (vm: DRReadyVM, powerOnly = false) => {
+    const key = `${vm.vmId}`
+    const vmLoading = loadingVMs[key]
+    // Each action follows the replica it acts on: starting a replica
+    // that already runs does nothing but pause its job again, and
+    // stopping one that is already down is just as empty. An unknown
+    // state (the inventory has no row for that replica) leaves both
+    // enabled rather than locking the operator out during an incident.
+    const state = replicaState(vm)
+    const replicaStarted = state === 'running' || state === 'paused'
+    const replicaStopped = state === 'stopped'
+    // A failed over guest's replica IS production: starting it again
+    // would roll it back, stopping it would hand it to the next sync.
+    // Both actions step aside for the failback (ui#943).
+    const guestLocked = !!vm.guestState
+    const startTitle = firstReason(
+      [guestLocked, t('emergencyDR.guestActionsLocked')],
+      [replicaStarted, t('emergencyDR.startVMAlreadyStarted')],
+      [true, t('emergencyDR.startReplica')]
+    )
+    const stopTitle = firstReason(
+      [guestLocked, t('emergencyDR.guestActionsLocked')],
+      [replicaStopped, t('emergencyDR.stopVMAlreadyStopped')],
+      [true, t('emergencyDR.stopReplica')]
+    )
+    const failoverTitle = firstReason(
+      [vm.guestState === 'failing_over', t('emergencyDR.guestFailingOver')],
+      [!!vm.guestState, t('emergencyDR.guestActionsLocked')],
+      [planBusy(vm), t('emergencyDR.planBusyForGuest')],
+      [true, t('emergencyDR.failoverVM')]
+    )
+    const failbackTitle =
+      vm.guestState === 'failing_back' ? t('emergencyDR.openGuestFailback') : t('emergencyDR.failbackVM')
+
+    return (
+      <Box sx={netRow}>
+        {(!powerOnly || !replicaStarted) && <Tooltip title={startTitle}>
+          <span>
+            <Button
+              size='small'
+              aria-label={startTitle}
+              disabled={!!vmLoading || replicaStarted || guestLocked}
+              onClick={() => openStartDialog(vm)}
+              sx={{ minWidth: 28, color: 'success.main', '&:hover': { bgcolor: 'success.main', color: 'white' } }}
+            >
+              {vmLoading === 'starting' ? (
+                <CircularProgress size={16} />
+              ) : (
+                <i className='ri-play-circle-line' style={{ fontSize: 18 }} />
+              )}
+              {powerOnly && tr('예비본 시작', 'Start replica')}
+            </Button>
+          </span>
+        </Tooltip>}
+        {(!powerOnly || !replicaStopped) && <Tooltip title={stopTitle}>
+          <span>
+            <Button
+              size='small'
+              aria-label={stopTitle}
+              disabled={!!vmLoading || replicaStopped || guestLocked}
+              onClick={() => openStopDialog(vm)}
+              sx={{ minWidth: 28, color: 'warning.main', '&:hover': { bgcolor: 'warning.main', color: 'white' } }}
+            >
+              {vmLoading === 'stopping' ? (
+                <CircularProgress size={16} />
+              ) : (
+                <i className='ri-stop-circle-line' style={{ fontSize: 18 }} />
+              )}
+              {powerOnly && tr('예비본 중지', 'Stop replica')}
+            </Button>
+          </span>
+        </Tooltip>}
+        {!powerOnly && (
+          <>
+            {/* Production failover and failback of this ONE guest (ui#943):
+                          the plan keeps replicating its other guests. Only a guest
+                          of a plan carries them, a standalone replica has no plan
+                          to hold its state. */}
+            {vm.planId &&
+              onGuestFailover &&
+              (vm.guestState === 'failed_over' || vm.guestState === 'failing_back' ? (
+                <Tooltip title={failbackTitle}>
+                  <span>
+                    <Button
+                      aria-label={failbackTitle}
+                      size='small'
+                      data-testid={`guest-failback-${vm.vmId}`}
+                      disabled={!!vmLoading || !onGuestFailback}
+                      onClick={() => onGuestFailback?.(vm)}
+                      sx={{ color: 'info.main', '&:hover': { bgcolor: 'info.main', color: 'white' } }}
+                    >
+                      <i className='ri-arrow-go-back-line' style={{ fontSize: 18 }} />
+                      {t('emergencyDR.failbackVM')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip title={failoverTitle}>
+                  <span>
+                    <Button
+                      aria-label={failoverTitle}
+                      size='small'
+                      data-testid={`guest-failover-${vm.vmId}`}
+                      disabled={!!vmLoading || guestLocked || planBusy(vm)}
+                      onClick={() => onGuestFailover(vm)}
+                      sx={{ color: 'error.main', '&:hover': { bgcolor: 'error.main', color: 'white' } }}
+                    >
+                      {vm.guestState === 'failing_over' ? (
+                        <CircularProgress size={16} color='error' />
+                      ) : (
+                        <i className='ri-shield-star-line' style={{ fontSize: 18 }} />
+                      )}
+                      {t('emergencyDR.failoverVM')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              ))}
+          </>
+        )}
+      </Box>
+    )
+  }
+  const list = useRecoveryList(all, {
+    id,
+    title: tr('복구 대상 VM', 'Recovery targets'),
+    icon: 'computer-line',
+    search: v =>
+      [v.vmName, v.planName, v.vmId, v.targetVmId, connMap[v.sourceCluster], connMap[v.targetCluster]].join(' '),
+    filters: states.map(([key, label, match]) => [key, label, match]),
+    metrics: [
+      {
+        filter: '',
+        label: tr('준비 VM', 'Ready VMs'),
+        icon: 'computer-line',
+        value: totalDR,
+        hint: t('emergencyDR.replicationHealth') + ' ' + healthyJobs + '/' + totalJobs
+      },
+      ...states.map(([filter, label, match, icon, color]) => ({
+        filter,
+        label,
+        icon,
+        color,
+        value: all.filter(match).length,
+        total: totalDR
+      }))
+    ],
+    columns: [
+      {
+        label: t('emergencyDR.vmName'),
+        value: v => v.vmName,
+        view: vm => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {/* The source VM, with its power dot like every guest row of the product. */}
+            <GuestGlyph status={vmStatesByConn[vm.sourceCluster]?.[vm.vmId]} dotBorder={theme.palette.background.paper} />
+            <Typography variant='body2' fontWeight={500}>
+              {vm.vmName}
+            </Typography>
+          </Box>
+        )
+      },
+      { label: t('emergencyDR.sourceVMID'), value: v => v.vmId },
+      { label: t('emergencyDR.drVMID'), value: v => v.targetVmId },
+      {
+        label: t('emergencyDR.replicaState'),
+        value: v => replicaState(v) || '',
+        view: v => replicaChip(replicaState(v))
+      },
+      { label: t('emergencyDR.replStatus'), value: v => v.jobStatus, view: v => statusIcon(v.jobStatus) },
+      { label: t('emergencyDR.lastSync'), value: v => v.lastSync || '', view: v => formatLastSync(v.lastSync) },
+      {
+        label: t('emergencyDR.rpo'),
+        value: v => v.rpoTarget,
+        view: v =>
+          v.rpoTarget ? srDuration(v.rpoTarget, en) : '—'
+      },
+      { label: tr('복구 계획', 'Recovery plan'), value: v => v.planName || '—' },
+      {
+        label: t('emergencyDR.tier'),
+        value: v => v.tier ?? 0,
+        view: vm => !!vm.tier && (
+          <Box
+            component='span'
+            sx={{
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              px: 1,
+              py: 0.2,
+              borderRadius: '3px',
+              whiteSpace: 'nowrap',
+              color: EMG_TIER_TONE[vm.tier ?? 3] || 'var(--mui-palette-text-disabled)',
+              bgcolor: alpha(EMG_TIER_TONE[vm.tier ?? 3] || '#888780', 0.12)
+            }}
+          >
+            {tierLabel(vm.tier)}
+          </Box>
+        )
+      },
+      { label: t('emergencyDR.actions'), view: v => controls(v) }
+    ]
+  })
+  const vm = list.active
+  const group = vm?.planId ? planGroups[vm.planId] : undefined
+  const team = group?.vms ?? standaloneVMs
   if (loading) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -402,199 +613,26 @@ export default function EmergencyDRTab({
     )
   }
 
-  const renderVMTable = (vms: DRReadyVM[], showTier: boolean) => (
-    <TableContainer>
-      <Table size="small" sx={{ '& thead th': { bgcolor: 'action.hover', color: 'text.secondary', fontWeight: 600, fontSize: '0.72rem', whiteSpace: 'nowrap' } }}>
-        <TableHead>
-          <TableRow>
-            <TableCell>{t('emergencyDR.vmName')}</TableCell>
-            <TableCell>{t('emergencyDR.sourceVMID')}</TableCell>
-            <TableCell>{t('emergencyDR.drVMID')}</TableCell>
-            <TableCell>{t('emergencyDR.replicaState')}</TableCell>
-            <TableCell>{t('emergencyDR.replStatus')}</TableCell>
-            <TableCell>{t('emergencyDR.lastSync')}</TableCell>
-            <TableCell>{t('emergencyDR.rpo')}</TableCell>
-            {showTier && <TableCell>{t('emergencyDR.tier')}</TableCell>}
-            <TableCell align="right">{t('emergencyDR.actions')}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {vms.map(vm => {
-            const key = `${vm.vmId}`
-            const vmLoading = loadingVMs[key]
-            // Each action follows the replica it acts on: starting a replica
-            // that already runs does nothing but pause its job again, and
-            // stopping one that is already down is just as empty. An unknown
-            // state (the inventory has no row for that replica) leaves both
-            // enabled rather than locking the operator out during an incident.
-            const state = replicaState(vm)
-            const replicaStarted = state === 'running' || state === 'paused'
-            const replicaStopped = state === 'stopped'
-            // A failed over guest's replica IS production: starting it again
-            // would roll it back, stopping it would hand it to the next sync.
-            // Both actions step aside for the failback (ui#943).
-            const guestLocked = !!vm.guestState
-            const startTitle = firstReason(
-              [guestLocked, t('emergencyDR.guestActionsLocked')],
-              [replicaStarted, t('emergencyDR.startVMAlreadyStarted')],
-              [true, t('emergencyDR.startReplica')],
-            )
-            const stopTitle = firstReason(
-              [guestLocked, t('emergencyDR.guestActionsLocked')],
-              [replicaStopped, t('emergencyDR.stopVMAlreadyStopped')],
-              [true, t('emergencyDR.stopReplica')],
-            )
-            const failoverTitle = firstReason(
-              [vm.guestState === 'failing_over', t('emergencyDR.guestFailingOver')],
-              [!!vm.guestState, t('emergencyDR.guestActionsLocked')],
-              [planBusy(vm), t('emergencyDR.planBusyForGuest')],
-              [true, t('emergencyDR.failoverVM')],
-            )
-            const failbackTitle = vm.guestState === 'failing_back' ? t('emergencyDR.openGuestFailback') : t('emergencyDR.failbackVM')
-
-            return (
-              <TableRow key={key} hover sx={replicaStarted ? { bgcolor: alpha('#1668E3', 0.06) } : undefined}>
-                <TableCell>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {/* The source VM, with its power dot like every guest row of the product. */}
-                    <GuestGlyph status={vmStatesByConn[vm.sourceCluster]?.[vm.vmId]} dotBorder={theme.palette.background.paper} />
-                    <Typography variant="body2" fontWeight={500}>{vm.vmName}</Typography>
-                  </Box>
-                </TableCell>
-                <TableCell><code>{vm.vmId}</code></TableCell>
-                <TableCell><code>{vm.targetVmId}</code></TableCell>
-                <TableCell>{replicaChip(replicaState(vm))}</TableCell>
-                <TableCell>{statusIcon(vm.jobStatus)}</TableCell>
-                <TableCell>
-                  <Typography variant="body2" color="text.secondary">{formatLastSync(vm.lastSync)}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2" color="text.secondary">
-                    {vm.rpoTarget >= 3600 ? `${Math.floor(vm.rpoTarget / 3600)}h` : `${Math.floor(vm.rpoTarget / 60)}m`}
-                  </Typography>
-                </TableCell>
-                {showTier && (
-                  <TableCell>
-                    <Box component="span" sx={{ fontSize: '0.72rem', fontWeight: 600, px: 1, py: 0.2, borderRadius: 5, whiteSpace: 'nowrap',
-                      color: EMG_TIER_TONE[vm.tier ?? 3] || 'var(--mui-palette-text-disabled)', bgcolor: alpha(EMG_TIER_TONE[vm.tier ?? 3] || '#888780', 0.12) }}>
-                      {tierLabel(vm.tier)}
-                    </Box>
-                  </TableCell>
-                )}
-                <TableCell align="right">
-                  <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
-                    <Tooltip title={startTitle}>
-                      <span>
-                        <IconButton
-                          size="small"
-                          disabled={!!vmLoading || replicaStarted || guestLocked}
-                          onClick={() => openStartDialog(vm)}
-                          sx={{ color: 'success.main', '&:hover': { bgcolor: 'success.main', color: 'white' } }}
-                        >
-                          {vmLoading === 'starting' ? <CircularProgress size={16} /> : <i className="ri-play-circle-line" style={{ fontSize: 18 }} />}
-                        </IconButton>
-                      </span>
-                    </Tooltip>
-                    <Tooltip title={stopTitle}>
-                      <span>
-                        <IconButton
-                          size="small"
-                          disabled={!!vmLoading || replicaStopped || guestLocked}
-                          onClick={() => openStopDialog(vm)}
-                          sx={{ color: 'warning.main', '&:hover': { bgcolor: 'warning.main', color: 'white' } }}
-                        >
-                          {vmLoading === 'stopping' ? <CircularProgress size={16} /> : <i className="ri-stop-circle-line" style={{ fontSize: 18 }} />}
-                        </IconButton>
-                      </span>
-                    </Tooltip>
-                    {/* Production failover and failback of this ONE guest (ui#943):
-                        the plan keeps replicating its other guests. Only a guest
-                        of a plan carries them, a standalone replica has no plan
-                        to hold its state. */}
-                    {vm.planId && onGuestFailover && (
-                      vm.guestState === 'failed_over' || vm.guestState === 'failing_back' ? (
-                        <Tooltip title={failbackTitle}>
-                          <span>
-                            <IconButton
-                              size="small"
-                              data-testid={`guest-failback-${vm.vmId}`}
-                              disabled={!!vmLoading || !onGuestFailback}
-                              onClick={() => onGuestFailback?.(vm)}
-                              sx={{ color: 'info.main', '&:hover': { bgcolor: 'info.main', color: 'white' } }}
-                            >
-                              <i className="ri-arrow-go-back-line" style={{ fontSize: 18 }} />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                      ) : (
-                        <Tooltip title={failoverTitle}>
-                          <span>
-                            <IconButton
-                              size="small"
-                              data-testid={`guest-failover-${vm.vmId}`}
-                              disabled={!!vmLoading || guestLocked || planBusy(vm)}
-                              onClick={() => onGuestFailover(vm)}
-                              sx={{ color: 'error.main', '&:hover': { bgcolor: 'error.main', color: 'white' } }}
-                            >
-                              {vm.guestState === 'failing_over' ? <CircularProgress size={16} color="error" /> : <i className="ri-shield-star-line" style={{ fontSize: 18 }} />}
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                      )
-                    )}
-                  </Box>
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      {/* Summary bar */}
-      {/* MOAVI: 긴급 안내 띠 + 준비 VM·계획/단독·복제 상태 */}
-      <Box sx={{ border: 1, borderColor: alpha('#E24B4A', 0.4), bgcolor: alpha('#E24B4A', 0.06), borderRadius: 3, px: 2, py: 1.5 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-          <i className="ri-alarm-warning-line" style={{ fontSize: 18, color: 'var(--mui-palette-error-main)' }} />
-          <Typography variant="body2" sx={{ color: 'text.primary' }}>{EMG_TEXT[en ? 'en' : 'ko'].banner}</Typography>
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant="subtitle2">{t('emergencyDR.title')}</Typography>
-          </Box>
-          <Chip label={`${totalDR} ${t('emergencyDR.drReadyVMs')}`} size="small" color="warning" variant="outlined" />
-          <Chip label={`${planVMs.length} ${t('emergencyDR.inPlans')}`} size="small" variant="outlined" />
-          <Chip label={`${standaloneVMs.length} ${t('emergencyDR.standalone')}`} size="small" variant="outlined" />
-          <Box sx={{ ml: 'auto' }}>
-            <Chip
-              label={`${t('emergencyDR.replicationHealth')}: ${healthyJobs}/${totalJobs}`}
-              size="small"
-              color={healthyJobs === totalJobs ? 'success' : healthyJobs > 0 ? 'warning' : 'error'}
-            />
-          </Box>
-        </Box>
-      </Box>
-
-      {/* Plan groups */}
-      {Object.entries(planGroups).map(([planId, { plan, vms }]) => (
-        <Card key={planId} variant="outlined" sx={{ borderLeft: `3px solid ${EMG_PLAN_TONE[planStatusColor(plan.status)]}`, borderRadius: '0 12px 12px 0' }}>
-          <CardHeader
-            title={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <i className="ri-file-shield-2-line" style={{ fontSize: 20 }} />
-                <Typography variant="subtitle1" fontWeight={600}>{plan.name}</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {connMap[plan.source_cluster] || plan.source_cluster} → {connMap[plan.target_cluster] || plan.target_cluster}
-                </Typography>
-                <Chip size="small" label={planStatusLabel(plan)} color={planStatusColor(plan.status)} />
-                <Chip size="small" label={`${vms.length} VMs`} variant="outlined" />
-              </Box>
-            }
-            action={
-              <Box sx={{ display: 'flex', gap: 1 }}>
+    <Box sx={{ '& .MuiButton-root, & .MuiChip-root': { borderRadius: '3px' } }}>
+      {list.summary}
+      <Alert severity='warning' sx={{ mb: 1.5 }}>{EMG_TEXT[en ? 'en' : 'ko'].banner}</Alert>
+      {list.withDetail(vm && <Box sx={{ ...split, mt: 1.5 }}>
+        <NetPanel icon='shield-line' title={(group?.plan.name ?? t('emergencyDR.standaloneTitle')) + ' · ' + team.length}
+          action={group && <Chip size='small' label={planStatusLabel(group.plan)} color={planStatusColor(group.plan.status)} />}>
+          <Box sx={{ p: 1.5, fontSize: 13 }}>
+            {group && <b>{connMap[group.plan.source_cluster] || t('workspace.unknown')} → {connMap[group.plan.target_cluster] || t('workspace.unknown')}</b>}
+            <Box>
+              {team.map(member => <Box key={id(member)} sx={{ ...netRow, py: 1, borderBottom: '1px solid var(--mui-palette-divider)' }}>
+                <Button size='small' onClick={() => list.select(member)}>{member.vmName}</Button>
+                {member.vmId}{member.vmId !== member.targetVmId && ' → ' + member.targetVmId}{!!member.tier && ' · ' + tierLabel(member.tier)}
+                <Box sx={{ ml: 'auto' }}>{replicaChip(replicaState(member))}</Box>
+              </Box>)}
+            </Box>
+            {group && (() => {
+              const plan = group.plan, planId = plan.id
+              return <Box sx={{ ...netRow, mt: 1.5 }}>
                 <Button
                   variant="contained"
                   color="error"
@@ -625,6 +663,7 @@ export default function EmergencyDRTab({
                 {onDeletePlan && (
                   <IconButton
                     size="small"
+                    aria-label={tc('delete')}
                     onClick={() => setDeletePlanId(planId)}
                     sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
                   >
@@ -632,34 +671,18 @@ export default function EmergencyDRTab({
                   </IconButton>
                 )}
               </Box>
-            }
-            sx={{ pb: 0 }}
-          />
-          <CardContent sx={{ pt: 1 }}>
-            {renderVMTable(vms, true)}
-          </CardContent>
-        </Card>
-      ))}
-
-      {/* Standalone VMs */}
-      {standaloneVMs.length > 0 && (
-        <Card variant="outlined" sx={{ borderLeft: '3px solid #888780', borderRadius: '0 12px 12px 0' }}>
-          <CardHeader
-            title={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <i className="ri-server-line" style={{ fontSize: 20 }} />
-                <Typography variant="subtitle1" fontWeight={600}>{t('emergencyDR.standaloneTitle')}</Typography>
-                <Chip size="small" label={`${standaloneVMs.length} VMs`} variant="outlined" />
-              </Box>
-            }
-            sx={{ pb: 0 }}
-          />
-          <CardContent sx={{ pt: 1 }}>
-            {renderVMTable(standaloneVMs, false)}
-          </CardContent>
-        </Card>
-      )}
-
+            })()}
+          </Box>
+        </NetPanel>
+        <NetPanel icon='server-line' title={vm.vmName + tr(' · 예비본 시작 및 중지',' · Replica power')} action={replicaChip(replicaState(vm))}>
+          <Box sx={{ p: 1.5, display: 'grid', gap: 1.5, fontSize: 13 }}>
+            <b>{connMap[vm.targetCluster] || t('workspace.unknown')} · VM {vm.targetVmId}</b>
+            <Typography variant='body2'>{tr('시작할 때 복구 시점을 선택합니다. 복제본이 켜져 있는 동안 이 VM의 복제가 중지됩니다.', 'Choose a restore point when starting. Replication for this VM pauses while the replica is up.')}</Typography>
+            <span>{t('emergencyDR.lastSync')} {formatLastSync(vm.lastSync)} · {t('emergencyDR.rpo')} {vm.rpoTarget ? srDuration(vm.rpoTarget, en) : '—'}</span>
+            {controls(vm,true)}
+          </Box>
+        </NetPanel>
+      </Box>)}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={5000}
@@ -677,7 +700,7 @@ export default function EmergencyDRTab({
       </Snackbar>
 
       {/* Start DR VM Dialog: restore point choice and what the start costs */}
-      <Dialog open={!!startTarget} onClose={() => setStartTarget(null)} maxWidth="sm" fullWidth>
+      <Dialog open={!!startTarget} onClose={() => setStartTarget(null)} maxWidth="sm" sx={sheet()} fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <i className="ri-play-circle-line" style={{ fontSize: 20 }} />
           {t('emergencyDR.startVMTitle', { name: startTarget?.vmName || '' })}

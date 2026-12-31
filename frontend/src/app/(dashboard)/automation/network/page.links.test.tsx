@@ -60,7 +60,7 @@ vi.mock('@/hooks/useVMFirewallRules', () => ({
 vi.mock('@/hooks/useHostFirewallRules', () => ({
   useHostFirewallRules: () => ({ hostRulesByNode: {}, loadingHostRules: false, hostRulesError: null, loadHostRules: vi.fn(), reloadHostRulesForNode: vi.fn(), setHostRulesByNode: vi.fn() }),
 }))
-vi.mock('./components/DashboardTab', () => ({ default: ({ selectedConnection }: { selectedConnection: string }) => <div data-connection={selectedConnection}>dashboard tab</div> }))
+vi.mock('./components/DashboardTab', () => ({ default: ({ selectedConnection, overview }: { selectedConnection: string; overview: { initialView?: string; targetVm?: number } }) => <div data-testid="overview" data-vm={overview.targetVm} data-view={overview.initialView} data-connection={selectedConnection}>dashboard tab</div> }))
 vi.mock('./components/RulesTab', () => ({ default: ({ selectedConnection }: { selectedConnection: string }) => <div data-connection={selectedConnection}>rules tab</div> }))
 vi.mock('./components/ObjectsTab', () => ({ default: ({ view }: { view: string }) => <div>objects tab {view}</div> }))
 vi.mock('./components/rules/SecurityGroupsPanel', () => ({ default: () => <div>groups tab</div> }))
@@ -162,7 +162,7 @@ describe('the Network flows tab', () => {
     expect((await screen.findByTestId('flows')).dataset.connection).toBe('dr')
     // MOAVI: the four sections, then the tabs of the section shown (blocked · anomalies · sFlow · firewall logs)
     expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([
-      'Summary', 'Policy', 'Traffic log', 'Objects & settings', 'Blocked traffic', 'Anomalies', 'sFlow volume', 'Firewall logs',
+      'Summary', 'Policy', 'Traffic log', 'Objects & settings', 'Observation', 'Blocked traffic', 'Anomalies', 'sFlow volume', 'Firewall logs',
     ])
     expect(screen.getByRole('tab', { name: 'Traffic log' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'sFlow volume' })).toHaveAttribute('aria-selected', 'true')
@@ -180,6 +180,13 @@ describe('the Network flows tab', () => {
 })
 
 describe('?sub=', () => {
+  it.each([['microseg', 'overview', 'zone'], ['flows', '1', 'vm'], ['flows', 'map', 'vm'], ['dashboard', 'sankey', 'volume']])(
+    'routes %s / %s to a switch in the overview', async (tab, sub, view) => {
+      open('tab=' + tab + '&sub=' + sub)
+      expect((await screen.findByTestId('overview')).dataset.view).toBe(view)
+    },
+  )
+
   it('opens Micro-segmentation on the sub-tab of the link, over the one remembered', async () => {
     window.localStorage.setItem('microseg.subTab', 'policy')
     open('tab=microseg&sub=drifts')
@@ -215,18 +222,18 @@ describe('?connection=', () => {
 })
 
 describe('?vm=', () => {
-  it('lands a cold page on Micro-segmentation > Overview, on the connection holding the guest, targeted on it', async () => {
+  it('lands a cold page on the zone map in Summary, on the connection holding the guest, targeted on it', async () => {
     window.localStorage.setItem('microseg.subTab', 'policy')
     window.localStorage.setItem('network.connection', 'a5000')
     open('vm=98010')
     // While the guest is looked up no connection is selected, and the page does not say there is none.
     expect(screen.queryByText(/No PVE connection configured/)).toBeNull()
 
-    await waitFor(() => expect(screen.getByTestId('microseg').dataset.connection).toBe('dr'))
-    expect(screen.getByTestId('microseg').dataset.subtab).toBe('overview')
-    expect(screen.getByTestId('microseg').dataset.vm).toBe('98010')
+    await waitFor(() => expect(screen.getByTestId('overview').dataset.connection).toBe('dr'))
+    expect(screen.getByTestId('overview').dataset.view).toBe('zone')
+    expect(screen.getByTestId('overview').dataset.vm).toBe('98010')
     expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Flow map (zones)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: 'Flow map (zones)' })).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/inventory', expect.anything())
     // Nothing was computed for another connection while the guest was looked up.
     expect(asked.firewall.filter(Boolean)).not.toContain('a5000')
@@ -234,7 +241,7 @@ describe('?vm=', () => {
 
   it('uses ?connection= as given, without reading the inventory', async () => {
     open('vm=98010&connection=a5000')
-    expect((await screen.findByTestId('microseg')).dataset.connection).toBe('a5000')
+    expect((await screen.findByTestId('overview')).dataset.connection).toBe('a5000')
     expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/inventory', expect.anything())
   })
 
@@ -242,11 +249,11 @@ describe('?vm=', () => {
     fetchMock.mockImplementationOnce(async () => new Response('{}', { status: 403 }))
     window.localStorage.setItem('network.connection', 'dr')
     open('vm=555')
-    await waitFor(() => expect(screen.getByTestId('microseg').dataset.connection).toBe('dr'))
+    await waitFor(() => expect(screen.getByTestId('overview').dataset.connection).toBe('dr'))
     cleanup()
     window.localStorage.clear()
     open('vm=555')
-    await waitFor(() => expect(screen.getByTestId('microseg').dataset.connection).toBe('a5000'))
+    await waitFor(() => expect(screen.getByTestId('overview').dataset.connection).toBe('a5000'))
   })
 })
 

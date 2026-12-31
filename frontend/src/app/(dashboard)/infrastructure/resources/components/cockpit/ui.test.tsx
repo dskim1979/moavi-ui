@@ -137,6 +137,12 @@ describe('PagedTable', () => {
     expect(screen.getByText('row-1')).toBeInTheDocument()
   })
 
+  it('opens a folded table directly on the page of its target', () => {
+    renderWithProviders(<PagedTable items={items} focusIndex={22} focusNonce={1}>{list}</PagedTable>)
+    expect(screen.getByText('row-23')).toBeInTheDocument()
+    expect(screen.queryByText('row-1')).toBeNull()
+  })
+
   it('turns to the page of a newly focused row, once per focus', () => {
     const { rerender } = renderWithProviders(<PagedTable items={items}>{list}</PagedTable>)
 

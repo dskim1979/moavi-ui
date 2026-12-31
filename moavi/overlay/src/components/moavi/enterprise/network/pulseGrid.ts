@@ -78,6 +78,7 @@ export function pulseGrid(model: PulseModel, labelOf: LabelOf, expandable: Reado
   const ek = (e: PulseEnd) => `${e.kind}:${e.zone ?? ''}`
   const bundles = new Map<string, PulseLink[]>()
   for (const l of model.links) {
+    if (ek(l.from) === ek(l.to)) continue
     const k = [ek(l.from), ek(l.to)].sort().join('~')
     bundles.set(k, [...(bundles.get(k) ?? []), l])
   }

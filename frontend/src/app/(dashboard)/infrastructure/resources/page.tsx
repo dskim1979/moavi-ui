@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
@@ -13,11 +13,9 @@ import {
   Box,
   Button,
   CircularProgress,
-  Grid,
   IconButton,
   Stack,
-  Tab,
-  Tabs,
+  Typography,
   Tooltip,
 } from '@mui/material'
 
@@ -37,7 +35,6 @@ import {
   computeClusterRunway,
   type ActionItem,
   type ActionSection,
-  type ActionTab,
 } from './algorithms/capacityPlanning'
 
 import { RefreshIcon } from './components/icons'
@@ -58,25 +55,46 @@ import OptimizationPlanCard from './components/cockpit/OptimizationPlanCard'
 import SavingsStrip from './components/savings/SavingsStrip'
 import RightsizingTable from './components/savings/RightsizingTable'
 import AllocationCard from './components/savings/AllocationCard'
-import TabbedCard from './components/savings/TabbedCard'
+import { BareSections, SectionCard } from './components/cockpit/ui'
+import * as styles from './overviewStyles'
 import ScoreDrawer from './components/savings/ScoreDrawer'
 import { computeRecoverable } from './algorithms/rightsizing'
 import type { VmIdentity } from './types'
 
-const TABS = ['capacity', 'simulation', 'efficiency', 'sustainability', 'ai'] as const
+type Detail = 'clusters' | 'nodes' | 'pools'
+type Target = ActionSection | 'rightsizing' | 'allocation' | 'green' | 'efficiency' | 'todo'
 
-type PageTab = (typeof TABS)[number]
+const legacyTargets: Record<string, Target> = {
+  simulation: 'simulator', ai: 'todo', efficiency: 'efficiency', sustainability: 'green', capacity: 'savings',
+}
 
-// MOAVI: the tables under the forecast share one card, a tab each.
-const BOTTOM_TABS = ['todo', 'clusters', 'nodes', 'pools'] as const
+type Focus = { section: Target; key?: string; nonce: number }
 
-type BottomTab = (typeof BOTTOM_TABS)[number]
+// Mount inside both guards so a late license/tenant response cannot lose a deep link.
+function ScrollToTarget({ focus }: { focus: Focus | null }) {
+  useEffect(() => {
+    if (!focus) return
+    const card = document.getElementById(`cockpit-${focus.section}`)
+    if (!card) return
+    const row = card.querySelector<HTMLElement>('[data-focused="true"]')
+    const target = row ?? card
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: row ? 'center' : 'start' })
+    if (!row) {
+      const pulse = card.animate?.([{ outlineColor: 'currentColor' }, { outlineColor: 'transparent' }], {
+        duration: reduced ? 0 : 2400,
+      })
+      return () => pulse?.cancel()
+    }
+  }, [focus])
 
-const isPageTab = (value: string | null | undefined): value is PageTab => TABS.includes(value as PageTab)
+  return null
+}
 
 export default function ResourcesPage() {
   const t = useTranslations()
-  const dateLocale = getDateLocale(useLocale())
+  const locale = useLocale()
+  const dateLocale = getDateLocale(locale)
   const { setPageInfo } = usePageTitle()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -84,17 +102,20 @@ export default function ResourcesPage() {
   const [selectedConnection, setSelectedConnection] = useState('all')
   const [drawerVm, setDrawerVm] = useState<VmIdentity | null>(null)
   const [scoreOpen, setScoreOpen] = useState(false)
-  const [bottomTab, setBottomTab] = useState<BottomTab>('todo')
+  const [expanded, setExpanded] = useState({ clusters: false, nodes: false, pools: false })
+  const [todoOpen, setTodoOpen] = useState(true)
+  const [aiScope, setAiScope] = useState<string | null>(null)
+  const [simOpen, setSimOpen] = useState(false)
   const [historyDays, setHistoryDays] = useHistoryWindow()
   const [assumptions, setAssumptions] = usePlanningAssumptions()
-  const tabParam = searchParams?.get('tab')
-  const tab: PageTab = isPageTab(tabParam) ? tabParam : 'capacity'
+  const tabParam = searchParams?.get('tab') ?? null
+  const [aiIntro, setAiIntro] = useState(tabParam === 'ai')
 
   const {
     loading, error, kpis, trends, trendsPeriod, historyAvailableDays,
     topCpuVms, topRamVms, green, greenConfigured, greenDisplay, overprovisioning,
     networkMetrics, connections, thresholds, storagePools, healthScoreHistory,
-    clusters, nodes, stoppedAllocation,
+    clusters, nodes, stoppedAllocation, largestStopped,
     loadData,
   } = useResourceData(selectedConnection === 'all' ? undefined : selectedConnection, historyDays)
 
@@ -103,49 +124,74 @@ export default function ResourcesPage() {
     return () => setPageInfo('', '', '')
   }, [setPageInfo, t])
 
-  // The AI readings call a model: each one only once its tab is opened.
+  // A deep link can reveal the invitation, but only a click enables either SWR key.
   const scopeId = selectedConnection === 'all' ? undefined : selectedConnection
-  const forecast = useAiReading<ForecastInsights>('/api/v1/resources/forecast-insights', scopeId, Boolean(kpis) && tab === 'ai')
-  const plan = useAiReading<OptimizationPlan>('/api/v1/resources/optimization-plan', scopeId, Boolean(kpis) && tab === 'ai')
+  const scope = JSON.stringify([selectedConnection, locale])
+  const aiOpen = aiScope === scope && Boolean(kpis)
+  const forecast = useAiReading<ForecastInsights>('/api/v1/resources/forecast-insights', scopeId, aiOpen)
+  const plan = useAiReading<OptimizationPlan>('/api/v1/resources/optimization-plan', scopeId, aiOpen)
+  const compact = todoOpen && !aiOpen
 
-  const openTab = useCallback((next: PageTab | ActionTab) => {
-    const url = new URL(window.location.href)
-
-    url.searchParams.set('tab', next)
-    router.replace(url.pathname + url.search, { scroll: false })
-  }, [router])
-
-  // A "To handle" item opens its tab, scrolls to its section and pulses its row.
-  // The nonce makes a second click on the same item replay it.
-  const [focus, setFocus] = useState<{ section: ActionSection; key?: string; nonce: number } | null>(null)
+  const nonce = useRef(0)
+  const [focus, setFocus] = useState<Focus | null>(null)
   const [simulatorPreset, setSimulatorPreset] = useState<{ clusterId?: string; nonce: number } | null>(null)
 
-  const openAction = useCallback((item: ActionItem) => {
-    const nonce = Date.now()
+  const jump = (section: Target, key?: string) => setFocus({ section, key, nonce: ++nonce.current })
+  const openAction = ({ target: { section, key } }: ActionItem) => {
+    if (section === 'simulator') {
+      updateLink('simulation')
+      setSimOpen(true)
+      setExpanded(prev => ({ ...prev, clusters: true }))
+      setSimulatorPreset({ clusterId: key, nonce: ++nonce.current })
+    } else if (section !== 'savings') {
+      setExpanded(prev => ({ ...prev, [section]: true }))
+    }
+    jump(section, key)
+  }
 
-    openTab(item.tab)
-    const section = item.target.section
-    if (section === 'clusters' || section === 'nodes' || section === 'pools') setBottomTab(section)
-    if (item.target.section === 'simulator') setSimulatorPreset({ clusterId: item.target.key, nonce })
-    setFocus({ ...item.target, nonce })
-  }, [openTab])
-
+  const firstLoad = loading && !kpis
+  const hasOverview = Boolean(kpis && (clusters.length || kpis.vms.total || kpis.cpu.total || kpis.ram.total || kpis.storage.total))
+  const lastLink = useRef<string | null>(null)
   useEffect(() => {
-    if (!focus) return
-    // The section only exists once the tab has rendered: wait for it, briefly.
-    let tries = 0
-    const timer = setInterval(() => {
-      const target = document.getElementById(`cockpit-${focus.section}`) ?? document.getElementById('cockpit-tabs')
-      if (target || ++tries > 40) {
-        clearInterval(timer)
-        target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
-    }, 50)
+    if (firstLoad || lastLink.current === tabParam) return
+    lastLink.current = tabParam
+    if (!tabParam || !Object.hasOwn(legacyTargets, tabParam)) return
+    if (tabParam === 'simulation') {
+      setSimOpen(true)
+      setExpanded(prev => ({ ...prev, clusters: true }))
+    }
+    if (tabParam === 'ai') {
+      setTodoOpen(true)
+      setAiIntro(true)
+    }
+    jump(legacyTargets[tabParam])
+  }, [tabParam, firstLoad])
 
-    return () => clearInterval(timer)
-  }, [focus])
+  // Keep shared links working without replaying the deep-link scroll after local actions.
+  function updateLink(next: 'ai' | 'simulation' | null) {
+    if (next === tabParam) return
+    const url = new URL(window.location.href)
+    if (next) url.searchParams.set('tab', next)
+    else url.searchParams.delete('tab')
+    lastLink.current = next
+    router.replace(url.pathname + url.search + url.hash, { scroll: false })
+  }
 
-  const rowFocus = (section: ActionSection) => (focus?.section === section && focus.key ? { key: focus.key, nonce: focus.nonce } : null)
+  function toggleSimulation() {
+    updateLink(simOpen ? (aiOpen ? 'ai' : null) : 'simulation')
+    if (!simOpen) setExpanded(prev => ({ ...prev, clusters: true }))
+    setSimulatorPreset(null)
+    setSimOpen(!simOpen)
+  }
+
+  function toggleAi() {
+    setAiIntro(false)
+    setAiScope(aiOpen ? null : scope)
+    setTodoOpen(true)
+    updateLink(aiOpen ? (simOpen ? 'simulation' : null) : 'ai')
+  }
+
+  const rowFocus = (section: Detail) => focus?.section === section && focus.key ? { key: focus.key, nonce: focus.nonce } : null
 
   // Forecast with the thresholds configured in the settings, not the defaults.
   const { projectedTrends, alerts } = useMemo(() => {
@@ -167,170 +213,121 @@ export default function ResourcesPage() {
   const multiCluster = clusters.length > 1
   const recoverable = useMemo(() => computeRecoverable(overprovisioning), [overprovisioning])
 
-  const handleRefresh = () => {
-    loadData()
-  }
+  const details = [
+    { key: 'clusters', title: t('resources.cockpit.clusters'), icon: 'ri-server-line', count: clusters.length,
+      table: <ClusterCapacityTable clusters={clusters} nodes={nodes} runways={runways} thresholds={thresholds} focus={rowFocus('clusters')} /> },
+    { key: 'nodes', title: t('resources.cockpit.nodeMap'), icon: 'ri-grid-line', count: nodes.length,
+      table: <NodeHeatmap nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('nodes')} /> },
+    { key: 'pools', title: t('resources.cockpit.pools'), icon: 'ri-database-2-line', count: storagePools.length,
+      table: <StoragePoolsTable pools={storagePools} nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('pools')} /> },
+  ] as const
 
   const reportQuery = selectedConnection === 'all' ? '' : `?connectionId=${encodeURIComponent(selectedConnection)}`
   const reportHref = `/api/v1/resources/report${reportQuery}`
 
   return (
     <ProviderTenantGuard>
-    <EnterpriseGuard requiredFeature={Features.GREEN_METRICS} featureName={t('resources.greenMetricsFeature')}>
-      <Box sx={{ p: 3 }}>
-        {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      <EnterpriseGuard requiredFeature={Features.GREEN_METRICS} featureName={t('resources.greenMetricsFeature')}>
+        <Box sx={styles.overviewStyles}>
+          {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
-        {loading && !kpis ? (
-          <PageSkeleton />
-        ) : (
-        <>
-        {/* MOAVI: 탭 줄 오른쪽에 클러스터 선택 · 보고서 만들기 · 새로 고침 (위에 따로 두면 빈 줄이 생김) */}
-        <Box id="cockpit-tabs" sx={{ display: 'flex', alignItems: 'center', gap: 1, borderBottom: 1, borderColor: 'divider', mb: 2, scrollMarginTop: 88 }}>
-          <Tabs value={tab} onChange={(_e, next: PageTab) => openTab(next)} variant="scrollable" allowScrollButtonsMobile sx={{ flex: 1, minWidth: 0 }}>
-            <Tab value="capacity" label={t('resources.cockpit.tabs.capacity')} icon={<i className="ri-scissors-cut-line" />} iconPosition="start" />
-            <Tab value="simulation" label={t('resources.cockpit.tabs.simulation')} icon={<i className="ri-flask-line" />} iconPosition="start" />
-            <Tab value="efficiency" label={t('resources.cockpit.tabs.efficiency')} icon={<i className="ri-scales-3-line" />} iconPosition="start" />
-            <Tab value="sustainability" label={t('resources.cockpit.tabs.sustainability')} icon={<i className="ri-leaf-line" />} iconPosition="start" />
-            <Tab value="ai" label={t('resources.cockpit.tabs.ai')} icon={<i className="ri-sparkling-line" />} iconPosition="start" />
-          </Tabs>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, pr: 0.5, py: 0.75 }}>
-            <ClusterSelector connections={connections} value={selectedConnection} onChange={setSelectedConnection} />
-            {/* MOAVI: a labelled button, the report is a document of its own */}
-            <Button
-              component="a"
-              href={reportHref}
-              download
-              variant="contained"
-              size="small"
-              disabled={loading || !kpis}
-              startIcon={<i className="ri-file-chart-line" />}
-              aria-label={t('resources.exportPdf')}
-              title={t('resources.rightsizing.reportHint')}
-            >
-              {t('resources.rightsizing.reportButton')}
-            </Button>
-            <Tooltip title={t('common.refresh')} arrow>
-              <span>
-                <IconButton aria-label={t('common.refresh')} onClick={handleRefresh} disabled={loading} color="primary">
-                  {loading ? <CircularProgress size={18} /> : <RefreshIcon />}
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Stack>
-        </Box>
+          {firstLoad ? (
+            <PageSkeleton />
+          ) : (
+            <>
+              <Stack direction="row" flexWrap="wrap" alignItems="center" gap="9px" sx={styles.toolbar}>
+                <Typography component="h1" sx={{ fontSize: 24, fontWeight: 800, mr: 'auto' }}>{t('navigation.resources')}</Typography>
+                <ClusterSelector connections={connections} value={selectedConnection} onChange={id => {
+                  setSelectedConnection(id)
+                  setAiScope(null)
+                  if (tabParam === 'ai') setAiIntro(true)
+                  setSimulatorPreset(null)
+                  setFocus(null)
+                }} />
+                <Tooltip title={t('common.refresh')} arrow>
+                  <span>
+                    <IconButton aria-label={t('common.refresh')} onClick={loadData} disabled={loading} color="primary"
+                      sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', width: 37, height: 37 }}>
+                      {loading ? <CircularProgress size={18} /> : <RefreshIcon />}
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Button component="a" href={reportHref} download variant="outlined" disabled={loading || !kpis}
+                  startIcon={<i className="ri-file-chart-line" />} aria-label={t('resources.exportPdf')} title={t('resources.rightsizing.reportHint')}>
+                  {t('resources.overview.report')}
+                </Button>
+                <Button variant="contained" startIcon={<i className="ri-flask-line" />} aria-expanded={simOpen}
+                  onClick={toggleSimulation}>
+                  {simOpen ? t('resources.overview.closeSimulation') : t('resources.cockpit.tabs.simulation')}
+                </Button>
+              </Stack>
 
-        {/* MOAVI: what the guests could give back, the trend and forecast, the VMs to resize, then the detail tables. */}
-        {tab === 'capacity' && (
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12 }}>
-              <SavingsStrip
-                data={overprovisioning}
-                recoverable={recoverable}
-                stopped={stoppedAllocation}
-                kpis={kpis}
-                healthScore={healthScore}
-                history={healthScoreHistory}
-                toHandle={actions.length}
-                onOpenScore={() => setScoreOpen(true)}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 8 }}>
-              <ProjectionChart data={projectedTrends} loading={loading} period={trendsPeriod} windowDays={historyDays} availableDays={historyAvailableDays} onWindowDaysChange={setHistoryDays} />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
-              <PredictiveAlertsCard alerts={alerts} loading={loading} />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 8 }}>
-              <RightsizingTable data={overprovisioning} loading={loading} onOpenVm={setDrawerVm} />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 4 }}>
-              <AllocationCard data={overprovisioning} recoverable={recoverable} loading={loading} />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TabbedCard<BottomTab>
-                id="cockpit-detail"
-                value={bottomTab}
-                onChange={setBottomTab}
-                tabs={[
-                  { value: 'todo', label: t('resources.cockpit.toHandle'), badge: actions.length },
-                  { value: 'clusters', label: t('resources.cockpit.clusters') },
-                  { value: 'nodes', label: t('resources.cockpit.nodeMap') },
-                  { value: 'pools', label: t('resources.cockpit.pools') },
-                ]}
-              >
-                {bottomTab === 'todo' && <ActionList items={actions} onOpen={openAction} />}
-                {bottomTab === 'clusters' && <ClusterCapacityTable clusters={clusters} nodes={nodes} runways={runways} thresholds={thresholds} focus={rowFocus('clusters')} />}
-                {bottomTab === 'nodes' && <NodeHeatmap nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('nodes')} />}
-                {bottomTab === 'pools' && <StoragePoolsTable pools={storagePools} nodes={nodes} thresholds={thresholds} showClusters={multiCluster} focus={rowFocus('pools')} />}
-              </TabbedCard>
-            </Grid>
-          </Grid>
-        )}
+              <SavingsStrip data={overprovisioning} recoverable={recoverable} stopped={stoppedAllocation} largestStopped={largestStopped}
+                kpis={hasOverview ? kpis : null} healthScore={healthScore} history={healthScoreHistory} toHandle={actions.length}
+                greenConfigured={greenConfigured} green={greenConfigured ? green : null} display={greenDisplay} onJump={jump}
+                onOpenScore={() => setScoreOpen(true)} onOpenVm={setDrawerVm} />
 
-        {/* Single-card tabs sit in a grid too: a card with height 100% outside one
-            stretches to the bottom of the page. */}
-        {tab === 'simulation' && (
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12 }}>
-              <CapacitySimulator
-                key={simulatorPreset?.nonce ?? 0}
-                initialScenario={simulatorPreset ? { addVms: 0, loseLargestNode: true, addNodes: 0 } : undefined}
-                clusters={clusters}
-                nodes={nodes}
-                thresholds={thresholds}
-                assumptions={assumptions}
-                onAssumptionsChange={setAssumptions}
-                initialClusterId={simulatorPreset?.clusterId ?? (selectedConnection === 'all' ? undefined : selectedConnection)}
-              />
-            </Grid>
-          </Grid>
-        )}
+              {simOpen && (
+                <CapacitySimulator key={simulatorPreset?.nonce ?? selectedConnection}
+                  initialScenario={simulatorPreset ? { addVms: 0, loseLargestNode: true, addNodes: 0 } : undefined}
+                  clusters={clusters} nodes={nodes} thresholds={thresholds} assumptions={assumptions}
+                  onAssumptionsChange={setAssumptions} initialClusterId={simulatorPreset?.clusterId ?? scopeId}
+                  onClose={toggleSimulation} />
+              )}
 
-        {tab === 'efficiency' && (
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12 }}>
-              <TopConsumersCard topCpu={topCpuVms} topRam={topRamVms} thresholds={thresholds} onOpenVm={setDrawerVm} />
-            </Grid>
-            {networkMetrics && (
-              <Grid size={{ xs: 12 }}>
-                <NetworkIoCard metrics={networkMetrics} loading={loading} />
-              </Grid>
-            )}
-          </Grid>
-        )}
+              <Box sx={compact ? styles.first : styles.expanded}>
+                <ActionList noData={!hasOverview} items={actions} onOpen={openAction} open={todoOpen}
+                  onToggle={() => {
+                    if (todoOpen) {
+                      setAiScope(null)
+                      setAiIntro(false)
+                      if (tabParam === 'ai') updateLink(simOpen ? 'simulation' : null)
+                    }
+                    setTodoOpen(!todoOpen)
+                  }}
+                  aiOpen={aiOpen} aiDisabled={!kpis} onToggleAi={toggleAi}>
+                  {aiIntro && !aiOpen && <Alert severity="info"><strong>{t('resources.cockpit.tabs.ai')}</strong> · {t('resources.overview.aiHint')}</Alert>}
+                  {aiOpen && (
+                    <Stack gap="12px" sx={{ p: '12px', bgcolor: 'action.hover' }}>
+                      <ForecastInsightsCard insights={forecast.reading} loading={forecast.loading} failed={forecast.failed}
+                        onRegenerate={() => void forecast.regenerate()} nodes={nodes} isAllScope={selectedConnection === 'all'} />
+                      <OptimizationPlanCard plan={plan.reading} loading={plan.loading} failed={plan.failed}
+                        onRegenerate={() => void plan.regenerate()} onOpenVm={setDrawerVm} />
+                    </Stack>
+                  )}
+                </ActionList>
+                <ProjectionChart data={projectedTrends} loading={loading} period={trendsPeriod}
+                  windowDays={historyDays} availableDays={historyAvailableDays} onWindowDaysChange={setHistoryDays} compact={compact}>
+                  {compact && <PredictiveAlertsCard alerts={alerts} loading={loading} compact />}
+                </ProjectionChart>
+                {!compact && <PredictiveAlertsCard alerts={alerts} loading={loading} />}
+              </Box>
 
-        {tab === 'sustainability' && (
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12 }}>
               <GreenMetricsCard green={green} greenConfigured={greenConfigured} display={greenDisplay} loading={loading} />
-            </Grid>
-          </Grid>
-        )}
+              <Box sx={styles.sizing}>
+                <RightsizingTable data={overprovisioning} loading={loading} onOpenVm={setDrawerVm} />
+                <AllocationCard data={overprovisioning} recoverable={recoverable} loading={loading} />
+              </Box>
+              <Box id="cockpit-efficiency" sx={styles.efficiency}>
+                <TopConsumersCard topCpu={topCpuVms} topRam={topRamVms} thresholds={thresholds} onOpenVm={setDrawerVm} />
+                <NetworkIoCard metrics={networkMetrics} loading={loading} />
+              </Box>
 
-        {tab === 'ai' && (
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12 }}>
-              <ForecastInsightsCard
-                insights={forecast.reading}
-                loading={forecast.loading}
-                failed={forecast.failed}
-                onRegenerate={() => void forecast.regenerate()}
-                nodes={nodes}
-                isAllScope={selectedConnection === 'all'}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <OptimizationPlanCard plan={plan.reading} loading={plan.loading} failed={plan.failed} onRegenerate={() => void plan.regenerate()} onOpenVm={setDrawerVm} />
-            </Grid>
-          </Grid>
-        )}
+              {details.map(({ key, title, icon, count, table }) => (
+                <SectionCard key={key} id={`cockpit-${key}`} title={title} icon={icon} flush
+                  subtitle={t('resources.overview.count', { count })} open={expanded[key]}
+                  onToggle={() => setExpanded(prev => ({ ...prev, [key]: !prev[key] }))}>
+                  <BareSections>{table}</BareSections>
+                </SectionCard>
+              ))}
 
-        <VmDetailDrawer vm={drawerVm} onClose={() => setDrawerVm(null)} />
-        <ScoreDrawer open={scoreOpen} onClose={() => setScoreOpen(false)} score={healthScore} kpis={kpis} alerts={alerts} breakdown={healthBreakdown} history={healthScoreHistory} />
-        </>
-        )}
-      </Box>
-    </EnterpriseGuard>
+              <ScrollToTarget focus={focus} />
+              <VmDetailDrawer vm={drawerVm} onClose={() => setDrawerVm(null)} />
+              <ScoreDrawer open={scoreOpen} onClose={() => setScoreOpen(false)} score={healthScore} kpis={kpis} alerts={alerts} breakdown={healthBreakdown} history={healthScoreHistory} />
+            </>
+          )}
+        </Box>
+      </EnterpriseGuard>
     </ProviderTenantGuard>
   )
 }

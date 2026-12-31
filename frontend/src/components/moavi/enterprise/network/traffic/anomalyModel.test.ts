@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_RULES, dayBand, destinationsOf, detectAnomalies, excludeMatcher, parseRules, validExclude, levelOf, newPairKeys, pairKey, restWindows, rrdSeries, splitDays, vmRows, WEEK_S } from './anomalyModel'
+import { DEFAULT_RULES, dayBand, destinationsOf, detectAnomalies, excludeMatcher, parseRules, validExclude, levelOf, newPairKeys, pairKey, restWindows, rrdSeries, splitDays, vmRows, WEEK_S, NEW_LINKS_ID, newPairAckId } from './anomalyModel'
 
 const MB = 1024 * 1024
 const H = 3600
@@ -9,6 +9,12 @@ const t = (vmid: number, out: number, inn = 0, name = `vm${vmid}`) => ({ vmid, v
 const p = (src: string, dst: string, bytes: number, port = 443, sv?: number, dv?: number) => ({ src_ip: src, dst_ip: dst, src_vmid: sv, dst_vmid: dv, bytes, protocol: 'tcp', dst_port: port })
 
 describe('anomalyModel', () => {
+  it('compares server-local hours across the spring clock change', () => {
+    const t = Date.parse('2026-03-08T07:00:00Z')
+    const days = splitDays([{ t, v: 2 }, { t: t - 23 * 3600_000, v: 1 }], t, 'America/New_York')
+    expect(days).toEqual([[{ s: 10800, v: 2 }], [{ s: 10800, v: 1 }]])
+  })
+
   it('the usual amount is the rest of the week spread over windows of the same length', () => {
     expect(restWindows(H)).toBe(167)
     // 7일 합 168 MB, 지금 1 시간 1 MB → 평소 1 MB, 배수 1
@@ -68,6 +74,18 @@ describe('anomalyModel', () => {
     expect(found.find(a => a.kind === 'risky')).toMatchObject({ who: 'app-03', service: 'RDP' })
     expect(found.find(a => a.kind === 'new')!.count).toBeGreaterThan(0)
     expect(found.some(a => a.kind === 'spike' && a.vmid === 1)).toBe(false)
+  })
+
+  it('new links keep one id, and links marked normal one by one drop out', () => {
+    const pairsNow = [p('10.0.0.1', '198.51.100.7', 10 * MB, 443, 1), p('10.0.0.1', '198.51.100.8', 5 * MB, 443, 1)]
+    const base = { talkersNow: [t(1, 15 * MB)], talkersWeek: [t(1, 15 * MB * 168)], pairsNow, pairsWeek: [], windowS: H, service: svc }
+    const all = detectAnomalies(base).find(a => a.kind === 'new')!
+    expect(all).toMatchObject({ id: NEW_LINKS_ID, count: 2 })
+    expect(newPairAckId(pairKey(pairsNow[0]))).toMatch(/^new:[0-9a-f]{8}$/)
+    const one = detectAnomalies({ ...base, acked: new Set([newPairAckId(pairKey(pairsNow[0]))]) }).find(a => a.kind === 'new')!
+    expect(one).toMatchObject({ id: NEW_LINKS_ID, count: 1, pairKeys: [pairKey(pairsNow[1])] })
+    const none = detectAnomalies({ ...base, acked: new Set(pairsNow.map(x => newPairAckId(pairKey(x)))) })
+    expect(none.some(a => a.kind === 'new')).toBe(false)
   })
 
   it('policy: kinds off, own risky ports, exceptions by address, range or VM', () => {

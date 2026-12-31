@@ -223,7 +223,8 @@ interface TasksFooterProps {
 }
 
 // MOAVI: 짙은 작업 막대 위 '진행 중' 칩 — 진한 파랑 테두리 글자는 안 보여 파랑 바탕 + 흰 글자로
-const RUNNING_CHIP_SX = { color: '#fff', bgcolor: '#2F6FE0', borderColor: '#2F6FE0', fontWeight: 600 } as const
+// MOAVI: 밝은 바탕 공통 규칙이 테두리를 밝은 회색으로 덮어써 파란 칩에 흰 테두리가 생겼음 — 테두리 없앰
+const RUNNING_CHIP_SX = { color: '#fff', bgcolor: '#2F6FE0', borderColor: '#2F6FE0', fontWeight: 600, '&&': { border: '0 !important' } } as const
 
 export default function TasksFooter({
   defaultExpanded = false,

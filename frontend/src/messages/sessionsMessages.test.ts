@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
 import en from './en.json'
-import fr from './fr.json'
-import de from './de.json'
-import zhCN from './zh-CN.json'
 import ko from './ko.json'
-import es from './es.json'
 
 type Messages = Record<string, unknown>
 
@@ -23,11 +19,7 @@ function keyPaths(obj: Messages, prefix = ''): string[] {
 }
 
 const locales: Array<[string, Messages]> = [
-  ['fr', fr as Messages],
-  ['de', de as Messages],
-  ['zh-CN', zhCN as Messages],
   ['ko', ko as Messages],
-  ['es', es as Messages],
 ]
 
 describe('sessions message namespace', () => {

@@ -1,143 +1,248 @@
 'use client'
 
-// MOAVI: 모니터링 > 하드웨어 상태(BMC) 화면의 '디스크 수명 (SMART)' 구역 — 노드별 디스크 남은 수명·SMART 상태 (5분마다 새로 고침)
-//  API: /api/v1/moavi/disks (노드 조회 권한이 있는 노드만). 디스크 감시를 끄거나 디스크가 없으면 그리지 않음
-//  남은 수명: 관리자 규칙으로 계산한 값은 '추정' 표시 (설정 > 하드웨어(BMC) > 디스크 수명 감시)
-// moavi/scripts/rebrand-moavi.py 가 frontend/src/components/moavi/ 로 복사합니다. 수정은 moavi/overlay 에서.
+import { useState } from 'react'
+import { diskHealth, measured, type Disk, type DiskData, type Select, type Snapshot } from './hardware/health'
+import { Badge, Empty, Fields, Filter, Head, Icon, NodeLink, Paged, useLabels } from './hardware/parts'
 
-import { Fragment, useCallback, useEffect, useState } from 'react'
+type Limits = DiskData['thresholds']
+const lifeLevel = (value?: number | null, th?: Limits) =>
+  value == null ? 'Unknown' : value <= (th?.critPct ?? 10) ? 'Critical' : value <= (th?.warnPct ?? 20) ? 'Warning' : 'OK'
 
-import Link from 'next/link'
-import { useLocale } from 'next-intl'
-import { Box, Card, Chip, LinearProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
-import { moaviText } from '@/lib/moavi/theme/readableColor'
-
-const COLOR: Record<string, string> = { ok: '#16A34A', warning: '#D97706', critical: '#DC2626', unknown: '#64748b' }
-
-const TEXT = {
-  ko: {
-    title: '디스크 수명 (SMART)', colStatus: '상태', colNode: '노드', colDisk: '디스크', colType: '종류', colLife: '남은 수명', colHours: '사용 시간', colTemp: '온도', colIssues: '이상 항목',
-    ok: '정상', warning: '주의', critical: '위험', unknown: '확인 불가', est: '추정', none: '—', noSmart: 'SMART 정보 없음',
-    years: (h: number) => `${h.toLocaleString()}시간 (${(h / 8760).toFixed(1)}년)`, readErr: '노드를 읽지 못함', manage: '감시 설정',
-    ruleTip: (b: string) => `관리자 지정 규칙으로 계산 (SMART ${b}) — 제조사 공식 값이 아님`, pveTip: 'Proxmox 가 SMART 로 계산한 값', smartTip: 'SMART 표준 값 (사용률)',
-    summary: (n: number, w: number, c: number) => `디스크 ${n}개${c ? ` · 위험 ${c}` : ''}${w ? ` · 주의 ${w}` : ''}`,
-  },
-  en: {
-    title: 'Disk life (SMART)', colStatus: 'Status', colNode: 'Node', colDisk: 'Disk', colType: 'Type', colLife: 'Life left', colHours: 'Power-on', colTemp: 'Temp', colIssues: 'Issues',
-    ok: 'OK', warning: 'Warning', critical: 'Critical', unknown: 'Unknown', est: 'est.', none: '—', noSmart: 'No SMART data',
-    years: (h: number) => `${h.toLocaleString()} h (${(h / 8760).toFixed(1)} y)`, readErr: 'Could not read the node', manage: 'Monitoring settings',
-    ruleTip: (b: string) => `Calculated with an administrator rule (SMART ${b}) — not a vendor value`, pveTip: 'Calculated by Proxmox from SMART', smartTip: 'SMART standard value (percentage used)',
-    summary: (n: number, w: number, c: number) => `${n} disk(s)${c ? ` · ${c} critical` : ''}${w ? ` · ${w} warning` : ''}`,
-  },
+function Life({ disk: d, limits, detail }: { disk: Disk; limits?: Limits; detail?: boolean }) {
+  const t = useLabels()
+  if (d.lifePct == null) return <small>{d.smartRead ? '—' : t('noSmart')}</small>
+  const tip =
+    d.lifeSource === 'rule' ? t('ruleTip', { basis: d.lifeBasis || '—' }) : d.lifeSource === 'pve' ? t('pveTip') : t('smartTip')
+  return (
+    <div title={tip}>
+      <div className={'life ' + lifeLevel(d.lifePct, limits)}>
+        <span className='track'>
+          <span style={{ width: d.lifePct + '%' }} />
+        </span>
+        <b>{d.lifePct}%</b>
+        {d.lifeSource === 'rule' && <small>{t('est')}</small>}
+      </div>
+      {detail && <small>{tip}</small>}
+    </div>
+  )
 }
 
+function Alarms({ disk }: { disk: Disk }) {
+  return disk.alarms?.length
+    ? disk.alarms.map((a, i) => (
+        <small key={i} className={a.severity === 'critical' ? 'ink Critical' : 'ink Warning'}>
+          {a.severity === 'critical' ? '●' : '▲'} {a.text}
+        </small>
+      ))
+    : '—'
+}
 
-export default function MoaviDiskPanel() {
-  const L = TEXT[useLocale() === 'en' ? 'en' : 'ko']
-  const [data, setData] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+function Hours({ disk }: { disk: Disk }) {
+  const t = useLabels()
+  return disk.hours != null ? t('years', { h: disk.hours.toLocaleString(), y: (disk.hours / 8760).toFixed(1) }) : '—'
+}
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await fetch('/api/v1/moavi/disks')
-      const j = await res.json().catch(() => null)
-      if (res.ok && j && !j.error) setData(j)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    load()
-    const id = setInterval(load, 5 * 60_000)
-    return () => clearInterval(id)
-  }, [load])
-
-  const nodes: any[] = data?.enabled ? data.nodes || [] : []
-  const total = nodes.reduce((s, n) => s + (n.disks?.length || 0), 0)
-  if (!nodes.length || (!total && !nodes.some(n => n.error))) return null
-  const all = nodes.flatMap(n => n.disks || [])
-  const crit = all.filter(d => d.state === 'critical').length
-  const warn = all.filter(d => d.state === 'warning').length
-  const label = (s: string) => (L as any)[s] || L.unknown
-  const th = data?.thresholds || { warnPct: 20, critPct: 10 }
-  const lifeColor = (p: number) => (p <= th.critPct ? COLOR.critical : p <= th.warnPct ? COLOR.warning : COLOR.ok)
-
+export function DiskDetail({ disk: d, limits, manage }: { disk: Disk; limits?: Limits; manage?: () => void }) {
+  const t = useLabels()
   return (
-    <Card variant='outlined'>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.25, flexWrap: 'wrap' }}>
-        <i className='ri-hard-drive-2-line' />
-        <Typography fontWeight={700}>{L.title}</Typography>
-        <Typography variant='body2' color='text.secondary'>{L.summary(total, warn, crit)}</Typography>
-        {data?.canManage && (
-          <Typography variant='caption' component={Link} href='/settings?tab=hardware' sx={{ ml: 'auto', color: 'text.secondary' }}>{L.manage}</Typography>
-        )}
-      </Box>
-      {loading && <LinearProgress />}
-      <TableContainer>
-        <Table size='small'>
-          <TableHead>
-            <TableRow>
-              <TableCell>{L.colStatus}</TableCell>
-              <TableCell>{L.colNode}</TableCell>
-              <TableCell>{L.colDisk}</TableCell>
-              <TableCell>{L.colType}</TableCell>
-              <TableCell sx={{ minWidth: 150 }}>{L.colLife}</TableCell>
-              <TableCell align='right'>{L.colHours}</TableCell>
-              <TableCell align='right'>{L.colTemp}</TableCell>
-              <TableCell>{L.colIssues}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {nodes.map(n => (
-              <Fragment key={`${n.connId}|${n.node}`}>
-                {n.error && !n.disks?.length && (
-                  <TableRow>
-                    <TableCell><Chip size='small' label={L.unknown} sx={{ height: 22, fontWeight: 700, color: '#fff', bgcolor: COLOR.unknown }} /></TableCell>
-                    <TableCell>{n.node}</TableCell>
-                    <TableCell colSpan={6}><Typography variant='caption' color='text.secondary'>{L.readErr}: {n.error}</Typography></TableCell>
-                  </TableRow>
-                )}
-                {(n.disks || []).map((d: any) => (
-                  <TableRow key={d.key}>
-                    <TableCell><Chip size='small' label={label(d.state)} sx={{ height: 22, fontWeight: 700, color: '#fff', bgcolor: COLOR[d.state] || COLOR.unknown }} /></TableCell>
-                    <TableCell>
-                      <Typography variant='body2' component={Link} href={`/infrastructure/inventory?selectType=node&selectId=${n.connId}:${n.node}`} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>{n.node}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant='body2' fontWeight={600}>{d.devpath}</Typography>
-                      <Typography variant='caption' color='text.secondary' component='div' noWrap sx={{ maxWidth: 260 }}>{[d.model, d.serial].filter(Boolean).join(' · ')}</Typography>
-                    </TableCell>
-                    <TableCell>{String(d.type || '').toUpperCase()}</TableCell>
-                    <TableCell>
-                      {d.lifePct != null ? (
-                        <Tooltip title={d.lifeSource === 'rule' ? L.ruleTip(d.lifeBasis || '') : d.lifeSource === 'pve' ? L.pveTip : L.smartTip}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <LinearProgress variant='determinate' value={d.lifePct}
-                              sx={{ width: 70, height: 8, borderRadius: 1, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { bgcolor: lifeColor(d.lifePct) } }} />
-                            <Typography variant='body2' fontWeight={600}>{d.lifePct}%</Typography>
-                            {d.lifeSource === 'rule' && <Typography variant='caption' color='text.secondary'>{L.est}</Typography>}
-                          </Box>
-                        </Tooltip>
-                      ) : <Typography variant='caption' color='text.secondary'>{d.smartRead ? L.none : L.noSmart}</Typography>}
-                    </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{d.hours != null ? L.years(d.hours) : L.none}</TableCell>
-                    <TableCell align='right'>{d.tempC != null ? `${d.tempC}°C` : L.none}</TableCell>
-                    <TableCell>
-                      {d.alarms?.length ? d.alarms.map((a: any, i: number) => (
-                        <Typography key={i} variant='caption' component='div' sx={{ color: moaviText(a.severity === 'critical' ? COLOR.critical : COLOR.warning), lineHeight: 1.4 }}>
-                          {a.severity === 'critical' ? '●' : '▲'} {a.text}
-                        </Typography>
-                      )) : <Typography variant='caption' color='text.secondary'>{L.none}</Typography>}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </Fragment>
+    <div className='hw detail'>
+      <Fields
+        rows={[
+          [t('status'), <Badge level={diskHealth(d)} />],
+          [t('diskNode'), <NodeLink {...d} />],
+          [t('model'), d.model],
+          [t('serial'), d.serial],
+          [t('type'), d.type?.toUpperCase()],
+          ['SMART', d.smartRead ? d.health : t('noSmart')],
+          [t('life'), <Life disk={d} limits={limits} detail />],
+          [t('hours'), <Hours disk={d} />],
+          [t('temp'), measured(d.tempC, '°C')],
+          [t('alarms'), <Alarms disk={d} />],
+        ]}
+      />
+      {manage && (
+        <button className='link' onClick={manage}>
+          <Icon name='settings-3' />
+          {t('rules')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export default function MoaviDiskPanel({
+  data,
+  response,
+  select,
+  expanded,
+  toggle,
+  manage,
+}: {
+  data: Snapshot
+  response: DiskData | null
+  select: Select
+  expanded: boolean
+  toggle: () => void
+  manage?: () => void
+}) {
+  const t = useLabels()
+  const [only, setOnly] = useState(false)
+  const { disks, issues, lowest, nodes, maxDiskTemp } = data
+  const limits = response?.thresholds
+  const count = disks.length
+  const critical = issues.filter((d) => d.state === 'critical').length
+  const show = (d: Disk) => select({ kind: 'disk', id: d.id })
+  return (
+    <>
+      <section id='disks' tabIndex={-1}>
+        <Head title={t('disks')} icon='hard-drive-2' hint='SMART'>
+          {!!count && (
+            <button className='link' aria-expanded={expanded} onClick={toggle}>
+              {expanded ? t('collapse') : t('showDisks', { n: count })}
+              <Icon name={expanded ? 'arrow-up-s' : 'arrow-right-s'} />
+            </button>
+          )}
+        </Head>
+        {nodes
+          .filter((n) => n.error && !n.disks?.length)
+          .map((n) => (
+            <p className='readError' key={n.connId + '/' + n.node}>
+              {n.node} · {t('readErr')} · {n.error}
+            </p>
+          ))}
+        {!count ? (
+          <Empty
+            title={!response ? t('failed') : !response.enabled ? t('diskOff') : t('noDisks')}
+            hint={response && !nodes.length ? t('diskHint') : undefined}
+          >
+            {manage && (
+              <button className='link' onClick={manage}>
+                {t('rules')}
+              </button>
+            )}
+          </Empty>
+        ) : (
+          <div className='diskBody'>
+            <div className='disknums'>
+              <div>
+                <small>{t('smartOk')}</small>
+                <b>{disks.filter((d) => d.state === 'ok').length}</b>
+                <small> / {t('diskCount', { n: count })}</small>
+              </div>
+              <div>
+                <small>{t('lowest')}</small>
+                <b className={'ink ' + lifeLevel(lowest?.lifePct, limits)}>{measured(lowest?.lifePct, '%')}</b>
+              </div>
+              <div>
+                <small>{t('maxTemp')}</small>
+                <b>{measured(maxDiskTemp, '°C')}</b>
+              </div>
+            </div>
+            <div className='blocks'>
+              {disks.map((d) => (
+                <button
+                  key={d.id}
+                  onClick={() => show(d)}
+                  className={diskHealth(d)}
+                  title={[d.node, d.devpath, t(diskHealth(d)), measured(d.lifePct, '%')].join(' · ')}
+                />
+              ))}
+            </div>
+            {issues.map((d) => (
+              <button className='diskIssue' key={d.id} onClick={() => show(d)}>
+                <Badge level={diskHealth(d)} /> {d.node} · {d.devpath}
+                <span>
+                  {d.lifePct == null ? d.alarms?.[0]?.text : t('life') + ' ' + d.lifePct + '%'}{' '}
+                  {d.lifeSource === 'rule' && '(' + t('est') + ')'}
+                </span>
+                <Icon name='arrow-right-s' />
+              </button>
             ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Card>
+          </div>
+        )}
+      </section>
+      {expanded && !!count && (
+        <section className='wide' id='smart' tabIndex={-1}>
+          <Head
+            title={t('diskTitle')}
+            icon='hard-drive-2'
+            hint={
+              t('diskCount', { n: count }) +
+              ' · ' +
+              t('Critical') +
+              ' ' +
+              critical +
+              ' · ' +
+              t('Warning') +
+              ' ' +
+              (issues.length - critical)
+            }
+          >
+            <Filter value={only} change={setOnly} total={count} count={issues.length} />
+            {manage && (
+              <button className='link' onClick={manage}>
+                <Icon name='settings-3' />
+                {t('monitor')}
+              </button>
+            )}
+            <button className='link' onClick={toggle}>
+              {t('collapse')}
+            </button>
+          </Head>
+          {only && !issues.length ? (
+            <Empty title={t('noAlarms')} />
+          ) : (
+            <Paged key={String(only)} rows={only ? issues : disks} size={10}>
+              {(page) => (
+                <table className='responsive diskTable'>
+                  <thead>
+                    <tr>
+                      {(['status', 'diskNode', 'disk', 'type', 'life', 'hours', 'temp', 'alarms'] as const).map((k) => (
+                        <th key={k}>{t(k)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {page.map((d) => (
+                      <tr key={d.id} onClick={() => show(d)} className='clickable'>
+                        <td>
+                          <Badge level={diskHealth(d)} />
+                        </td>
+                        <td>
+                          <NodeLink {...d} />
+                        </td>
+                        <td>
+                          <button
+                            className='link'
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              show(d)
+                            }}
+                          >
+                            {d.devpath}
+                          </button>
+                          <small>{[d.model, d.serial].filter(Boolean).join(' · ')}</small>
+                        </td>
+                        <td data-label={t('type')}>{d.type?.toUpperCase()}</td>
+                        <td data-label={t('life')}>
+                          <Life disk={d} limits={limits} />
+                        </td>
+                        <td data-label={t('hours')}>
+                          <Hours disk={d} />
+                        </td>
+                        <td data-label={t('temp')}>{measured(d.tempC, '°C')}</td>
+                        <td data-label={t('alarms')}>
+                          <Alarms disk={d} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Paged>
+          )}
+        </section>
+      )}
+    </>
   )
 }

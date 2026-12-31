@@ -16,6 +16,8 @@ export interface DrsNodeIn {
   memory_total: number
   memory_usage: number
   in_maintenance?: boolean
+  vm_count?: number
+  running_vms?: number
 }
 
 export interface DrsVmIn {
@@ -103,6 +105,10 @@ export interface HostTile {
   usage: number
   usageAfter: number | null
   vmCount: number
+  running: number
+  memory: number
+  cpu: number
+  status?: string
   blocks: HostBlock[]
 }
 
@@ -144,7 +150,9 @@ export function drsHostTiles(cluster: DrsClusterIn, recs: DrsRecIn[], metric: Dr
       maintenance: !!n.in_maintenance || maintenance.has(n.node),
       usage,
       usageAfter: moved && a ? (metric === 'memory' ? a.memory_usage : a.cpu_usage) : null,
-      vmCount: mine.length,
+      vmCount: n.vm_count ?? mine.length,
+      running: n.running_vms ?? mine.filter(vm => vm.status === 'running').length,
+      memory: n.memory_usage, cpu: n.cpu_usage, status: n.status,
       blocks,
     }
   })
@@ -178,6 +186,7 @@ export function drsTileLayout(blocks: HostBlock[], slots = 8): { shown: Array<{ 
 /** 지난 수집 기록 → 균형 점수 줄 [{ t(ms), score }] (시간 순) */
 export function drsScoreSeries(history: Array<{ collected_at?: string; nodes?: DrsNodeIn[]; summary?: DrsClusterIn['summary'] }>) {
   return (history || [])
+    .filter(h => h?.summary != null)
     .map(h => ({ t: Date.parse(String(h.collected_at || '')), score: computeDrsHealthScore(h.summary || null, h.nodes || []).score }))
     .filter(p => Number.isFinite(p.t))
     .sort((a, b) => a.t - b.t)
@@ -288,4 +297,21 @@ export function drsVerdict(
     spreadAfter: applied.length ? drsSpread(after, metric) : drsSpread(nodes, metric),
     applied: applied.length,
   }
+}
+
+/** 전체 이력 조회 한도에 닿으면 선택한 클러스터의 하루 합계도 잘릴 수 있다. */
+export function drsRecentMoves(
+  history: { connection_id: string; status: string; completed_at?: string; started_at: string }[],
+  clusterId: string, now = Date.now(),
+) {
+  let done = 0
+  let failed = 0
+  for (const move of history) {
+    if (move.connection_id !== clusterId) continue
+    const time = Date.parse(move.completed_at || move.started_at)
+    if (!Number.isFinite(time) || time < now - 86_400_000 || time > now) continue
+    if (move.status === 'completed') done++
+    if (move.status === 'failed') failed++
+  }
+  return { done, failed, limited: history.length >= 200 }
 }

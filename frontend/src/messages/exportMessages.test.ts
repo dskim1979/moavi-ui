@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales = { en, ko }
 
 const CHANGES_CSV_KEYS = [
   'csvDate',

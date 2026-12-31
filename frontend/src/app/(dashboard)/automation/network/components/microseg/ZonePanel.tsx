@@ -317,7 +317,7 @@ export default function ZonePanel(props: Props) {
             color='warning'
             variant='outlined'
             data-testid='zone-drifts-chip'
-            icon={<i className='ri-error-warning-line' />}
+            icon={<i className='ri-alert-line' />}
             label={tsec('drifts', { count: signals.count })}
             onClick={onOpenDrifts ? () => onOpenDrifts(zone.id) : undefined}
             sx={{ flexShrink: 0 }}

@@ -7,7 +7,7 @@
 
 import { paletteAlpha } from './paletteAlpha'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 
 import {
   Box, Button, Chip, CircularProgress, IconButton, InputAdornment, LinearProgress, MenuItem, Table, TableBody, TableCell,
@@ -126,6 +126,8 @@ export default function MicrosegEventsView({ connectionId, zones, guests, filter
   const tLog = useTranslations('firewallLog')
   const tCommon = useTranslations('common')
   const locale = useLocale()
+  const timeZone = useTimeZone()
+  const view = useTranslations('networkView')
   const dotBorder = theme.palette.background.paper
 
   const [search, setSearch] = useState('')
@@ -193,9 +195,9 @@ export default function MicrosegEventsView({ connectionId, zones, guests, filter
 
     if (Number.isNaN(d.getTime())) return iso
 
-    const today = d.toDateString() === new Date().toDateString()
+    const today = d.toLocaleDateString(locale, { timeZone }) === new Date().toLocaleDateString(locale, { timeZone })
 
-    return d.toLocaleString(locale, {
+    return d.toLocaleString(locale, { timeZone, hourCycle: 'h23',
       ...(today ? {} : { day: '2-digit', month: '2-digit' }),
       hour: '2-digit', minute: '2-digit', second: '2-digit',
     })
@@ -207,7 +209,7 @@ export default function MicrosegEventsView({ connectionId, zones, guests, filter
   return (
     // The height of the tab: the table takes what the filters and the footer leave, and scrolls in it.
     <Box sx={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? { xs: 'wrap', lg: 'nowrap' } : 'wrap' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? 'nowrap' : 'wrap', '@media (max-width: 1399px)': { flexWrap: 'wrap' } }}>
         {filtersStart}
         <TextField
           size='small'
@@ -363,6 +365,8 @@ export default function MicrosegEventsView({ connectionId, zones, guests, filter
           )}
         </Box>
         <TablePagination
+          labelDisplayedRows={({ from, to, count }) => view('page', { from, to, count })}
+          getItemAriaLabel={type => view(type === 'previous' || type === 'first' ? 'previous' : 'next')}
           component='div'
           count={rows.length}
           page={page}

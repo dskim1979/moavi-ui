@@ -48,7 +48,7 @@ export default function ClusterUnreadLines({ errors, tabConnection, clusterName,
         const key = KEY[typeof variant === 'function' ? variant(errors[id]) : variant]
         return (
           <Box key={id} role='listitem' sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 32, minWidth: 0 }}>
-            <Box component='i' className='ri-error-warning-line' aria-hidden sx={{ color: 'warning.main', fontSize: 18, flexShrink: 0 }} />
+            <Box component='i' className='ri-alert-line' aria-hidden sx={{ color: 'warning.main', fontSize: 18, flexShrink: 0 }} />
             {name !== null && <ClusterChip connectionId={id} name={name} compact />}
             <Typography variant='body2' color='text.secondary' noWrap sx={{ minWidth: 0 }}>
               {name !== null ? t(key) : t(`${key}Other`)}

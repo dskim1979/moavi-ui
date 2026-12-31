@@ -198,10 +198,13 @@ const inventory = [
   { vmid: '9999', name: 'ghost-dr', connId: 'dst', node: 'pve-dr-1', type: 'qemu' },
 ]
 
-// MOAVI: 탭은 묶음(클러스터 간 DR · VMware → Proxmox DR) 안에 있음 — 묶음을 먼저 고른 뒤 탭을 엶
+vi.mock('@/components/moavi/dr/MoaviDrTab', () => ({ default: ({ view }: { view: string }) => <div>VMware {view}</div> }))
+
 async function openSection(group: string, tab: string) {
-  await userEvent.click(screen.getByRole('tab', { name: group }))
-  await userEvent.click(screen.getByRole('tab', { name: tab }))
+  await userEvent.click(screen.getByRole('button', { name: group }))
+  const recovery = tab === 'Recovery plans' || tab === 'Emergency recovery'
+  await userEvent.click(screen.getByRole('tab', { name: recovery ? 'Recovery' : tab }))
+  if (recovery) await userEvent.click(screen.getByRole('button', { name: tab === 'Recovery plans' ? 'Recover the full plan' : 'Start a single VM' }))
 }
 
 async function openEmergencyTab() {
@@ -210,7 +213,7 @@ async function openEmergencyTab() {
 
   const view = renderWithProviders(<SiteRecoveryPage />)
 
-  await openSection('Cluster-to-cluster DR', 'Emergency recovery')
+  await openSection('Between Proxmox clusters', 'Emergency recovery')
 
   return view
 }
@@ -218,10 +221,11 @@ async function openEmergencyTab() {
 it('enables creation for two ZFS connections without Ceph and keeps Simulation on hasCeph', async () => {
   state.discovery = { src: storage(['zfs']), dst: storage(['zfs']) }
   renderWithProviders(<SiteRecoveryPage />)
+  await openSection('Between Proxmox clusters', 'Replication')
   await waitFor(() => expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeEnabled())
   await userEvent.click(screen.getByRole('button', { name: 'Create Replication Job' }))
   expect(screen.getByText('Create job dialog')).toBeInTheDocument()
-  await openSection('Cluster-to-cluster DR', 'Failure simulation')
+  await openSection('Between Proxmox clusters', 'Drills')
   expect(screen.getByText('Simulation: false')).toBeInTheDocument()
   expect(state.swr).toHaveBeenCalledWith('/api/v1/connections/src/replication-storages', expect.any(Function), { dedupingInterval: 300_000 })
 })
@@ -231,21 +235,22 @@ it('does not enable creation for one Ceph and one ZFS connection', async () => {
   renderWithProviders(<SiteRecoveryPage />)
   await screen.findByText('No shared replication engine')
   expect(screen.queryByRole('button', { name: 'Create Replication Job' })).not.toBeInTheDocument()
-  // MOAVI: 복구 기능을 쓸 수 없으면 클러스터 간 DR 의 탭은 막히고 장애 시뮬레이션만 열림 (VMware → Proxmox DR 묶음은 따로 열림)
-  expect(screen.getByRole('tab', { name: 'Replication jobs' })).toBeDisabled()
-  expect(screen.getByRole('tab', { name: 'Recovery plans' })).toBeDisabled()
-  expect(screen.getByRole('tab', { name: 'Failure simulation' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByRole('tab', { name: 'VMware → Proxmox DR' })).not.toBeDisabled()
+  // MOAVI: 복구 기능을 쓸 수 없으면 클러스터 간 DR 의 탭은 막히고 장애 시뮬레이션만 열림 (VMware → Proxmox 묶음은 따로 열림)
+  expect(screen.getByRole('tab', { name: 'Replication' })).toBeDisabled()
+  expect(screen.getByRole('tab', { name: 'Recovery' })).toBeDisabled()
+  expect(screen.getByRole('tab', { name: 'Drills' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('button', { name: 'VMware → Proxmox' })).not.toBeDisabled()
 })
 
 it('keeps plans and Emergency usable without discovered storage when a plan exists', async () => {
   state.discovery = { src: storage([]), dst: storage([]) }
   state.plans = [{ id: 'plan' }]
   renderWithProviders(<SiteRecoveryPage />)
-  await openSection('Cluster-to-cluster DR', 'Recovery plans')
+  await openSection('Between Proxmox clusters', 'Recovery plans')
   expect(screen.getByText('Recovery plans content')).toBeInTheDocument()
-  await openSection('Cluster-to-cluster DR', 'Emergency recovery')
+  await openSection('Between Proxmox clusters', 'Emergency recovery')
   expect(screen.getByText('Emergency content')).toBeInTheDocument()
+  await openSection('Between Proxmox clusters', 'Replication')
   expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()
 })
 
@@ -259,7 +264,7 @@ it.each([
   state.plans = [{ id: 'plan' }]
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'engine sentence', code }), { status: 409 })))
   renderWithProviders(<SiteRecoveryPage />)
-  await openSection('Cluster-to-cluster DR', 'Recovery plans')
+  await openSection('Between Proxmox clusters', 'Recovery plans')
   await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))
   expect(await screen.findByText(text)).toBeInTheDocument()
   expect(screen.queryByText('engine sentence')).not.toBeInTheDocument()
@@ -270,10 +275,12 @@ it('shows a discovery error without locking operations on existing jobs', async 
   state.jobs = [{ id: 'job' }]
   renderWithProviders(<SiteRecoveryPage />)
   await screen.findByText(/Storage discovery failed for a connection/)
-  expect(screen.getByRole('tab', { name: 'Cluster-to-cluster DR' })).toBeEnabled()
-  await userEvent.click(screen.getByRole('tab', { name: 'Cluster-to-cluster DR' }))
-  expect(screen.getByRole('tab', { name: 'Recovery plans' })).toBeEnabled()
-  expect(screen.getByRole('tab', { name: 'Emergency recovery' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Between Proxmox clusters' })).toBeEnabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Between Proxmox clusters' }))
+  expect(screen.getByRole('tab', { name: 'Recovery' })).toBeEnabled()
+  await openSection('Between Proxmox clusters', 'Emergency recovery')
+  expect(screen.getByRole('button', { name: 'Start a single VM' })).toBeEnabled()
+  await openSection('Between Proxmox clusters', 'Replication')
   expect(screen.getByRole('button', { name: 'Create Replication Job' })).toBeDisabled()
 })
 
@@ -288,7 +295,7 @@ it('waits for both discovery and jobs before initializing the default tab', asyn
   expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
   state.jobsLoading = false
   view.rerender(<SiteRecoveryPage />)
-  await waitFor(() => expect(screen.getByRole('tab', { name: 'Failure simulation' })).toHaveAttribute('aria-selected', 'true'))
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Drills' })).toHaveAttribute('aria-selected', 'true'))
 })
 
 it.each(['Sync job', 'Resume job'])('surfaces active-test 409 errors for %s', async label => {
@@ -296,7 +303,7 @@ it.each(['Sync job', 'Resume job'])('surfaces active-test 409 errors for %s', as
   state.discovery = { src: storage([]), dst: storage([]) }
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"error":"test active"}', { status: 409 })))
   renderWithProviders(<SiteRecoveryPage />)
-  if (label === 'Resume job') await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))
+  if (label === 'Resume job') await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))
   await userEvent.click(screen.getByRole('button', { name: label }))
   expect(await screen.findByText('A test failover is active. Run cleanup before starting this operation.')).toBeInTheDocument()
   expect(state.mutate).not.toHaveBeenCalled()
@@ -307,7 +314,7 @@ it('shows why the orchestrator refused to pause a job instead of saying nothing'
   const fetchMock = vi.fn().mockResolvedValue(new Response('{"error":"pause refused by orchestrator"}', { status: 500 }))
   vi.stubGlobal('fetch', fetchMock)
   renderWithProviders(<SiteRecoveryPage />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))
   await userEvent.click(screen.getByRole('button', { name: 'Pause job' }))
   expect(await screen.findByText('pause refused by orchestrator')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith('/api/v1/orchestrator/replication/jobs/job/pause', { method: 'POST' })
@@ -318,7 +325,7 @@ it('refreshes the jobs after an accepted pause', async () => {
   state.jobs = [{ id: 'job' }]
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"status":"paused"}', { status: 200 })))
   renderWithProviders(<SiteRecoveryPage />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))
   await userEvent.click(screen.getByRole('button', { name: 'Pause job' }))
   await waitFor(() => expect(state.mutate).toHaveBeenCalled())
 })
@@ -347,7 +354,7 @@ it('passes the active-test cleanup instruction to Emergency start errors', async
   state.discovery = { src: storage([]), dst: storage([]) }
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"error":"test active"}', { status: 409 })))
   renderWithProviders(<SiteRecoveryPage />)
-  await openSection('Cluster-to-cluster DR', 'Emergency recovery')
+  await openSection('Between Proxmox clusters', 'Emergency recovery')
   await userEvent.click(screen.getByRole('button', { name: 'Start DR VM' }))
   await waitFor(() => expect(state.startError).toHaveBeenCalledWith(expect.objectContaining({ message: 'A test failover is active. Run cleanup before starting this operation.' })))
 })
@@ -442,6 +449,7 @@ it('creates a plan when none is being edited', async () => {
   emergency.saveRecoveryPlan.mockResolvedValue({ error: null })
   renderWithProviders(<SiteRecoveryPage />)
 
+  await openSection('Between Proxmox clusters', 'Recovery plans')
   await userEvent.click(screen.getByRole('button', { name: 'Create Recovery Plan' }))
   expect(screen.getByText('Plan dialog for a new plan over 1 job(s)')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Submit plan' }))
@@ -462,7 +470,7 @@ it('closes the form on a save that never reached the orchestrator, rather than l
   vi.spyOn(console, 'error').mockImplementation(() => {})
   renderWithProviders(<SiteRecoveryPage />)
 
-  await openSection('Cluster-to-cluster DR', 'Recovery plans')
+  await openSection('Between Proxmox clusters', 'Recovery plans')
   await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
   await userEvent.click(screen.getByRole('button', { name: 'Submit plan' }))
 
@@ -477,7 +485,7 @@ it('updates the plan the Edit action picked, then forgets it', async () => {
   emergency.saveRecoveryPlan.mockResolvedValue({ error: null })
   renderWithProviders(<SiteRecoveryPage />)
 
-  await openSection('Cluster-to-cluster DR', 'Recovery plans')
+  await openSection('Between Proxmox clusters', 'Recovery plans')
   expect(screen.queryByRole('button', { name: 'Submit plan' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
 
@@ -496,7 +504,7 @@ it('surfaces the orchestrator refusal of a plan save instead of closing on silen
   emergency.saveRecoveryPlan.mockResolvedValue({ error: 'plan is failing back' })
   renderWithProviders(<SiteRecoveryPage />)
 
-  await openSection('Cluster-to-cluster DR', 'Recovery plans')
+  await openSection('Between Proxmox clusters', 'Recovery plans')
   await userEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
   await userEvent.click(screen.getByRole('button', { name: 'Submit plan' }))
 
@@ -510,7 +518,7 @@ it('opens the job dialog on the job the Protection tab picked, with the inventor
   state.discovery = discovered()
   renderWithProviders(<SiteRecoveryPage />)
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Replication jobs' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Replication' }))
   expect(screen.queryByText(/Edit job dialog/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Edit job' }))
 
@@ -657,4 +665,28 @@ it('keeps the outcome of a guest action out of a dialog reopened meanwhile (road
   expect(screen.getByTestId('guest-dialog-error').textContent).toBe('')
   // The plans are still refreshed: the action did reach the orchestrator.
   expect(state.mutate).toHaveBeenCalled()
+})
+
+it('keeps the selected task across products and limits creation to its task', async () => {
+  state.discovery = { src: storage(['zfs']), dst: storage(['zfs']) }
+  renderWithProviders(<SiteRecoveryPage />)
+  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  expect(screen.queryByRole('button', { name: 'Create Replication Job' })).toBeNull()
+  await openSection('Between Proxmox clusters', 'Replication')
+  await userEvent.click(screen.getByRole('button', { name: 'VMware → Proxmox' }))
+  expect(screen.getByText('VMware jobs')).toBeVisible()
+  await userEvent.click(screen.getByRole('tab', { name: 'Drills' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Between Proxmox clusters' }))
+  expect(screen.getByRole('tab', { name: 'Drills' })).toHaveAttribute('aria-selected', 'true')
+})
+
+it('opens the VMware overview from the dashboard link', async () => {
+  window.history.replaceState(null, '', '?tab=hypervisor')
+  try {
+    state.discovery = discovered()
+    renderWithProviders(<SiteRecoveryPage />)
+    expect(await screen.findByText('VMware dashboard')).toBeVisible()
+  } finally {
+    window.history.replaceState(null, '', window.location.pathname)
+  }
 })

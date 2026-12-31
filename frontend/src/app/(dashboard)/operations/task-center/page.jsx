@@ -5,33 +5,26 @@ import { useCallback, useMemo, useState, useEffect } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
 import {
+  Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
-  CircularProgress,
-  FormControl,
-  IconButton,
-  InputAdornment,
   LinearProgress,
-  MenuItem,
-  Select,
   Snackbar,
-  TextField,
   Tooltip,
   Typography
 } from '@mui/material'
-import { DataGrid } from '@mui/x-data-grid'
-import { PieChart, Pie, Cell } from 'recharts'
-import ChartContainer from '@/components/ChartContainer'
+import { Choice, Header, Highlights, Overview, Panel, Summary, clockOptions, reveal } from '@/components/moavi/operations/Overview'
+import OperationsGrid from '@/components/moavi/operations/OperationsGrid'
+import { jobTypeIcon, JOB_TYPE_LABEL_KEYS } from '@/lib/tasks/jobTypes'
+import { parseUpid } from '@/lib/proxmox/upid'
+import TaskDetailDialog from '@/components/TaskDetailDialog'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
 import { Features, useLicense } from '@/contexts/LicenseContext'
 import { useJobs } from '@/hooks/useJobs'
-import EmptyState from '@/components/EmptyState'
-import { CardsSkeleton, TableSkeleton } from '@/components/skeletons'
+import { CardsSkeleton } from '@/components/skeletons'
 
 import { jobActionPermission, jobActions, runJobAction } from '@/lib/tasks/jobActions'
 import { rollingUpdateDetail } from '@/lib/tasks/rollingUpdateDetail'
@@ -66,25 +59,10 @@ function useTimeAgo(t) {
   }
 }
 
-// Every control in the filter toolbar is normalised to this height: MUI gives
-// a size='small' TextField/Select 40px but a size='small' Button ~31px, so the
-// row looked ragged.
-const CONTROL_HEIGHT = 40
-
-// Icon-only toolbar buttons keep the outlined look and the exact height of the
-// text field and the selectors next to them.
-const CONTROL_ICON_BUTTON_SX = {
-  width: CONTROL_HEIGHT,
-  height: CONTROL_HEIGHT,
-  border: '1px solid',
-  borderColor: 'divider',
-  borderRadius: 1
-}
-
-/* --------------------------------
-   Components
--------------------------------- */
-
+const jobTypes = ['rolling_update', 'replication', 'drs', 'migration', 'replica', 'site_recovery', 'host_drain']
+const typeTones = ['blue', 'purple', 'teal', 'indigo', 'amber', 'green', 'red']
+const displayType = job => isReplicaRow(job) ? 'replica' : job.type
+const awaitingApproval = job => job.type === 'rolling_update' && job.status === 'paused' && job.metadata?.pendingApproval
 
 // MOAVI: Proxmox 로 복제 작업 — 이관과 나눠 보이고, 진행률이 아니라 보호 상태로 (첫 복제 중일 때만 진행률)
 const isReplicaRow = row => row?.type === 'migration' && row?.metadata?.replica === true
@@ -118,7 +96,7 @@ function ProgressCell({ value, status }) {
   }
 
   // A failed or cancelled job stopped part-way: 100% would read as done.
-  if (status === 'failed' || status === 'cancelled') {
+  if (status === 'failed' || status === 'cancelled' || !Number.isFinite(value)) {
     return <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
   }
 
@@ -141,13 +119,15 @@ function ProgressCell({ value, status }) {
 
 export default function JobsPage() {
   const t = useTranslations()
-  const moaviKo = useLocale() !== 'en' // MOAVI: 복제 표시 문구
+  const tr = useTranslations('opsOverview')
+  const locale = useLocale()
+  const moaviKo = locale === 'ko' // MOAVI: 복제 표시 문구
   const { isEnterprise: licensedEnterprise, hasFeature } = useLicense()
   const isEnterprise = licensedEnterprise === true || hasFeature?.('task_center') === true // MOAVI: Enterprise 판이 아니어도 라이선스가 그 기능을 주면 (스탠다드 판)
   const [q, setQ] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 })
+  const [taskLog, setTaskLog] = useState(null)
 
   // Dialog state
   const [selectedJob, setSelectedJob] = useState(null)
@@ -168,8 +148,8 @@ export default function JobsPage() {
   const { data: jobsResponse, error, isLoading, isValidating, mutate } = useJobs(isEnterprise)
 
   const jobs = jobsResponse?.data || []
-  const stats = jobsResponse?.stats || { total: 0, running: 0, pending: 0, failed: 0 }
-  const loading = isLoading
+  const stats = jobsResponse?.stats || {}
+  const ready = Array.isArray(jobsResponse?.data) && !error
 
   // Conditional auto-refresh: 5s when running jobs exist
   useEffect(() => {
@@ -282,6 +262,55 @@ export default function JobsPage() {
     })
   }, [jobs, q, typeFilter, statusFilter])
 
+  const typeNames = Object.fromEntries(jobTypes.map(key => [key, key === 'replica' ? tr('replica') : t(JOB_TYPE_LABEL_KEYS[key])]))
+  const statusNames = {
+    running: t('jobsPage.statusRunning'), queued: t('jobsPage.statusQueued'), paused: t('jobsPage.statusPaused'),
+    failed: tr('failed'), success: t('jobsPage.statusSuccess')
+  }
+  const counts = jobTypes.map(key => jobs.filter(job => displayType(job) === key).length)
+  const max = Math.max(1, ...counts)
+  const chooseStatus = status => {
+    setStatusFilter(status)
+    reveal('job-list')
+  }
+  const complete = stats.total === jobs.length
+  const failed = jobs.filter(job => job.status === 'failed')
+  const approvals = jobs.filter(awaitingApproval)
+  // MOAVI: 목록이 최근 일부뿐이라 나눌 수 없을 때 '데이터 없음'이 아니라 그 이유를
+  const partial = what => locale === 'ko' ? `최근 ${jobs.length}건만 읽어 ${what[0]}` : `Only the latest ${jobs.length} read: ${what[1]}`
+  const hints = [
+    tr('protection'), tr('waiting'),
+    complete ? tr('approval', { count: approvals.length }) : partial(['승인 대기 수 모름', 'approvals unknown']),
+    complete ? tr('split', { failed: failed.length, cancelled: jobs.filter(job => job.status === 'cancelled').length }) : partial(['실패·취소 구분 못 함', 'failed and cancelled not split']),
+    tr('done')
+  ]
+  const distribution = Object.keys(statusNames).map((key, i) => ({
+    label: statusNames[key], value: stats[key === 'queued' ? 'pending' : key],
+    icon: ['ri-loader-4-line', 'ri-hourglass-line', 'ri-pause-circle-line', 'ri-close-circle-line', 'ri-checkbox-circle-line'][i],
+    tone: ['blue', 'amber', 'purple', 'red', 'green'][i], hint: hints[i],
+    onClick: () => chooseStatus(key), active: statusFilter === key
+  }))
+  const items = [{
+    label: tr('allJobs'), value: stats.total, tone: 'blue', icon: 'ri-stack-line',
+    hint: complete ? tr('typeCount', { count: counts.filter(Boolean).length }) : tr('jobHint'),
+    onClick: () => { setQ(''); setTypeFilter('all'); chooseStatus('all') }
+  }, ...distribution]
+
+  // Include both actionable approvals and failures, even in a long sequence of retries.
+  const review = [...new Set([failed[0], approvals[0], failed.find(job => job.type === 'site_recovery'), ...failed, ...approvals])]
+    .filter(Boolean).slice(0, 3).map(job => {
+      const approval = awaitingApproval(job)
+      const { taskId, connectionId } = job.metadata || {}
+      const task = !approval && connectionId && parseUpid(taskId)
+      return {
+        title: [job.name, approval || job.target].filter(Boolean).join(' · '),
+        detail: [typeNames[displayType(job)], job.metadata?.error || job.detail].filter(Boolean).join(' · '),
+        icon: approval ? 'ri-pause-circle-line' : 'ri-error-warning-line', tone: approval ? 'amber' : 'red',
+        label: approval ? tr('approve') : task ? t('tasks.viewLog') : tr('result'),
+        onClick: () => task ? setTaskLog({ id: taskId, node: task.node, connectionId, type: taskId.split(':')[5] || '', status: 'stopped' }) : handleRowClick({ row: job })
+      }
+    })
+
   // Time ago helper
   const timeAgo = useTimeAgo(t)
 
@@ -291,8 +320,7 @@ export default function JobsPage() {
       {
         field: 'name',
         headerName: t('jobsPage.columnJob'),
-        flex: 1.2,
-        minWidth: 220,
+        flex: 1.57, minWidth: 126,
         renderCell: params => (
           <Tooltip title={params.row.id?.slice(0, 8)}>
             <Typography variant='body2' sx={{ fontWeight: 600 }}>{params.row.name}</Typography>
@@ -302,19 +330,19 @@ export default function JobsPage() {
       {
         field: 'type',
         headerName: t('common.type'),
-        width: 150,
+        flex: 1.66, minWidth: 133,
         renderCell: params => (isReplicaRow(params.row) ? <ReplicaTypeChip ko={moaviKo} /> : <TypeChip type={params.row.type} t={t} />)
       },
       {
         field: 'status',
         headerName: t('jobsPage.columnStatus'),
-        width: 110,
+        flex: 1.15, minWidth: 92,
         renderCell: params => (isReplicaRow(params.row) && params.row.status === 'running' ? <ReplicaStateChip row={params.row} ko={moaviKo} /> : <StatusChip status={params.row.status} t={t} />)
       },
       {
         field: 'progress',
         headerName: t('jobsPage.columnProgress'),
-        width: 150,
+        flex: 1.49, minWidth: 119,
         renderCell: params => (isReplicaRow(params.row) && params.row.status === 'running' && replicaStateKey(params.row) !== 'full_copy'
           ? <Typography variant='body2' sx={{ color: 'text.secondary' }}>—</Typography>
           : <ProgressCell value={params.row.progress} status={params.row.status} />)
@@ -322,17 +350,19 @@ export default function JobsPage() {
       {
         field: 'startedAt',
         headerName: t('jobsPage.columnStarted'),
-        width: 140,
+        flex: 1.03, minWidth: 82,
         renderCell: params => (
           <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-            {params.row.startedAt ? timeAgo(params.row.startedAt) : '—'}
+            <span title={params.row.startedAt ? new Date(params.row.startedAt).toLocaleString(locale, clockOptions(locale)) : ''}>
+              {params.row.startedAt ? timeAgo(params.row.startedAt) : '—'}
+            </span>
           </Typography>
         )
       },
       {
         field: 'target',
         headerName: t('jobsPage.columnTarget'),
-        width: 180,
+        flex: 1.36, minWidth: 109,
         renderCell: params => (
           <Typography variant='body2' sx={{ color: 'text.secondary' }}>
             {params.row.target || '—'}
@@ -342,13 +372,12 @@ export default function JobsPage() {
       {
         field: 'detail',
         headerName: t('jobsPage.columnDetail'),
-        flex: 1,
-        minWidth: 200,
+        flex: 2.38, minWidth: 190,
         renderCell: params => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, height: '100%' }}>
+          <Box sx={{ minWidth: 0, width: '100%' }}>
             <Typography
               variant='body2'
-              sx={{ color: 'var(--mui-palette-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '50%' }}
+              sx={{ color: 'var(--mui-palette-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {params.row.type === 'rolling_update' ? rollingUpdateDetail(params.row, t) : migrationJobDetail(k => t(k), params.row)}
             </Typography>
@@ -378,274 +407,54 @@ export default function JobsPage() {
         }
       }
     ],
-    [timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo]
+    [timeAgo, t, askStop, isStopping, stopTargetForJob, moaviKo, locale]
   )
 
   return (
     <EnterpriseGuard requiredFeature={Features.TASK_CENTER} featureName={t('navigation.jobs')}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
-      {/* Stats */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, flexShrink: 0 }}>
-        {/* Total — full distribution donut */}
-        <Card variant='outlined'>
-          <CardContent sx={{ py: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{ width: 52, height: 52, flexShrink: 0 }}>
-              <ChartContainer>
-                <PieChart>
-                  <Pie
-                    data={[
-                      { value: stats.running || 0 },
-                      { value: stats.pending || 0 },
-                      { value: stats.failed || 0 },
-                      { value: Math.max(0, (stats.total || 0) - (stats.running || 0) - (stats.pending || 0) - (stats.failed || 0)) }
-                    ]}
-                    dataKey="value"
-                    cx="50%" cy="50%"
-                    innerRadius={14} outerRadius={24}
-                    strokeWidth={0}
-                    startAngle={90} endAngle={-270}
-                  >
-                    <Cell fill="#2196f3" />
-                    <Cell fill="#ff9800" />
-                    <Cell fill="#f44336" />
-                    <Cell fill="#4caf50" />
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-            </Box>
-            <Box>
-              <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('jobsPage.total')}</Typography>
-              <Typography variant='h5' sx={{ fontWeight: 700 }}>{stats.total}</Typography>
-            </Box>
-          </CardContent>
-        </Card>
-
-        {/* Running */}
-        <Card variant='outlined'>
-          <CardContent sx={{ py: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{ width: 52, height: 52, flexShrink: 0 }}>
-              <ChartContainer>
-                <PieChart>
-                  <Pie
-                    data={[
-                      { value: stats.running || 0 },
-                      { value: Math.max(0, (stats.total || 0) - (stats.running || 0)) }
-                    ]}
-                    dataKey="value"
-                    cx="50%" cy="50%"
-                    innerRadius={14} outerRadius={24}
-                    strokeWidth={0}
-                    startAngle={90} endAngle={-270}
-                  >
-                    <Cell fill="#2196f3" />
-                    <Cell fill="rgba(255,255,255,0.08)" />
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-            </Box>
-            <Box>
-              <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('jobsPage.running')}</Typography>
-              <Typography variant='h5' sx={{ fontWeight: 700, color: 'info.main' }}>{stats.running}</Typography>
-            </Box>
-          </CardContent>
-        </Card>
-
-        {/* Pending */}
-        <Card variant='outlined'>
-          <CardContent sx={{ py: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{ width: 52, height: 52, flexShrink: 0 }}>
-              <ChartContainer>
-                <PieChart>
-                  <Pie
-                    data={[
-                      { value: stats.pending || 0 },
-                      { value: Math.max(0, (stats.total || 0) - (stats.pending || 0)) }
-                    ]}
-                    dataKey="value"
-                    cx="50%" cy="50%"
-                    innerRadius={14} outerRadius={24}
-                    strokeWidth={0}
-                    startAngle={90} endAngle={-270}
-                  >
-                    <Cell fill="#ff9800" />
-                    <Cell fill="rgba(255,255,255,0.08)" />
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-            </Box>
-            <Box>
-              <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('jobsPage.pending')}</Typography>
-              <Typography variant='h5' sx={{ fontWeight: 700 }}>{stats.pending}</Typography>
-            </Box>
-          </CardContent>
-        </Card>
-
-        {/* Failed */}
-        <Card variant='outlined'>
-          <CardContent sx={{ py: 1.5, px: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{ width: 52, height: 52, flexShrink: 0 }}>
-              <ChartContainer>
-                <PieChart>
-                  <Pie
-                    data={[
-                      { value: stats.failed || 0 },
-                      { value: Math.max(0, (stats.total || 0) - (stats.failed || 0)) }
-                    ]}
-                    dataKey="value"
-                    cx="50%" cy="50%"
-                    innerRadius={14} outerRadius={24}
-                    strokeWidth={0}
-                    startAngle={90} endAngle={-270}
-                  >
-                    <Cell fill="#f44336" />
-                    <Cell fill="rgba(255,255,255,0.08)" />
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-            </Box>
-            <Box>
-              <Typography variant='caption' sx={{ color: 'text.secondary' }}>{t('jobsPage.failed')}</Typography>
-              <Typography variant='h5' sx={{ fontWeight: 700, color: 'error.main' }}>{stats.failed}</Typography>
-            </Box>
-          </CardContent>
-        </Card>
-      </Box>
-
-      {/* Filtres + Table */}
-      <Card variant='outlined' sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        <CardContent sx={{ pb: 0, flexShrink: 0 }}>
-          {/* Plain flex row, not a Stack: Stack injects margin-left on every
-              sibling with a selector more specific than a child's own sx, so an
-              `ml: auto` meant to push the trailing controls right is silently
-              dropped and everything stays packed on the left. An explicit
-              spacer pins both icon buttons to the right edge instead. */}
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-            <TextField
-              size='small'
-              placeholder={t('common.search')}
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              sx={{ minWidth: 220, '& .MuiOutlinedInput-root': { height: CONTROL_HEIGHT } }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position='start'>
-                    <i className='ri-search-line' />
-                  </InputAdornment>
-                )
-              }}
-            />
-
-            <FormControl size='small' sx={{ minWidth: 150 }}>
-              {/* Only the types the endpoint can actually emit. "Backup" was
-                  offered here with no source feeding it, so the filter always
-                  emptied the table (same trap as "Migration" before #767). */}
-              <Select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} sx={{ height: CONTROL_HEIGHT }}>
-                <MenuItem value='all'>{t('jobsPage.allTypes')}</MenuItem>
-                <MenuItem value='rolling_update'>{t('jobsPage.typeRollingUpdate')}</MenuItem>
-                <MenuItem value='replication'>{t('jobsPage.typeReplication')}</MenuItem>
-                <MenuItem value='drs'>{t('jobsPage.typeDrs')}</MenuItem>
-                <MenuItem value='migration'>{t('jobsPage.typeMigration')}</MenuItem>
-                <MenuItem value='replica'>{moaviKo ? 'Proxmox 복제' : 'Proxmox replica'}</MenuItem>
-                <MenuItem value='site_recovery'>{t('jobsPage.typeSiteRecovery')}</MenuItem>
-                <MenuItem value='host_drain'>{t('jobsPage.typeHostDrain')}</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl size='small' sx={{ minWidth: 130 }}>
-              <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} sx={{ height: CONTROL_HEIGHT }}>
-                <MenuItem value='all'>{t('jobsPage.allStatuses')}</MenuItem>
-                <MenuItem value='running'>{t('jobsPage.statusRunning')}</MenuItem>
-                <MenuItem value='queued'>{t('jobsPage.statusQueued')}</MenuItem>
-                <MenuItem value='success'>{t('jobsPage.statusSuccess')}</MenuItem>
-                <MenuItem value='failed'>{t('jobsPage.statusFailed')}</MenuItem>
-                <MenuItem value='paused'>{t('jobsPage.statusPaused')}</MenuItem>
-              </Select>
-            </FormControl>
-
-            <Box sx={{ flexGrow: 1 }} />
-
-            <Tooltip title={t('common.reset')}>
-              <IconButton
-                sx={CONTROL_ICON_BUTTON_SX}
-                onClick={() => {
-                  setQ('')
-                  setTypeFilter('all')
-                  setStatusFilter('all')
-                }}
-              >
-                <i className='ri-filter-off-line' style={{ fontSize: 18 }} />
-              </IconButton>
-            </Tooltip>
-
-            {/* A disabled button fires no pointer event, so the Tooltip needs a
-                wrapper element to hang on while a refresh is in flight. */}
-            <Tooltip title={t('common.refresh')}>
-              <span>
-                <IconButton sx={CONTROL_ICON_BUTTON_SX} onClick={() => mutate()} disabled={isValidating}>
-                  {isValidating
-                    ? <CircularProgress size={16} />
-                    : <i className='ri-refresh-line' style={{ fontSize: 18 }} />}
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Box>
-        </CardContent>
-
-        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-            {loading && jobs.length === 0 ? (
-              <Box sx={{ p: 2 }}>
-                <TableSkeleton rows={5} columns={6} />
-              </Box>
-            ) : error ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', flexDirection: 'column', gap: 2 }}>
-                <Typography color="error">{error.message}</Typography>
-                <Button onClick={() => mutate()} variant="outlined" size="small">
-                  {t('common.retry')}
-                </Button>
-              </Box>
-            ) : !loading && filtered.length === 0 ? (
-              <EmptyState
-                icon="ri-play-list-2-line"
-                title={t('emptyState.noJobs')}
-                description={t('emptyState.noJobsDesc')}
-                size="large"
-              />
-            ) : (
-              <DataGrid
-                rows={filtered}
-                columns={columns}
-                getRowId={(row) => row.id || `${row.type}-${row.name}-${row.startedAt}`}
-                paginationModel={paginationModel}
-                onPaginationModelChange={setPaginationModel}
-                pageSizeOptions={[20, 50, 100]}
-                disableRowSelectionOnClick
-                density='compact'
-                loading={isValidating}
-                onRowClick={handleRowClick}
-                sx={{
-                  border: 'none',
-                  '& .MuiDataGrid-row': {
-                    minHeight: '36px !important',
-                    maxHeight: '36px !important',
-                    cursor: 'pointer'
-                  },
-                  '& .MuiDataGrid-cell': {
-                    display: 'flex',
-                    alignItems: 'center',
-                    py: 0.5,
-                  },
-                  '& .MuiDataGrid-columnHeaders': {
-                    borderBottom: '1px solid',
-                    borderColor: 'divider'
-                  },
-                }}
-              />
-            )}
-          </Box>
-        </Box>
-      </Card>
-
+      <Overview>
+        <Header title={t('jobs.title')} danger badge={ready && stats.failed > 0 && tr('failures', { count: stats.failed })}
+          interval={stats.running > 0 && isEnterprise ? 5000 : 0} busy={isValidating} refresh={() => mutate()}>
+          <Button variant='contained' startIcon={<i className='ri-play-circle-line' />} onClick={() => chooseStatus('running')}>
+            {tr('running')}
+          </Button>
+        </Header>
+        {isLoading && !jobsResponse ? <CardsSkeleton count={3} /> : !ready ?
+          <Alert severity='error' action={<Button onClick={() => mutate()}>{t('common.retry')}</Button>}>{error?.message || tr('missing')}</Alert> :
+          <>
+            <Summary items={items} segments={distribution} />
+            <Highlights actions={review}>
+              <Panel title={tr('types')} icon='ri-bar-chart-horizontal-line' extra={<small>{tr('typesHint', { count: jobs.length })}</small>}>
+                <div className='ops-bars'>
+                  {jobTypes.map((key, i) => (
+                    <button key={key} type='button' aria-label={typeNames[key] + ' ' + tr('count', { count: counts[i] })} data-tone={typeTones[i]} aria-pressed={typeFilter === key}
+                      onClick={() => setTypeFilter(typeFilter === key ? 'all' : key)}>
+                      <i className={key === 'replica' ? 'ri-shield-check-line' : jobTypeIcon(key)} />
+                      {typeNames[key]}
+                      <span><em style={{ width: (counts[i] * 100 / max) + '%' }} /></span>
+                      <b>{counts[i]}</b>
+                    </button>
+                  ))}
+                </div>
+              </Panel>
+            </Highlights>
+            <Panel title={tr('jobs')} id='job-list' count={filtered.length} icon='ri-play-list-2-line' extra={<small>{tr('jobHint')}</small>}>
+              <OperationsGrid rows={filtered} columns={columns} openRow={handleRowClick} sizes={[20, 50, 100]}
+                filtersKey={JSON.stringify([q, typeFilter, statusFilter])}
+                search={{ value: q, set: setQ, label: tr('jobSearch') }}
+                groupOptions={{ type: tr('type'), status: tr('status'), target: tr('target') }}
+                groupLabel={(row, key) => key === 'type' ? typeNames[displayType(row)] : key === 'status'
+                  ? (row.status === 'cancelled' ? t('jobsPage.statusCancelled') : row.status === 'failed' ? t('jobsPage.statusFailed')
+                    : statusNames[{ completed: 'success', pending: 'queued' }[row.status] || row.status] || row.status)
+                  : row.target}
+                reset={() => { setQ(''); setTypeFilter('all'); setStatusFilter('all') }}>
+                <Choice label={t('common.type')} value={typeFilter} set={setTypeFilter} options={{ all: t('jobsPage.allTypes'), ...typeNames }} />
+                <Choice label={t('jobsPage.columnStatus')} value={statusFilter} set={setStatusFilter} options={{ all: t('jobsPage.allStatuses'), ...statusNames }} />
+              </OperationsGrid>
+            </Panel>
+          </>
+        }
+        {taskLog && <TaskDetailDialog open task={taskLog} onClose={() => setTaskLog(null)} />}
       <StopTaskConfirmDialog
         open={!!stop.target}
         busy={stop.busy}
@@ -674,7 +483,7 @@ export default function JobsPage() {
         isEnterprise={isEnterprise}
         t={t}
       />
-      </Box>
+      </Overview>
     </EnterpriseGuard>
   )
 }

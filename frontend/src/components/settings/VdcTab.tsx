@@ -358,7 +358,7 @@ function formatRelative(iso: string | null | undefined, t: (k: string, p?: any) 
   return t('time.daysAgo', { count: days })
 }
 
-export default function VdcTab() {
+export default function VdcTab({ jump }: { jump?: { target?: string } } = {}) {
   const t = useTranslations()
 
   // Data
@@ -373,6 +373,11 @@ export default function VdcTab() {
   // Sub-tabs: the vDC list and the connection-level storage policies are
   // separate concerns; showing both stacked made the page too long.
   const [activeSection, setActiveSection] = useState<'vdcs' | 'policies' | 'networks' | 'evpn' | 'usage-history' | 'moves' | 'help'>('vdcs')
+  useEffect(() => {
+    if (!jump || MOAVI_GS_SCOPE) return
+    const target = jump.target
+    setActiveSection(target === 'policies' || target === 'networks' || target === 'usage-history' ? target : 'vdcs')
+  }, [jump])
   const [editingVdc, setEditingVdc] = useState<any>(null)
   const [saving, setSaving] = useState(false)
   // GPU contingent row of the Quotas tab (#672): written by the dialog's save.

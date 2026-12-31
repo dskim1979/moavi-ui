@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import en from '@/messages/en.json'
-import fr from '@/messages/fr.json'
+import ko from '@/messages/ko.json'
 
 import { migrationProgressMessage } from './migrationProgress'
 
@@ -15,7 +15,7 @@ describe('migrationProgressMessage', () => {
   it('translates the step the orchestrator names', () => {
     const progress = { message: 'Live memory migration...', step: 'liveMemory' }
 
-    expect(migrationProgressMessage(progress, translator(fr))).toBe('Migration live de la mémoire...')
+    expect(migrationProgressMessage(progress, translator(ko))).toBe('메모리 라이브 마이그레이션 중...')
     expect(migrationProgressMessage(progress, translator(en))).toBe('Live memory migration...')
   })
 
@@ -44,7 +44,7 @@ describe('migrationProgressMessage', () => {
     const byName = (a: string, b: string) => a.localeCompare(b)
     const steps = Object.keys(en.drsPage.migrationSteps).sort(byName)
 
-    for (const locale of ['fr', 'de', 'es', 'ko', 'zh-CN']) {
+    for (const locale of ['ko']) {
       const messages = (await import(`@/messages/${locale}.json`)).default
 
       expect(Object.keys(messages.drsPage.migrationSteps).sort(byName)).toEqual(steps)

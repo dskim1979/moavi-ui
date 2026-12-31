@@ -134,7 +134,7 @@ export default function ExecutionTrace({ executionId, steps, currentStep, status
       {views.length > 0 && (
         <Box>
           <Typography variant='overline' sx={{ color: 'text.secondary', lineHeight: 1.6 }}>{t('siteRecovery.guestDR.traceChecks')}</Typography>
-          <Box component='ol' sx={{ listStyle: 'none', m: 0, mt: 0.5, p: 1.25, display: 'flex', flexDirection: 'column', gap: 0.9, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+          <Box component='ol' sx={{ listStyle: 'none', m: 0, mt: 0.5, p: 1.25, display: 'flex', flexDirection: 'column', gap: 0.9, border: 1, borderColor: 'divider', borderRadius: '3px' }}>
             {views.map(view => (
               <Box
                 component='li'
@@ -162,7 +162,7 @@ export default function ExecutionTrace({ executionId, steps, currentStep, status
                   {stepLabel(view.step)}
                 </Typography>
                 {view.seconds !== null && view.state !== 'pending' && (
-                  <Typography variant='caption' sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', bgcolor: 'action.hover', px: 0.75, borderRadius: 1 }}>{view.seconds} s</Typography>
+                  <Typography variant='caption' sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', bgcolor: 'action.hover', px: 0.75, borderRadius: '3px' }}>{view.seconds} s</Typography>
                 )}
               </Box>
             ))}
@@ -177,28 +177,30 @@ export default function ExecutionTrace({ executionId, steps, currentStep, status
         <Box
           ref={logRef}
           data-testid='trace-log'
+          role='log'
+          aria-label={t('siteRecovery.guestDR.traceLog')}
+          tabIndex={0}
           sx={{
             maxHeight: 200,
             overflowY: 'auto',
             px: 1.5,
             py: 1.25,
-            borderRadius: 2,
-            // MOAVI: 기록은 어두운 콘솔 모양 (밝은 테마에서도)
-            bgcolor: '#0F1B33',
-            color: '#DCE6F5',
-            border: '1px solid rgba(255,255,255,0.06)',
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-            fontSize: '0.72rem',
+            borderRadius: '3px',
+            bgcolor: 'background.paper',
+            color: 'text.primary',
+            border: '1px solid var(--mui-palette-divider)',
+            fontSize: 13,
+            '& > [data-level]': { py: 0.75, borderBottom: '1px solid var(--mui-palette-divider)' },
           }}
         >
           {events.length === 0 && (
-            <Typography variant='caption' sx={{ color: '#8FA3C0', fontFamily: 'inherit' }}>{t('siteRecovery.guestDR.traceEmpty')}</Typography>
+            <Typography variant='caption' sx={{ color: 'text.secondary', fontFamily: 'inherit' }}>{t('siteRecovery.guestDR.traceEmpty')}</Typography>
           )}
           {events.map(event => (
             <Box key={event.id} data-level={event.level} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.25 }}>
-              <Box component='span' sx={{ color: '#8FA3C0', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{time(event.at)}</Box>
+              <Box component='span' sx={{ color: 'text.secondary', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{time(event.at)}</Box>
               <Box component='i' className={LEVEL_ICONS[event.level]?.icon || LEVEL_ICONS.info.icon} sx={{ color: LEVEL_ICONS[event.level]?.color || 'info.main', fontSize: 13, mt: '1px', flexShrink: 0 }} />
-              <Box component='span' sx={{ color: event.level === 'error' ? '#FF8A8A' : event.level === 'warning' ? '#FFC870' : 'inherit', wordBreak: 'break-word' }}>{event.message}</Box>
+              <Box component='span' sx={{ color: event.level === 'error' ? 'error.main' : 'inherit', fontWeight: event.level === 'warning' ? 700 : 400, overflowWrap: 'anywhere' }}>{event.message}</Box>
             </Box>
           ))}
         </Box>

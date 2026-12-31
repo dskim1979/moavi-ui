@@ -20,11 +20,14 @@ import {
 import { policyPeerOf, topConversations, type Conversation, type RemotePeer } from './dashboardConversations'
 import type { BlockPhase } from './dashboardModel'
 import {
-  GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
+  GROUP_BYS, POSTURE_SUGGESTIONS_LIMIT, isZoneGrouping, zoneSeries, postureDistribution, postureTraffic, topServices, type GroupBy, type PostureGuest,
 } from './dashboardPosture'
 import FirewallLoadAlert from './FirewallLoadAlert'
+import Overview, { OverviewLoading, type OverviewControls } from '@/components/moavi/enterprise/network/overview/Overview'
 import MoaviNetBoard from '@/components/moavi/enterprise/network/MoaviNetBoard'
 import MoaviPendingCount from '@/components/moavi/enterprise/network/MoaviPendingCount'
+import { EXTERNAL_KEY, zoneKey } from '@/lib/microseg/trafficGroups'
+import { topBlockedPairs } from '@/components/moavi/enterprise/network/netWatch'
 import TrafficTimeline from './TrafficTimeline'
 import { stepMsOf, volumeTimeline, type TimelineRange, type TimelineVerdict } from './postureTimeline'
 import { useTimelineRange } from './useTimelineRange'
@@ -43,6 +46,7 @@ import { TAB } from '../networkLink'
 export type GuestFilter = 'unprotected'
 
 interface DashboardTabProps {
+  overview?: OverviewControls
   // Data
   securityGroups: firewallAPI.SecurityGroup[]
   clusterOptions: firewallAPI.ClusterOptions | null
@@ -73,7 +77,7 @@ interface DashboardTabProps {
   /** The Micro-segmentation tab, on one of its sub-tabs when asked; the Observation one on a type of flow or a service. */
   onOpenMicroseg?: (subTab?: MicrosegSubTab, focus?: ObservationFocus) => void
   /** MOAVI: 통신 기록 > 이상 트래픽 */
-  onOpenAnomaly?: () => void
+  onOpenAnomaly?: (target?: { id: string; vmid?: number }) => void
 }
 
 /** The pending observed flows, the same page as the zone map (one SWR key, one read for both). */
@@ -181,8 +185,10 @@ function useTimelineFigures(
   scope: PolicyScope, shown: string[],
 ) {
   const { groupBy, verdict, addresses, range } = view
+  const groups = useMemo(() => isZoneGrouping(groupBy) ? zoneSeries(policy?.zones ?? NO_ZONES) : posture.traffic.slices,
+    [groupBy, policy?.zones, posture.traffic.slices])
   const { timeline, answer, rangeLock, missing, pending } = useTrafficTimeline({
-    connection, zones: policy?.zones ?? NO_ZONES, slices: posture.traffic.slices, groupBy, verdict, range, guests, addresses,
+    connection, zones: policy?.zones ?? NO_ZONES, slices: groups, groupBy, verdict, range, guests, addresses,
     clusters: scope.shared ? scope.readIds : undefined, shown: scope.shared ? shown : undefined,
   })
   // The sFlow volume of the range between the zones (zone groupings only: it is kept per pair of zones), the shown
@@ -192,8 +198,8 @@ function useTimelineFigures(
     const step = stepMsOf(volumes.range) / 1000
     const merged = mergeVolume(shown.flatMap(id => { const a = volumes.byCluster[id]; return a && a.step === step ? [a] : [] }))
     if (!merged?.covered) return null
-    return volumeTimeline({ volume: merged, range: volumes.range, zones: policy?.zones ?? NO_ZONES, slices: posture.traffic.slices, by: groupBy === 'zone' ? 'src' : 'dst' })
-  }, [volumes, shown, policy?.zones, posture.traffic.slices, groupBy])
+    return volumeTimeline({ volume: merged, range: volumes.range, zones: policy?.zones ?? NO_ZONES, slices: groups, by: groupBy === 'zone' ? 'src' : 'dst' })
+  }, [volumes, shown, policy?.zones, groups, groupBy])
   return { timeline, volume, answer, rangeLock, missing, pending }
 }
 
@@ -238,9 +244,10 @@ function useVolumeFigures(connection: string | null, readIds: readonly string[],
  */
 
 export default function DashboardTab({
-  selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
+  overview, selectedConnection, connectionName, connections = NO_CONNECTIONS, loadError, reload, onNavigateTab, onOpenMicroseg, onOpenGuests, onOpenAnomaly,
 }: DashboardTabProps) {
-  const [groupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
+  const [storedGroupBy, setGroupBy] = useStoredChoice<GroupBy>(GROUP_BY_KEY, GROUP_BYS, 'zone')
+  const groupBy = overview ? 'zone' : storedGroupBy
   const locale = useLocale()
   // Once a grouping by VLAN or node asked for the guests, they stay (a zone grouping then tells the unzoned apart).
   const [guestsWanted, setGuestsWanted] = useState(() => !isZoneGrouping(groupBy))
@@ -268,8 +275,10 @@ export default function DashboardTab({
   // MOAVI: 현황의 막히는 통신 표에서 바로 허용 · 무시 — 막힌 통신 화면과 같은 처리 · 같은 권한(마이크로세그 쓰기)
   const msAccess = useMicrosegAccess(connection ?? '', scope.readIds)
   const { resolve: resolveObserved } = useResolveSuggestions(connection ?? '', policy?.version ?? 0, microsegPolicy.reload, pending.reload)
-  const zoneGuests = useZoneGuests(guestsWanted ? connection : null)
+  const zoneGuests = useZoneGuests((guestsWanted || overview) && !scope.shared ? connection : null)
   const guestList = scope.shared ? remote.group : zoneGuests
+  const hasOverview = !!overview
+  const overviewGuests = useMemo(() => hasOverview ? guestList.guests.filter(g => shown.includes(g.connectionId)) : [], [hasOverview, guestList.guests, shown])
 
   const addresses = guestsWanted && guestList.status === 'ready'
   const listsPhase = microsegPhase([microsegPolicy, pending])
@@ -286,6 +295,9 @@ export default function DashboardTab({
   const { timeline, volume, answer, rangeLock, missing: timelineMissing, pending: timelinePending } = useTimelineFigures(
     connection, policy, posture, guests, { groupBy, verdict, addresses, range }, scope, shown,
   )
+  const sourcePriority = useMemo(() => overview && !pending.error
+    ? [...new Set(topBlockedPairs(observed ?? []).map(row => row.srcZone ? zoneKey(row.srcZone) : EXTERNAL_KEY))]
+    : [], [overview, pending.error, observed])
   const answered = microsegPhase([microsegPolicy, answer])
   const timelinePhase = answered === 'ready' && (timelinePending || (guestsPending && !isZoneGrouping(groupBy))) ? 'loading' : answered
   // The clusters whose figures are missing (a read that failed): their tile says so, the others are shown.
@@ -313,7 +325,7 @@ export default function DashboardTab({
   if (!selectedConnection) return <Box sx={{ p: 3 }} />
 
   return (
-    <Box data-testid='dashboard' sx={{ p: 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box data-testid='dashboard' sx={{ p: overview ? 0 : 3, flex: '1 1 auto', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <FirewallLoadAlert error={loadError} onRetry={reload} />
 
       {/* MOAVI: 관제판 — 막힌 통신 순위 · 분포 · 현황 · 영역별 통신 · 실시간 막힌 통신 감시 · 이상 트래픽 감시 (이미 읽은 정책 · 관찰 흐름) */}
@@ -324,6 +336,10 @@ export default function DashboardTab({
           flows: policy?.flows ?? NO_FLOWS,
           suggestions: observed ?? NO_SUGGESTIONS,
           loading: listsPhase === 'loading',
+          policyError: !!microsegPolicy.error,
+          observationsError: !!pending.error,
+          observationLimit: pending.data?.length >= POSTURE_SUGGESTIONS_LIMIT ? POSTURE_SUGGESTIONS_LIMIT : undefined,
+          coverageError: shown.some(id => !!coverage.errors[id]),
           coverage: postureCoverage,
           canWrite: msAccess.canWrite,
           onResolve: policy ? async (ids: string[], action: 'accept' | 'dismiss') => !!(await resolveObserved(ids, action))?.resolved : undefined,
@@ -331,8 +347,16 @@ export default function DashboardTab({
           onOpenAnomaly,
           onOpenPolicy: () => openMicroseg('policy'),
           onOpenGuests: () => { if (onOpenGuests) onOpenGuests('unprotected'); else onNavigateTab(TAB.firewalling) },
-          timeline: <TrafficTimeline fill compact phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
+          timeline: <TrafficTimeline fill compact sourceLimit={overview ? 5 : undefined} sourcePriority={sourcePriority} phase={timelinePhase} timeline={timeline} verdict={verdict} onVerdict={setVerdict} volume={volume} volumeSent={groupBy === 'zone'} range={range} onRange={setRange} rangeLock={rangeLock} />,
         }
+        if (overview && (!policy || !connection)) {
+          return <OverviewLoading controls={overview} failed={!!microsegPolicy.error || !connection} retry={() => void microsegPolicy.reload()} />
+        }
+        if (overview && policy && connection) return (
+          <Overview controls={overview} board={{ ...props, pendingChanges: null }} connections={connections}
+            policy={policy} reload={microsegPolicy.reload} shown={shown} coverage={coverage.byCluster}
+            guests={overviewGuests} known={guestList.status === 'ready' && !missing.size && !Object.keys(groupErrors).length} />
+        )
         return policy && connection
           ? <MoaviPendingCount connectionId={connection} policy={policy}>{count => <MoaviNetBoard {...props} pendingChanges={count} />}</MoaviPendingCount>
           : <MoaviNetBoard {...props} pendingChanges={null} />

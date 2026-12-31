@@ -1,5 +1,7 @@
 'use client'
 
+import { NetPanel, netDialog, useNetText } from '@/components/moavi/enterprise/network/NetPanels'
+
 import { MT } from '@/components/moavi/MT' // MOAVI: 영어로 박힌 문구의 한국어 표시
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -19,23 +21,17 @@ import { cadenceSeconds, formatWindow, retentionWindowSeconds } from './schedule
 import BandwidthWindowsEditor from './BandwidthWindowsEditor'
 import RetentionSlider from './RetentionSlider'
 import EngineGlyph from './EngineGlyph'
-import { MoaviDialogHead, MoaviSection } from '@/components/moavi/enterprise/MoaviDialogParts'
+import { MoaviDialogHead } from '@/components/moavi/enterprise/MoaviDialogParts'
 
 // MOAVI: 작업 만들기 창 — 부제 · 구역 제목 (화면 언어)
 const CJ_TEXT = {
   ko: {
     sub: '원본 클러스터의 VM 을 대상 클러스터로 계속 복제해 둡니다',
-    s1: '작업 정보', s1h: '이름과 복제 방식',
-    s2: '보호할 VM', s2h: '원본 클러스터와 VM(또는 태그)',
-    s3: '복구될 곳', s3h: '대상 클러스터 · 저장소 · 연결 점검',
-    s4: '일정과 보존', s4h: '얼마나 자주, 몇 개를 남길지',
+    s4: '일정과 보존',
   },
   en: {
     sub: 'Continuously replicate VMs from a source cluster to a target cluster',
-    s1: 'Job details', s1h: 'name and replication engine',
-    s2: 'VMs to protect', s2h: 'source cluster and VMs (or tags)',
-    s3: 'Recovery site', s3h: 'target cluster · storage · connectivity',
-    s4: 'Schedule & retention', s4h: 'how often, how many to keep',
+    s4: 'Schedule & retention',
   },
 }
 import NumericTextField from '@/components/ui/NumericTextField'
@@ -85,6 +81,7 @@ const fetcher = (url: string) => fetch(url).then(res => {
 
 export default function CreateJobDialog({ open, onClose, onSubmit, connections, allVMs, engines, jobs }: CreateJobDialogProps) {
   const t = useTranslations()
+  const tr = useNetText()
   const CJ = CJ_TEXT[useLocale() === 'en' ? 'en' : 'ko']
   const [name, setName] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -437,11 +434,12 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
     && (engine !== 'zfs' || !!targetStorages?.zfs.some(row => row.storage === targetPool && row.node === targetNode && row.active))
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='sm' fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+    <Dialog open={open} onClose={handleClose} maxWidth='xl' fullWidth sx={netDialog}>
       <MoaviDialogHead icon='ri-file-copy-2-line' title={t('siteRecovery.createJob.title')} subtitle={CJ.sub} />
       <DialogContent>
-        <Stack spacing={2.5} sx={{ mt: 2 }}>
-          <MoaviSection n={1} title={CJ.s1} hint={CJ.s1h} />
+        <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2,minmax(0,1fr))' } }}>
+          <NetPanel title={tr('원본과 VM 선택', 'Source and VM selection')} icon='computer-line'>
+          <Stack spacing={2} sx={{ p: 2 }}>
           {/* Job Name */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.name')}</Typography>
@@ -471,7 +469,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
             </ToggleButtonGroup>
           </Box>
 
-          <MoaviSection n={2} title={CJ.s2} hint={CJ.s2h} />
+
           {/* Source Cluster */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.sourceCluster')}</Typography>
@@ -530,7 +528,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                     InputProps={{ startAdornment: <InputAdornment position='start'><i className='ri-search-line' style={{ opacity: 0.5 }} /></InputAdornment> }}
                   />
 
-                  <Box sx={{ maxHeight: 200, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 0.5 }}>
+                  <Box sx={{ maxHeight: 200, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: '3px', p: 0.5 }}>
                     {filteredVMs.length === 0 ? (
                       <Typography variant='caption' sx={{ p: 1, color: 'text.secondary' }}>{t('siteRecovery.createJob.noVMs')}</Typography>
                     ) : (
@@ -574,7 +572,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                                 ))}
                               </Box>
                             }
-                            sx={{ display: 'flex', m: 0, py: 0.25, px: 0.5, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+                            sx={{ display: 'flex', m: 0, py: 0.25, px: 0.5, borderRadius: '3px', '&:hover': { bgcolor: 'action.hover' } }}
                           />
                         )
                       })
@@ -606,7 +604,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
               {/* ── Tag selection mode ── */}
               {selectionMode === 'tags' && (
                 <>
-                  <Box sx={{ maxHeight: 200, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 0.5 }}>
+                  <Box sx={{ maxHeight: 200, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: '3px', p: 0.5 }}>
                     {allTags.length === 0 ? (
                       <Typography variant='caption' sx={{ p: 1, color: 'text.secondary' }}>{t('siteRecovery.createJob.noTags')}</Typography>
                     ) : (
@@ -634,7 +632,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                               </Typography>
                             </Box>
                           }
-                          sx={{ display: 'flex', m: 0, py: 0.25, px: 0.5, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+                          sx={{ display: 'flex', m: 0, py: 0.25, px: 0.5, borderRadius: '3px', '&:hover': { bgcolor: 'action.hover' } }}
                         />
                       ))
                     )}
@@ -654,7 +652,11 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
               page={selectionMode === 'vms' ? vmPage : tagPage} onPageChange={(_, value) => selectionMode === 'vms' ? setVmPage(value) : setTagPage(value)} />
           )}
 
-          <MoaviSection n={3} title={CJ.s3} hint={CJ.s3h} />
+          </Stack>
+          </NetPanel>
+          <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+          <NetPanel title={tr('복제 대상', 'Replication target')} icon='server-line'>
+          <Stack spacing={2} sx={{ p: 2 }}>
           {/* Target Cluster */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.targetCluster')}</Typography>
@@ -690,7 +692,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                 <Box
                   sx={{
                     p: 1.5,
-                    borderRadius: 1,
+                    borderRadius: '3px',
                     border: 1,
                     borderColor: 'success.main',
                     bgcolor: theme => `${theme.palette.success.main}14`, // 8% opacity
@@ -713,7 +715,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                   {/* Animated link with check in the middle */}
                   <Box sx={{ flex: 2, display: 'flex', alignItems: 'center', gap: 0.75, position: 'relative', minWidth: 0 }}>
                     <Box sx={{
-                      flex: 1, height: 2, borderRadius: 1,
+                      flex: 1, height: 2, borderRadius: '3px',
                       background: theme => `repeating-linear-gradient(90deg, ${theme.palette.success.main} 0 6px, transparent 6px 12px)`,
                       backgroundSize: '12px 2px',
                       animation: 'sshFlow 1.2s linear infinite',
@@ -737,7 +739,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                       <i className='ri-check-line' style={{ fontSize: 16 }} />
                     </Box>
                     <Box sx={{
-                      flex: 1, height: 2, borderRadius: 1,
+                      flex: 1, height: 2, borderRadius: '3px',
                       background: theme => `repeating-linear-gradient(90deg, ${theme.palette.success.main} 0 6px, transparent 6px 12px)`,
                       backgroundSize: '12px 2px',
                       animation: 'sshFlow 1.2s linear infinite',
@@ -757,7 +759,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                 </Box>
               )}
               {sshChecks.length > 1 && (
-                <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+                <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '3px', p: 1.5 }}>
                   <Typography variant='subtitle2'>{t('siteRecovery.createJob.sshChecks')}</Typography>
                   {sshChecks.map(check => (
                     <Box key={check.source_node + ':' + check.target_node} sx={{ display: 'flex', alignItems: 'center', gap: 1, whiteSpace: 'nowrap' }}>
@@ -830,7 +832,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
                               variant='determinate'
                               value={pct}
                               color={barColor as any}
-                              sx={{ flex: 1, height: 4, borderRadius: 2 }}
+                              sx={{ flex: 1, height: 4, borderRadius: '3px' }}
                             />
                             <Typography variant='caption' sx={{ color: `${barColor}.main`, fontWeight: 600, minWidth: 30, textAlign: 'right', fontSize: '0.65rem' }}>
                               {pct}%
@@ -866,12 +868,19 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
             <Typography variant='caption' color='text.secondary'>{t('siteRecovery.createJob.zfsNodeHint')}</Typography>
           </Box>}
 
+          </Stack>
+          </NetPanel>
+          <NetPanel title={t('siteRecovery.preflight.title')} icon='shield-check-line'>
+          <Box sx={{ p: 1.5 }}>
+          {!preflight && !preflightLoading && <Typography variant='body2' color='text.secondary'>
+            {tr('원본, 보호 대상과 복제 저장소를 선택하면 점검 결과가 표시됩니다.', 'Choose a source, VMs or tags and target storage to see check results.')}
+          </Typography>}
           {/* Pre-flight checks — run once source/target/pool are selected */}
           {(preflight || preflightLoading) && (
-            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '3px', p: 1.5 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                 <i className='ri-shield-check-line' style={{ opacity: 0.7 }} />
-                <Typography variant='subtitle2'>{t('siteRecovery.preflight.title')}</Typography>
+
                 {preflightLoading && <CircularProgress size={14} sx={{ ml: 'auto' }} />}
               </Box>
               <Stack spacing={0.5}>
@@ -904,11 +913,18 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
             </Box>
           )}
 
-          <MoaviSection n={4} title={CJ.s4} hint={CJ.s4h} />
+          </Box>
+          </NetPanel>
+          </Stack>
+          <NetPanel title={CJ.s4} icon='time-line' sx={{ gridColumn: '1 / -1' }}>
+          <Box sx={{ p: 2, display: 'grid', alignItems: 'start', gap: 2, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2,minmax(0,1fr))' } }}>
+          <Stack spacing={2} sx={{ minWidth: 0 }}>
           <ScheduleBuilder value={scheduleValue} onChange={setScheduleValue} />
 
           <BandwidthWindowsEditor value={bandwidthWindows} onChange={setBandwidthWindows} staticRateMbps={0} />
 
+          </Stack>
+          <Stack spacing={2} sx={{ minWidth: 0 }}>
           {/* Snapshot retention */}
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 0.5 }}>{t('siteRecovery.createJob.snapshotRetention')}</Typography>
@@ -990,7 +1006,7 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
 
           {/* pv package — auto-install checkbox when SSH is connected, info note otherwise */}
           {sshCheck === 'success' ? (
-            <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+            <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '3px', p: 1.5 }}>
               <FormControlLabel
                 control={<Checkbox size='small' checked={installPv} onChange={e => setInstallPv(e.target.checked)} />}
                 label={
@@ -1021,9 +1037,16 @@ export default function CreateJobDialog({ open, onClose, onSubmit, connections, 
               {t('siteRecovery.createJob.createFailed', { error: submitError })}
             </Alert>
           )}
-        </Stack>
+          </Stack>
+          </Box>
+          </NetPanel>
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Typography variant='body2' sx={{ mr: 'auto', overflowWrap: 'anywhere' }}>
+          {selectionMode === 'vms' ? 'VM ' + selectedVMs.length : tr('태그 ', 'Tags ') + selectedTags.length}
+          {targetPool && ' → ' + [targetNode, targetPool].filter(Boolean).join(' · ')}
+        </Typography>
         <Button onClick={handleClose}>{t('common.cancel')}</Button>
         <Button
           variant='contained'

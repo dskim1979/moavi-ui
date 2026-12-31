@@ -8,10 +8,10 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 
 import {
-  Alert, Box, IconButton, InputAdornment, LinearProgress,
+  Alert, Box, Button, IconButton, InputAdornment, LinearProgress,
   MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow,
   TextField, Tooltip, Typography, useTheme, alpha,
 } from '@mui/material'
@@ -101,6 +101,8 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
   const theme = useTheme()
   const t = useTranslations()
   const locale = useLocale()
+  const timeZone = useTimeZone()
+  const view = useTranslations('networkView')
   const dark = theme.palette.mode === 'dark'
   const dotBorder = theme.palette.background.paper
 
@@ -111,6 +113,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(50)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [frozen, setFrozen] = useState<FirewallLogResult | null>(null)
   const [data, setData] = useState<FirewallLogResult | null>(null)
   // True from mount: the first read starts with the dialog. Later reads set it
   // in their handler (refresh, period), never synchronously in the effect.
@@ -228,7 +231,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
 
-    return (data?.rows || []).filter(r => {
+    return ((frozen ?? data)?.rows || []).filter(r => {
       if (ruleFilter && !matchesRule(r, ruleFilter)) return false
       if (actionFilter === 'unknown' ? !!r.action : actionFilter !== 'all' && r.action !== actionFilter) return false
       if (directionFilter !== 'all' && r.direction !== directionFilter) return false
@@ -236,7 +239,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
 
       return r.raw.toLowerCase().includes(q) || (guestName(r.vmid) || '').toLowerCase().includes(q) || (r.group || '').toLowerCase().includes(q)
     })
-  }, [data, search, actionFilter, directionFilter, guestName, ruleFilter])
+  }, [data, frozen, search, actionFilter, directionFilter, guestName, ruleFilter])
 
   const pageRows = rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
 
@@ -250,7 +253,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
     return r.actionInferred ? t('firewallLog.inferredTip') : ''
   }
 
-  const fmtTime = (ts: number) => new Date(ts).toLocaleString(locale, {
+  const fmtTime = (ts: number) => new Date(ts).toLocaleString(locale, { timeZone, hourCycle: 'h23',
     ...(windowSec > 86400 ? { day: '2-digit', month: '2-digit' } : {}),
     hour: '2-digit', minute: '2-digit', second: '2-digit',
   })
@@ -279,7 +282,7 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
     return next
   })
 
-  const warnings = data?.warnings || []
+  const warnings = (frozen ?? data)?.warnings || []
   const permissionNodes = warnings.filter(w => w.kind === 'permission').map(w => w.node)
   const offlineNodes = warnings.filter(w => w.kind === 'offline').map(w => w.node)
   const otherWarnings = warnings.filter(w => w.kind === 'error')
@@ -299,8 +302,15 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
         </Box>
       )}
 
+      {filtersStart && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1, fontSize: 13 }}>
+        {view('matches', { count: rows.length })}
+        {windowSec <= LIVE_MAX_WINDOW && <Button size='small' variant='outlined' disabled={!data}
+          aria-pressed={!!frozen} onClick={() => setFrozen(frozen ? null : data)}>
+          {view(frozen ? 'resume' : 'pause')}
+        </Button>}
+      </Box>}
       {/* Filters */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? { xs: 'wrap', lg: 'nowrap' } : 'wrap' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, flexWrap: filtersStart ? 'nowrap' : 'wrap', '@media (max-width: 1399px)': { flexWrap: 'wrap' } }}>
         {filtersStart}
         <TextField
           size="small"
@@ -330,12 +340,12 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
           <MenuItem value="in">{t('firewallLog.in')}</MenuItem>
           <MenuItem value="out">{t('firewallLog.out')}</MenuItem>
         </TextField>
-        <TextField select size="small" label={t('firewallLog.period')} value={windowSec} onChange={e => { setLoading(true); filterSetter(setWindowSec)(Number(e.target.value)) }} sx={{ minWidth: 170, ...SMALL_SELECT_SX }}>
+        <TextField select size="small" label={t('firewallLog.period')} value={windowSec} onChange={e => { setFrozen(null); setLoading(true); filterSetter(setWindowSec)(Number(e.target.value)) }} sx={{ minWidth: 170, ...SMALL_SELECT_SX }}>
           {WINDOWS.map(w => <MenuItem key={w.sec} value={w.sec}>{t(`firewallLog.${w.key}`)}</MenuItem>)}
         </TextField>
         <Tooltip title={t('common.refresh')}>
           <span>
-            <IconButton aria-label={t('common.refresh')} size="small" onClick={() => { setLoading(true); void load(false) }} disabled={loading}>
+            <IconButton aria-label={t('common.refresh')} size="small" onClick={() => { setFrozen(null); setLoading(true); void load(false) }} disabled={loading}>
               <i className={`ri-refresh-line ${loading ? 'animate-spin' : ''}`} style={{ fontSize: 18 }} />
             </IconButton>
           </span>
@@ -390,6 +400,9 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
                 <Fragment key={r.id}>
                   <TableRow hover onClick={() => toggleRow(r.id)} sx={{ cursor: 'pointer', '& td': { borderBottom: isOpen ? 'none' : undefined } }}>
                     <TableCell sx={{ px: 1, py: 0.5 }}>
+                      {filtersStart && <Button size='small' sx={{ minWidth: 44 }} aria-expanded={isOpen}>
+                        {view('raw')}
+                      </Button>}
                       <i className={isOpen ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} style={{ fontSize: 16, opacity: 0.6 }} />
                     </TableCell>
                     <TableCell sx={cellSx}>
@@ -478,6 +491,8 @@ export default function FirewallLogView({ connectionId, scope: scopeProp, guests
           {data?.truncated ? t('firewallLog.truncated', { count: data.rows.length }) : ''}
         </Typography>
         <TablePagination
+          labelDisplayedRows={({ from, to, count }) => view('page', { from, to, count })}
+          getItemAriaLabel={type => view(type === 'previous' || type === 'first' ? 'previous' : 'next')}
           component="div"
           count={rows.length}
           page={page}

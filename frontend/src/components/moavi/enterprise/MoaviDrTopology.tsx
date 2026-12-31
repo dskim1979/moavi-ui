@@ -364,14 +364,14 @@ function KpiStrip({ kpis, jobs, L, en }: { kpis: ReplicationHealthKPIs; jobs: Re
   const target = strictestRpo(jobs)
   const cell = (label: string, value: ReactNode, sub: string, color?: string) => (
     <Box sx={{ minWidth: 0 }}>
-      <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{label}</Typography>
-      <Typography noWrap sx={{ fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2, color: color || 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
-      <Typography noWrap sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>{sub}</Typography>
+      <Typography sx={{ overflowWrap: 'anywhere', fontSize: '0.72rem', color: 'text.secondary' }}>{label}</Typography>
+      <Typography sx={{ overflowWrap: 'anywhere', fontSize: '1.3rem', fontWeight: 700, lineHeight: 1.2, color: color || 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+      <Typography sx={{ overflowWrap: 'anywhere', fontSize: '0.7rem', color: 'text.secondary' }}>{sub}</Typography>
     </Box>
   )
   const muted = (n: ReactNode) => <Box component='span' sx={{ fontSize: '0.85rem', fontWeight: 500, color: 'text.disabled' }}>{n}</Box>
   return (
-    <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(6, minmax(0, 1fr))' }, mt: 2, pt: 1.75, borderTop: 1, borderColor: 'divider' }}>
+    <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(112px, 100%), 1fr))', mt: 2, pt: 1.75, borderTop: 1, borderColor: 'divider' }}>
       {cell(L.k.vms, <>{kpis.protected_vms}{muted(` / ${kpis.protected_vms + kpis.unprotected_vms}`)}</>, L.k.unprot(kpis.unprotected_vms), undefined)}
       {cell(L.k.rpo, `${rpo}%`, L.k.rpoHint, rpo >= 90 ? '#0F6E56' : rpo >= 70 ? '#854F0B' : '#A32D2D')}
       {cell(L.k.avgRpo, kpis.avg_rpo_seconds > 0 ? duration(kpis.avg_rpo_seconds, L) : '—', target !== null ? L.k.target(srDuration(target, en)) : '\u00a0')}

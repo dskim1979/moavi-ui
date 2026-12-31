@@ -70,7 +70,7 @@ const Dot = ({ color }: { color: string }) => <Box sx={{ width: 8, height: 8, bo
 
 function ConnNode({ data }: NodeProps) {
   const d = data as unknown as HvConnNodeData
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const color = HEALTH_COLOR[d.health]
   return (
     <Box sx={box(d.kind, d.width, d.height, color, true)}>
@@ -95,7 +95,7 @@ function ConnNode({ data }: NodeProps) {
 
 function HostNode({ data }: NodeProps) {
   const d = data as unknown as HvHostNodeData
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const color = HEALTH_COLOR[d.health]
   return (
     <Box sx={box(d.kind, d.width, d.height, color)}>
@@ -120,7 +120,7 @@ function HostNode({ data }: NodeProps) {
 
 function VmNode({ data }: NodeProps) {
   const d = data as unknown as HvVmNodeData
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const color = VM_COLOR[d.status]
   return (
     <Box sx={{ ...box(d.kind, d.width, d.height, 'divider'), borderLeft: `3px solid ${color}`, borderTop: `3px solid ${KIND_COLOR[d.kind]}`, py: 0.5, px: 1, borderRadius: 1.5 }}>
@@ -139,7 +139,7 @@ function VmNode({ data }: NodeProps) {
 
 function SummaryNode({ data }: NodeProps) {
   const d = data as unknown as HvSummaryNodeData
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   return (
     <Box sx={{ ...box(d.kind, d.width, d.height, 'divider'), justifyContent: 'center', gap: 0.5 }}>
       <Handle type='target' position={Position.Top} style={{ background: '#999' }} />
@@ -184,7 +184,7 @@ const VM_STATUS_COLOR: Record<string, string> = { running: '#4caf50', stopped: '
 
 function HostBoxNode({ data }: NodeProps) {
   const d = data as unknown as HostBoxData
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   const color = HEALTH_COLOR[(d.health as HvHealth)] ?? '#9e9e9e'
   return (
     <Box sx={{ ...box(d.kind, d.width, d.height, color), justifyContent: 'flex-start', gap: 0.4 }}>
@@ -223,7 +223,7 @@ function HostBoxNode({ data }: NodeProps) {
 
 function SectionNode({ data }: NodeProps) {
   const d = data as unknown as SectionData
-  const en = useLocale() === 'en'
+  const en = useLocale() !== 'ko'
   return (
     <Box sx={{ width: d.width, height: d.height, display: 'flex', alignItems: 'center', gap: 1, px: 1, borderLeft: `4px solid ${d.kind === 'pbs' ? '#26a269' : KIND_COLOR[d.kind]}` }}>
       {d.kind === 'pbs'

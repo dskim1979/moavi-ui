@@ -145,6 +145,7 @@ export type PostureTraffic = {
   total: number
   slices: PostureSlice[]
   chords: PostureChord[]
+  hiddenChords: number
 }
 
 /**
@@ -218,7 +219,7 @@ export function postureTraffic(input: {
     .sort((a, b) => b.hits - a.hits || byText(a.source, b.source) || byText(a.target, b.target))
     .slice(0, MAX_CHORDS)
 
-  return { total, slices, chords }
+  return { total, slices, chords, hiddenChords: pairs.size - chords.length }
 }
 
 /** A point of the circle of radius `r` at `angle` (clockwise from twelve o'clock), centre 0,0. */

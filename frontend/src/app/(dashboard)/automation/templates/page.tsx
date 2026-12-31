@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { Box, Card, Tab, Tabs } from '@mui/material'
+import { Box } from '@mui/material'
 
 import { usePageTitle } from '@/contexts/PageTitleContext'
 import { useRBAC } from '@/contexts/RBACContext'
 import type { CloudImage } from '@/lib/templates/cloudImages'
-import { ImageCatalogTab, BlueprintsTab, DeploymentsTab, DeployWizard } from '@/components/templates'
+import TemplateOverview from '@/components/templates/TemplateOverview'
+import { DeployWizard } from '@/components/templates'
 import { TableSkeleton } from '@/components/skeletons'
 import { getImageBySlug } from '@/lib/templates/cloudImages'
 
@@ -34,7 +35,8 @@ export default function TemplatesPage() {
   const { hasPermission } = useRBAC()
   const canCreate = hasPermission('vm.create')
   const [mounted, setMounted] = useState(false)
-  const [tab, setTab] = useState(0)
+  const [revision, setRevision] = useState(0)
+  const reload = useCallback(() => setRevision(n => n+1), [])
 
   // Deploy wizard state
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -52,19 +54,23 @@ export default function TemplatesPage() {
 
   useEffect(() => { setMounted(true) }, [])
 
-  useEffect(() => {
-    const depId = searchParams?.get('deployment')
-    if (!depId) return
-    setResumeDeploymentId(depId)
+  const resume = useCallback((id: string) => {
+    setResumeDeploymentId(id)
     setSelectedImage(null)
     setSelectedBlueprint(null)
     setWizardOpen(true)
+  }, [])
+
+  useEffect(() => {
+    const depId = searchParams?.get('deployment')
+    if (!depId) return
+    resume(depId)
     // Strip the query param so a second mount (back-button) doesn't
     // trigger another reopen.
     const url = new URL(window.location.href)
     url.searchParams.delete('deployment')
     router.replace(url.pathname + (url.search || ''), { scroll: false })
-  }, [searchParams, router])
+  }, [searchParams, router, resume])
 
   useEffect(() => {
     setPageInfo(t('templates.title'), t('templates.catalogSubtitle'), 'ri-instance-line')
@@ -89,7 +95,8 @@ export default function TemplatesPage() {
     setSelectedImage(null)
     setSelectedBlueprint(null)
     setResumeDeploymentId(null)
-  }, [])
+    reload()
+  }, [reload])
 
   const handleRetryDeployment = useCallback(async (deployment: any) => {
     const image = deployment.imageSlug ? await resolveImage(deployment.imageSlug) : null
@@ -133,38 +140,12 @@ export default function TemplatesPage() {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-      <Card variant="outlined" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-            <Tab
-              label={t('templates.tabs.catalog')}
-              icon={<i className="ri-cloud-line" style={{ fontSize: 18 }} />}
-              iconPosition="start"
-              sx={{ minHeight: 48 }}
-            />
-            <Tab
-              label={t('templates.tabs.blueprints')}
-              icon={<i className="ri-draft-line" style={{ fontSize: 18 }} />}
-              iconPosition="start"
-              sx={{ minHeight: 48 }}
-            />
-            <Tab
-              label={t('templates.tabs.deployments')}
-              icon={<i className="ri-rocket-2-line" style={{ fontSize: 18 }} />}
-              iconPosition="start"
-              sx={{ minHeight: 48 }}
-            />
-          </Tabs>
-        </Box>
-
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-          {tab === 0 && <ImageCatalogTab onDeploy={canCreate ? handleDeployImage : undefined} />}
-          {tab === 1 && <BlueprintsTab onDeploy={canCreate ? handleDeployBlueprint : undefined} />}
-          {tab === 2 && <DeploymentsTab onRetry={canCreate ? handleRetryDeployment : undefined} />}
-        </Box>
-      </Card>
-
+    <Box>
+      <TemplateOverview tab={searchParams?.get('tab')} revision={revision} reload={reload} resume={resume}
+        onImage={canCreate ? handleDeployImage : undefined}
+        onBlueprint={canCreate ? handleDeployBlueprint : undefined}
+        onRetry={canCreate ? handleRetryDeployment : undefined}
+      />
       <DeployWizard
         open={wizardOpen}
         onClose={handleWizardClose}

@@ -9,10 +9,10 @@ export function stillPaused(pausedUntil: string | null | undefined, now: number 
   return !!pausedUntil && !(Date.parse(pausedUntil) <= now)
 }
 
-/** A date for a line of text: medium date and short time, or the raw text when it is not a date. */
+/** A date for a line of text: server date and 24-hour time, or the raw text when it is not a date. */
 export function formatWhen(format: ReturnType<typeof useFormatter>, iso: string): string {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : format.dateTime(d, { dateStyle: 'medium', timeStyle: 'short' })
+  return Number.isNaN(d.getTime()) ? iso : format.dateTime(d, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
 }
 
 /**

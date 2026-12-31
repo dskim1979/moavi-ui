@@ -128,7 +128,7 @@ export function ZoneChips({ zone, diffKind, drifts, onOpenDrifts, egressReady = 
           size='small'
           color='warning'
           variant='outlined'
-          icon={<i className='ri-error-warning-line' />}
+          icon={<i className='ri-alert-line' />}
           label={ts('drifts', { count: drifts })}
           onClick={onOpenDrifts ? () => onOpenDrifts(zone) : undefined}
         />

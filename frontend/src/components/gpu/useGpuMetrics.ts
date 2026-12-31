@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { GpuRange, VisibleGpuReading, VisibleSeries, VisibleVgpu, VisibleVgpuType } from '@/lib/gpu/metricsShared'
 
@@ -59,8 +59,12 @@ function usePolled<T>(url: string | null, everyMs: number): State<T> & { refresh
 }
 
 /** The latest GPU readings, re-read every 30 s (the collector reads every minute by default). */
+export const GpuReadings = createContext<(State<GpuLatest> & { refresh: () => void }) | null>(null)
+
 export function useGpuLatest(enabled = true) {
-  return usePolled<GpuLatest>(enabled ? '/api/v1/gpu/metrics/latest' : null, 30_000)
+  const shared = useContext(GpuReadings)
+  const local = usePolled<GpuLatest>(enabled && !shared ? '/api/v1/gpu/metrics/latest' : null, 30_000)
+  return enabled && shared ? shared : local
 }
 
 /** The bucketed history of the range, re-read every minute. */

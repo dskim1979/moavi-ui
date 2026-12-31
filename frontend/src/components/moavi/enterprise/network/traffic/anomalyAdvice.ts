@@ -12,7 +12,7 @@ export type Advice = { verdict: Verdict; title: string; reasons: string[]; /** �
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
-const size = (b: number) => (b >= GB ? `${(b / GB).toFixed(1)} GB` : `${Math.round(b / MB)} MB`)
+const size = (b: number) => (b >= GB ? `${(b / GB).toFixed(1)} GiB` : `${Math.round(b / MB)} MiB`)
 const times = (r?: number) => (r === undefined ? '' : r === Infinity ? '' : `${r >= 10 ? Math.round(r) : r.toFixed(1)}`)
 
 /** 인터넷(바깥)에 열려 있으면 안 되는 서비스 — 보이면 차단 */

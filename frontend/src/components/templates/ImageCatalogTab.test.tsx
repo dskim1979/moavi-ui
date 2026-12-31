@@ -90,7 +90,7 @@ describe('ImageCatalogTab catalog status', () => {
     // The status lives in the refresh button's tooltip, not inline.
     expect(screen.queryByText(/Catalog from 2026-10-01/)).toBeNull()
     await userEvent.hover(screen.getByRole('button', { name: /check for updates/i }))
-    expect(await screen.findByText(/Catalog from 2026-10-01, checked /)).toBeTruthy()
+    expect(await screen.findByText(/Catalog from 10\/1\/2026, checked /)).toBeTruthy()
     expect(screen.queryByTitle(/remote catalog could not be fetched/i)).toBeNull()
   })
 
@@ -128,7 +128,7 @@ describe('ImageCatalogTab catalog status', () => {
     renderWithProviders(<ImageCatalogTab onDeploy={() => {}} />)
     await screen.findByRole('heading', { name: 'Ubuntu' })
     expect(screen.queryByRole('button', { name: /check for updates/i })).toBeNull()
-    expect(screen.getByText(/Catalog from 2026-10-01, checked /)).toBeTruthy()
+    expect(screen.getByText(/Catalog from 10\/1\/2026, checked /)).toBeTruthy()
   })
 })
 
@@ -189,6 +189,7 @@ describe('ImageCatalogTab image build identity', () => {
     expect(screen.getByText(/qcow2 . 9\.8/)).toBeTruthy()
     // The date sits in the spec row next to cores and RAM; the wording that
     // says what it is lives in its tooltip.
+    await userEvent.click(screen.getByRole('button', {name:'Details'}))
     await userEvent.hover(screen.getByText(/2026/))
     expect(await screen.findByText(/Image from/)).toBeTruthy()
   })

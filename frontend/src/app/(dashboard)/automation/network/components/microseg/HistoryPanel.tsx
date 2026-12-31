@@ -199,7 +199,7 @@ function RunLine({ row, onDetails, clusterOf }: Pick<RowProps, 'onDetails' | 'cl
  * The History sub-tab as one table, the newest first: the revisions of the policy (restorable, with what each changed
  * against the one before) and the runs of the engine (their result in a drawer, read when it opens), filtered on All,
  * Revisions or Runs, as many rows per page as the sub-tab's height holds (or 10, 25, 50), the table scrolling inside
- * and its pager pinned at the bottom. The last 100 revisions and the last 100 runs are read.
+ * and the pager below all rows. The last 100 revisions and the last 100 runs are read.
  */
 export default function HistoryPanel({ connectionId, policy, reloadPolicy, startRun, anchor, clusterIds, clusterName }: MicrosegSubTabProps) {
   const t = useTranslations('microsegPilot.history')
@@ -226,7 +226,7 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
   const restore = useDialogAction()
   const latestId = policy.last_revision?.id
   const rows = useMemo(() => historyRows(revisions.data ?? [], runs.data ?? [], kind, { grouped: shared }), [revisions.data, runs.data, kind, shared])
-  // As many rows as the height holds (Auto), or the size chosen; the table body scrolls inside the sub-tab.
+  // 자동 쪽 크기는 표 내용의 높이에 영향을 받지 않도록 남은 화면 높이를 별도로 잰다.
   const { ref: scrollRef, size: pageSize, choice: rowsChoice, setChoice: setRowsChoice } = useRowsPerPage(HISTORY_ROWS_KEY)
   const paged = usePaged(rows, pageSize)
 
@@ -264,7 +264,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
   // On a shared policy the runs are loading until one cluster answered or every one failed.
   const runsDone = !!runs.data || !!runs.error || (ids.length > 0 && Object.keys(runReads.errors).length === ids.length)
   const loading = (!revisions.data && !revisions.error) || !runsDone
-  const empty = !loading && rows.length === 0
+  const unread = (kind !== 'runs' && !!revisions.error) || (kind !== 'revisions' && Object.keys(runReads.errors).length > 0)
+  const empty = !loading && !unread && rows.length === 0
   const emptyText: Record<HistoryKind, string> = { all: t('table.empty'), revisions: t('revisions.empty'), runs: t('runs.empty') }
 
   return (
@@ -282,8 +283,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
           {KINDS.map(k => <ToggleButton key={k} value={k} data-testid={`history-kind-${k}`}>{t(`table.kind.${k}`)}</ToggleButton>)}
         </ToggleButtonGroup>
       </Box>
-      {revisions.error && !revisions.data && <MicrosegErrorAlert error={revisions.error} onRetry={revisions.reload} />}
-      {!!runs.error && !runs.data && <MicrosegErrorAlert error={runs.error} onRetry={runs.reload} />}
+      {revisions.error && <MicrosegErrorAlert error={revisions.error} onRetry={revisions.reload} />}
+      {!!runs.error && <MicrosegErrorAlert error={runs.error} onRetry={runs.reload} />}
       {shared && <ClusterUnreadLines errors={runReads.errors} tabConnection={connectionId} clusterName={clusterName} />}
       {loading && !failed && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1 }}>
@@ -294,8 +295,9 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
       {empty && <Typography color='text.secondary' sx={{ py: 2 }}>{emptyText[kind]}</Typography>}
       {rows.length > 0 && (
         <>
-          <Box ref={scrollRef} data-testid='history-scroll' sx={{ flex: '1 1 0', minHeight: 240, overflow: 'auto' }}>
-            <Table size='small' stickyHeader aria-label={t('table.title')} sx={{ '& td, & th': { px: 1 } }}>
+          <Box aria-hidden ref={scrollRef} sx={{ position: 'absolute', width: '1px', height: 'max(0px, 100dvh - 380px)', pointerEvents: 'none' }} />
+          <Box data-testid='history-scroll' sx={{ flex: '0 0 auto', overflowX: 'auto' }}>
+            <Table size='small' aria-label={t('table.title')} sx={{ '& td, & th': { px: 1, py: 0.375 }, '& td .MuiIconButton-root': { p: 0.75 } }}>
               <TableHead>
                 <TableRow>
                   <TableCell>{t('table.colDate')}</TableCell>
@@ -314,8 +316,8 @@ export default function HistoryPanel({ connectionId, policy, reloadPolicy, start
               </TableBody>
             </Table>
           </Box>
-          {/* Pinned under the table: the caps, the rows per page and the pager. */}
-          <Box data-testid='history-footer' sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, pt: 1, borderTop: 1, borderColor: 'divider', minHeight: 48 }}>
+          {/* Below the table, the caps, the rows per page and the pager. */}
+          <Box data-testid='history-footer' sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, flexShrink: 0, pt: 1, borderTop: 1, borderColor: 'divider', minHeight: 48 }}>
             <Typography variant='caption' color='text.secondary' sx={{ flex: 1, minWidth: 0 }} noWrap>
               {((revisions.data?.length ?? 0) >= REVISIONS_LIMIT || runs.capped) ? t('table.capped', { count: RUNS_READ }) : ''}
             </Typography>

@@ -33,7 +33,7 @@ import MoaviVmPickDialog from '@/components/moavi/MoaviVmPickDialog'
 import { widgetColors } from './themeColors'
 
 const T = {
-  ko: { ok: '정상 운영', bad: '비정상', warn: '주의', admin: '관리자 종료', maint: '점검 중', unit: '대', none: '이상 VM 없음 — 모든 VM 이 정상 운영 중입니다',
+  ko: { ok: '정상 운영', bad: '비정상', warn: '주의', admin: '관리자 종료', maint: '점검 중', unit: '대', off: '꺼짐', offSub: n => `그 외 꺼짐 ${n}대`, none: '이상 VM 없음 — 모든 VM 이 정상 운영 중입니다',
     allOk: '모두 정상', problems: n => `이상 ${n}대`, total: n => `전체 ${n}대`, health: '정상률', shown: (a, b) => `표시 ${a} / ${b}대`,
     state: '상태', vm: 'VM', node: '노드', at: '발생', elapsed: '경과', load: 'VM 상태를 불러오지 못했습니다', last: '확인',
     tabProblems: '이상 VM', tabEvents: '최근 기록', noEvents: '기록이 없습니다', what: '내용', by: '작업자', when: '시각',
@@ -42,7 +42,7 @@ const T = {
     nodes: n => `노드 ${n}`, vms: n => `VM ${n}`, nodeOk: '모두 정상', noAgent: '에이전트 없음', ipWait: 'IP 확인 중', staleIp: '마지막으로 알던 IP (지금 확인 안 됨)',
     cpu: 'CPU', mem: '메모리', since: t => `${t}부터`, boardTitle: 'VM 관제',
     kind: { 'unexpected-stop': '예기치 않은 종료', 'admin-stop': '관리자 종료', started: '시작', 'hang-suspect': '응답 없음 의심', unresponsive: '응답 없음', recovered: '회복', 'unexpected-restart': '예기치 않은 재시작', restarted: '관리자 재시작' } },
-  en: { ok: 'Running', bad: 'Abnormal', warn: 'Warning', admin: 'Admin stop', maint: 'Maintenance', unit: '', none: 'No problem VMs — all VMs are running normally',
+  en: { ok: 'Running', bad: 'Abnormal', warn: 'Warning', admin: 'Admin stop', maint: 'Maintenance', unit: '', off: 'Off', offSub: n => `+${n} off`, none: 'No problem VMs — all VMs are running normally',
     allOk: 'All normal', problems: n => `${n} problem${n === 1 ? '' : 's'}`, total: n => `${n} VMs`, health: 'Healthy', shown: (a, b) => `Showing ${a} of ${b}`,
     state: 'State', vm: 'VM', node: 'Node', at: 'Since', elapsed: 'For', load: 'Failed to load VM health', last: 'Checked',
     tabProblems: 'Problems', tabEvents: 'History', noEvents: 'No records', what: 'Event', by: 'By', when: 'Time',
@@ -123,7 +123,7 @@ function Ring({ k, pct, size = 64, L }) {
 function Lamp({ label, value, color, blink, c, unit, sub, icon }) {
   const hot = value && (blink || color === MOAVI_VM_COLORS['hang-suspect'])
   return (
-    <Box sx={{ flex: '1 1 0', minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1.5, bgcolor: hot ? alpha(color, 0.12) : c.surfaceHover, border: '1px solid', borderColor: hot ? alpha(color, 0.5) : 'transparent', borderTop: `3px solid ${value ? color : c.border}` }}>
+    <Box sx={{ flex: '1 1 0', minWidth: 0, px: 1.25, py: 0.75, borderRadius: 1.5, bgcolor: 'transparent', border: 0 /* MOAVI: 상태는 숫자·아이콘 색으로만 */ }}>
       <Typography noWrap sx={{ fontSize: '0.72rem', fontWeight: 700, color: hot ? color : 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
         {icon && <i className={icon} style={{ fontSize: 14 }} />}{label}
       </Typography>
@@ -270,6 +270,7 @@ function Board({ data, list, groups, problems, k, pct, width, onSelect, en, L, c
             {stat(k.bad, L.bad, k.stop || !k.hung ? MOAVI_VM_COLORS['unexpected-stop'] : MOAVI_VM_COLORS.unresponsive, true)}
             {stat(k.warn, L.warn, MOAVI_VM_COLORS['hang-suspect'])}
             {stat(k.admin, L.admin, MOAVI_VM_COLORS['admin-stop'])}
+            {k.off > 0 && stat(k.off, L.off, MOAVI_VM_COLORS['admin-stop'])}{/* MOAVI: 꺼진 VM 도 세어 합계가 전체와 맞게 */}
             {stat(k.maint, L.maint, MOAVI_VM_COLORS.maintenance)}
           </Box>
         </Box>
@@ -355,7 +356,7 @@ function Tiles({ data, groups, problems, k, onSelect, en, L, c }) {
         <Lamp label={L.bad} value={k.bad} color={k.stop || !k.hung ? MOAVI_VM_COLORS['unexpected-stop'] : MOAVI_VM_COLORS.unresponsive} blink c={c} unit={L.unit} icon='ri-error-warning-line'
           sub={k.stop && k.hung ? (en ? `stop ${k.stop} · hung ${k.hung}` : `종료 ${k.stop} · 무응답 ${k.hung}`) : ''} />
         <Lamp label={L.warn} value={k.warn} color={MOAVI_VM_COLORS['hang-suspect']} c={c} unit={L.unit} icon='ri-alert-line' />
-        <Lamp label={L.admin} value={k.admin} color={MOAVI_VM_COLORS['admin-stop']} c={c} unit={L.unit} icon='ri-stop-circle-line' />
+        <Lamp label={L.admin} value={k.admin} color={MOAVI_VM_COLORS['admin-stop']} c={c} unit={L.unit} icon='ri-stop-circle-line' sub={k.off > 0 ? L.offSub(k.off) : ''} />
         <Lamp label={L.maint} value={k.maint} color={MOAVI_VM_COLORS.maintenance} c={c} unit={L.unit} icon='ri-tools-line' />
       </Box>
 

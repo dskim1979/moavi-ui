@@ -49,6 +49,8 @@ export default getRequestConfig(async () => {
 
   return {
     locale,
+    // MOAVI: 화면 시각은 서버 시간대 기준 (엔진 TZ 와 같은 규칙)
+    timeZone: process.env.MOAVI_TZ || process.env.TZ || 'Asia/Seoul',
     messages: (await import(`@/messages/${locale}.json`)).default
   }
 })

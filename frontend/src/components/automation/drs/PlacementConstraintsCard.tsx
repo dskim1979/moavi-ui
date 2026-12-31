@@ -72,6 +72,7 @@ export interface ExcludedGuest {
 }
 
 interface Props {
+  detail?: boolean
   pinnedGuests: PinnedGuest[]
   balancingDomains: BalancingDomain[]
   restrictedGuests?: RestrictedGuest[]
@@ -106,6 +107,7 @@ const EXCLUSION_ICONS: Record<string, string> = { tag: 'ri-price-tag-3-line', lo
  * placement restriction, which is the common case.
  */
 const PlacementConstraintsCard = ({
+  detail = false,
   pinnedGuests,
   balancingDomains,
   restrictedGuests = [],
@@ -143,6 +145,11 @@ const PlacementConstraintsCard = ({
     // a guest by tag. A local-disk or guest-type exclusion alone does not
     // list a cluster: that would put the card on nearly every cluster.
     const ids = new Set<string>()
+    // MOAVI: 명시적으로 연 상세 창에서는 단일 영역·유형 제외도 보여 준다.
+    if (detail) {
+      for (const id of domainsByCluster.keys()) ids.add(id)
+      for (const id of excludedByCluster.keys()) ids.add(id)
+    }
 
     for (const [id, domains] of domainsByCluster) {
       if (domains.length > 1) ids.add(id)
@@ -191,7 +198,7 @@ const PlacementConstraintsCard = ({
           excluded: excludedByCluster.get(id) || []
         }
       })
-  }, [pinnedGuests, balancingDomains, restrictedGuests, excludedGuests, connectionNames])
+  }, [pinnedGuests, balancingDomains, restrictedGuests, excludedGuests, connectionNames, detail])
 
   if (clusters.length === 0) return null
 
@@ -279,29 +286,25 @@ const PlacementConstraintsCard = ({
         <i className={icon} style={{ fontSize: 14 }} />
         {title}
       </Typography>
-      <Box sx={{ overflowX: 'auto' }}>
-        <Box sx={{ minWidth: 640 }}>{body}</Box>
-      </Box>
+      <Box className="da-constraints">{body}</Box>
     </Box>
   )
 
   return (
     <Card variant='outlined' sx={{ borderRadius: 2, borderColor: hasPinned ? 'warning.main' : 'divider' }}>
+      {!detail && <div className="da-head"><i className="ri-git-branch-line" /><h2>{t('drsOverview.constraints')}</h2></div>}
       <CardContent>
-        <Typography variant='subtitle2' sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <i className='ri-route-line' style={{ fontSize: 18 }} />
-          {t('drsPage.placementConstraints')}
-        </Typography>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>
-          {t('drsPage.placementConstraintsDesc')}
-        </Typography>
+        {(!detail || restrictedGuests.length > 0 || pinnedGuests.length > 0) &&
+          <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>
+            {t('drsPage.placementConstraintsDesc')}
+          </Typography>}
 
         <Stack spacing={2} sx={{ mt: 2 }}>
           {clusters.map((cluster, index) => {
             const restricted = [...cluster.domains.flatMap(d => d.guestsNamed), ...cluster.orphanRestricted]
 
             return (
-              <Box key={cluster.id}>
+              <Box key={cluster.id} className="da-groups">
                 {index > 0 && <Divider sx={{ mb: 2 }} />}
                 <Typography variant='body2' sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
                   <i className='ri-server-line' style={{ fontSize: 16, opacity: 0.8 }} />
@@ -411,7 +414,8 @@ function PagedRows<T>({ rows, rowKey, render }: Readonly<{ rows: T[]; rowKey: (r
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(PAGE_SIZES[0])
   const paged = rows.length > PAGE_SIZES[0]
-  const visible = paged ? rows.slice(page * size, page * size + size) : rows
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1))
+  const visible = paged ? rows.slice(currentPage * size, (currentPage + 1) * size) : rows
 
   return (
     <>
@@ -420,7 +424,7 @@ function PagedRows<T>({ rows, rowKey, render }: Readonly<{ rows: T[]; rowKey: (r
         <TablePagination
           component='div'
           count={rows.length}
-          page={page}
+          page={currentPage}
           rowsPerPage={size}
           rowsPerPageOptions={PAGE_SIZES}
           labelRowsPerPage={t('common.rowsPerPage')}

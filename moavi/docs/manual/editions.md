@@ -50,11 +50,11 @@ MOAVI 에는 Community, Standard, Enterprise 세 가지 판이 있습니다. Com
 ## 라이선스 활성화
 
 <figure markdown="span">
-  ![설정 > 시스템 > 라이선스 — 판, 노드 수, 기간, 설치 지문](../assets/manual/screens/settings-license.webp){ loading=lazy }
-  <figcaption>설정 > 시스템 > 라이선스 — 판, 노드 수, 기간, 설치 지문</figcaption>
+  ![설정 > 제품과 지원 > 라이선스 — 판, 노드 수, 기간, 설치 지문](../assets/manual/screens/settings-license.webp){ loading=lazy }
+  <figcaption>설정 > 제품과 지원 > 라이선스 — 판, 노드 수, 기간, 설치 지문</figcaption>
 </figure>
 
-1. **설정 > 라이선스**로 갑니다.
+1. **설정 > 제품과 지원 > 라이선스**로 갑니다.
 2. 받은 라이선스 키를 붙여 넣고 활성화합니다. 인터넷 연결이 없어도 됩니다.
 3. 화면에서 판, 노드 수, 기간을 확인합니다. 그 아래 **추가 옵션** 줄에 판과 따로 사는 옵션(**MOAVI HA** — 관리 서버 이중화, **MOAVI Kubernetes** — 쿠버네티스 관리)이 라이선스에 들었으면 초록색으로, 없으면 '없음'으로 보입니다. 옵션을 더하려면 support@makussystems.co.kr 또는 파트너에게 요청해 새 라이선스 키를 받아 다시 활성화합니다.
 
@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/ins
 
 ## 알아 둘 점
 
-- 라이선스는 이 설치의 **설치 ID**와 관리하는 Proxmox 클러스터에 묶입니다. 라이선스를 요청할 때 **설정 > 라이선스**의 설치 지문을 함께 보내 주세요.
+- 라이선스는 이 설치의 **설치 ID**와 관리하는 Proxmox 클러스터에 묶입니다. 라이선스를 요청할 때 **설정 > 제품과 지원 > 라이선스**의 설치 지문을 함께 보내 주세요.
 - **영구 라이선스**는 유지보수 기간 안에 나온 버전까지 쓸 수 있습니다. **기간제 라이선스**는 그 기간 동안 유료 기능을 씁니다.
 - 노드 수를 넘으면 30일 동안 경고한 뒤 유료 기능을 잠급니다. 기본 관리 기능은 판과 관계없이 그대로 동작합니다.
 - 구매·견적: sales@makussystems.co.kr

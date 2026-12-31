@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { INVENTORY_TAG_STYLE_OPTIONS } from '@configs/inventoryTagStyleConfig'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 // The card's own strings, plus one label per shape the card offers: a style
 // added to the config with no message would render its key path, since

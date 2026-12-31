@@ -1,5 +1,6 @@
 'use client'
 
+import { ProductLogo } from '@/components/moavi/ConnectionProduct'
 import { Box, DialogTitle, IconButton, Typography } from '@mui/material'
 
 /**
@@ -10,11 +11,13 @@ export default function ConnectionDialogTitle({
   icon,
   title,
   connectionName,
+  productType,
   onClose,
 }: {
   icon: string
   title: string
   connectionName?: string | null
+  productType?: string
   onClose: () => void
 }) {
   return (
@@ -27,7 +30,7 @@ export default function ConnectionDialogTitle({
           </Typography>
           {connectionName && (
             <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-              {connectionName}
+              {productType && <ProductLogo type={productType} />} {connectionName}
             </Typography>
           )}
         </Box>

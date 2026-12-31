@@ -1,19 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import de from './de.json'
 import en from './en.json'
-import es from './es.json'
-import fr from './fr.json'
 import ko from './ko.json'
-import zhCN from './zh-CN.json'
 
 /*
    ui#1164: the Ceph service management strings (actions cell, confirmation
    dialog, create OSD / monitor / manager dialogs), in the six served locales.
-   de.json has no English fallback, so a key missing there shows its raw path.
+   a locale file has no English fallback, so a key missing there shows its raw path.
 */
 
-const locales: Record<string, any> = { en, fr, de, es, ko, 'zh-CN': zhCN }
+const locales: Record<string, any> = { en, ko }
 
 const PLACEHOLDERS: Record<string, string[]> = {
   startService: ['{service}'],

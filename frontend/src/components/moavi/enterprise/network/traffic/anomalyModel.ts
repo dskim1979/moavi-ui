@@ -1,3 +1,5 @@
+import { serverClock } from '../networkDisplay'
+
 // MOAVI 이상 트래픽 계산 (화면과 분리 — 시험 대상)
 //  sFlow 기록(엔진, 7일 보관)의 "지금 기간" 과 "7일" 합계를 비교 — 평소 = 7일에서 지금을 뺀 나머지를 같은 길이 기간으로 나눈 평균
 //  찾는 것: VM 별 급증·급감 · 외부로 대량 전송(유출 의심) · 짧은 기간에 많은 대상(스캔 의심) · 외부에서 주의 포트 · 7일 동안 없던 연결
@@ -111,6 +113,16 @@ const SERVICE_NAMES: Record<number, string> = { 53: 'DNS', 80: 'HTTP', 443: 'HTT
 /** 포트 → 서비스 이름 (주의 포트 포함 — 차단 권고가 이 이름으로 판단) */
 export const serviceNameOf = (port: number, proto: string) => SERVICE_NAMES[port] ?? RISKY_PORTS[port] ?? `${proto}/${port}`
 
+/** 문자열 목록 → 짧은 16진수 (순서 무관, FNV-1a) */
+export function hashKeys(keys: string[]): string {
+  let h = 0x811c9dc5
+  for (const ch of [...keys].sort().join('\n')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
+}
+/** 새 연결 이상의 id — 새로 생긴 연결 수가 바뀌어도 같은 이상으로 (알림이 겹치지 않게) */
+export const NEW_LINKS_ID = 'new:links'
+/** 새 연결 하나를 '정상으로 표시'할 때 쓰는 id — 연결마다 따로, 목록에 없는 새 연결은 다시 알림 */
+export const newPairAckId = (key: string) => `new:${hashKeys([key])}`
 export const pairKey = (p: Pick<Pair, 'src_ip' | 'dst_ip' | 'protocol' | 'dst_port'>) => `${p.src_ip}|${p.dst_ip}|${p.protocol}|${p.dst_port}`
 
 /** 7일 안에 지금 기간과 같은 길이 기간이 몇 개 더 있나 (평소 = 나머지 ÷ 이 수) */
@@ -222,6 +234,8 @@ export function detectAnomalies(input: {
   service: (port: number, proto: string) => string
   thresholds?: Thresholds
   rules?: Rules
+  /** '정상으로 표시' id — 새 연결은 연결마다 걸러냄 */
+  acked?: ReadonlySet<string>
 }): Anomaly[] {
   const { windowS, service } = input
   const th = input.thresholds ?? DEFAULT_THRESHOLDS
@@ -300,10 +314,11 @@ export function detectAnomalies(input: {
   }
 
   // 새 연결 (VM 이 낀 것만, 하나로 묶어서)
-  const newKeys = pairsNow.filter(p => (p.src_vmid || p.dst_vmid) && fresh.has(pairKey(p)))
+  // MOAVI: 정상으로 표시한 새 연결은 빼고 묶음 (연결마다 따로 표시)
+  const newKeys = pairsNow.filter(p => (p.src_vmid || p.dst_vmid) && fresh.has(pairKey(p)) && !input.acked?.has(newPairAckId(pairKey(p))))
   if (newKeys.length) {
     const top = [...newKeys].sort((a, b) => b.bytes - a.bytes)[0]
-    found.push({ id: 'new', kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
+    found.push({ id: NEW_LINKS_ID, kind: 'new', level: 'info', who: nameOf(top.src_vmid, top.src_ip), target: nameOf(top.dst_vmid, top.dst_ip), service: service(top.dst_port, top.protocol), count: newKeys.length, pairKeys: newKeys.map(pairKey) })
   }
 
   const rank = { danger: 0, warn: 1, info: 2 }
@@ -322,15 +337,16 @@ export function rrdSeries(points: RrdPoint[], dir: Direction): Array<{ t: number
 }
 
 /** 일주일 기록을 하루씩 자름 — [오늘, 어제, …] 각각 하루 안 시각(0~86400초)·값 */
-export function splitDays(series: Array<{ t: number; v: number }>, now = Date.now()) {
-  const dayMs = 86_400_000
-  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0)
+export function splitDays(series: Array<{ t: number; v: number }>, now = Date.now(), timeZone?: string) {
+  const clock = serverClock(timeZone)
+  const today = clock(now).date
   const days: Array<Array<{ s: number; v: number }>> = []
   for (const p of series) {
-    const back = Math.floor((startToday.getTime() + dayMs - 1 - p.t) / dayMs)
+    if (!Number.isFinite(p.t)) continue
+    const { date, seconds } = clock(p.t)
+    const back = (today - date) / 86_400_000
     if (back < 0 || back > 6) continue
-    const dayStart = startToday.getTime() - back * dayMs
-    ;(days[back] ??= []).push({ s: (p.t - dayStart) / 1000, v: p.v })
+    ;(days[back] ??= []).push({ s: seconds, v: p.v })
   }
   // 기록 없는 날은 빈 칸(hole)이 되므로 map 대신 길이만큼 채움 — 빈 칸은 for…of 에서 'is not iterable'
   return Array.from({ length: days.length }, (_, i) => (days[i] ?? []).sort((a, b) => a.s - b.s))

@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { renderWithProviders, screen } from '@/__tests__/setup/renderWithProviders'
 
+import { NextIntlClientProvider } from 'next-intl'
+import ko from '@/messages/ko.json'
 import PeerTlsCard from './PeerTlsCard'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -23,9 +25,10 @@ function stubFetch() {
 it('asks in the product dialog, naming the pinned server, before removing a pin', async () => {
   const fetchMock = stubFetch()
   const browserConfirm = vi.spyOn(window, 'confirm')
-  renderWithProviders(<PeerTlsCard en={false} />)
+  renderWithProviders(<NextIntlClientProvider locale='ko' messages={ko} timeZone='America/New_York'><PeerTlsCard /></NextIntlClientProvider>)
   fireEvent.click(await screen.findByLabelText('고정 지우기'))
   const dlg = await screen.findByTestId('confirm-dialog')
+  expect(screen.getByText(/2029.*12.*31/)).toBeInTheDocument()
   expect(dlg.textContent).toContain('"pve-01" (10.0.0.5:8006)')
   expect(browserConfirm).not.toHaveBeenCalled()
   fireEvent.click(within(dlg).getByText('지우기'))
@@ -34,11 +37,11 @@ it('asks in the product dialog, naming the pinned server, before removing a pin'
 
 it('names the CA and does nothing when cancelled', async () => {
   const fetchMock = stubFetch()
-  renderWithProviders(<PeerTlsCard en={false} />)
+  renderWithProviders(<NextIntlClientProvider locale='ko' messages={ko} timeZone='America/New_York'><PeerTlsCard /></NextIntlClientProvider>)
   fireEvent.click(await screen.findByLabelText('CA 기관 CA 지우기'))
   const dlg = await screen.findByTestId('confirm-dialog')
   expect(dlg.textContent).toContain('"기관 CA"')
-  fireEvent.click(within(dlg).getByText('Cancel'))
+  fireEvent.click(within(dlg).getByText(ko.common.cancel))
   await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull())
   expect(fetchMock.mock.calls.some(c => (c[1] as RequestInit | undefined)?.method === 'POST')).toBe(false)
 })

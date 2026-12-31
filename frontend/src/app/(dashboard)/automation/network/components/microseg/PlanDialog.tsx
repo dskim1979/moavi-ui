@@ -27,6 +27,7 @@ import { useGroupRunPoll, type PolledRun } from './useGroupRunPoll'
 import { usePlanPreflights } from './usePlanPreflight'
 import type { PolicyGuest } from './zoneModel'
 import { WriteTip, useMicrosegWrite } from './microsegAccess'
+import RulePlanChanges, { needsRuleAck } from '@/components/moavi/enterprise/network/observe/RulePlanChanges'
 
 type BodyProps = {
   connectionId: string
@@ -109,6 +110,8 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
   const [conflict, setConflict] = useState(false)
   // Restarts the plan (Recompute) and, with it, the read of each cluster's firewall checks.
   const [attempt, setAttempt] = useState(0)
+  // MOAVI: 규칙을 '적용으로 전환'(막기 시작)하는 계획은 무엇이 막히는지 읽고 확인해야 적용 단추가 켜진다.
+  const [ruleAck, setRuleAck] = useState(false)
 
   // Each cluster's run is read through its own cluster; one cluster is read exactly as before the shared policies.
   const planPolled = useGroupRunPoll(planRuns)
@@ -136,6 +139,7 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
     setError(null)
     setConflict(false)
     setPlanRuns(null)
+    setRuleAck(false)
     setAttempt(n => n + 1)
   }
 
@@ -144,7 +148,9 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
     setBusy(true)
     try {
       // Always the current draft: a plan of an older draft cannot be applied (the button is disabled).
-      const started = await api.startApply(policy.version)
+      // MOAVI: 규칙 관찰 변경은 엔진이 이 미리보기 ID와 확인을 다시 검사한다(규칙 변경이 없으면 보지 않음).
+      const ids = (planRuns ?? []).filter(r => r.run_id).map(r => [r.connection_id, r.run_id as string] as const)
+      const started = await api.startApply(policy.version, ids.length > 1 ? { planIds: Object.fromEntries(ids) } : { planId: ids[0]?.[1] })
       setApplyRuns(groupRuns(started, connectionId))
       startRun({ ...startedRuns(started, connectionId), kind: 'apply', label: t('applyLabel'), runningText: t('stripRunning') })
     } catch (e) {
@@ -177,6 +183,7 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
   return (
     <>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+        {!applyRuns && <RulePlanChanges runs={planPolled.map(p => p.run)} acknowledged={ruleAck} onAcknowledge={setRuleAck} />}
         {error instanceof MicrosegApiError && error.code === 'CLUSTER_FIREWALL_OFF'
           ? <FirewallOffRefusal error={error} nameOf={nameOf} />
           : !!error && <MicrosegErrorAlert error={error} onRetry={planRuns ? undefined : recompute} />}
@@ -229,7 +236,7 @@ function PlanBody({ connectionId, policy, reloadPolicy, startRun, onClose, clust
               variant='contained'
               onClick={apply}
               aria-describedby={blockReason ? 'microseg-plan-apply-blocked' : undefined}
-              disabled={!canWrite || !(canApply ?? (singleCanApply(planPolled[0]?.run ?? null, policy, conflict, busy) && offIds.length === 0))}
+              disabled={!canWrite || (needsRuleAck(planPolled.map(p => p.run)) && !ruleAck) || !(canApply ?? (singleCanApply(planPolled[0]?.run ?? null, policy, conflict, busy) && offIds.length === 0))}
             >
               {t('apply')}
             </Button>

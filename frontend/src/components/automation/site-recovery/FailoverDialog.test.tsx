@@ -735,6 +735,8 @@ it('keeps cleanup retry available for an interrupted clone test with partial cle
   expect(screen.queryByText(/Clones destroyed, configuration restored/)).not.toBeInTheDocument()
   expect(screen.getByText('clone still in use')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Cleanup test' }))
+  expect(onCleanup).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm cleanup' }))
   expect(onCleanup).toHaveBeenCalledOnce()
 })
 
@@ -752,6 +754,8 @@ it.each([
   expect(screen.queryByText('Cleanup completed')).not.toBeInTheDocument()
   expect(screen.getByText('Cleanup did not complete')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Cleanup test' }))
+  expect(onCleanup).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm cleanup' }))
   expect(onCleanup).toHaveBeenCalledOnce()
 })
 

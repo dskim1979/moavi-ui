@@ -15,12 +15,8 @@ import { defaultLocale, locales, type Locale } from '@/i18n/config'
 // English names on purpose: models follow "answer in Simplified Chinese"
 // more reliably than a native-script label.
 const languageNames: Record<Locale, string> = {
-  fr: 'French',
   en: 'English',
-  de: 'German',
-  'zh-CN': 'Simplified Chinese',
   ko: 'Korean',
-  es: 'Spanish',
 }
 
 /**

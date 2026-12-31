@@ -43,7 +43,7 @@ export const pveClusterId = (cluster: string) => `pvecluster:${cluster}`
  * One green for every allowed flow (the zone colour stays on its circle) and, dashed, for the exceptions between guests;
  * blue for blocked, dashed red for unprotected.
  */
-export const EDGE_COLORS = { allowed: '#2e7d32', exception: '#2e7d32', blocked: '#1565c0', unprotected: '#e53935', outside: '#9e9e9e' } as const
+export const EDGE_COLORS = { allowed: '#2e7d32', exception: '#2e7d32', blocked: '#1565c0', unprotected: '#d97706', outside: '#9e9e9e' } as const
 
 /** A cluster of a shared policy as the map names it (general words for one outside the user's scope). */
 export type MapCluster = { id: string; name: string }
