@@ -31,7 +31,7 @@ export function useInboxSummary(enabled: boolean, provider: boolean) {
   const readExtras = enabled && provider
   const moaviBmc = useMoaviBmcAlertRows(readExtras)
   const moaviVmw = useVmwareAll(readExtras)
-  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])
+  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true, ko), [moaviVmw.conns, ko])
   const moaviVmwRows = moaviVmwAll.filter(r => !r._moaviDeleted)
   const moaviVmwDeleted = moaviVmwAll.filter(r => r._moaviDeleted)
   const replicas = useReplicaAlertRows(ko, readExtras)

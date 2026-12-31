@@ -63,6 +63,13 @@ describe('vmwareModel', () => {
     expect(row).toMatchObject({ severity: 'critical', status: 'active', resource: 'esxi-01', resource_type: 'node' })
     expect(isVmwareAlertId(row.id)).toBe(true)
   })
+
+  it('shows the default vCenter alarm names in Korean and keeps custom names as they are', () => {
+    const named = (name: string) => ({ ...conn, monitor: { ...conn.monitor!, alarms: [{ ...conn.monitor!.alarms[0], name }] } })
+    expect(vmwareAlertRows([named('Datastore usage on disk')], false, true)[0].message).toMatch(/^데이터스토어 디스크 사용률 \(/)
+    expect(vmwareAlertRows([named('Datastore usage on disk')])[0].message).toMatch(/^Datastore usage on disk \(/)
+    expect(vmwareAlertRows([named('우리 경보')], false, true)[0].message).toMatch(/^우리 경보 \(/)
+  })
 })
 
 describe('MoaviVmwareTreeSection', () => {

@@ -38,7 +38,7 @@ export function useNocAlerts(ko: boolean, enabled = true) {
   const replicas = useReplicaAlertRows(ko, enabled)
   const net = useNetAnomalyAlertRows(ko, enabled)
 
-  const hvRows = useMemo(() => vmwareAlertRows(hv.conns), [hv.conns])
+  const hvRows = useMemo(() => vmwareAlertRows(hv.conns, false, ko), [hv.conns, ko])
   // row: 원래 행, dash: 대시보드가 계산한 경보면 그 원본 (대시보드 목록에 그대로 보임)
   const items = useMemo<Array<{ alert: NocAlert; row: any; dash?: any }>>(() => {
     const d = basic.data?.data
