@@ -13158,6 +13158,13 @@ n7('src/app/api/v1/orchestrator/alerts/route.ts', [
      '(newest ? new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime() : 0) ||'),
 ])
 
+# MOAVI: 상단 종 — 하드웨어·VM 알림과 엔진 경보를 합쳐 최근 순
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('    ...drsNotifications,\n    ...bmcNotifications, // MOAVI\n    ...notifications\n  ]\n',
+     '    ...drsNotifications,\n    // MOAVI: 하드웨어·VM 상태·디스크 알림과 엔진 경보를 합쳐 가장 최근에 생긴 것부터\n    ...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  ]\n',
+     '...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))'),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)
