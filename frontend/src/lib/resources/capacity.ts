@@ -232,6 +232,8 @@ export function buildStoragePools(
   for (const snapshot of snapshots) {
     for (const storage of snapshot.storages) {
       if (storage.status !== 'available' || !storage.storage || !storage.node || !(storage.maxdisk && storage.maxdisk > 0)) continue
+      // MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 합계에서 뺀다. 스토리지 화면의 '무제한'과 같은 기준
+      if (storage.maxdisk >= 2 ** 55) continue
       const shared = storage.shared === 1 || storage.shared === true
       const key = shared ? `${snapshot.id}::${storage.storage}` : storageEntryKey(snapshot.id, storage.node, storage.storage)
       const series = daily.get(storageEntryKey(snapshot.id, storage.node, storage.storage))

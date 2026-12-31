@@ -680,7 +680,8 @@ function RootInventoryView({
                 <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mt: 0.5 }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-cloud-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />
-                    {t('inventory.counts.clusters', { count: clusters.length })}
+                    {/* MOAVI: 트리와 같은 기준 — 노드가 2대 이상인 연결만 클러스터(VM 이 있는 연결 수가 아니라) */}
+                    {t('inventory.counts.clusters', { count: new Set(hosts.map(h => h.connId).filter((id, i, all) => all.indexOf(id) !== i)).size })}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     <i className="ri-server-line" style={{ fontSize: 13, marginRight: 3, verticalAlign: 'middle' }} />

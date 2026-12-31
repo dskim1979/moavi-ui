@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState, type ComponentProps } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import TablePagination from '@mui/material/TablePagination'
 
 import PlacementConstraintsCard from '@/components/automation/drs/PlacementConstraintsCard'
@@ -50,6 +50,7 @@ export function DrsPlacement({ rules, vms, checked, open, onOpen, onRules, loadi
   const t = useTranslations('drsPlacement')
   const common = useTranslations()
   const page = useTranslations('drsPage')
+  const ko = useLocale() === 'ko'
   const [index, setIndex] = useState(0)
   const [size, setSize] = useState(20)
   const { pinnedGuests, restrictedGuests = [], excludedGuests = [], balancingDomains } = report
@@ -62,13 +63,15 @@ export function DrsPlacement({ rules, vms, checked, open, onOpen, onRules, loadi
     const fixed = rule.type === 'node-affinity'
     const together = rule.type === 'affinity'
     const result = checked(rule)
+    // 풀·태그로 만든 규칙인데 지금 그 안에 VM 이 없으면 점검할 대상이 없다('미점검'이 아님)
+    const none = !rule.vmids.length
     rows.push({
       id: 'rule-' + rule.id, icon: fixed ? 'ri-lock-line' : 'ri-node-tree', color: fixed ? 'blue' : 'violet',
       kind: t(fixed ? 'fixed' : together ? 'together' : 'apart'),
-      guests: rule.vmids.map(id => names.get(id) || '#' + id).join(' · ') || rule.name,
+      guests: none ? (ko ? `${rule.name} · VM 없음` : `${rule.name} · no VMs`) : rule.vmids.map(id => names.get(id) || '#' + id).join(' · '),
       condition: fixed ? t('allowed', { nodes: rule.nodes.join(', ') || '—' }) : page(together ? 'affinityDesc' : 'antiAffinityDesc'),
-      state: t(result == null ? 'unchecked' : result ? 'ok' : 'violation'),
-      tone: result == null ? 'low' : result ? 'teal' : 'critical',
+      state: none ? (ko ? '대상 없음' : 'No VMs') : t(result == null ? 'unchecked' : result ? 'ok' : 'violation'),
+      tone: none || result == null ? 'low' : result ? 'teal' : 'critical',
     })
   }
   for (const g of restrictedGuests) {

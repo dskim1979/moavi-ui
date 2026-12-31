@@ -537,7 +537,7 @@ export const WIDGET_REGISTRY = {
     description: 'Anomalies of the last hour, blocked traffic, drifts, VM firewalls and pending changes of a connection',
     icon: 'ri-shield-check-line',
     category: 'monitoring',
-    defaultSize: { w: 7, h: 13 },
+    defaultSize: { w: 7, h: 9 },
     minSize: { w: 4, h: 8 },
     maxSize: { w: 12, h: 24 },
     noContainer: true,

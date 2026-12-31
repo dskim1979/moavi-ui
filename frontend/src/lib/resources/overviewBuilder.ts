@@ -1028,7 +1028,8 @@ async function buildResourcesOverview({ prisma, tenantId, filterConnectionId, da
           }
           
           // Agréger le stockage (données synchrones) et préparer les requêtes RRD
-          const availableStorages = storages.filter(s => s.status === 'available')
+          // MOAVI: 용량을 2^55 바이트 이상으로 알리는 저장소(제한 없는 NFS 등)는 사용률 추이에서도 뺀다
+          const availableStorages = storages.filter(s => s.status === 'available' && !(Number(s.maxdisk) >= 2 ** 55))
 
           // Identifier les storages qui ont besoin de requêtes RRD
           // A shared storage reports the same history on every node: read it once

@@ -96,7 +96,8 @@ function StateCell({ w }: { w: GpuWorkload }) {
       </Box>
     )
   }
-  return <Typography variant='body2' color='text.secondary'>-</Typography>
+  // MOAVI: 충돌·템플릿이 아니면 '-' 대신 VM 상태(실행 중·꺼짐)
+  return <Typography variant='body2' color='text.secondary'>{t(`vmStatus.${w.vmStatus === 'running' ? 'running' : 'stopped'}`)}</Typography>
 }
 
 function WorkloadRow({

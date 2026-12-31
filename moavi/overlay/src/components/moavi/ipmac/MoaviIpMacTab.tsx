@@ -346,7 +346,8 @@ export default function MoaviIpMacTab({ children }: {
                 <TableCell align='right' sx={{ width: 70 }}>{T.colCpu}</TableCell>
                 <TableCell align='right' sx={{ width: 80 }}>{T.colMem}</TableCell>
                 <TableCell>{T.colIp}</TableCell>
-                <TableCell>{T.colMac}</TableCell>
+                {/* MAC 한 줄(17자)이 두 줄로 잘리지 않게 */}
+                <TableCell sx={{ minWidth: 170 }}>{T.colMac}</TableCell>
                 <TableCell>{T.colNet}</TableCell>
                 <TableCell>{tr('open')}</TableCell>
               </TableRow>

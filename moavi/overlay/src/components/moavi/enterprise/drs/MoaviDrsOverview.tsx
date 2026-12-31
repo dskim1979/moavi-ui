@@ -277,7 +277,7 @@ export default function MoaviDrsOverview(p: MoaviDrsOverviewProps) {
               {endpoint(r.source_node, 'blue')}<span className="da-arrow">{nameOf(r)}<i /></span>{endpoint(r.target_node, 'teal')}
             </button>)}</div>
           <small>{picked.length > 3 && t('extra', { n: picked.length - 3 }) + ' · '}{known && t('projection', { metric })}</small>
-        </> : <div className="da-empty">{t(p.rows.length ? 'none' : 'empty')}</div>}
+        </> : p.rows.length ? <div className="da-empty">{t('none')}</div> : null}
       </section>
     </div>
     <section className="da-card" id="drs-moves" tabIndex={-1} data-testid="drs-moves">
