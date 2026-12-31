@@ -26,6 +26,42 @@ Proxmox 로 이관하거나 운영 중 복제해 DR·개발·테스트 환경으
 
 - 개발·공급: **(주)매커스시스템즈 MAKUS SYSTEMS**
 
+## 화면
+
+<p align="center">
+  <a href="moavi/docs/assets/manual/screens/network-onepage-zone.webp"><img src="moavi/docs/assets/manual/screens/network-onepage-zone.webp" alt="네트워크 보안 현황" width="100%"></a><br>
+  <sub><b>네트워크 보안 현황</b> — 막힌 통신·적용 대기·VM 방화벽·이상 트래픽과 영역 간 통신 흐름을 한 화면에서 보고, 이상 탐지에서 바로 막습니다.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="moavi/docs/assets/features/noc.webp" alt="관제 화면"><br><sub><b>관제 화면</b> — 지사·서버·VM 상태와 경보를 지도 한 장에서</sub></td>
+    <td width="50%" valign="top"><img src="moavi/docs/assets/features/dashboard-map.webp" alt="대시보드"><br><sub><b>대시보드</b> — 데이터센터 지도와 클러스터·VM·알림·백업 요약</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="moavi/docs/assets/manual/screens/network-path-search.webp" alt="정책 및 경로 검색"><br><sub><b>정책 및 경로 검색</b> — 이 통신이 어디서 막히는지, 어떤 규칙 때문인지 흐름 지도에서 찾기</sub></td>
+    <td valign="top"><img src="moavi/docs/assets/features/traffic-anomaly.webp" alt="이상 트래픽"><br><sub><b>이상 트래픽</b> — 평소와 다른 통신을 찾아 조치를 권함</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="moavi/docs/assets/features/hypervisors.webp" alt="다른 하이퍼바이저"><br><sub><b>다른 하이퍼바이저</b> — VMware·Hyper-V·Nutanix·Citrix XenServer 를 같은 트리에서</sub></td>
+    <td valign="top"><img src="moavi/docs/assets/features/dr-vmware.webp" alt="VMware → Proxmox DR"><br><sub><b>VMware → Proxmox DR</b> — 운영 중 복제, 테스트 VM·DR 훈련·운영 전환</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="moavi/docs/assets/features/hardware-bmc.webp" alt="하드웨어 상태"><br><sub><b>하드웨어 상태</b> — 서버 BMC 온도·팬·전원·전력과 UPS</sub></td>
+    <td valign="top"><img src="moavi/docs/assets/features/backup-console.webp" alt="백업 콘솔"><br><sub><b>백업 콘솔</b> — 보호율·성공률·데이터 절감·다음 일정</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="moavi/docs/assets/features/report.webp" alt="한국형 보고서"><br><sub><b>한국형 보고서</b> — 공공기관 양식, PDF·한글·워드·엑셀</sub></td>
+    <td valign="top"><img src="moavi/docs/assets/manual/screens/resource-analysis.webp" alt="자원 분석"><br><sub><b>자원 분석·사이징</b> — 1분 단위 실측으로 최대 부하 시점과 원인 VM</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="moavi/docs/assets/features/drs.webp" alt="DRS"><br><sub><b>DRS</b> — 서버 부하를 비교해 옮기면 좋은 VM 을 권함</sub></td>
+    <td valign="top"><img src="moavi/docs/assets/manual/screens/ai-panel.webp" alt="AI 운영 도우미"><br><sub><b>AI 운영 도우미</b> — 인프라 상태를 직접 조회해 근거와 함께 한국어로 답변</sub></td>
+  </tr>
+</table>
+
+모두 데모의 예시 자료이며 실제 고객 정보가 아닙니다. 기능별 화면 설명은 [온라인 매뉴얼](https://dskim1979.github.io/moavi-ui/)에 있습니다.
+
 ## ProxCenter 기반 (Based on ProxCenter)
 
 MOAVI 는 오픈소스 [ProxCenter](https://github.com/adminsyspro/proxcenter-ui) 커뮤니티판(AGPL-3.0)을 포크해 만들었습니다.
