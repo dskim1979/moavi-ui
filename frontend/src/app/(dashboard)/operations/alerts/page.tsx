@@ -353,7 +353,7 @@ return () => setPageInfo('', '', '')
 
   // Derive state from SWR data
   const {
-    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,
+    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading, partialNote,
     moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,
   } = useInboxSummary(isEnterprise, currentTenant?.id === 'default')
   const mergeRows = (data: { data?: AlertData[] } | undefined): AlertData[] =>
@@ -1023,7 +1023,11 @@ return <Chip size="small" label={labels[p.value] || p.value} color={colors[p.val
         </button>}
       </div>
       {tab === 0 && (<>
-        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx('partial')}</Alert>}
+        {/* MOAVI: 닿지 않는 연결만 원인이면 그 이름을 알려 줌 (엔진 경보 목록은 정상) */}
+        {(unavailable || pendingError || summaryError) && (partialNote && !summaryError && !(alertsError || alertsData?.error)
+          && !(statusFilter !== 'active' && (pendingQuery.error || pendingData?.error))
+          ? <Alert severity="info">{partialNote}</Alert>
+          : <Alert severity="warning">{tx('partial')}</Alert>)}
         {statusFilter !== 'active' && missing > 0 && <Alert severity="info">{t('alertRange.listLimited', { n: alertsData.data.length, total: alertsData.total })}</Alert>}
         <MoaviAlertsSummary alerts={pending} counts={counts} display={display} kind={kind} loading={pendingLoading || summaryLoading} unavailable={pendingError || summaryError}
           onKind={k => showPending(k === kind ? null : k)} onOldest={id => showPending(null, id)} />

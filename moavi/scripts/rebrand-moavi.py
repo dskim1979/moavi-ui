@@ -13525,6 +13525,27 @@ n7('src/components/changes/ChangeJournal.tsx', [
      "bgcolor: BACKUP_STATE_COLORS[b.state] === 'default' ? 'action.hover' : `rgb(var(--mui-palette-${BACKUP_STATE_COLORS[b.state]}-mainChannel) / 0.12)` }}"),
 ])
 
+# MOAVI: 알림 — 닿지 않는 연결만 원인이면 '일부 알림을 읽지 못함' 대신 그 연결 이름
+n7('src/app/(dashboard)/operations/alerts/page.tsx', [
+    ('  const {\n    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,\n    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,\n',
+     '  const {\n    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading, partialNote,\n    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,\n',
+     'counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading, partialNote,'),
+    ('      {tab === 0 && (<>\n        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}\n        {statusFilter !== \'active\' && missing > 0 && <Alert severity="info">{t(\'alertRange.listLimited\', { n: alertsData.data.length, total: alertsData.total })}</Alert>}\n',
+     '      {tab === 0 && (<>\n        {/* MOAVI: 닿지 않는 연결만 원인이면 그 이름을 알려 줌 (엔진 경보 목록은 정상) */}\n        {(unavailable || pendingError || summaryError) && (partialNote && !summaryError && !(alertsError || alertsData?.error)\n          && !(statusFilter !== \'active\' && (pendingQuery.error || pendingData?.error))\n          ? <Alert severity="info">{partialNote}</Alert>\n          : <Alert severity="warning">{tx(\'partial\')}</Alert>)}\n        {statusFilter !== \'active\' && missing > 0 && <Alert severity="info">{t(\'alertRange.listLimited\', { n: alertsData.data.length, total: alertsData.total })}</Alert>}\n',
+     '{(unavailable || pendingError || summaryError) && (partialNote && !summaryError && !(alertsError || alertsData?.error)'),
+])
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('  // summary the alerts page shows, so both always agree (#1086).\n  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =\n    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)\n',
+     '  // summary the alerts page shows, so both always agree (#1086).\n  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading, partialNote } =\n    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)\n',
+     'const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading, partialNote } ='),
+    ('          {/* Notifications */}\n          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}\n            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />\n',
+     "          {/* Notifications */}\n          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError} note={!summaryError ? partialNote : ''}\n            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />\n",
+     "<PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError} note={!summaryError ? partialNote : ''}"),
+    ("        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>\n          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}\n        </Typography>}\n",
+     "        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>\n          {extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}\n        </Typography>}\n",
+     "{extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

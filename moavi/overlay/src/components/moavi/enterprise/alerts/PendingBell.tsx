@@ -4,10 +4,12 @@ import type { MouseEventHandler } from 'react'
 import { Badge, IconButton, Tooltip } from '@mui/material'
 import { useTranslations } from 'next-intl'
 
-export default function PendingBell({ counts, notices, partial, loading, onOpen }: {
+export default function PendingBell({ counts, notices, partial, note, loading, onOpen }: {
   counts?: { total_active: number; critical: number }
   notices: number
   partial: boolean
+  /** 원인을 아는 일부 누락(닿지 않는 연결) — 있으면 막연한 안내 대신 */
+  note?: string
   loading: boolean
   onOpen: MouseEventHandler<HTMLButtonElement>
 }) {
@@ -17,7 +19,7 @@ export default function PendingBell({ counts, notices, partial, loading, onOpen 
     t('navbar.notifications'),
     counts && t('alerts.inboxA.active') + ' ' + n,
     notices > 0 && t('alertRange.other', { n: notices }),
-    partial ? t('alerts.inboxA.partial') : loading && t('common.loading'),
+    partial ? (note || t('alerts.inboxA.partial')) : loading && t('common.loading'),
   ].filter(Boolean).join(' · ')
   return (
     <Tooltip title={label}>
