@@ -64,13 +64,17 @@ export async function judge(req: Request, en: boolean, policyPreview?: unknown, 
   const vms = guests.map(({ cpuNow: _c, memNow: _m, id: _i, ...g }) => g)
 
   const ev = await engine(req, "POST", "/moavi/rightsizing/evaluate", { vms, policy: policyPreview }, ctx).catch(() => null)
+  let policy: RsPolicy = (policyPreview as RsPolicy) || RS_DEFAULT
+  let known = false
   if (ev?.ok) {
     const j = await ev.json()
-    return { policy: j.policy, results: j.results, mode: "history" }
+    // 사용 기록이 한 대도 없으면(막 설치·기록 시작 전) 모두 '판단 보류'가 되므로 지금 사용률로
+    if (!vms.length || Number(j.historyVms) > 0) return { policy: j.policy, results: j.results, mode: "history" }
+    policy = { ...policy, ...j.policy }
+    known = true
   }
   // 기록이 없는 판·엔진 없음 → 지금 사용률로 (정책은 저장된 것, 없으면 표준)
-  let policy: RsPolicy = (policyPreview as RsPolicy) || RS_DEFAULT
-  if (!policyPreview) {
+  if (!policyPreview && !known) {
     const pr = await engine(req, "GET", "/moavi/rightsizing/policy", undefined, ctx).catch(() => null)
     if (pr?.ok) policy = await pr.json()
   }
