@@ -119,7 +119,7 @@ export default function RightsizingTable({ data, loading, onOpenVm, policyNote, 
       )}
       <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap sx={{ px: '18px', py: '12px', borderTop: 1, borderColor: 'divider' }}>
         <Tooltip title={policyNote || t('resources.rightsizing.method')} arrow>
-          <Typography tabIndex={0} variant="caption" color="text.secondary">{t('resources.overview.method')} ⓘ</Typography>
+          <Typography tabIndex={0} variant="caption" color="text.secondary">{policyNote ? (locale === 'en' ? 'Allocated → advised · by the sizing policy' : '할당 → 권장　·　판단 정책 기준') : t('resources.overview.method')} ⓘ</Typography>
         </Tooltip>
         {moreHref && (
           <Typography component={Link} href={moreHref} variant="caption" sx={{ fontWeight: 700, color: 'primary.main', textDecoration: 'none' }}>
