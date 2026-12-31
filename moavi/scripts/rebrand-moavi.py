@@ -39,6 +39,44 @@ for _loc in DROPPED_LOCALES:
             _dropped.unlink()
             changed.append(str(_dropped.relative_to(ROOT)) + " (삭제)")
 
+# ProxCenter 에서 온 뒤 화면 어디서도 쓰지 않는 파일과 그 시험 (2026-12-31) — upstream 이 다시 들여와도 지움
+#   import·동적 import·문자열 경로 어디에도 참조가 없음을 확인. HostsCard 의 Sparkline 두 파일은 HostsCard 만 쓰던 것
+UNUSED_UPSTREAM = (
+    "src/app/(dashboard)/automation/drs/nodeAxisLayout.test.ts",
+    "src/app/(dashboard)/automation/drs/nodeAxisLayout.ts",
+    "src/app/(dashboard)/automation/network/components/ObservedTraffic.tsx",
+    "src/app/(dashboard)/automation/network/components/TopConversations.tsx",
+    "src/app/(dashboard)/automation/network/components/TopTalkers.test.tsx",
+    "src/app/(dashboard)/automation/network/components/TopTalkers.tsx",
+    "src/components/compliance/CollectionSettingsCard.test.tsx",
+    "src/components/compliance/CollectionSettingsCard.tsx",
+    "src/components/compliance/RiskAcceptanceDialog.test.tsx",
+    "src/components/compliance/RiskAcceptanceDialog.tsx",
+    "src/components/illustrations/SiteRecoveryIllustration.tsx",
+    "src/components/layout/DashboardWidthGate.tsx",
+    "src/components/mydc/HostsCard.tsx",
+    "src/components/mydc/SparklineCell.tsx",
+    "src/components/mydc/SparklineTooltips.tsx",
+    "src/components/RiIcon.tsx",
+    "src/components/settings/AvailabilitySettingsTab.test.tsx",
+    "src/components/settings/AvailabilitySettingsTab.tsx",
+    "src/components/settings/ha/HaOpsPanel.tsx",
+    "src/components/VmConfigEditor.tsx",
+    "src/components/VmWaffleChart.tsx",
+    "src/hooks/useDemoGuard.ts",
+    "src/hooks/useEvents.ts",
+    "src/lib/demo/is-demo.ts",
+    "src/lib/reports/reportTypeLabel.test.ts",
+    "src/lib/reports/reportTypeLabel.ts",
+    "src/messages/rolling-updates-en.json",
+    "src/messages/rolling-updates-ko.json",
+)
+for _rel in UNUSED_UPSTREAM:
+    _unused = FE / _rel
+    if _unused.exists():
+        _unused.unlink()
+        changed.append(str(_unused.relative_to(ROOT)) + " (삭제)")
+
 # upstream 기반 버전 (패턴이 버전마다 다른 곳에서 고름) — 예: (1, 4, 13)
 UP = tuple(int(x) for x in re.search(r'"version":\s*"(\d+)\.(\d+)\.(\d+)', (FE / "package.json").read_text(encoding="utf-8")).groups())
 
@@ -2098,9 +2136,6 @@ _HW_SITES = [
     ("src/components/layout/shared/CommandPalette.jsx",
      r"<NodeIcon status=\{node\.status\} maintenance=\{node\.maintenance\} size=\{18\}",
      " hwConn={node.connId} hwNode={node.node}"),
-    ("src/components/mydc/HostsCard.tsx",
-     r"<NodeIcon status=\{h\.status\} maintenance=\{h\.maintenance\} size=\{16\}",
-     " hwConn={h.connId} hwNode={h.node}"),
     ("src/components/VmsTable.tsx",
      r"<NodeIcon status=\{nodeSt\} size=\{14\}",
      " hwConn={params.row.connId} hwNode={params.row.node}"),
