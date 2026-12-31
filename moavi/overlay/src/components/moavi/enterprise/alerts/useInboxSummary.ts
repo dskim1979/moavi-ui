@@ -31,7 +31,7 @@ export function useInboxSummary(enabled: boolean, provider: boolean) {
   const readExtras = enabled && provider
   const moaviBmc = useMoaviBmcAlertRows(readExtras)
   const moaviVmw = useVmwareAll(readExtras)
-  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true), [moaviVmw.conns])
+  const moaviVmwAll = useMemo(() => vmwareAlertRows(moaviVmw.conns, true, ko), [moaviVmw.conns, ko])
   const moaviVmwRows = moaviVmwAll.filter(r => !r._moaviDeleted)
   const moaviVmwDeleted = moaviVmwAll.filter(r => r._moaviDeleted)
   const replicas = useReplicaAlertRows(ko, readExtras)
@@ -41,10 +41,16 @@ export function useInboxSummary(enabled: boolean, provider: boolean) {
   const extraRows = readExtras ? [...moaviBmc.rows, ...moaviVmwRows, ...replicas, ...moaviNet.rows] : []
   const extraError = !!(moaviBmc.error || moaviVmw.error || moaviVmw.conns.some(c => c.error || c.ok === false) ||
     replicaFeed.error || trafficFeed.error)
+  // 닿지 않는 다른 하이퍼바이저 연결만 원인이면 막연한 '일부 알림을 읽지 못함' 대신 그 연결 이름을 알려 준다
+  const unreadConns = readExtras ? moaviVmw.conns.filter(c => c.error || c.ok === false).map(c => c.name) : []
+  const extraOtherError = !!(moaviBmc.error || moaviVmw.error || replicaFeed.error || trafficFeed.error)
+  const partialNote = !extraOtherError && unreadConns.length ? (ko
+    ? `연결에 닿지 않아 그 연결의 알림은 빠져 있습니다: ${unreadConns.join(', ')}. 끊긴 연결은 '연결 끊김' 경보로 표시됩니다.`
+    : `Could not reach ${unreadConns.join(', ')} — alerts from these connections are missing. Each appears as a connection-down alert.`) : ''
   const extraLoading = !!(moaviBmc.isLoading || moaviVmw.loading || replicaFeed.isLoading || trafficFeed.isLoading)
   return {
     counts: inboxTotals(summary.data, extraRows), refreshSummary: summary.mutate,
     summaryError: !!(summary.error || summary.data?.error), summaryLoading: summary.isLoading,
-    extraError, extraLoading, extraRows, moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,
+    extraError, extraLoading, extraRows, unreadConns, partialNote, moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,
   }
 }

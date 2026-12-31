@@ -175,13 +175,15 @@ export function resourceCount(rows: InboxAlert[]) {
 
 export const repeats = (a: InboxAlert) => Math.max(1, Number(a.occurrences) || 1)
 export const firstTime = (a: InboxAlert) => time(a.first_seen_at) || Infinity
+/** 묶음에서 가장 최근에 생긴 경보의 시각 (모르면 가장 오래된 것으로) */
+const newestTime = (alerts: InboxAlert[]) => Math.max(...alerts.map(a => time(a.first_seen_at) || -Infinity))
 
 // 포괄적인 유형이나 메시지 문구만으로 서로 다른 장애를 합치지 않는다.
 const metricTypes = new Set([
   'cpu', 'memory', 'disk', 'disk_latency', 'storage_usage', 'node_down', 'vm_down',
   'cluster_quorum', 'replication_rpo', 'replication_failed', 'osd_latency',
   'ha_recovery_failed', 'iscsi_failure', 'san_path_down',
-  'sflow_telemetry', 'sflow_missing', 'gpu_temperature', 'gpu_temp', 'snapshot_age',
+  'sflow_telemetry', 'sflow_missing', 'gpu_temperature', 'gpu_temp', 'snapshot_age', 'connection_down',
 ])
 
 function causeKey(a: InboxAlert) {
@@ -205,7 +207,8 @@ export function byCause(rows: InboxAlert[]) {
     const latest = alerts.reduce((prev, a) => time(a.last_seen_at) > time(prev.last_seen_at) ? a : prev)
     return { key, alerts, first, latest, count: alerts.reduce((sum, a) => sum + repeats(a), 0) }
   }).sort((a, b) => SEVERITY_RANK[a.first.severity] - SEVERITY_RANK[b.first.severity]
-    || firstTime(a.first) - firstTime(b.first) || a.key.localeCompare(b.key))
+    // 같은 등급은 가장 최근에 생긴 것부터 (방금 뜬 경보가 오래된 경보 뒤에 묻히지 않게)
+    || newestTime(b.alerts) - newestTime(a.alerts) || a.key.localeCompare(b.key))
 }
 
 export function inventoryLink(a: InboxAlert, allowed: (permission: string, kind: 'node' | 'vm' | 'storage', id: string) => boolean) {

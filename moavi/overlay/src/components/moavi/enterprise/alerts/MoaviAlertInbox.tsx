@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Menu, MenuItem } from '@mui/material'
+import { useLocale } from 'next-intl'
 
 import { byCause, gaugeOf, kindOf, repeats, resourceLabel, sourceOf, type InboxAlert } from './alertsModel'
 import { icons, type AlertDisplay } from './useAlertDisplay'
@@ -118,6 +119,7 @@ function Detail({ alert: a, group, props }: { alert: InboxAlert; group: InboxAle
 export default function MoaviAlertInbox(props: Props) {
   const { alerts, display, timeAgo, select, selected, table, pending } = props
   const { t, common, number, age, reason } = display
+  const locale = useLocale()
   const groups = table ? [] : byCause(alerts)
   const id = selected ?? groups[0]?.first.id
   const group = groups.find(g => g.alerts.some(a => a.id === id))
@@ -138,7 +140,7 @@ export default function MoaviAlertInbox(props: Props) {
       <div className="ma-head">
         <i className="ri-list-check-2" /><h2>{t(pending && !table ? 'first' : 'list')}</h2>
         <span className="ma-chip">{table ? t('total', { n: number(alerts.length) }) : t('groups', { n: number(groups.length) })}</span>
-        <small className="ma-end ma-order">{!table && t('sort')}</small>{props.viewButton}
+        <small className="ma-end ma-order">{!table && (locale === 'en' ? 'Severity, then newest first' : '심각도순 · 같은 등급은 최근 순')}</small>{props.viewButton}
       </div>
       {props.filters}
       {table || <div className="ma-rows" ref={list}>

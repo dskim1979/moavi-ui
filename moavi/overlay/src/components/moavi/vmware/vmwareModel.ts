@@ -145,7 +145,53 @@ export async function postHvAlarmAction(action: 'ack' | 'unack' | 'delete' | 're
   return Number(j?.count) || 0
 }
 
-export function vmwareAlertRows(conns: VmwConn[], withDeleted = false) {
+/** vCenter 기본 경보 이름(영문) → 한국어. 목록에 없는 이름(사용자 정의 경보 등)은 원래 이름 그대로 */
+const VC_ALARM_KO: Record<string, string> = {
+  'Datastore usage on disk': '데이터스토어 디스크 사용률',
+  'Host CPU usage': '호스트 CPU 사용률',
+  'Host memory usage': '호스트 메모리 사용률',
+  'Virtual machine CPU usage': 'VM CPU 사용률',
+  'Virtual machine memory usage': 'VM 메모리 사용률',
+  'Host connection and power state': '호스트 연결·전원 상태',
+  'Host connection failure': '호스트 연결 실패',
+  'Cannot connect to storage': '스토리지에 연결할 수 없음',
+  'Network connectivity lost': '네트워크 연결 끊김',
+  'Network uplink redundancy lost': '네트워크 업링크 이중화 끊김',
+  'Network uplink redundancy degraded': '네트워크 업링크 이중화 저하',
+  'Host error': '호스트 오류',
+  'Virtual machine error': 'VM 오류',
+  'Host hardware power status': '호스트 하드웨어 전원 상태',
+  'Host hardware temperature status': '호스트 하드웨어 온도 상태',
+  'Host hardware fan status': '호스트 하드웨어 팬 상태',
+  'Host hardware voltage': '호스트 하드웨어 전압',
+  'Host hardware system board status': '호스트 시스템 보드 상태',
+  'Host memory status': '호스트 메모리 상태',
+  'Host processor status': '호스트 프로세서 상태',
+  'Host storage status': '호스트 스토리지 상태',
+  'Host battery status': '호스트 배터리 상태',
+  'Status of other host hardware objects': '기타 호스트 하드웨어 상태',
+  'Host IPMI System Event Log status': '호스트 IPMI 이벤트 로그 상태',
+  'Host Baseboard Management Controller status': '호스트 BMC 상태',
+  'Health status changed alarm': '상태 점검 결과 변경',
+  'Certificate Status': '인증서 상태',
+  'License inventory monitoring': '라이선스 사용 현황',
+  'License error': '라이선스 오류',
+  'vSphere HA host status': 'vSphere HA 호스트 상태',
+  'vSphere HA failover in progress': 'vSphere HA 장애 조치 진행 중',
+  'vSphere HA virtual machine failover failed': 'vSphere HA VM 장애 조치 실패',
+  'Insufficient vSphere HA failover resources': 'vSphere HA 장애 조치 자원 부족',
+  'vSphere HA virtual machine monitoring error': 'vSphere HA VM 감시 오류',
+  'Thin-provisioned volume capacity threshold exceeded': '씬 프로비저닝 볼륨 용량 임계 초과',
+  'Datastore cluster is out of space': '데이터스토어 클러스터 공간 부족',
+  'Virtual machine Consolidation Needed status': 'VM 스냅숏 통합 필요',
+  'Migration error': '마이그레이션 오류',
+  'Host service console swap rates': '호스트 스왑 비율',
+  'Timed out starting Secondary VM': '보조 VM 시작 시간 초과',
+  'No compatible host for Secondary VM': '보조 VM 을 둘 호환 호스트 없음',
+}
+const vcAlarmName = (name: string, ko: boolean) => (ko && VC_ALARM_KO[name.trim()]) || name
+
+export function vmwareAlertRows(conns: VmwConn[], withDeleted = false, ko = false) {
   return conns.flatMap(c => (c.monitor?.alarms ?? []).filter(a => withDeleted || !a.moaviDeleted).map(a => ({
     id: `${VMW_ALERT_PREFIX}${c.id}-${a.key}`,
     _moaviSince: a.time || '',
@@ -160,7 +206,7 @@ export function vmwareAlertRows(conns: VmwConn[], withDeleted = false) {
     resource: a.entityName,
     resource_type: a.entityType === 'HostSystem' ? 'node' : a.entityType === 'VirtualMachine' ? 'vm' : 'storage',
     resource_name: c.name,
-    message: `${a.name} (${HV_META[kindOf(c)].manager} · ${a.entityName})`,
+    message: `${kindOf(c) === 'vmware' ? vcAlarmName(a.name, ko) : a.name} (${HV_META[kindOf(c)].manager} · ${a.entityName})`,
     current_value: 0,
     threshold: 0,
     unit: '',

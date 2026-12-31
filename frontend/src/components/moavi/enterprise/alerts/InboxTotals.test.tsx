@@ -63,3 +63,12 @@ it('uses the inbox severity for hardware items under the bell', () => {
     timeAgo={vi.fn()} onOpen={vi.fn()} />, { locale: 'ko', messages: ko })
   expect(screen.getByText('긴급')).toBeTruthy()
 })
+
+it('names the unreachable connections instead of the vague partial notice', () => {
+  const note = '연결에 닿지 않아 그 연결의 알림은 빠져 있습니다: Hyper-V, Nutanix.'
+  renderWithProviders(<PendingBell counts={{ total_active: 4, critical: 4 }} notices={0} partial note={note} loading={false} onOpen={vi.fn()} />,
+    { locale: 'ko', messages: ko })
+  const bell = screen.getByRole('button')
+  expect(bell.getAttribute('aria-label')).toContain(note)
+  expect(bell.getAttribute('aria-label')).not.toContain(ko.alerts.inboxA.partial)
+})

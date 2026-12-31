@@ -400,6 +400,13 @@ export const OverviewStyle = styled('div')`
     color: var(--chip, var(--ink));
     background: color-mix(in srgb, var(--chip, var(--muted)) 11%, transparent);
   }
+  /* 테두리를 없앤 아이콘 칩: MUI 가 테두리 기준으로 준 음수 여백 때문에 아이콘이 글자를 덮던 것 */
+  .ops-card .MuiDataGrid-cell .MuiChip-root .MuiChip-icon {
+    margin: 0 0 0 7px;
+  }
+  .ops-card .MuiDataGrid-cell .MuiChip-root:has(.MuiChip-icon) .MuiChip-label {
+    padding-left: 5px;
+  }
   .MuiDataGrid-cell .MuiChip-colorError {
     --chip: var(--red);
   }

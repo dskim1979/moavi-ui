@@ -12,6 +12,7 @@ import { scopeConnectionTasks } from "@/lib/tasks/scopeTasks"
 import { formatTaskDuration } from "@/lib/tasks/archive"
 import { findTaskInitiators } from "@/lib/audit/taskInitiators"
 import { getPrincipal } from "@/lib/auth/principal"
+import { moaviConnectionEvents } from '@/lib/moavi/hv/connEvents' // MOAVI: 연결 끊김·복구 이력
 
 export const runtime = 'nodejs'
 
@@ -316,6 +317,17 @@ export async function GET(req: Request) {
         }
       } catch (e) {
         console.error('Events replica error:', e)
+      }
+    }
+
+    // MOAVI: 연결 끊김·복구, 다른 하이퍼바이저 호스트·데이터스토어 끊김·복구 (엔진 경보 이력 → 이벤트, lib/moavi/hv/connEvents.ts)
+    if (source !== 'tasks' && !rbacScope) {
+      try {
+        // 보이는 연결은 위 Proxmox 연결과 같은 규칙 (테넌트 종류별 클라이언트, vDC 면 묶인 연결만) + 모든 종류
+        const visible = await connPrisma.connection.findMany({ where: plan.pveConnectionIds ? { id: { in: plan.pveConnectionIds } } : {}, select: { id: true, name: true } })
+        allEvents.push(...await moaviConnectionEvents(new Map(visible.map((c: any) => [c.id, c.name]))))
+      } catch (e) {
+        console.error('Events connection history error:', e)
       }
     }
 

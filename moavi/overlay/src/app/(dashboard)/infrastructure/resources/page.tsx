@@ -38,6 +38,7 @@ import {
 } from './algorithms/capacityPlanning'
 
 import { RefreshIcon } from './components/icons'
+import { overprovisioningFromPolicy, policyLine, type RsResult } from '@/lib/moavi/rightsizing/model'
 import PredictiveAlertsCard from './components/PredictiveAlertsCard'
 import ProjectionChart from './components/ProjectionChart'
 import GreenMetricsCard from './components/GreenMetricsCard'
@@ -211,7 +212,21 @@ export default function ResourcesPage() {
     [clusters, runways, nodes, storagePools, stoppedAllocation, thresholds],
   )
   const multiCluster = clusters.length > 1
-  const recoverable = useMemo(() => computeRecoverable(overprovisioning), [overprovisioning])
+  // MOAVI: 줄일 수 있는 VM 은 판단 정책으로 (사용 기록의 평균·p95·최대) — 회수량 카드·표·할당 현황·보고서가 같은 결과
+  const [policyRs, setPolicyRs] = useState<RsResult | null>(null)
+  useEffect(() => {
+    let live = true
+    const q = selectedConnection === 'all' ? '' : `?connectionId=${encodeURIComponent(selectedConnection)}`
+    fetch(`/api/v1/moavi/rightsizing${q}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => { if (live) setPolicyRs(j?.results ? j : null) })
+      .catch(() => { if (live) setPolicyRs(null) })
+    return () => { live = false }
+  }, [selectedConnection, kpis])
+  const sized = useMemo(() => (overprovisioning && policyRs ? overprovisioningFromPolicy(overprovisioning, policyRs.results) : overprovisioning), [overprovisioning, policyRs])
+  const policyNote = policyRs ? policyLine(policyRs.policy, policyRs.mode, locale === 'en') : undefined
+  const rightsizingHref = `/infrastructure/resources/rightsizing${selectedConnection === 'all' ? '' : `?connectionId=${encodeURIComponent(selectedConnection)}`}`
+  const recoverable = useMemo(() => computeRecoverable(sized), [sized])
 
   const details = [
     { key: 'clusters', title: t('resources.cockpit.clusters'), icon: 'ri-server-line', count: clusters.length,
@@ -262,7 +277,7 @@ export default function ResourcesPage() {
                 </Button>
               </Stack>
 
-              <SavingsStrip data={overprovisioning} recoverable={recoverable} stopped={stoppedAllocation} largestStopped={largestStopped}
+              <SavingsStrip data={sized} recoverable={recoverable} stopped={stoppedAllocation} largestStopped={largestStopped}
                 kpis={hasOverview ? kpis : null} healthScore={healthScore} history={healthScoreHistory} toHandle={actions.length}
                 greenConfigured={greenConfigured} green={greenConfigured ? green : null} display={greenDisplay} onJump={jump}
                 onOpenScore={() => setScoreOpen(true)} onOpenVm={setDrawerVm} />
@@ -305,8 +320,8 @@ export default function ResourcesPage() {
 
               <GreenMetricsCard green={green} greenConfigured={greenConfigured} display={greenDisplay} loading={loading} />
               <Box sx={styles.sizing}>
-                <RightsizingTable data={overprovisioning} loading={loading} onOpenVm={setDrawerVm} />
-                <AllocationCard data={overprovisioning} recoverable={recoverable} loading={loading} />
+                <RightsizingTable data={sized} loading={loading} onOpenVm={setDrawerVm} policyNote={policyNote} moreHref={rightsizingHref} />
+                <AllocationCard data={sized} recoverable={recoverable} loading={loading} />
               </Box>
               <Box id="cockpit-efficiency" sx={styles.efficiency}>
                 <TopConsumersCard topCpu={topCpuVms} topRam={topRamVms} thresholds={thresholds} onOpenVm={setDrawerVm} />

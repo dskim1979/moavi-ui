@@ -13087,6 +13087,136 @@ n7('src/lib/demo/__tests__/microseg-mocks.test.ts', [
      'expect(policy.clusters.map((c: { connection_id: string }) => c.connection_id)).toEqual([policy.policy.connection_id])'),
 ])
 
+
+# MOAVI: 상단 오른쪽 사용자 이름(아바타) — 단추·배지와 같은 꽉 찬 파랑 대신 옅은 주색 바탕 + 주색 글자 + 테두리
+#   (다크 모드에서 파랑 위 남색 글자로 잘 안 보이고, 옆의 단추·배지와 색이 같아 구분이 안 되던 것)
+sub_file(FE / "src/components/layout/vertical/NavbarContent.jsx",
+         r"(<Avatar\n\s*src=\{user\?\.avatar \|\| undefined\}\n\s*sx=\{\{\n(?:\s*[a-zA-Z]+: [^\n]*\n){4})(\s*)bgcolor: 'primary\.main',\n\s*color: 'primary\.contrastText',",
+         r"\1\2bgcolor: 'rgb(var(--mui-palette-primary-mainChannel) / 0.14)',\n\2color: 'primary.main',\n\2border: '1px solid rgb(var(--mui-palette-primary-mainChannel) / 0.45)',", count=1)
+
+# MOAVI: 대시보드 탭 — 현재 탭에 '더 보기' 단추(이름 바꾸기·복제·삭제 메뉴, 오른쪽 클릭과 같음)
+n7('src/components/dashboard/WidgetGrid.jsx', [
+    ('            {d.name}\n          </Box>\n',
+     "            {d.name}\n            {currentDashboard === d.name && (/* MOAVI: 오른쪽 클릭 말고도 이름 바꾸기·복제·삭제를 열 수 있게 */\n              <IconButton size='small' aria-label={`${d.name} ${t('common.more')}`} aria-haspopup='menu'\n                onClick={(e) => { e.stopPropagation(); setDashTabTarget(d.name); setDashTabAnchor(e.currentTarget) }}\n                onMouseDown={(e) => e.stopPropagation()} draggable={false}\n                sx={{ ml: 0.5, p: '1px', color: 'inherit', verticalAlign: 'middle' }}>\n                <i className='ri-more-2-fill' style={{ fontSize: 13 }} />\n              </IconButton>\n            )}\n          </Box>\n",
+     'onClick={(e) => { e.stopPropagation(); setDashTabTarget(d.name); setDashTabAnchor(e.currentTarget) }}'),
+])
+
+# MOAVI: 다른 하이퍼바이저(VMware·Hyper-V·Nutanix·Citrix XenServer) 현황 → 엔진 경보 (overlay lib/moavi/hv/alertRelay.ts, 1분마다)
+patch(FE / "src/instrumentation-node.ts", [
+    (r"(import \{ startMoaviBmcMonitor \} from '@/lib/moavi/bmc/monitor'[^\n]*\n)",
+     r"\1import { startMoaviHvAlertRelay } from '@/lib/moavi/hv/alertRelay' // MOAVI: 다른 하이퍼바이저 경보\n",
+     "import { startMoaviHvAlertRelay }"),
+    (r"(    startMoaviBmcMonitor\(\)\n  \} catch \(err\) \{\n    console\.error\('\[startup\] MOAVI BMC monitor failed to start \(non-fatal\):', err\)\n  \}\n)",
+     r"\1\n  try {\n    // MOAVI: 다른 하이퍼바이저 경보 — VMware·Hyper-V·Nutanix·Citrix XenServer 현황을 1분마다 엔진 경보로\n    startMoaviHvAlertRelay()\n  } catch (err) {\n    console.error('[startup] MOAVI hypervisor alert relay failed to start (non-fatal):', err)\n  }\n",
+     "startMoaviHvAlertRelay()"),
+])
+
+# MOAVI: 이벤트 화면에 연결 끊김·복구 이력 (overlay lib/moavi/hv/connEvents.ts)
+n7('src/app/api/v1/events/route.ts', [
+    ('import { getPrincipal } from "@/lib/auth/principal"\n\n',
+     'import { getPrincipal } from "@/lib/auth/principal"\nimport { moaviConnectionEvents } from \'@/lib/moavi/hv/connEvents\' // MOAVI: 연결 끊김·복구 이력\n\n',
+     "import { moaviConnectionEvents } from '@/lib/moavi/hv/connEvents' // MOAVI: 연결 끊김·복구 이력"),
+    ('\n    // Trier par date décroissante. connectionId + id break ties so the\n',
+     "\n    // MOAVI: 연결 끊김·복구, 다른 하이퍼바이저 호스트·데이터스토어 끊김·복구 (엔진 경보 이력 → 이벤트, lib/moavi/hv/connEvents.ts)\n    if (source !== 'tasks' && !rbacScope) {\n      try {\n        // 보이는 연결은 위 Proxmox 연결과 같은 규칙 (테넌트 종류별 클라이언트, vDC 면 묶인 연결만) + 모든 종류\n        const visible = await connPrisma.connection.findMany({ where: plan.pveConnectionIds ? { id: { in: plan.pveConnectionIds } } : {}, select: { id: true, name: true } })\n        allEvents.push(...await moaviConnectionEvents(new Map(visible.map((c: any) => [c.id, c.name]))))\n      } catch (e) {\n        console.error('Events connection history error:', e)\n      }\n    }\n\n    // Trier par date décroissante. connectionId + id break ties so the\n",
+     'const visible = await connPrisma.connection.findMany({ where: plan.pveConnectionIds ? { id: { in: plan.pveConnectionIds } } : {}, select: { id: true, name: true } })'),
+])
+
+# MOAVI: 알림 — 상단 종 목록 심각도·최근 순, 누르면 알림 화면에서 그 알림을 골라 위로 (?alert=<id>)
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('      occurrences: a.occurrences || 1\n    }))\n  }, [alertsResponse])\n',
+     '      occurrences: a.occurrences || 1\n    // MOAVI: 심각도순, 같은 등급은 가장 최근에 생긴 것부터 (알림 화면과 같은 순서)\n    })).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])\n      || (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  }, [alertsResponse])\n',
+     '})).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])'),
+    ("                    setNotifAnchor(null)\n                    router.push('/operations/alerts')\n                  }}\n",
+     '                    setNotifAnchor(null)\n                    router.push(`/operations/alerts?alert=${encodeURIComponent(notif.id)}`) // MOAVI: 누른 알림을 골라 위로\n                  }}\n',
+     'router.push(`/operations/alerts?alert=${encodeURIComponent(notif.id)}`) // MOAVI: 누른 알림을 골라 위로'),
+])
+n7('src/app/(dashboard)/operations/alerts/page.tsx', [
+    ('  }\n  const confirmAction = async () => {\n',
+     "  }\n  // MOAVI: 상단 종에서 누른 알림(?alert=<id>)을 골라 목록 위쪽에 보이게\n  const focusAlert = searchParams?.get('alert') || ''\n  useEffect(() => {\n    if (focusAlert) showPending(null, focusAlert)\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, [focusAlert])\n  const confirmAction = async () => {\n",
+     '// eslint-disable-next-line react-hooks/exhaustive-deps'),
+])
+
+# MOAVI: 상단 종 알림 — 가장 최근에 생긴 것부터 (엔진 sort=newest)
+n7('src/hooks/useNavbarNotifications.ts', [
+    ("  return useSWRFetch(\n    isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10' : null,\n    { refreshInterval }\n",
+     "  return useSWRFetch(\n    isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10&sort=newest' /* MOAVI: 가장 최근에 생긴 것부터 */ : null,\n    { refreshInterval }\n",
+     "isEnterprise ? '/api/v1/orchestrator/alerts?status=active&limit=10&sort=newest' /* MOAVI: 가장 최근에 생긴 것부터 */ : null,"),
+])
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('      occurrences: a.occurrences || 1\n    // MOAVI: 심각도순, 같은 등급은 가장 최근에 생긴 것부터 (알림 화면과 같은 순서)\n    })).sort((x, y) => ({ crit: 0, warn: 1, info: 2 }[x.severity] - { crit: 0, warn: 1, info: 2 }[y.severity])\n      || (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  }, [alertsResponse])\n',
+     '      occurrences: a.occurrences || 1\n    // MOAVI: 가장 최근에 생긴 것부터 (엔진도 sort=newest 로 최근 10건을 줌)\n    })).sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  }, [alertsResponse])\n',
+     '})).sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))'),
+])
+
+# MOAVI: 알림 중계 — sort=newest 면 처음 생긴 시각 최근 순
+n7('src/app/api/v1/orchestrator/alerts/route.ts', [
+    ("    const offset = searchParams.get('offset') ? Number.parseInt(searchParams.get('offset')!) : 0\n\n",
+     "    const offset = searchParams.get('offset') ? Number.parseInt(searchParams.get('offset')!) : 0\n    const newest = searchParams.get('sort') === 'newest'\n\n",
+     "const newest = searchParams.get('sort') === 'newest'"),
+    ('          isResolved(a) - isResolved(b) ||\n          new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime())\n',
+     '          isResolved(a) - isResolved(b) ||\n          // MOAVI: sort=newest 이면 처음 생긴 시각 기준 최근 것부터 (상단 종 목록). 열린 경보는 매분 last_seen 이 갱신돼 순서가 뒤섞임\n          (newest ? new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime() : 0) ||\n          new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime())\n',
+     '(newest ? new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime() : 0) ||'),
+])
+
+# MOAVI: 상단 종 — 하드웨어·VM 알림과 엔진 경보를 합쳐 최근 순
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('    ...drsNotifications,\n    ...bmcNotifications, // MOAVI\n    ...notifications\n  ]\n',
+     '    ...drsNotifications,\n    // MOAVI: 하드웨어·VM 상태·디스크 알림과 엔진 경보를 합쳐 가장 최근에 생긴 것부터\n    ...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))\n  ]\n',
+     '...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))'),
+])
+
+# MOAVI: 변경 추적 — 방화벽·접근 등 아이콘을 VM 그림과 같은 크기로, 백업 결과 칩은 테두리 없이
+n7('src/components/changes/ChangeJournal.tsx', [
+    ("        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>\n          {INFRA_TYPES.has(type) ? <i className={INFRA_ICONS[type]} /> : type === 'node'\n            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />\n",
+     "        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>\n          {INFRA_TYPES.has(type) ? <Box component='i' className={INFRA_ICONS[type]} sx={{ width: 16, flexShrink: 0, textAlign: 'center', fontSize: '0.9286rem', opacity: 0.8 }} /> /* MOAVI: VM·노드 그림과 같은 크기 */ : type === 'node'\n            ? <NodeGlyph dark={dark} dotBorder={dotBorder} />\n",
+     "{INFRA_TYPES.has(type) ? <Box component='i' className={INFRA_ICONS[type]} sx={{ width: 16, flexShrink: 0, textAlign: 'center', fontSize: '0.9286rem', opacity: 0.8 }} /> /* MOAVI: VM·노드 그림과 같은 크기 */ : type === 'node'"),
+    ("            label={b.state === 'failed' && b.status ? b.status : t(`changes.backupState.${b.state}`)}\n            sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0, maxWidth: 160 }}\n          />\n",
+     "            label={b.state === 'failed' && b.status ? b.status : t(`changes.backupState.${b.state}`)}\n            // MOAVI: 표의 다른 칩처럼 테두리 없이 옅은 바탕\n            sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0, maxWidth: 160, border: 0, fontWeight: 600,\n              bgcolor: BACKUP_STATE_COLORS[b.state] === 'default' ? 'action.hover' : `rgb(var(--mui-palette-${BACKUP_STATE_COLORS[b.state]}-mainChannel) / 0.12)` }}\n          />\n",
+     "bgcolor: BACKUP_STATE_COLORS[b.state] === 'default' ? 'action.hover' : `rgb(var(--mui-palette-${BACKUP_STATE_COLORS[b.state]}-mainChannel) / 0.12)` }}"),
+])
+
+# MOAVI: 알림 — 닿지 않는 연결만 원인이면 '일부 알림을 읽지 못함' 대신 그 연결 이름
+n7('src/app/(dashboard)/operations/alerts/page.tsx', [
+    ('  const {\n    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading,\n    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,\n',
+     '  const {\n    counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading, partialNote,\n    moaviBmc, moaviVmw, moaviVmwAll, moaviVmwRows, moaviVmwDeleted, moaviNet,\n',
+     'counts, refreshSummary, summaryError, summaryLoading, extraRows, extraError, extraLoading, partialNote,'),
+    ('      {tab === 0 && (<>\n        {(unavailable || pendingError || summaryError) && <Alert severity="warning">{tx(\'partial\')}</Alert>}\n        {statusFilter !== \'active\' && missing > 0 && <Alert severity="info">{t(\'alertRange.listLimited\', { n: alertsData.data.length, total: alertsData.total })}</Alert>}\n',
+     '      {tab === 0 && (<>\n        {/* MOAVI: 닿지 않는 연결만 원인이면 그 이름을 알려 줌 (엔진 경보 목록은 정상) */}\n        {(unavailable || pendingError || summaryError) && (partialNote && !summaryError && !(alertsError || alertsData?.error)\n          && !(statusFilter !== \'active\' && (pendingQuery.error || pendingData?.error))\n          ? <Alert severity="info">{partialNote}</Alert>\n          : <Alert severity="warning">{tx(\'partial\')}</Alert>)}\n        {statusFilter !== \'active\' && missing > 0 && <Alert severity="info">{t(\'alertRange.listLimited\', { n: alertsData.data.length, total: alertsData.total })}</Alert>}\n',
+     '{(unavailable || pendingError || summaryError) && (partialNote && !summaryError && !(alertsError || alertsData?.error)'),
+])
+n7('src/components/layout/vertical/NavbarContent.jsx', [
+    ('  // summary the alerts page shows, so both always agree (#1086).\n  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =\n    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)\n',
+     '  // summary the alerts page shows, so both always agree (#1086).\n  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading, partialNote } =\n    useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)\n',
+     'const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading, partialNote } ='),
+    ('          {/* Notifications */}\n          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}\n            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />\n',
+     "          {/* Notifications */}\n          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError} note={!summaryError ? partialNote : ''}\n            loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />\n",
+     "<PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError} note={!summaryError ? partialNote : ''}"),
+    ("        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>\n          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}\n        </Typography>}\n",
+     "        {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>\n          {extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}\n        </Typography>}\n",
+     "{extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}"),
+])
+
+# MOAVI: 리소스 보고서 — 줄일 수 있는 VM 을 판단 정책으로 (화면과 같은 결과), 작성 기준에 정책 한 줄
+n7('src/app/api/v1/resources/report/route.ts', [
+    ('import { MOAVI_VERSION } from "@/lib/moavi/version"\nimport { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"\n',
+     'import { MOAVI_VERSION } from "@/lib/moavi/version"\nimport { judge as judgeRightsizing } from "@/lib/moavi/rightsizing/server"\nimport { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"\nimport { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"\n',
+     'import { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"'),
+    ('    const { data } = await getResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale })\n    const t = await reportTranslator(locale)\n',
+     "    const { data } = await getResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale })\n    // MOAVI: 줄일 수 있는 VM 은 리소스 화면과 같은 판단 정책으로 (사용 기록의 평균·p95·최대, 없으면 지금 사용률)\n    let policyBasis: string | undefined\n    // 개요 결과는 60초 캐시를 같이 쓰므로 고치지 않고 따로\n    let overprovisioning = data.overprovisioning ?? null\n    try {\n      const rs = await judgeRightsizing(request, locale === 'en', undefined, filterConnectionId)\n      if (!(rs instanceof Response) && overprovisioning) {\n        overprovisioning = overprovisioningFromPolicy(overprovisioning, rs.results)\n        policyBasis = policyLine(rs.policy, rs.mode, locale === 'en')\n      }\n    } catch { /* 판단 실패 시 이전 계산 그대로 */ }\n    const t = await reportTranslator(locale)\n",
+     "const rs = await judgeRightsizing(request, locale === 'en', undefined, filterConnectionId)"),
+    ('      },\n      overprovisioning: data.overprovisioning ?? null,\n      largestStopped: data.largestStopped ?? [],\n',
+     '      },\n      overprovisioning,\n      policyBasis,\n      largestStopped: data.largestStopped ?? [],\n',
+     'overprovisioning,'),
+])
+n7('src/lib/resources/capacityReportHtml.ts', [
+    ('export type CapacityReportInput = {\n  scope: string\n',
+     "export type CapacityReportInput = {\n  /** MOAVI: 줄일 수 있는 VM 의 판단 정책 한 줄 — 있으면 '작성 기준'의 고정 계산식 대신 */\n  policyBasis?: string\n  scope: string\n",
+     "/** MOAVI: 줄일 수 있는 VM 의 판단 정책 한 줄 — 있으면 '작성 기준'의 고정 계산식 대신 */"),
+    ('  <ul class="small">\n    <li>${e(t(\'basis1\'))}</li>\n    <li>${e(t(\'basis2\'))}</li>\n    <li>${e(t(\'method\', { cpuW: th.cpu.warning, cpuC: th.cpu.critical, ramW: th.ram.warning, ramC: th.ram.critical, stW: th.storage.warning, stC: th.storage.critical }))}</li>\n',
+     '  <ul class="small">\n    ${input.policyBasis ? `<li>${e(input.policyBasis)}</li>` : `<li>${e(t(\'basis1\'))}</li>\n    <li>${e(t(\'basis2\'))}</li>`}\n    <li>${e(t(\'method\', { cpuW: th.cpu.warning, cpuC: th.cpu.critical, ramW: th.ram.warning, ramC: th.ram.critical, stW: th.storage.warning, stC: th.storage.critical }))}</li>\n',
+     "${input.policyBasis ? `<li>${e(input.policyBasis)}</li>` : `<li>${e(t('basis1'))}</li>"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

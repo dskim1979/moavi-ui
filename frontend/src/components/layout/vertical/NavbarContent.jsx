@@ -238,7 +238,7 @@ const NavbarContent = ({ targetLayout } = {}) => {
   const { data: moaviBmcResp } = useMoaviBmcAlerts(isProviderTenant && canViewAlerts)
   // The bell lists the 10 newest active alerts but counts them all, from the
   // summary the alerts page shows, so both always agree (#1086).
-  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =
+  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading, partialNote } =
     useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)
   const mutateAlerts = () => {
     mutateAlertRows()
@@ -275,7 +275,8 @@ const NavbarContent = ({ targetLayout } = {}) => {
       lastSeenAt: a.last_seen_at,
       firstSeenAt: a.first_seen_at,
       occurrences: a.occurrences || 1
-    }))
+    // MOAVI: 가장 최근에 생긴 것부터 (엔진도 sort=newest 로 최근 10건을 줌)
+    })).sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))
   }, [alertsResponse])
 
   const notifCount = alertsSummary?.total_active
@@ -426,8 +427,8 @@ const NavbarContent = ({ targetLayout } = {}) => {
     ...(connectionClonedNotif ? [connectionClonedNotif] : []),
     ...(leaseNotif ? [leaseNotif] : []),
     ...drsNotifications,
-    ...bmcNotifications, // MOAVI
-    ...notifications
+    // MOAVI: 하드웨어·VM 상태·디스크 알림과 엔진 경보를 합쳐 가장 최근에 생긴 것부터
+    ...[...bmcNotifications, ...notifications].sort((x, y) => (Date.parse(y.firstSeenAt) || 0) - (Date.parse(x.firstSeenAt) || 0))
   ]
 
   // 보고서·시스템 공지는 그대로 열 수 있게 두되 확인 대기 알림과 따로 센다.
@@ -796,7 +797,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
           <MoaviAlarm items={[...notifications, ...bmcNotifications]} />
 
           {/* Notifications */}
-          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}
+          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError} note={!summaryError ? partialNote : ''}
             loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />
 
           {/* MOAVI: 레이아웃 전환(가로 메뉴) 버튼 제거 — 세로 레이아웃만 */}
@@ -817,8 +818,9 @@ return () => window.removeEventListener('keydown', onKeyDown)
                   height: 32,
                   fontSize: '0.75rem',
                   fontWeight: 600,
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
+                  bgcolor: 'rgb(var(--mui-palette-primary-mainChannel) / 0.14)',
+                  color: 'primary.main',
+                  border: '1px solid rgb(var(--mui-palette-primary-mainChannel) / 0.45)',
                   ...moaviNameAvatarSx(user?.name, 32)
                 }}
               >
@@ -872,7 +874,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
         <Divider />
 
         {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>
-          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}
+          {extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}
         </Typography>}
         {notices > 0 && <Typography variant='caption' sx={{ px: 2 }}>{t('alertRange.other', { n: notices })}</Typography>}
         {allNotifications.length === 0 && !notifCount && !summaryError && !extraError && !extraLoading && !summaryLoading ? (
@@ -1202,7 +1204,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
                   }}
                   onClick={() => {
                     setNotifAnchor(null)
-                    router.push('/operations/alerts')
+                    router.push(`/operations/alerts?alert=${encodeURIComponent(notif.id)}`) // MOAVI: 누른 알림을 골라 위로
                   }}
                 >
                   <ListItemIcon sx={{ minWidth: 36 }}>

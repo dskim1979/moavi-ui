@@ -42,6 +42,7 @@ export async function GET(req: Request) {
     const status = searchParams.get('status') || undefined
     const limit = searchParams.get('limit') ? Number.parseInt(searchParams.get('limit')!) : 100
     const offset = searchParams.get('offset') ? Number.parseInt(searchParams.get('offset')!) : 0
+    const newest = searchParams.get('sort') === 'newest'
 
     // Reachable connections = directly owned ∪ vDC-bound. Going through
     // the helper instead of the inline prisma.connection query so MSP
@@ -146,6 +147,8 @@ export async function GET(req: Request) {
     const sorted = Array.isArray(finalFiltered)
       ? [...finalFiltered].sort((a: any, b: any) =>
           isResolved(a) - isResolved(b) ||
+          // MOAVI: sort=newest 이면 처음 생긴 시각 기준 최근 것부터 (상단 종 목록). 열린 경보는 매분 last_seen 이 갱신돼 순서가 뒤섞임
+          (newest ? new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime() : 0) ||
           new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime())
       : finalFiltered
     const sliced = Array.isArray(sorted) ? sorted.slice(offset, offset + limit) : sorted

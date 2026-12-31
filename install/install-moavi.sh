@@ -115,7 +115,7 @@ show_usage() {
   --token <token>        (예전 방식) MOAVI 설치 토큰 — 레지스트리에서 엔진 이미지를 받음
   --portal <주소>        MOAVI 포털 주소 (기본: ${MOAVI_PORTAL_URL:-없음})
   --license <key>        라이선스 키 (.env 에 기록만 함 — 활성화는 설치 후 화면의 설정 > 라이선스)
-  --version <tag>        MOAVI 버전 (기본: $MOAVI_VERSION_DEFAULT)
+  --version <tag>        MOAVI 버전 (기본: $MOAVI_VERSION_DEFAULT. 1.2 = GitHub 의 1.2 줄 가장 새 정식 판)
   --upgrade              기존 설치 업그레이드 (.env·데이터 유지)
   --domain <이름>        접속 주소로 쓸 도메인 (기본: 서버 IP)
   --cert <파일> --key <파일>  HTTPS 인증서·개인키 (기본: 자체 서명 인증서 자동 생성)
@@ -267,6 +267,42 @@ set_env() {
 }
 ENV_FILE="$INSTALL_DIR/.env"
 get_env() { grep "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2-; }
+
+# MOAVI: 1.2.x 는 GitHub 릴리스 중 같은 줄(1.2)의 가장 새 정식 판으로 설치·업그레이드한다
+#  - 대상: --version 을 안 줬을 때(새 설치·--upgrade), 또는 --version 1.2 / 1.2.x / 1.2-latest
+#  - --version 1.2.2 처럼 번호를 적으면 그 판에 고정. 격리망(--offline)은 번들의 판
+#  - 1.1.x(GS 인증용)는 그대로: 이 스크립트의 기본 판(1.1.0)에 머물고 1.2 로 올라가지 않음
+#  - 초안·미리 보기 릴리스는 건너뜀. GitHub 에 닿지 않으면 이 스크립트에 적힌 판(MOAVI_VERSION_DEFAULT)
+MOAVI_RELEASES_API="${MOAVI_RELEASES_API:-https://api.github.com/repos/dskim1979/moavi-ui/releases?per_page=100}"
+latest_on_line() {
+    local re="^v${1//./\\.}\\.[0-9]+$"
+    curl -fsSL --connect-timeout 10 --max-time 30 -H "Accept: application/vnd.github+json" "$MOAVI_RELEASES_API" 2>/dev/null \
+      | RE="$re" awk '
+          /"tag_name":/   { t=$0; sub(/.*"tag_name": *"/, "", t); sub(/".*/, "", t); d=0 }
+          /"draft":/      { d=($0 ~ /true/) }
+          /"prerelease":/ { if (!d && $0 !~ /true/ && t ~ ENVIRON["RE"]) { sub(/^v/, "", t); print t }; t="" }' \
+      | sort -V | tail -1
+}
+resolve_line_version() {
+    [ "$OFFLINE" = "true" ] && return 0
+    local line=""
+    case "$MOAVI_VERSION" in
+        1.2|1.2.x|1.2-latest) line=1.2 ;;
+        1.2.*) [ "$VERSION_GIVEN" = "true" ] || line=1.2 ;;
+    esac
+    [ -n "$line" ] || return 0
+    local got; got=$(latest_on_line "$line")
+    if [ -z "$got" ]; then
+        case "$MOAVI_VERSION" in 1.2|1.2.x|1.2-latest) log_error "GitHub 에서 1.2 줄 정식 릴리스를 찾지 못했습니다 — 인터넷 연결을 확인하거나 --version 1.2.3 처럼 판 번호를 적어 주세요" ;; esac
+        log_info "GitHub 에서 1.2 줄 정식 릴리스를 찾지 못해 $MOAVI_VERSION 으로 진행합니다"
+        return 0
+    fi
+    # 설치된 판보다 낮은 판으로 내려가지 않음
+    if [ "$(printf '%s\n%s\n' "$got" "$MOAVI_VERSION" | sort -V | tail -1)" = "$got" ] || [ "${MOAVI_VERSION#1.2.}" = "$MOAVI_VERSION" ]; then
+        [ "$got" = "$MOAVI_VERSION" ] || log_info "1.2 줄의 가장 새 정식 판: $got"
+        MOAVI_VERSION="$got"
+    fi
+}
 
 # ============================================
 # 엔진 받는 방법 (포털 설치 코드·라이선스, 예전 설치 토큰, 격리망 번들)
@@ -507,6 +543,8 @@ preflight_checks() {
         fi
         STORED_TOKEN=$(get_env MOAVI_GHCR_TOKEN)
     fi
+
+    resolve_line_version
 
     resolve_engine_mode
 
@@ -1763,9 +1801,17 @@ detect_ha_role() {
 }
 
 running_version() {
-    local v s
+    local v s img
     v=$(docker exec moavi-frontend printenv MOAVI_APP_VERSION 2>/dev/null || true)
     s=$(docker exec moavi-frontend printenv GIT_SHA 2>/dev/null || true)
+    # 화면이 꺼져 있으면(이중화 대기 서버) compose 가 쓰는 화면 이미지에 적힌 판을 읽음 — 받기 전엔 지금 판, 받은 뒤엔 새 판
+    if [ -z "$v$s" ]; then
+        img=$(docker compose config --images 2>/dev/null | grep '/moavi-ui:' | head -1)
+        if [ -n "$img" ]; then
+            v=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" 2>/dev/null | sed -n 's/^MOAVI_APP_VERSION=//p' | head -1)
+            s=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" 2>/dev/null | sed -n 's/^GIT_SHA=//p' | head -1)
+        fi
+    fi
     echo "${v:-$(get_env MOAVI_VERSION || true)}${s:+ (${s:0:7})}"
 }
 
@@ -1784,10 +1830,58 @@ audit_row() {
     pg_names
     local who="root${SUDO_USER:+ (sudo: $SUDO_USER)}" err=${4:-}
     who=${who//\'/}; err=${err//\'/}
+    # 이중화 대기 서버의 DB 는 읽기 전용 — 업데이트 결과는 주 서버 감사 기록으로 넘김 (나머지는 설치 로그에만)
+    if [ "${HA_STANDBY:-false}" = "true" ]; then
+        case "$1" in
+            update_install|update_rollback*) ha_relay_audit "$2" "$3" ;;
+            *) echo "감사 기록(대기 서버라 설치 로그에만): $1 $2 $3" >> "$LOG_FILE" ;;
+        esac
+        return 0
+    fi
     docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -v ON_ERROR_STOP=1 -q -c \
         "INSERT INTO audit_logs (id, tenant_id, timestamp, user_email, action, category, resource_type, resource_id, resource_name, details, status, error_message, source)
          VALUES (gen_random_uuid()::text, 'default', now(), 'system:installer', '$1', 'system', 'product', 'moavi', '$who', '$3'::jsonb, '$2', NULLIF('$err',''), 'app')" \
         >> "$LOG_FILE" 2>&1 || log_warning "감사 로그에 업데이트 결과를 남기지 못했습니다 (설치 로그에는 남음: $LOG_FILE)"
+}
+
+# 대기 서버 → 주 서버 감사 기록 (ha_relay_audit <success|failure> <details json>)
+#  대기 서버는 DB 에 쓸 수 없고, 주 서버 DB 에 새 접속을 열지도 않음. 대신 복제 연결 이름(application_name)에
+#  'mupg~<이전 판>~<새 판>~<s|f>~<시각>' 을 실어 두면, 주 서버의 moavi-ha 감시가 pg_stat_replication 에서 읽어
+#  감사 기록 '업데이트 설치'로 한 번 남김 (이중화 해제 신호 moavi_ha_detached 와 같은 방식)
+#  바꾼 뒤 복제가 다시 붙지 않으면 원래 접속 정보로 되돌림. 접속 정보(복제 암호 포함)는 어디에도 출력하지 않음
+ha_relay_audit() {
+    local st=s from to name ci new i ok=""
+    [ "$1" = success ] || st=f
+    from=$(printf '%s' "$2" | sed -n 's/.*"from":"\([^"]*\)".*/\1/p' | sed 's/ (/+/; s/)$//' | tr -cd 'A-Za-z0-9.+_-')
+    to=$(printf '%s' "$2" | sed -n 's/.*"to":"\([^"]*\)".*/\1/p' | sed 's/ (/+/; s/)$//' | tr -cd 'A-Za-z0-9.+_-')
+    name="mupg~${from:-x}~${to:-x}~$st~$(date +%s)"
+    name=${name:0:63}
+    pg_names
+    ci=$(docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt -c "SHOW primary_conninfo" 2>/dev/null || true)
+    if [ -z "$ci" ]; then
+        log_warning "대기 서버 — 복제 접속 정보를 읽지 못해 업데이트 결과를 주 서버 감사 기록으로 넘기지 못했습니다 (설치 로그에는 남음: $LOG_FILE)"
+        return 0
+    fi
+    new="$(printf '%s' "$ci" | sed 's/ application_name=[^ ]*//') application_name=$name"
+    pg_conninfo_set() {
+        docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET primary_conninfo = '$(printf '%s' "$1" | sed "s/'/''/g")'" -c "SELECT pg_reload_conf()" >/dev/null 2>&1
+    }
+    if pg_conninfo_set "$new"; then
+        # 복제가 새 이름으로 다시 붙는지 확인 (최대 30초)
+        for i in $(seq 15); do
+            sleep 2
+            [ "$(docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt -c "SELECT status FROM pg_stat_wal_receiver WHERE position('$name' in conninfo) > 0" 2>/dev/null)" = streaming ] && { ok=1; break; }
+        done
+    fi
+    if [ -n "$ok" ]; then
+        echo "감사 기록을 주 서버로 넘김: $name" >> "$LOG_FILE"
+        log_info "대기 서버 — 업데이트 결과를 주 서버 감사 기록으로 넘겼습니다 (주 서버 moavi-ha 가 '업데이트 설치'로 남김)"
+    else
+        pg_conninfo_set "$ci" || true
+        log_warning "대기 서버 — 업데이트 결과를 주 서버 감사 기록으로 넘기지 못해 복제 접속 정보를 되돌렸습니다 (설치 로그에는 남음: $LOG_FILE)"
+    fi
+    return 0
 }
 
 json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/'//g" | tr -d '\n\r'; }

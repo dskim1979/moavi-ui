@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import primaryColorConfig from '@configs/primaryColorConfig'
 
-import { MOAVI_DARK_BACKGROUNDS, MOAVI_STATUS_BASE, contrastRatio, readableOn, readablePaletteColor, textOnFill } from './readableColor'
+import { FILL_WHITE_MIN, MOAVI_DARK_BACKGROUNDS, MOAVI_STATUS_BASE, contrastRatio, readableOn, readablePaletteColor, textOnFill } from './readableColor'
 
 const LIGHT = ['#FFFFFF', '#E9EDF3']
 const worst = (c: string, bgs: string[]) => Math.min(...bgs.map(b => contrastRatio(c, b)))
@@ -35,7 +35,7 @@ describe('readableColor', () => {
         const { main, contrastText } = readablePaletteColor(base, bgs)
 
         expect(worst(main, bgs), `${base} → ${main}`).toBeGreaterThanOrEqual(4.5)
-        expect(contrastRatio(contrastText, main), `${main} 위 ${contrastText}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(contrastText, main), `${main} 위 ${contrastText}`).toBeGreaterThanOrEqual(contrastText === '#FFFFFF' ? FILL_WHITE_MIN : 4.5)
       }
     }
   })
@@ -43,6 +43,10 @@ describe('readableColor', () => {
   it('채운 바탕 위 글자: 진한 색엔 흰색, 밝은 색엔 짙은 색', () => {
     expect(textOnFill('#0F4FB0')).toBe('#FFFFFF')
     expect(textOnFill('#FBBF24')).toBe('#0B1530')
+  })
+
+  it('다크 모드 주색·상태색 위 글자는 흰색 (남색 글자 안 씀)', () => {
+    for (const fill of ['#4586E9', '#E45A5A', '#16A34A', '#D97706', '#2093CE']) expect(textOnFill(fill), fill).toBe('#FFFFFF')
   })
 
   it('잘못된 색은 그대로', () => {
