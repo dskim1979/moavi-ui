@@ -58,7 +58,7 @@ const TEXT = {
     blockNoGuest: '이 VM 을 Proxmox 에서 찾지 못해 규칙을 넣지 못했습니다',
     ackFail: (why: string) => `정상으로 표시하지 못했습니다${why ? ` (${why})` : ''}`, unackFail: (why: string) => `되돌리지 못했습니다${why ? ` (${why})` : ''}`,
     noBase: '지난 7일 상위 기록에 없어 평소 양을 모릅니다 — 급증·급감 판정에서 뺍니다',
-    kindText: (a: Anomaly) => a.kind === 'exfil' ? `외부 ${a.target} 로 ${size(a.bytes ?? 0)}` : a.kind === 'scan' ? `대상 ${a.count}곳에 접속 시도` : a.kind === 'risky' ? `바깥에서 ${a.service} 로 접속 (${a.count}곳)` : a.kind === 'spike' ? `평소보다 많이 보냄 ${size(a.bytes ?? 0)}` : a.kind === 'drop' ? '평소보다 갑자기 줄어듦' : `새 연결 ${a.count}개`, onMap: '흐름 지도에서 보기', loading: '평소와 비교하는 중…', noRrd: 'Proxmox 기록을 읽지 못했습니다',
+    kindText: (a: Anomaly) => a.kind === 'exfil' ? `외부 ${a.target} 로 ${size(a.bytes ?? 0)}` : a.kind === 'scan' ? `대상 ${a.count}곳에 접속 시도` : a.kind === 'risky' ? `바깥에서 ${a.service} 로 접속 (${a.count}곳)` : a.kind === 'spike' ? `평소보다 많이 보냄 ${size(a.bytes ?? 0)}` : a.kind === 'drop' ? '평소보다 갑자기 줄어듦' : `${a.who} → ${a.target ?? ''} ${a.service ?? ''}${(a.count ?? 0) > 1 ? ` 외 ${(a.count ?? 0) - 1}개` : ''}`, onMap: '흐름 지도에서 보기', loading: '평소와 비교하는 중…', noRrd: 'Proxmox 기록을 읽지 못했습니다',
   },
   en: {
     range: { '1h': 'Last hour', '6h': '6 hours', '24h': '24 hours' } as Record<Range, string>,
@@ -82,7 +82,7 @@ const TEXT = {
     blockNoGuest: 'This VM was not found in Proxmox: the rule was not added',
     ackFail: (why: string) => `Could not mark as normal${why ? ` (${why})` : ''}`, unackFail: (why: string) => `Could not undo${why ? ` (${why})` : ''}`,
     noBase: 'Not in the 7-day top list, so its usual amount is unknown — left out of spike and drop detection',
-    kindText: (a: Anomaly) => a.kind === 'exfil' ? `${size(a.bytes ?? 0)} to outside ${a.target}` : a.kind === 'scan' ? `tried ${a.count} targets` : a.kind === 'risky' ? `reached from outside on ${a.service} (${a.count} sources)` : a.kind === 'spike' ? `sent much more than usual ${size(a.bytes ?? 0)}` : a.kind === 'drop' ? 'dropped suddenly' : `${a.count} new links`, onMap: 'Show on the flow map', loading: 'Comparing with the usual…', noRrd: 'Could not read the Proxmox history',
+    kindText: (a: Anomaly) => a.kind === 'exfil' ? `${size(a.bytes ?? 0)} to outside ${a.target}` : a.kind === 'scan' ? `tried ${a.count} targets` : a.kind === 'risky' ? `reached from outside on ${a.service} (${a.count} sources)` : a.kind === 'spike' ? `sent much more than usual ${size(a.bytes ?? 0)}` : a.kind === 'drop' ? 'dropped suddenly' : `${a.who} → ${a.target ?? ''} ${a.service ?? ''}${(a.count ?? 0) > 1 ? ` +${(a.count ?? 0) - 1} more` : ''}`, onMap: 'Show on the flow map', loading: 'Comparing with the usual…', noRrd: 'Could not read the Proxmox history',
   },
 }
 

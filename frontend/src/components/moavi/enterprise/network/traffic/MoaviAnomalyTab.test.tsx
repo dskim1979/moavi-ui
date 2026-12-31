@@ -112,6 +112,7 @@ describe('MoaviAnomalyTab', () => {
     const rows = await screen.findByTestId('advice-rows-new:links')
     expect(rows).toHaveTextContent('ad-09 (10.0.0.9) → 203.0.113.7')
     expect(rows).toHaveTextContent('203.0.113.8')
+    expect(screen.getByTestId('advice-new:links')).toHaveTextContent('ad-09 → 203.0.113.7 HTTPS +1 more')
     fireEvent.click(within(screen.getByTestId('advice-new:links')).getByRole('button', { name: 'Mark as normal' }))
     const ask = await screen.findByRole('dialog')
     fireEvent.click(within(ask).getByRole('checkbox', { name: 'ad-09 (10.0.0.9) → 203.0.113.8' }))
