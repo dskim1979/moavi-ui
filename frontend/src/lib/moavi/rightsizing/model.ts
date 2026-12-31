@@ -134,14 +134,6 @@ export function usageColLabel(p: RsPolicy | null | undefined, mode: RsResult['mo
   return p.stat === 'p95' ? (en ? 'p95 use' : 'p95 사용률') : p.stat === 'max' ? (en ? 'Peak use' : '최대 사용률') : (en ? 'Avg use' : '평균 사용률')
 }
 
-/** 기간 중 최대 부하가 권장량을 넘는지 (줄이면 최대 부하 때 모자랄 수 있음) */
-export function peakOver(v: RsVm): { cpu: boolean; mem: boolean } {
-  return {
-    cpu: v.cpuMax !== null && v.cpuMax > v.recCpu,
-    mem: v.memMax !== null && v.memMax > v.recMemGiB * GiB,
-  }
-}
-
 /** CPU 사용률 표시 — Proxmox 는 순간 부하가 할당 vCPU 를 넘으면 100% 를 넘는 값을 줌 → '100%+' 로 */
 export function cpuPctText(pct: number | null): string {
   if (pct === null) return '—'
