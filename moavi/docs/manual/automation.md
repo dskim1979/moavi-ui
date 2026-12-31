@@ -195,6 +195,11 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 
 **통신 기록 > 관찰** 화면은 위에서부터 다음과 같습니다.
 
+<figure markdown="span">
+  ![통신 기록 > 관찰 — 단계 막대, 관찰 중인 영역과 규칙, 적용하면 막힐 통신 기록](../assets/manual/screens/network-observe.webp){ loading=lazy }
+  <figcaption>통신 기록 > 관찰 — 단계 막대, 관찰 중인 영역과 규칙, 적용하면 막힐 통신 기록</figcaption>
+</figure>
+
 1. **단계 막대**: 영역 구성 → 관찰 중 → 검토 대기 → 적용 → 운영·이상 대응. 단계마다 개수가 보이고, 오른쪽 **다음 할 일**을 누르면 그 일을 하는 곳으로 갑니다.
 2. **관찰 중인 영역**: 들어오기·나가기가 각각 며칠째인지와 시작일. **들어오기 적용**, **나가기 적용**, **관찰 끝내기**는 정책 화면과 같은 확인 창을 거칩니다.
 3. **관찰 중인 규칙**: 규칙 하나만 관찰한 목록입니다. 종류(허용 관찰·막기 관찰), 상태와 며칠째, 목표 기간, 적용하면 막힐 횟수가 보입니다. 횟수를 누르면 그 규칙의 기록만 봅니다. 상태에 따라 **관찰 일시 정지 ↔ 관찰 재개**, **관찰 끝내기**, **적용으로 전환 ↔ 관찰로 되돌리기**를 누릅니다.
@@ -371,12 +376,12 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 영역 지도와 VM 지도에서 초록 실선은 허용 규칙, 차단 기호가 있는 파란 실선은 막힘, 주황 점선은 보호 안 됨, 보라 점선은 적용하면 막힘입니다. 세 보기 모두 이상 탐지 카드에 표시된 경로는 빨강입니다. 정보 등급의 **새 연결**도 포함합니다. 한 경로에 여러 탐지가 있을 수 있으며, 수집된 통신과 연결할 수 없는 탐지는 선이나 띠로 표시되지 않습니다. 관찰 영역은 주황 점선으로 둘러쌉니다. sFlow 표본에 대응하는 판정이 없으면 **판정 없음**으로 표시됩니다.
 
 <figure markdown="span">
-  ![여덟 영역과 영역 밖 네트워크, 영역 없음이 한 화면에 보이는 영역 지도](../assets/manual/screens/network-onepage-zone.webp){ loading=lazy }
-  <figcaption>내부 통신과 멀티캐스트 주소, 표시에서 제외한 기록 수를 확인합니다.</figcaption>
+  ![영역과 외부 주소, 영역 없음이 한 화면에 보이는 영역 지도](../assets/manual/screens/network-onepage-zone.webp){ loading=lazy }
+  <figcaption>영역 지도 위쪽에서 영역 연결선과 흐름 수, 허용 규칙·막힌 기록·적용하면 막힘 수를 확인합니다.</figcaption>
 </figure>
 
 <figure markdown="span">
-  ![두 영역 사이의 서비스 목록을 허용 규칙, 막힘, 적용하면 막힘으로 나눈 예](../assets/manual/screens/network-onepage-services.webp){ loading=lazy }
+  ![두 영역 사이의 서비스 목록을 판정별로 나눈 예 — web 에서 app 으로 가는 허용 규칙 1개](../assets/manual/screens/network-onepage-services.webp){ loading=lazy }
   <figcaption>영역 연결선을 눌러 방향과 서비스별 판정을 확인합니다.</figcaption>
 </figure>
 
@@ -385,8 +390,8 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 **세 보기**는 선택한 연결의 최근 1시간 sFlow 자료를 1분마다 함께 갱신합니다. 주소 쌍을 최대 1,000건까지 조회하고 검색할 때 같은 기간의 자료를 검색어로 추가 조회합니다. **일치하는 흐름**은 상위 개수를 적용하기 전에 통신량이 있는 출발 주소·목적 주소·프로토콜·목적 포트 조합을 셉니다. 두 보기에서 같은 조건으로 검색하면 같은 수가 나옵니다. VM 지도에는 방화벽에만 기록된 경로도 보일 수 있어 범례의 경로 수와 다를 수 있습니다.
 
 <figure markdown="span">
-  ![VM 지도에서 외부 주소로 검색한 sFlow 흐름과 방화벽 경로](../assets/manual/screens/network-onepage-vm.webp){ loading=lazy }
-  <figcaption>VM 지도에서 일치하는 sFlow 흐름 3개와 방화벽 기록까지 포함한 경로 4개를 확인한 예</figcaption>
+  ![VM 지도 — 출발 VM 에서 서비스를 거쳐 목적지로 가는 상위 10개 경로](../assets/manual/screens/network-onepage-vm.webp){ loading=lazy }
+  <figcaption>VM 지도에서 최근 1시간 sFlow 기준 상위 10개 경로(전체 45개)를 확인한 예. 이상 트래픽 경로는 빨간 선입니다.</figcaption>
 </figure>
 
 **흐름량**에서 VM 기준을 고르면 같은 VM의 IPv4와 IPv6 주소가 한 마디로 합쳐집니다. IP 기준은 주소별로 나눕니다. 외부 호스트와 멀티캐스트는 VM 지도와 같은 이름으로 표시합니다. 적용된 정책 정보가 있으면 영역별로도 볼 수 있습니다. 영역 기준에서는 응답 방향을 합칩니다. 검색 중에는 **강조**로 다른 경로와 비교할 수 있습니다.
@@ -407,8 +412,8 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 3. 대응 단추를 누르면 대상과 최근 관찰 기록이 표시됩니다. 일치한 경로 수는 적용 후 끊길 통신의 예측치로 사용할 수 없습니다.
 
 <figure markdown="span">
-  ![초안의 허용 흐름과 sFlow에서 관찰한 직접 통신 비교](../assets/manual/screens/network-reach.webp){ loading=lazy }
-  <figcaption>초안의 허용 흐름과 sFlow에서 관찰한 직접 통신 비교</figcaption>
+  ![이상 탐지에서 연 확산 범위 — 정책상 가능한 범위와 sFlow 직접 통신 비교](../assets/manual/screens/network-reach.webp){ loading=lazy }
+  <figcaption>이상 하나의 확산 범위 — 정책상 가능한 범위와 sFlow 에서 관찰한 직접 통신 비교</figcaption>
 </figure>
 
 | 대응 | 확인하고 진행할 내용 |
@@ -610,7 +615,7 @@ sFlow 는 따로 사는 라이선스가 아니라 네트워크 보안과 같은 
 
 <figure markdown="span">
   ![수집 설정으로 연 sFlow 설정 화면의 에이전트 목록과 수신 상태](../assets/manual/screens/network-onepage-collection.webp){ loading=lazy }
-  <figcaption>수집 설정에서 수신 중인 노드 9개와 텔레메트리를 받지 못한 노드 3개를 확인한 예</figcaption>
+  <figcaption>수집 설정에서 sFlow 에이전트 3대의 가상 스위치, 수집기, 샘플링, 마지막 수신 시각을 확인한 예</figcaption>
 </figure>
 
 기록이 쌓이기 전에는 이상 트래픽 화면에 "sFlow 기록이 아직 없습니다"가 나옵니다. 평소와 비교하려면 며칠치 기록이 필요합니다.
