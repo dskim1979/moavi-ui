@@ -238,7 +238,7 @@ const NavbarContent = ({ targetLayout } = {}) => {
   const { data: moaviBmcResp } = useMoaviBmcAlerts(isProviderTenant && canViewAlerts)
   // The bell lists the 10 newest active alerts but counts them all, from the
   // summary the alerts page shows, so both always agree (#1086).
-  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading } =
+  const { counts: alertsSummary, refreshSummary: mutateAlertsSummary, extraError, summaryError, summaryLoading, extraLoading, partialNote } =
     useInboxSummary(alertsOn && canViewAlerts, isProviderTenant)
   const mutateAlerts = () => {
     mutateAlertRows()
@@ -797,7 +797,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
           <MoaviAlarm items={[...notifications, ...bmcNotifications]} />
 
           {/* Notifications */}
-          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError}
+          <PendingBell counts={alertsSummary} notices={notices} partial={extraError || summaryError} note={!summaryError ? partialNote : ''}
             loading={extraLoading || summaryLoading} onOpen={handleOpenNotif} />
 
           {/* MOAVI: 레이아웃 전환(가로 메뉴) 버튼 제거 — 세로 레이아웃만 */}
@@ -874,7 +874,7 @@ return () => window.removeEventListener('keydown', onKeyDown)
         <Divider />
 
         {(extraError || summaryError || extraLoading || summaryLoading) && <Typography variant='caption' sx={{ px: 2 }}>
-          {extraError || summaryError ? t('alerts.inboxA.partial') : t('common.loading')}
+          {extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}
         </Typography>}
         {notices > 0 && <Typography variant='caption' sx={{ px: 2 }}>{t('alertRange.other', { n: notices })}</Typography>}
         {allNotifications.length === 0 && !notifCount && !summaryError && !extraError && !extraLoading && !summaryLoading ? (
