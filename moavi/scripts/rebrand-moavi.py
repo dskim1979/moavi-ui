@@ -13546,6 +13546,27 @@ n7('src/components/layout/vertical/NavbarContent.jsx', [
      "{extraError || summaryError ? ((!summaryError && partialNote) || t('alerts.inboxA.partial')) : t('common.loading')}"),
 ])
 
+# MOAVI: 리소스 보고서 — 줄일 수 있는 VM 을 판단 정책으로 (화면과 같은 결과), 작성 기준에 정책 한 줄
+n7('src/app/api/v1/resources/report/route.ts', [
+    ('import { MOAVI_VERSION } from "@/lib/moavi/version"\nimport { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"\n',
+     'import { MOAVI_VERSION } from "@/lib/moavi/version"\nimport { judge as judgeRightsizing } from "@/lib/moavi/rightsizing/server"\nimport { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"\nimport { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"\n',
+     'import { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"'),
+    ('    const { data } = await getResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale, rbacScope })\n    const t = await reportTranslator(locale)\n',
+     "    const { data } = await getResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale, rbacScope })\n    // MOAVI: 줄일 수 있는 VM 은 리소스 화면과 같은 판단 정책으로 (사용 기록의 평균·p95·최대, 없으면 지금 사용률)\n    let policyBasis: string | undefined\n    // 개요 결과는 60초 캐시를 같이 쓰므로 고치지 않고 따로\n    let overprovisioning = data.overprovisioning ?? null\n    try {\n      const rs = await judgeRightsizing(request, locale === 'en', undefined, filterConnectionId)\n      if (!(rs instanceof Response) && overprovisioning) {\n        overprovisioning = overprovisioningFromPolicy(overprovisioning, rs.results)\n        policyBasis = policyLine(rs.policy, rs.mode, locale === 'en')\n      }\n    } catch { /* 판단 실패 시 이전 계산 그대로 */ }\n    const t = await reportTranslator(locale)\n",
+     "const rs = await judgeRightsizing(request, locale === 'en', undefined, filterConnectionId)"),
+    ('      },\n      overprovisioning: data.overprovisioning ?? null,\n      largestStopped: data.largestStopped ?? [],\n',
+     '      },\n      overprovisioning,\n      policyBasis,\n      largestStopped: data.largestStopped ?? [],\n',
+     'overprovisioning,'),
+])
+n7('src/lib/resources/capacityReportHtml.ts', [
+    ('export type CapacityReportInput = {\n  scope: string\n',
+     "export type CapacityReportInput = {\n  /** MOAVI: 줄일 수 있는 VM 의 판단 정책 한 줄 — 있으면 '작성 기준'의 고정 계산식 대신 */\n  policyBasis?: string\n  scope: string\n",
+     "/** MOAVI: 줄일 수 있는 VM 의 판단 정책 한 줄 — 있으면 '작성 기준'의 고정 계산식 대신 */"),
+    ('  <ul class="small">\n    <li>${e(t(\'basis1\'))}</li>\n    <li>${e(t(\'basis2\'))}</li>\n    <li>${e(t(\'method\', { cpuW: th.cpu.warning, cpuC: th.cpu.critical, ramW: th.ram.warning, ramC: th.ram.critical, stW: th.storage.warning, stC: th.storage.critical }))}</li>\n',
+     '  <ul class="small">\n    ${input.policyBasis ? `<li>${e(input.policyBasis)}</li>` : `<li>${e(t(\'basis1\'))}</li>\n    <li>${e(t(\'basis2\'))}</li>`}\n    <li>${e(t(\'method\', { cpuW: th.cpu.warning, cpuC: th.cpu.critical, ramW: th.ram.warning, ramC: th.ram.critical, stW: th.storage.warning, stC: th.storage.critical }))}</li>\n',
+     "${input.policyBasis ? `<li>${e(input.policyBasis)}</li>` : `<li>${e(t('basis1'))}</li>"),
+])
+
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
 for c in changed:
     print("  -", c)

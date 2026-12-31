@@ -19,6 +19,8 @@ import { buildActionItems, computeClusterRunway, type ActionItem } from "@/app/(
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth/config"
 import { MOAVI_VERSION } from "@/lib/moavi/version"
+import { judge as judgeRightsizing } from "@/lib/moavi/rightsizing/server"
+import { overprovisioningFromPolicy, policyLine } from "@/lib/moavi/rightsizing/model"
 import { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"
 
 export const runtime = "nodejs"
@@ -65,6 +67,17 @@ export async function GET(request: Request) {
 
     const rbacScope = await getCurrentRbacInfraScope(PERMISSIONS.CONNECTION_VIEW)
     const { data } = await getResourcesOverview({ prisma, tenantId, filterConnectionId, dateLocale, rbacScope })
+    // MOAVI: 줄일 수 있는 VM 은 리소스 화면과 같은 판단 정책으로 (사용 기록의 평균·p95·최대, 없으면 지금 사용률)
+    let policyBasis: string | undefined
+    // 개요 결과는 60초 캐시를 같이 쓰므로 고치지 않고 따로
+    let overprovisioning = data.overprovisioning ?? null
+    try {
+      const rs = await judgeRightsizing(request, locale === 'en', undefined, filterConnectionId)
+      if (!(rs instanceof Response) && overprovisioning) {
+        overprovisioning = overprovisioningFromPolicy(overprovisioning, rs.results)
+        policyBasis = policyLine(rs.policy, rs.mode, locale === 'en')
+      }
+    } catch { /* 판단 실패 시 이전 계산 그대로 */ }
     const t = await reportTranslator(locale)
 
     // The connection filter only ever matches the connections of the tenant the caller may see.
@@ -125,7 +138,8 @@ export async function GET(request: Request) {
         vmsRunning: data.kpis.vms.running,
         vmsTotal: data.kpis.vms.total,
       },
-      overprovisioning: data.overprovisioning ?? null,
+      overprovisioning,
+      policyBasis,
       largestStopped: data.largestStopped ?? [],
       trends: projectedTrends,
       actions,

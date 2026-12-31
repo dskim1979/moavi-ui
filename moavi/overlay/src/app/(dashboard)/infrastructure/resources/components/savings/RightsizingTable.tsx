@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 
+import Link from 'next/link'
+
 import { Box, Chip, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -28,10 +30,14 @@ function Use({ pct, color }: { pct: number; color: string }) {
  * MOAVI: running guests that could give back memory or vCPUs, biggest saving first,
  * with what to resize them to. A row opens the guest in the VM drawer.
  */
-export default function RightsizingTable({ data, loading, onOpenVm }: {
+export default function RightsizingTable({ data, loading, onOpenVm, policyNote, moreHref }: {
   data: OverprovisioningData | null
   loading?: boolean
   onOpenVm: (vm: VmIdentity) => void
+  /** MOAVI: 판단 정책 한 줄 — 있으면 고정 계산식 안내 대신 */
+  policyNote?: string
+  /** MOAVI: 줄일 수 있는 VM 화면 (판단 정책·근거·전체 목록) */
+  moreHref?: string
 }) {
   const t = useTranslations()
   const locale = useLocale()
@@ -112,9 +118,14 @@ export default function RightsizingTable({ data, loading, onOpenVm }: {
         </Box>
       )}
       <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap sx={{ px: '18px', py: '12px', borderTop: 1, borderColor: 'divider' }}>
-        <Tooltip title={t('resources.rightsizing.method')} arrow>
+        <Tooltip title={policyNote || t('resources.rightsizing.method')} arrow>
           <Typography tabIndex={0} variant="caption" color="text.secondary">{t('resources.overview.method')} ⓘ</Typography>
         </Tooltip>
+        {moreHref && (
+          <Typography component={Link} href={moreHref} variant="caption" sx={{ fontWeight: 700, color: 'primary.main', textDecoration: 'none' }}>
+            {locale === 'en' ? 'Policy and all VMs ›' : '판단 정책 · 전체 보기 ›'}
+          </Typography>
+        )}
         {vms.length > 0 && (
           <Typography variant="caption" fontWeight={700} sx={{ ml: 'auto' }}>
             {t('resources.overview.sum', { ram: n(sumRam), cpu: sumCpu })}
