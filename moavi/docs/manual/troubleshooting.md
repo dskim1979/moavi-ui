@@ -25,15 +25,87 @@ docker compose logs -f     # 로그
 
 접속은 되는데 화면 전체에 **심각한 오류** 화면이 나오면 **다시 시도**를 누르고, 그래도 같으면 **홈으로**를 누릅니다. 계속 나오면 브라우저 주소와 시각을 적어 [지원 번들](#support-bundle)과 함께 보내 주세요. 이 화면은 화면 언어가 영어일 때만 영어로, 그 밖에는 한국어로 나옵니다.
 
-## 브라우저에 "안전하지 않음" 인증서 경고가 뜹니다
+## 브라우저에 "안전하지 않음" 인증서 경고가 뜹니다 {#cert-warning}
 
-기본 설치는 **자체 서명 인증서** 를 자동으로 만들기 때문에 경고가 뜹니다. 기관 인증서로 바꾸면 사라집니다.
+기본 설치는 MOAVI 가 **자체 서명 인증서**(RSA 3072, 10년)를 직접 만들어 씁니다. 통신은 그대로 암호화되지만, 브라우저가 아는 인증 기관(CA)이 서명한 것이 아니라서 **연결이 비공개로 설정되어 있지 않습니다**(`NET::ERR_CERT_AUTHORITY_INVALID`) 같은 경고가 뜹니다. 공인 인증서가 없어도 아래 방법 중 하나로 경고를 없앨 수 있습니다.
+
+| 상황 | 방법 |
+|---|---|
+| 공인 인증서나 기관 내부 인증 기관(사설 CA)이 발급한 인증서가 있음 | [방법 1](#cert-org) — 그 인증서로 바꾸기 (권장) |
+| 인증서가 없고, MOAVI 에 접속하는 PC 가 정해져 있음 | [방법 2](#cert-trust) — MOAVI 인증서를 PC 에 신뢰하는 인증서로 등록 |
+
+경고 화면에서 **고급 → 계속 진행** 을 눌러 그냥 써도 암호화는 됩니다. 다만 매번 경고가 뜨고, 가짜 서버와 구별할 수 없으므로 운영에서는 위 방법을 쓰세요.
+
+### 방법 1: 기관 인증서로 바꾸기 {#cert-org}
+
+기관 인증서는 공인 인증서뿐 아니라 기관 내부 인증 기관(사설 CA)이 발급한 것도 됩니다. 사내 PC 에 그 인증 기관이 이미 배포되어 있으면 PC 마다 할 일이 없습니다. 인증서는 PEM 형식(`-----BEGIN CERTIFICATE-----`)이어야 하고, 중간 인증서가 있으면 서버 인증서 뒤에 이어 붙인 한 파일로 줍니다. 인증서의 이름(SAN)에 사용자가 접속하는 주소(도메인 또는 IP)가 들어 있어야 합니다.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade --cert /root/moavi.crt --key /root/moavi.key
 ```
 
-접속 주소를 도메인으로 쓰려면 `--domain <이름>` 을 함께 줍니다.
+접속 주소를 도메인으로 쓰려면 `--domain <이름>` 을 함께 줍니다. 설정과 데이터는 그대로 유지됩니다.
+
+### 방법 2: MOAVI 인증서를 PC 에 등록하기 {#cert-trust}
+
+공인 인증서도, 기관 인증 기관도 없을 때 씁니다. MOAVI 가 만든 인증서를 각 PC 의 **신뢰할 수 있는 루트 인증 기관** 에 넣으면 그 PC 에서는 경고가 사라집니다.
+
+1. MOAVI 서버의 `/opt/moavi/proxy/ssl/moavi.crt` 를 PC 로 복사합니다. 이 파일은 공개 인증서라 나눠 줘도 됩니다. 같은 폴더의 `moavi.key`(개인키)는 PC 로 **절대 복사하지 마세요**.
+
+    ```bash
+    scp 관리자@<MOAVI 서버>:/opt/moavi/proxy/ssl/moavi.crt .
+    ```
+
+2. PC 에 등록합니다.
+
+=== "Windows"
+
+    `moavi.crt` 를 두 번 누르고 **인증서 설치 → 로컬 컴퓨터 → 모든 인증서를 다음 저장소에 저장 → 신뢰할 수 있는 루트 인증 기관** 을 고릅니다. 또는 관리자 명령 프롬프트에서:
+
+    ```bat
+    certutil -addstore -f Root moavi.crt
+    ```
+
+    PC 가 많으면 그룹 정책(GPO)의 **컴퓨터 구성 > 정책 > Windows 설정 > 보안 설정 > 공개 키 정책 > 신뢰할 수 있는 루트 인증 기관** 에 넣어 한 번에 배포합니다. Chrome·Edge 는 Windows 저장소를 그대로 씁니다.
+
+=== "macOS"
+
+    ```bash
+    sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain moavi.crt
+    ```
+
+=== "Linux"
+
+    ```bash
+    sudo cp moavi.crt /usr/local/share/ca-certificates/moavi.crt
+    sudo update-ca-certificates
+    # Chrome·Chromium 은 따로 등록 (libnss3-tools 필요)
+    certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n MOAVI -i moavi.crt
+    ```
+
+=== "Firefox"
+
+    Firefox 는 자체 인증서 목록을 씁니다. **설정 > 개인 정보 및 보안 > 인증서 보기 > 인증 기관 > 가져오기** 에서 `moavi.crt` 를 고르고 **이 CA 가 웹 사이트를 식별하도록 신뢰** 를 켭니다.
+
+3. 브라우저를 모두 닫았다가 다시 열고 접속합니다.
+
+!!! warning "등록했는데도 경고가 남으면 — 접속 주소가 인증서에 없음"
+    자체 서명 인증서에는 처음 설치할 때의 **서버 이름, 첫 번째 IP, `--domain` 으로 준 도메인** 만 들어 있습니다. 다른 IP·이름으로 접속하면 (예: [관리 서버 이중화](settings.md#ha)의 가상 IP) 주소가 맞지 않는다는 경고(`NET::ERR_CERT_COMMON_NAME_INVALID`)가 남습니다. 인증서에 들어 있는 이름은 서버에서 확인합니다.
+
+    ```bash
+    sudo openssl x509 -in /opt/moavi/proxy/ssl/moavi.crt -noout -ext subjectAltName
+    ```
+
+    접속할 주소로 인증서를 다시 만들려면, 지금 인증서를 옮겨 두고 업그레이드를 `--domain` 과 함께 실행한 뒤 프록시를 다시 시작합니다. 그다음 새 `moavi.crt` 를 PC 에 다시 등록합니다 (이전 인증서는 지워도 됩니다).
+
+    ```bash
+    sudo mv /opt/moavi/proxy/ssl/moavi.crt /opt/moavi/proxy/ssl/moavi.crt.old
+    sudo mv /opt/moavi/proxy/ssl/moavi.key /opt/moavi/proxy/ssl/moavi.key.old
+    curl -fsSL https://raw.githubusercontent.com/dskim1979/moavi-ui/main/install/install-moavi.sh | sudo bash -s -- --upgrade --domain moavi.example.go.kr
+    sudo docker restart moavi-proxy
+    ```
+
+    이중화를 쓰면 가상 IP 에 도메인 이름을 붙이고(DNS 또는 PC 의 hosts 파일) 그 이름으로 접속하는 것이 가장 간단합니다. 이중화 도구는 이 인증서를 대기 서버로 옮기지 않으므로, 주 서버의 `moavi.crt`·`moavi.key` 를 대기 서버로 안전하게 옮긴 뒤 대기 서버에서 `--upgrade --cert moavi.crt --key moavi.key` 로 같은 인증서를 두어야 전환 뒤에도 경고가 없습니다.
 
 !!! tip
     외부 AI 도구를 MOAVI MCP 서버에 연결할 때도 자체 서명 인증서면 접속이 거부됩니다. [AI 운영 도우미](ai.md#moavi-mcp-server) 를 보세요.
