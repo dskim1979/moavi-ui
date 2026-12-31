@@ -316,3 +316,9 @@ i[class^="ri-"],
 i[class*=" ri-"] {
   opacity: 1 !important;
 }
+
+/* MOAVI: 다른 화면에서 이동해 들어올 때 초점만 받는 구역(tabindex=-1)에 브라우저 기본 흰 테두리가 남지 않게 — Tab 으로 가는 칸이 아니라 테두리가 필요 없음 */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none !important;
+}
