@@ -59,9 +59,12 @@ export function readableOn(color: string, backgrounds: string[], min = 4.5): str
   return toHex(target)
 }
 
-/** 채운 바탕(색 칩·단추) 위 글자색: 흰색과 짙은 남색 중 더 또렷한 쪽 */
+/** 채운 바탕(색 칩·단추·배지) 위 글자색: 흰색이 굵은 글자 기준(3:1)을 넘으면 흰색, 아니면 짙은 남색
+ *  — 다크 모드의 밝은 주색(파랑·빨강 등) 위에 남색 글자가 나와 어색하고 잘 안 보이던 것을 흰색으로 */
+export const FILL_WHITE_MIN = 3
+
 export function textOnFill(fill: string, dark = '#0B1530'): string {
-  return contrastRatio('#FFFFFF', fill) >= contrastRatio(dark, fill) ? '#FFFFFF' : dark
+  return contrastRatio('#FFFFFF', fill) >= FILL_WHITE_MIN ? '#FFFFFF' : dark
 }
 
 /** 테마 팔레트용 한 벌: main 은 바탕 위 글자로 읽히는 색, contrastText 는 main 을 채운 칩·단추 위 글자 */
