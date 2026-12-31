@@ -1800,9 +1800,17 @@ detect_ha_role() {
 }
 
 running_version() {
-    local v s
+    local v s img
     v=$(docker exec moavi-frontend printenv MOAVI_APP_VERSION 2>/dev/null || true)
     s=$(docker exec moavi-frontend printenv GIT_SHA 2>/dev/null || true)
+    # 화면이 꺼져 있으면(이중화 대기 서버) compose 가 쓰는 화면 이미지에 적힌 판을 읽음 — 받기 전엔 지금 판, 받은 뒤엔 새 판
+    if [ -z "$v$s" ]; then
+        img=$(docker compose config --images 2>/dev/null | grep '/moavi-ui:' | head -1)
+        if [ -n "$img" ]; then
+            v=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" 2>/dev/null | sed -n 's/^MOAVI_APP_VERSION=//p' | head -1)
+            s=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" 2>/dev/null | sed -n 's/^GIT_SHA=//p' | head -1)
+        fi
+    fi
     echo "${v:-$(get_env MOAVI_VERSION || true)}${s:+ (${s:0:7})}"
 }
 
@@ -1821,10 +1829,58 @@ audit_row() {
     pg_names
     local who="root${SUDO_USER:+ (sudo: $SUDO_USER)}" err=${4:-}
     who=${who//\'/}; err=${err//\'/}
+    # 이중화 대기 서버의 DB 는 읽기 전용 — 업데이트 결과는 주 서버 감사 기록으로 넘김 (나머지는 설치 로그에만)
+    if [ "${HA_STANDBY:-false}" = "true" ]; then
+        case "$1" in
+            update_install|update_rollback*) ha_relay_audit "$2" "$3" ;;
+            *) echo "감사 기록(대기 서버라 설치 로그에만): $1 $2 $3" >> "$LOG_FILE" ;;
+        esac
+        return 0
+    fi
     docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -v ON_ERROR_STOP=1 -q -c \
         "INSERT INTO audit_logs (id, tenant_id, timestamp, user_email, action, category, resource_type, resource_id, resource_name, details, status, error_message, source)
          VALUES (gen_random_uuid()::text, 'default', now(), 'system:installer', '$1', 'system', 'product', 'moavi', '$who', '$3'::jsonb, '$2', NULLIF('$err',''), 'app')" \
         >> "$LOG_FILE" 2>&1 || log_warning "감사 로그에 업데이트 결과를 남기지 못했습니다 (설치 로그에는 남음: $LOG_FILE)"
+}
+
+# 대기 서버 → 주 서버 감사 기록 (ha_relay_audit <success|failure> <details json>)
+#  대기 서버는 DB 에 쓸 수 없고, 주 서버 DB 에 새 접속을 열지도 않음. 대신 복제 연결 이름(application_name)에
+#  'mupg~<이전 판>~<새 판>~<s|f>~<시각>' 을 실어 두면, 주 서버의 moavi-ha 감시가 pg_stat_replication 에서 읽어
+#  감사 기록 '업데이트 설치'로 한 번 남김 (이중화 해제 신호 moavi_ha_detached 와 같은 방식)
+#  바꾼 뒤 복제가 다시 붙지 않으면 원래 접속 정보로 되돌림. 접속 정보(복제 암호 포함)는 어디에도 출력하지 않음
+ha_relay_audit() {
+    local st=s from to name ci new i ok=""
+    [ "$1" = success ] || st=f
+    from=$(printf '%s' "$2" | sed -n 's/.*"from":"\([^"]*\)".*/\1/p' | sed 's/ (/+/; s/)$//' | tr -cd 'A-Za-z0-9.+_-')
+    to=$(printf '%s' "$2" | sed -n 's/.*"to":"\([^"]*\)".*/\1/p' | sed 's/ (/+/; s/)$//' | tr -cd 'A-Za-z0-9.+_-')
+    name="mupg~${from:-x}~${to:-x}~$st~$(date +%s)"
+    name=${name:0:63}
+    pg_names
+    ci=$(docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt -c "SHOW primary_conninfo" 2>/dev/null || true)
+    if [ -z "$ci" ]; then
+        log_warning "대기 서버 — 복제 접속 정보를 읽지 못해 업데이트 결과를 주 서버 감사 기록으로 넘기지 못했습니다 (설치 로그에는 남음: $LOG_FILE)"
+        return 0
+    fi
+    new="$(printf '%s' "$ci" | sed 's/ application_name=[^ ]*//') application_name=$name"
+    pg_conninfo_set() {
+        docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET primary_conninfo = '$(printf '%s' "$1" | sed "s/'/''/g")'" -c "SELECT pg_reload_conf()" >/dev/null 2>&1
+    }
+    if pg_conninfo_set "$new"; then
+        # 복제가 새 이름으로 다시 붙는지 확인 (최대 30초)
+        for i in $(seq 15); do
+            sleep 2
+            [ "$(docker compose exec -T postgres psql -U "$PGU" -d "$PGD" -XqAt -c "SELECT status FROM pg_stat_wal_receiver WHERE position('$name' in conninfo) > 0" 2>/dev/null)" = streaming ] && { ok=1; break; }
+        done
+    fi
+    if [ -n "$ok" ]; then
+        echo "감사 기록을 주 서버로 넘김: $name" >> "$LOG_FILE"
+        log_info "대기 서버 — 업데이트 결과를 주 서버 감사 기록으로 넘겼습니다 (주 서버 moavi-ha 가 '업데이트 설치'로 남김)"
+    else
+        pg_conninfo_set "$ci" || true
+        log_warning "대기 서버 — 업데이트 결과를 주 서버 감사 기록으로 넘기지 못해 복제 접속 정보를 되돌렸습니다 (설치 로그에는 남음: $LOG_FILE)"
+    fi
+    return 0
 }
 
 json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/'//g" | tr -d '\n\r'; }
