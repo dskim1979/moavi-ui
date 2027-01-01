@@ -49,7 +49,7 @@ const nodeVersion = () => String(PROD_STATUS.pveversion ?? 'pve-manager/8.4.1/2a
 function notes(ctx: NodeCtx) {
   const role = ctx.dr
     ? 'Disaster recovery host (Gravelines). Receives storage replication from the production cluster.'
-    : 'Production hypervisor (Paris). Member of the pve-prod-par cluster, Ceph OSD host.'
+    : 'Production hypervisor (Seoul DC1). Member of the pve-prod-par cluster, Ceph OSD host.'
 
   return {
     notes: `# ${ctx.node}\n\n${role}\n\n- Management IP: ${ctx.ip}\n- Rack ${ctx.dr ? 'GRA-B' : 'PAR-A'}${String(Math.floor(ctx.index / 4) + 1).padStart(2, '0')}, unit ${10 + (ctx.index % 4) * 2}\n- Support contract: NBD, ref. ${ctx.dr ? 'DR' : 'PR'}-${4100 + ctx.seed}`,
