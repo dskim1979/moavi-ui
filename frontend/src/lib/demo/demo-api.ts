@@ -14,7 +14,7 @@ import { NextResponse } from 'next/server'
 import { aggregateStorage, normalizeStorageEntry } from '@/lib/proxmox/storage'
 import { applyRrdWindow, presetRangeMeta, resolveRrdRequest } from '@/lib/metrics/rrdRange'
 
-import { buildClusterCapacity, buildNodeCapacities, buildStoragePools, computeStoppedAllocation, storageEntryKey, type ConnectionSnapshot } from '@/lib/resources/capacity'
+import { buildClusterCapacity, buildNodeCapacities, clusterKpis, buildStoragePools, computeStoppedAllocation, storageEntryKey, type ConnectionSnapshot } from '@/lib/resources/capacity'
 
 import { demoAvailabilityResponse, demoSettings } from './availabilityDemo'
 import { demoCephCrush, demoCephExporterFailures, demoCephLog, demoCephExporterNodes, demoCephExporterOsd, demoCephHistory, demoCephLive, demoCephOkToStop, demoCephStatus, demoCrushRules, demoCrushTree, parseDemoHistoryOsds } from './cephCockpitDemo'
@@ -2821,105 +2821,10 @@ export const EXTRA_MOCKS: MockDataMap = {
   },
 
   // --- Resources overview ---
+  // Without ?connectionId: both demo clusters (the scope picker only shows with more than one).
+  // With it: that cluster alone — demoResponse routes the query-string form to demoResourcesOverview.
   get 'GET:/api/v1/resources/overview'() {
-    const resources = demoResources('demo-pve-cluster-001')
-    const storageData = (MOCK_DATA['/api/v1/connections/demo-pve-cluster-001/storage'] as any)?.data || []
-
-    // Same shape as the real overview (TopVm): id = connId:type:node:vmid, cpu/ram in %.
-    const asTopVm = (v: any) => ({
-      id: `demo-pve-cluster-001:${v.type}:${v.node}:${v.vmid}`,
-      name: v.name, node: v.node, connName: 'Production Cluster', status: v.status,
-      cpu: Math.round((v.cpu || 0) * 100),
-      ram: v.maxmem ? Math.round(((v.mem || 0) / v.maxmem) * 100) : 0,
-      cpuAllocated: v.maxcpu || 4, ramAllocated: v.maxmem || 0,
-    })
-    const running = resources.filter((v: any) => v.status === 'running' && !v.template)
-    const topCpuVms = [...running].sort((a: any, b: any) => (b.cpu || 0) - (a.cpu || 0)).slice(0, 10).map(asTopVm)
-    const topRamVms = [...running].sort((a: any, b: any) => ((b.mem || 0) / (b.maxmem || 1)) - ((a.mem || 0) / (a.maxmem || 1))).slice(0, 10).map(asTopVm)
-
-    // Capacity model built by the very functions the real overview uses.
-    const snapshot: ConnectionSnapshot = {
-      id: 'demo-pve-cluster-001',
-      name: 'Production Cluster',
-      nodes: demoNodes('demo-pve-cluster-001').map((n: any) => ({ node: n.node, status: n.status, cpu: n.cpu, maxcpu: n.maxcpu, mem: n.mem, maxmem: n.maxmem })),
-      guests: resources.map((g: any) => ({ vmid: g.vmid, node: g.node, type: g.type, status: g.status, template: g.template, maxcpu: g.maxcpu, maxmem: g.maxmem, maxdisk: g.maxdisk })),
-      storages: storageData.map((st: any) => ({ storage: st.storage, node: st.node, status: st.status, shared: st.shared, disk: st.used, maxdisk: st.total, plugintype: st.type })),
-    }
-    // Sixty days of slow growth up to today's figure, so the pools show a runway.
-    const storageDaily = new Map(snapshot.storages.map((st: any) => {
-      const pct = st.maxdisk ? (st.disk / st.maxdisk) * 100 : 0
-      const series = new Map(Array.from({ length: 60 }, (_, i) => {
-        const day = new Date(Date.now() - (59 - i) * 86_400_000).toISOString().slice(0, 10)
-        return [day, Math.max(0, pct - (59 - i) * 0.08)] as [string, number]
-      }))
-      return [storageEntryKey(snapshot.id, st.node, st.storage), series] as [string, Map<string, number>]
-    }))
-    const demoThresholds = { cpu: { warning: 80, critical: 90 }, ram: { warning: 80, critical: 90 }, storage: { warning: 80, critical: 90 } }
-    const nodesCapacity = buildNodeCapacities(snapshot)
-    const storagePools = buildStoragePools([snapshot], storageDaily, demoThresholds)
-    const trends = generateRrdData('day', undefined, 'capacity-trends').map(p => {
-      const d = new Date(p.time * 1000)
-      return {
-        t: d.toISOString().slice(0, 10),
-        cpu: Math.round(p.cpu * 1000) / 10,
-        ram: Math.round((p.memused / p.memtotal) * 1000) / 10,
-        storage: 55 + Math.round(Math.random() * 30) / 10,
-      }
-    })
-    const clusters = [buildClusterCapacity(snapshot, nodesCapacity, storagePools, demoThresholds, trends)]
-
-    return {
-      data: {
-        kpis: {
-          // Derived: a hardcoded 3.4% contradicted the very charts drawn
-          // underneath it once the per-node load was spread out.
-          cpu: { used: demoClusterAverages('demo-pve-cluster-001').cpu, allocated: 105.5, total: 100, trend: -0.2 },
-          ram: { used: demoClusterAverages('demo-pve-cluster-001').ram, allocated: 78.5, total: 100, trend: 0.5 },
-          storage: { used: 28160000000000, total: 51200000000000, trend: 1.2 },
-          vms: { total: 171, running: 161, stopped: 10 },
-          efficiency: 82,
-        },
-        trends,
-        topCpuVms,
-        topRamVms,
-        storagePools,
-        overprovisioning: {
-          cpu: {
-            allocated: 684,
-            used: 26,
-            physical: 768,
-            ratio: 0.89,
-            efficiency: 3.8,
-          },
-          ram: {
-            allocated: 2560,
-            used: 2049,
-            physical: 3072,
-            ratio: 0.83,
-            efficiency: 79.6,
-          },
-          perNode: [
-            { name: 'pve-node-01', cpuRatio: 0.92, ramRatio: 0.85, cpuAllocated: 59, cpuPhysical: 64, ramAllocated: 218, ramPhysical: 256 },
-            { name: 'pve-node-02', cpuRatio: 0.88, ramRatio: 0.91, cpuAllocated: 56, cpuPhysical: 64, ramAllocated: 233, ramPhysical: 256 },
-            { name: 'pve-node-03', cpuRatio: 0.95, ramRatio: 0.78, cpuAllocated: 61, cpuPhysical: 64, ramAllocated: 200, ramPhysical: 256 },
-            { name: 'pve-node-04', cpuRatio: 0.84, ramRatio: 0.82, cpuAllocated: 54, cpuPhysical: 64, ramAllocated: 210, ramPhysical: 256 },
-            { name: 'pve-node-05', cpuRatio: 0.91, ramRatio: 0.87, cpuAllocated: 58, cpuPhysical: 64, ramAllocated: 223, ramPhysical: 256 },
-            { name: 'pve-node-06', cpuRatio: 0.86, ramRatio: 0.80, cpuAllocated: 55, cpuPhysical: 64, ramAllocated: 205, ramPhysical: 256 },
-          ],
-          topOverprovisioned: [
-            { vmid: '112', name: 'ci-runner', node: 'pve-node-03', cpuAllocated: 8, cpuUsedPct: 5.2, ramAllocatedGB: 16, ramUsedPct: 12.1, recommendedCpu: 2, recommendedRamGB: 4, potentialSavings: { cpu: 6, ramGB: 12 } },
-            { vmid: '118', name: 'dev-staging', node: 'pve-node-05', cpuAllocated: 4, cpuUsedPct: 3.8, ramAllocatedGB: 8, ramUsedPct: 15.4, recommendedCpu: 1, recommendedRamGB: 2, potentialSavings: { cpu: 3, ramGB: 6 } },
-            { vmid: '125', name: 'test-env-02', node: 'pve-node-01', cpuAllocated: 4, cpuUsedPct: 8.1, ramAllocatedGB: 8, ramUsedPct: 22.3, recommendedCpu: 2, recommendedRamGB: 4, potentialSavings: { cpu: 2, ramGB: 4 } },
-          ],
-        },
-        healthScoreHistory: generateHealthHistory(),
-        connections: [{ id: 'demo-pve-cluster-001', name: 'Production Cluster' }],
-        thresholds: demoThresholds,
-        clusters,
-        nodes: nodesCapacity,
-        stoppedAllocation: computeStoppedAllocation(snapshot.guests),
-      },
-    }
+    return demoResourcesOverview()
   },
 
   // --- PBS Status ---
@@ -4330,6 +4235,11 @@ export function demoResponse(req: Request): NextResponse | Response | Promise<Ne
     }, { headers: demoHeaders })
   }
 
+  // --- Resources overview for one cluster (the scope picker sends ?connectionId=) ---
+  if (method === 'GET' && cleanPath === '/api/v1/resources/overview' && urlObj.searchParams.get('connectionId')) {
+    return NextResponse.json(demoResourcesOverview(urlObj.searchParams.get('connectionId') || undefined), { headers: demoHeaders })
+  }
+
   // --- Dashboard layout list ---
   if (cleanPath === '/api/v1/dashboard/layout' && urlObj.searchParams.get('list') === 'true') {
     return NextResponse.json({ data: [
@@ -4654,4 +4564,176 @@ export function demoResponse(req: Request): NextResponse | Response | Promise<Ne
   // Should not reach here (lookupMock returns { data: [] } for unmatched GETs)
   // but just in case:
   return NextResponse.json({ data: [] }, { headers: demoHeaders })
+}
+
+const DEMO_OVERVIEW_CONNS = [
+  { id: 'demo-pve-cluster-001', name: 'Production Cluster' },
+  { id: 'demo-pve-dr-001', name: 'DR Cluster (GRA)' },
+]
+
+/** Resources overview for the demo, same shape as the real builder, scoped to one cluster or both. */
+function demoResourcesOverview(connectionId?: string) {
+  const scope = DEMO_OVERVIEW_CONNS.filter(c => !connectionId || c.id === connectionId)
+  const conns = scope.length ? scope : DEMO_OVERVIEW_CONNS.slice(0, 1)
+  const demoThresholds = { cpu: { warning: 80, critical: 90 }, ram: { warning: 80, critical: 90 }, storage: { warning: 80, critical: 90 } }
+  const GB = 1024 * 1024 * 1024
+
+  const perConn = conns.map(c => {
+    const resources = demoResources(c.id)
+    const storageData = (MOCK_DATA[`/api/v1/connections/${c.id}/storage`] as any)?.data || []
+    const snapshot: ConnectionSnapshot = {
+      id: c.id,
+      name: c.name,
+      nodes: demoNodes(c.id).map((n: any) => ({ node: n.node, status: n.status, cpu: n.cpu, maxcpu: n.maxcpu, mem: n.mem, maxmem: n.maxmem })),
+      guests: resources.map((g: any) => ({ vmid: g.vmid, node: g.node, type: g.type, status: g.status, template: g.template, maxcpu: g.maxcpu, maxmem: g.maxmem, maxdisk: g.maxdisk })),
+      storages: storageData.map((st: any) => ({ storage: st.storage, node: st.node, status: st.status, shared: st.shared, disk: st.used, maxdisk: st.total, plugintype: st.type })),
+    }
+    return { conn: c, resources, snapshot }
+  })
+
+  // Same shape as the real overview (TopVm): id = connId:type:node:vmid, cpu/ram in %.
+  const guests = perConn.flatMap(({ conn, resources }) => resources
+    .filter((v: any) => v.vmid && !v.template)
+    .map((v: any) => ({ conn, v })))
+  const asTopVm = ({ conn, v }: { conn: { id: string, name: string }, v: any }) => ({
+    id: `${conn.id}:${v.type}:${v.node}:${v.vmid}`,
+    name: v.name, node: v.node, connName: conn.name, status: v.status,
+    cpu: Math.round((v.cpu || 0) * 100),
+    ram: v.maxmem ? Math.round(((v.mem || 0) / v.maxmem) * 100) : 0,
+    cpuAllocated: v.maxcpu || 4, ramAllocated: v.maxmem || 0,
+  })
+  const running = guests.filter(g => g.v.status === 'running')
+  const topCpuVms = [...running].sort((a, b) => (b.v.cpu || 0) - (a.v.cpu || 0)).slice(0, 10).map(asTopVm)
+  const topRamVms = [...running].sort((a, b) => ((b.v.mem || 0) / (b.v.maxmem || 1)) - ((a.v.mem || 0) / (a.v.maxmem || 1))).slice(0, 10).map(asTopVm)
+
+  // Sixty days of slow growth up to today's figure, so the pools show a runway.
+  const storageDaily = new Map(perConn.flatMap(({ snapshot }) => snapshot.storages.map((st: any) => {
+    const pct = st.maxdisk ? (st.disk / st.maxdisk) * 100 : 0
+    const series = new Map(Array.from({ length: 60 }, (_, i) => {
+      const day = new Date(Date.now() - (59 - i) * 86_400_000).toISOString().slice(0, 10)
+      return [day, Math.max(0, pct - (59 - i) * 0.08)] as [string, number]
+    }))
+    return [storageEntryKey(snapshot.id, st.node, st.storage), series] as [string, Map<string, number>]
+  })))
+  const nodesCapacity = perConn.flatMap(({ snapshot }) => buildNodeCapacities(snapshot))
+  const storagePools = buildStoragePools(perConn.map(p => p.snapshot), storageDaily, demoThresholds)
+  const trends = generateRrdData('day', undefined, `capacity-trends:${conns.map(c => c.id).join(',')}`).map(p => {
+    const d = new Date(p.time * 1000)
+    return {
+      t: d.toISOString().slice(0, 10),
+      cpu: Math.round(p.cpu * 1000) / 10,
+      ram: Math.round((p.memused / p.memtotal) * 1000) / 10,
+      storage: 55 + Math.round(Math.random() * 30) / 10,
+    }
+  })
+  const clusters = perConn.map(({ snapshot }) => buildClusterCapacity(
+    snapshot,
+    nodesCapacity.filter((n: any) => n.connectionId === snapshot.id),
+    storagePools,
+    demoThresholds,
+    trends,
+  ))
+
+  // KPIs over the scope: one cluster reads straight from its capacity, both add up.
+  const scoped = clusters.map(cl => clusterKpis(cl))
+  const sum = (f: (k: any) => number) => scoped.reduce((a, k) => a + f(k), 0)
+  const cores = sum(k => k.cpu.total)
+  const ramTotal = sum(k => k.ram.total)
+  const kpis = {
+    cpu: { used: cores ? Math.round(sum(k => k.cpu.used * k.cpu.total) / cores * 10) / 10 : 0, allocated: sum(k => k.cpu.allocated), total: cores, trend: -0.2 },
+    ram: { used: ramTotal ? Math.round(sum(k => k.ram.used * k.ram.total) / ramTotal * 10) / 10 : 0, allocated: sum(k => k.ram.allocated), total: ramTotal, trend: 0.5 },
+    storage: { used: sum(k => k.storage.used), total: sum(k => k.storage.total), trend: 1.2 },
+    vms: { total: sum(k => k.vms.total), running: sum(k => k.vms.running), stopped: sum(k => k.vms.stopped) },
+    efficiency: Math.round(sum(k => k.efficiency) / Math.max(1, scoped.length)),
+  }
+
+  // Allocation ratios, same formulas as the real builder.
+  const runningAlloc = running.map(({ conn, v }) => ({ conn, v, cpuAlloc: v.maxcpu || 0, ramAllocGB: (v.maxmem || 0) / GB }))
+  const cpuAllocated = runningAlloc.reduce((a, g) => a + g.cpuAlloc, 0)
+  const ramAllocatedGB = runningAlloc.reduce((a, g) => a + g.ramAllocGB, 0)
+  const ramPhysicalGB = ramTotal / GB
+  const ramUsedGB = runningAlloc.reduce((a, g) => a + (g.v.mem || 0) / GB, 0)
+  const cpuUsedVcpus = (kpis.cpu.used / 100) * cores
+  const perNode = perConn.flatMap(({ conn, snapshot }) => snapshot.nodes.map((n: any) => {
+    const onNode = runningAlloc.filter(g => g.conn.id === conn.id && g.v.node === n.node)
+    const nCpu = onNode.reduce((a, g) => a + g.cpuAlloc, 0)
+    const nRam = onNode.reduce((a, g) => a + g.ramAllocGB, 0)
+    const nRamPhys = (n.maxmem || 0) / GB
+    return {
+      name: n.node, connectionId: conn.id,
+      cpuRatio: n.maxcpu ? nCpu / n.maxcpu : 0, ramRatio: nRamPhys ? nRam / nRamPhys : 0,
+      cpuAllocated: nCpu, cpuPhysical: n.maxcpu || 0, ramAllocated: nRam, ramPhysical: nRamPhys,
+    }
+  }))
+  const topOverprovisioned = runningAlloc.map(({ v, cpuAlloc, ramAllocGB }) => {
+    const cpuUsedPct = Math.round((v.cpu || 0) * 1000) / 10
+    const ramUsedPct = v.maxmem ? Math.round(((v.mem || 0) / v.maxmem) * 1000) / 10 : 0
+    const recommendedCpu = Math.max(1, Math.ceil(cpuAlloc * (cpuUsedPct / 100) * 1.3))
+    const recommendedRamGB = Math.max(1, Math.ceil(ramAllocGB * (ramUsedPct / 100) * 1.2))
+    return {
+      vmid: String(v.vmid), name: v.name, node: v.node, cpuAllocated: cpuAlloc, cpuUsedPct,
+      ramAllocatedGB: Math.round(ramAllocGB * 10) / 10, ramUsedPct, recommendedCpu, recommendedRamGB,
+      potentialSavings: { cpu: Math.max(0, cpuAlloc - recommendedCpu), ramGB: Math.max(0, Math.round((ramAllocGB - recommendedRamGB) * 10) / 10) },
+    }
+  }).filter(vm => vm.potentialSavings.cpu >= 2 || vm.potentialSavings.ramGB >= 2)
+    .sort((a, b) => (b.potentialSavings.cpu * 10 + b.potentialSavings.ramGB) - (a.potentialSavings.cpu * 10 + a.potentialSavings.ramGB))
+    .slice(0, 10)
+
+  // Network I/O (bytes/s): per VM from a steady per-guest rate, nodes sum their guests,
+  // thirty daily points around today's total so the trend chart has something to draw.
+  const vmNet = running.map(({ conn, v }) => {
+    const h = demoHash(`net:${conn.id}:${v.vmid}`)
+    const base = 40_000 + (h % 2_000_000) * (/db|sql|backup|file|nas/i.test(String(v.name)) ? 6 : 1)
+    return { id: `${conn.id}:${v.type}:${v.node}:${v.vmid}`, name: v.name, node: v.node, connId: conn.id, netin: base, netout: Math.round(base * (0.45 + ((h >>> 8) % 60) / 100)) }
+  })
+  const totalIn = vmNet.reduce((a, x) => a + x.netin, 0)
+  const totalOut = vmNet.reduce((a, x) => a + x.netout, 0)
+  const networkMetrics = {
+    totalIn,
+    totalOut,
+    perNode: perConn.flatMap(({ snapshot }) => snapshot.nodes.map((n: any) => ({
+      name: n.node,
+      netin: vmNet.filter(x => x.connId === snapshot.id && x.node === n.node).reduce((a, x) => a + x.netin, 0),
+      netout: vmNet.filter(x => x.connId === snapshot.id && x.node === n.node).reduce((a, x) => a + x.netout, 0),
+    }))),
+    trends: Array.from({ length: 30 }, (_, i) => {
+      const day = new Date(Date.now() - (29 - i) * 86_400_000)
+      const weekday = day.getUTCDay()
+      const f = (weekday === 0 || weekday === 6 ? 0.62 : 1) * (0.9 + ((demoHash(`netday:${i}:${conns.length}`) % 200) / 1000))
+      return { t: day.toISOString().slice(0, 10), netin: Math.round(totalIn * f), netout: Math.round(totalOut * f) }
+    }),
+    topVms: [...vmNet].sort((a, b) => (b.netin + b.netout) - (a.netin + a.netout)).slice(0, 5)
+      .map(({ id, name, node, netin, netout }) => ({ id, name, node, netin, netout })),
+  }
+
+  return {
+    data: {
+      kpis,
+      trends,
+      topCpuVms,
+      topRamVms,
+      storagePools,
+      overprovisioning: {
+        cpu: {
+          allocated: cpuAllocated, used: Math.round(cpuUsedVcpus), physical: cores,
+          ratio: cores ? Math.round((cpuAllocated / cores) * 100) / 100 : 0,
+          efficiency: cpuAllocated ? Math.round((cpuUsedVcpus / cpuAllocated) * 1000) / 10 : 0,
+        },
+        ram: {
+          allocated: Math.round(ramAllocatedGB), used: Math.round(ramUsedGB), physical: Math.round(ramPhysicalGB),
+          ratio: ramPhysicalGB ? Math.round((ramAllocatedGB / ramPhysicalGB) * 100) / 100 : 0,
+          efficiency: ramAllocatedGB ? Math.round((ramUsedGB / ramAllocatedGB) * 1000) / 10 : 0,
+        },
+        perNode,
+        topOverprovisioned,
+      },
+      networkMetrics,
+      healthScoreHistory: generateHealthHistory(),
+      connections: DEMO_OVERVIEW_CONNS,
+      thresholds: demoThresholds,
+      clusters,
+      nodes: nodesCapacity,
+      stoppedAllocation: computeStoppedAllocation(perConn.flatMap(p => p.snapshot.guests)),
+    },
+  }
 }
