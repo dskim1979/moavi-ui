@@ -44,11 +44,11 @@ async function handlePost(req: NextRequest) {
       pue: typeof body.pue === 'number' ? body.pue : 1.4,
       electricityPrice: typeof body.electricityPrice === 'number' ? body.electricityPrice : 180,
       currency: typeof body.currency === 'string' ? body.currency : 'KRW',
-      co2Factor: typeof body.co2Factor === 'number' ? body.co2Factor : 0.4594,
+      co2Factor: typeof body.co2Factor === 'number' ? body.co2Factor : 0.4173,
       co2CountryPreset: body.co2CountryPreset ?? null,
       tdpPerCoreW: typeof body.tdpPerCoreW === 'number' ? body.tdpPerCoreW : 10,
       wattsPerGbRam: typeof body.wattsPerGbRam === 'number' ? body.wattsPerGbRam : 0.375,
-      overheadPerNodeW: typeof body.overheadPerNodeW === 'number' ? body.overheadPerNodeW : 50,
+      overheadPerNodeW: typeof body.overheadPerNodeW === 'number' ? body.overheadPerNodeW : 150,
       comment: body.comment ?? null,
       isDefault: !!body.isDefault,
     })

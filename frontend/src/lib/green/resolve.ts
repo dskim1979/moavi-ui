@@ -38,10 +38,10 @@ const HARDCODED_DEFAULTS = {
   pue: 1.6,
   electricityPrice: 180,
   currency: 'KRW',
-  co2Factor: 0.4594,
+  co2Factor: 0.4173,
   tdpPerCore: 10,
   wattsPerGbRam: 0.375,
-  overheadPerNode: 50,
+  overheadPerNode: 150,
 }
 
 function fromDatacenter(dc: DatacenterRow): ResolvedGreenConfig['datacenter'] {

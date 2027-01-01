@@ -2117,7 +2117,7 @@ function GreenTab() {
   const currencySymbol = currencyOptions.find(c => c.code === settings.currency)?.label?.match(/\((.+)\)/)?.[1] || '€'
 
   const co2FactorsByCountry = {
-    korea_ets: { label: t('settings.co2Countries.korea_ets'), value: 0.4594 }, // MOAVI
+    korea_ets: { label: t('settings.co2Countries.korea_ets'), value: 0.4173 }, // MOAVI
     france: { label: t('settings.co2Countries.france'), value: 0.052 },
     germany: { label: t('settings.co2Countries.germany'), value: 0.385 },
     usa: { label: t('settings.co2Countries.usa'), value: 0.417 },

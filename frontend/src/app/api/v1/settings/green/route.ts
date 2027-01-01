@@ -5,6 +5,7 @@ import { getSetting, setSetting } from '@/lib/db/settings'
 import { checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { getCurrentTenantId } from "@/lib/tenant"
 import { withAudit } from '@/lib/audit/withAudit'
+import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'
 
 // Configuration par défaut pour les métriques Green IT / RSE
 const DEFAULT_GREEN_SETTINGS = {
@@ -17,9 +18,9 @@ const DEFAULT_GREEN_SETTINGS = {
 
   // === Facteurs d'émission CO₂ (kg CO₂ / kWh) ===
   co2Country: 'korea_ets',
-  co2Factor: 0.4594, // Facteur personnalisé ou par pays
+  co2Factor: 0.4173, // Facteur personnalisé ou par pays
   co2Factors: {
-    korea_ets: 0.4594,  // MOAVI: 대한민국 국가 전력 배출계수
+    korea_ets: 0.4173,  // MOAVI: 대한민국 국가 전력 배출계수
     france: 0.052,      // Nucléaire majoritaire
     germany: 0.385,     // Mix charbon/renouvelable
     usa: 0.417,         // Mix varié
@@ -27,7 +28,6 @@ const DEFAULT_GREEN_SETTINGS = {
     spain: 0.210,       // Mix renouvelable/gaz
     italy: 0.330,       // Mix gaz/renouvelable
     poland: 0.650,      // Charbon majoritaire
-    south_korea: 0.415, // Mix gaz/charbon/nucléaire
     sweden: 0.045,      // Hydro/nucléaire
     norway: 0.020,      // Hydro majoritaire
     europe_avg: 0.276,  // Moyenne européenne
@@ -52,7 +52,7 @@ const DEFAULT_GREEN_SETTINGS = {
     storageType: 'mixed', // 'hdd' | 'ssd' | 'mixed'
 
     // Overhead par serveur (alimentation, ventilation locale, réseau)
-    overheadPerServer: 50, // Watts
+    overheadPerServer: 150, // Watts
 
     // Mode manuel: liste des serveurs avec specs détaillées
     servers: [] as Array<{
@@ -98,8 +98,14 @@ export async function GET() {
     const tenantId = await getCurrentTenantId()
     const saved = await getSetting<Partial<typeof DEFAULT_GREEN_SETTINGS>>('green', tenantId)
 
+    const merged = { ...DEFAULT_GREEN_SETTINGS, ...(saved ?? {}) }
+    // MOAVI: 나라별 계수표는 늘 현재 값으로(예전에 통째로 저장된 표의 옛 고시값·south_korea 를 쓰지 않음),
+    // 대한민국 프리셋은 최신 국가 전력 배출계수로 — koreaGrid.ts
+    const co2 = normalizeKoreaCo2(merged.co2Country, merged.co2Factor)
+    const co2Factors = { ...DEFAULT_GREEN_SETTINGS.co2Factors, custom: saved?.co2Factors?.custom ?? DEFAULT_GREEN_SETTINGS.co2Factors.custom }
+
     return NextResponse.json({
-      data: { ...DEFAULT_GREEN_SETTINGS, ...(saved ?? {}) }
+      data: { ...merged, co2Country: co2.preset, co2Factor: co2.co2Factor, co2Factors }
     })
   } catch (e: any) {
     console.error('Failed to get green settings:', e)

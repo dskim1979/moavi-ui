@@ -8,6 +8,7 @@
 
 import { getSetting } from '@/lib/db/settings'
 import { getCurrentTenantId, DEFAULT_TENANT_ID } from '@/lib/tenant'
+import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'
 
 export interface GreenConfig {
   tdpPerCore: number
@@ -27,7 +28,7 @@ const DEFAULT_GREEN_CONFIG: GreenConfig = {
   tdpPerCore: 10,
   wattsPerGbRam: 0.375,
   pue: 1.6,
-  co2Factor: 0.4594, // France
+  co2Factor: 0.4173, // 대한민국 국가 전력 배출계수(2023년도, 2025-12 공표)
   electricityPrice: 180,
   currency: 'KRW',
   equivalences: {
@@ -55,7 +56,7 @@ export async function loadGreenSettingsForTenant(tenantId: string): Promise<Gree
       tdpPerCore: parsed.serverSpecs?.tdpPerCore ?? DEFAULT_GREEN_CONFIG.tdpPerCore,
       wattsPerGbRam: parsed.serverSpecs?.wattsPerGbRam ?? DEFAULT_GREEN_CONFIG.wattsPerGbRam,
       pue: parsed.pue ?? DEFAULT_GREEN_CONFIG.pue,
-      co2Factor: parsed.co2Factor ?? DEFAULT_GREEN_CONFIG.co2Factor,
+      co2Factor: normalizeKoreaCo2(parsed.co2Country, parsed.co2Factor ?? DEFAULT_GREEN_CONFIG.co2Factor).co2Factor,
       electricityPrice: parsed.electricityPrice ?? DEFAULT_GREEN_CONFIG.electricityPrice,
       currency: parsed.currency ?? DEFAULT_GREEN_CONFIG.currency,
       equivalences: DEFAULT_GREEN_CONFIG.equivalences,

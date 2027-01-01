@@ -38,7 +38,7 @@ interface Props {
 }
 
 const CO2_COUNTRY_PRESETS: Array<{ key: string; co2Factor: number }> = [
-  { key: 'korea_ets', co2Factor: 0.4594 }, // MOAVI: 국가 전력 배출계수
+  { key: 'korea_ets', co2Factor: 0.4173 }, // MOAVI: 국가 전력 배출계수
   { key: 'france', co2Factor: 0.052 },
   { key: 'germany', co2Factor: 0.385 },
   { key: 'usa', co2Factor: 0.417 },
@@ -46,7 +46,6 @@ const CO2_COUNTRY_PRESETS: Array<{ key: string; co2Factor: number }> = [
   { key: 'spain', co2Factor: 0.210 },
   { key: 'italy', co2Factor: 0.330 },
   { key: 'poland', co2Factor: 0.650 },
-  { key: 'south_korea', co2Factor: 0.415 },
   { key: 'sweden', co2Factor: 0.045 },
   { key: 'norway', co2Factor: 0.020 },
   { key: 'europe_avg', co2Factor: 0.276 },
@@ -62,8 +61,8 @@ export default function DatacenterDialog({ open, initial, onClose, onSaved }: Pr
     name: '', locationLabel: '', country: '',
     latitude: null, longitude: null,
     pue: 1.6, electricityPrice: 180, currency: 'KRW',
-    co2Factor: 0.4594, co2CountryPreset: 'korea_ets',
-    tdpPerCoreW: 10, wattsPerGbRam: 0.375, overheadPerNodeW: 50,
+    co2Factor: 0.4173, co2CountryPreset: 'korea_ets',
+    tdpPerCoreW: 10, wattsPerGbRam: 0.375, overheadPerNodeW: 150,
     comment: '',
     isDefault: false,
   })
@@ -85,8 +84,8 @@ export default function DatacenterDialog({ open, initial, onClose, onSaved }: Pr
         name: '', locationLabel: '', country: '',
         latitude: null, longitude: null,
         pue: 1.6, electricityPrice: 180, currency: 'KRW',
-        co2Factor: 0.4594, co2CountryPreset: 'korea_ets',
-        tdpPerCoreW: 10, wattsPerGbRam: 0.375, overheadPerNodeW: 50,
+        co2Factor: 0.4173, co2CountryPreset: 'korea_ets',
+        tdpPerCoreW: 10, wattsPerGbRam: 0.375, overheadPerNodeW: 150,
         isDefault: false,
       })
     }
@@ -159,7 +158,7 @@ export default function DatacenterDialog({ open, initial, onClose, onSaved }: Pr
           co2CountryPreset: form.co2CountryPreset || null,
           tdpPerCoreW: typeof form.tdpPerCoreW === 'number' ? form.tdpPerCoreW : 10,
           wattsPerGbRam: typeof form.wattsPerGbRam === 'number' ? form.wattsPerGbRam : 0.375,
-          overheadPerNodeW: typeof form.overheadPerNodeW === 'number' ? form.overheadPerNodeW : 50,
+          overheadPerNodeW: typeof form.overheadPerNodeW === 'number' ? form.overheadPerNodeW : 150,
           comment: form.comment ? form.comment : null,
           isDefault: !!form.isDefault,
         }),

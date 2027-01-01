@@ -1502,9 +1502,11 @@ for lang, pricing, sub in (("ko.json", "(주)매커스시스템즈 구매 문의
     sub_file(FE / "src/messages" / lang, r'"manageSubscription": "[^"]*"', f'"manageSubscription": "{sub}"')
 
 # 그린 IT(에너지·탄소) 한국 기준: 기본값을 원화·한국 전력 배출계수로, 탭 이름 'RSE'(프랑스식 ESG 표현) 교체
-#   전기요금 180원/kWh(산업용 평균 수준 — 기관 요금제에 맞게 수정), CO₂ 0.4594 kgCO₂/kWh(국가 전력 배출계수, 최신 고시 확인),
-#   PUE 1.6(국내 중소 전산실 수준). 이미 저장된 데이터센터 값은 바꾸지 않음 → 화면에서 '대한민국' 프리셋 선택
-KR_CO2 = "0.4594"
+#   전기요금 180원/kWh(산업용 평균 수준 — 기관 요금제에 맞게 수정), CO₂ 0.4173 kgCO₂/kWh(국가 전력 배출계수 2023년도,
+#   2025-12 공표 — 매년 갱신, src/lib/green/koreaGrid.ts 와 같이 바꿈), PUE 1.6(국내 중소 전산실 수준),
+#   서버당 기본 전력 150W(놀고 있어도 쓰는 전원·팬·디스크 — 원본 50W 는 너무 낮음).
+#   이미 저장된 PUE·요금·서버 전력은 바꾸지 않음. 대한민국 프리셋만 저장값 대신 최신 계수로 읽음(koreaGrid.ts)
+KR_CO2 = "0.4173"
 GREEN_DEFAULT_FILES = ["src/lib/green/compute.ts", "src/lib/green/resolve.ts", "src/hooks/useGreenSettings.ts",
                        "src/app/api/v1/settings/green/route.ts", "src/lib/db/datacenters.ts",
                        "src/components/settings/green/DatacenterDialog.tsx"]
@@ -1520,9 +1522,20 @@ for rel in GREEN_DEFAULT_FILES:
     sub_file(p, r"\blet co2Factor = 0\.052\b", f"let co2Factor = {KR_CO2}")
     sub_file(p, r"\bco2Country: 'france'", "co2Country: 'korea_ets'")
     sub_file(p, r"\bco2CountryPreset: 'france'", "co2CountryPreset: 'korea_ets'")
+    sub_file(p, r"\b0\.4594\b", KR_CO2)  # 예전 고시값으로 바꿔 둔 트리도 최신 값으로
+    sub_file(p, r"\b(overheadPerServer|overheadPerNode|overheadPerNodeW): 50,", r"\1: 150,")
+    sub_file(p, r"(overheadPerNodeW \?\? )50\b", r"\g<1>150")
+    sub_file(p, r"\blet overheadPerNodeW = 50\b", "let overheadPerNodeW = 150")
+    sub_file(p, r"(form\.overheadPerNodeW : )50,", r"\g<1>150,")
+    sub_file(p, r"\n *\{ key: 'south_korea', co2Factor: 0\.415 \},", "")  # 대한민국 중복 항목(0.415) 빼기
+    sub_file(p, r"\n *south_korea: 0\.415, // Mix gaz/charbon/nucléaire", "")
 sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(=== 'number' \? body\.electricityPrice : )0\.18\b", r"\g<1>180")
 sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(currency === 'string' \? body\.currency : )'EUR'", r"\1'KRW'")
 sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(co2Factor === 'number' \? body\.co2Factor : )0\.052\b", rf"\g<1>{KR_CO2}")
+sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(co2Factor === 'number' \? body\.co2Factor : )0\.4594\b", rf"\g<1>{KR_CO2}")
+sub_file(FE / "src/app/api/v1/admin/datacenters/route.ts", r"(body\.overheadPerNodeW : )50,", r"\g<1>150,")
+sub_file(FE / "src/lib/resources/overviewBuilder.ts", r"\boverheadPerNode: 50,", "overheadPerNode: 150,")
+sub_file(FE / "src/app/(dashboard)/settings/page.jsx", r"(korea_ets: \{ label: t\('settings\.co2Countries\.korea_ets'\), value: )0\.4594\b", rf"\g<1>{KR_CO2}")
 patch(FE / "src/components/settings/green/DatacenterDialog.tsx", [
     (r"(const CO2_COUNTRY_PRESETS: Array<\{ key: string; co2Factor: number \}> = \[\n)",
      rf"\1  {{ key: 'korea_ets', co2Factor: {KR_CO2} }}, // MOAVI: 국가 전력 배출계수\n", "key: 'korea_ets'"),
@@ -13245,6 +13258,37 @@ n7('src/lib/resources/capacityReportHtml.ts', [
     ('  <h3>${e(t(\'vmsTitle\'))}</h3>\n  <table class="t"><thead><tr><th>VM</th><th>${e(t(\'colWhere\'))}</th><th class="r">${e(t(\'colRam\'))}</th><th class="r">${e(t(\'colUse\'))}</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colRamCut\'))}</th><th class="r">vCPU</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colCpuCut\'))}</th></tr></thead>\n  <tbody>${vmRows || empty(9)}</tbody>\n',
      '  <h3>${e(t(\'vmsTitle\'))}</h3>\n  <table class="t"><thead><tr><th>VM</th><th>${e(t(\'colWhere\'))}</th><th class="r">${e(t(\'colRam\'))}</th><th class="r">${e(input.useLabel || t(\'colUse\'))}</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colRamCut\'))}</th><th class="r">vCPU</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colCpuCut\'))}</th></tr></thead>\n  <tbody>${vmRows || empty(9)}</tbody>\n',
      '<table class="t"><thead><tr><th>VM</th><th>${e(t(\'colWhere\'))}</th><th class="r">${e(t(\'colRam\'))}</th><th class="r">${e(input.useLabel || t(\'colUse\'))}</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colRamCut\'))}</th><th class="r">vCPU</th><th class="r">${e(t(\'colAdvised\'))}</th><th class="r">${e(t(\'colCpuCut\'))}</th></tr></thead>'),
+])
+
+# 그린 IT: 대한민국 프리셋(korea_ets·예전 중복 south_korea)은 저장된 숫자 대신 최신 국가 전력 배출계수로 읽기 (koreaGrid.ts — overlay)
+n7('src/lib/db/datacenters.ts', [
+    ("import { DEFAULT_TENANT_ID } from '@/lib/tenant'\n", "import { DEFAULT_TENANT_ID } from '@/lib/tenant'\nimport { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'\n", "import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'"),
+    ("function rowToDatacenter(r: any, counts?: { clusterCount?: number; nodeCount?: number }): DatacenterRow {\n  return {",
+     "function rowToDatacenter(r: any, counts?: { clusterCount?: number; nodeCount?: number }): DatacenterRow {\n  // MOAVI: 대한민국 프리셋은 저장된 숫자 대신 최신 국가 전력 배출계수로 읽는다(koreaGrid.ts)\n  const co2 = normalizeKoreaCo2(r.co2CountryPreset ?? null, Number(r.co2Factor))\n  return {",
+     "const co2 = normalizeKoreaCo2(r.co2CountryPreset ?? null, Number(r.co2Factor))"),
+    ("    co2Factor: Number(r.co2Factor),\n    co2CountryPreset: r.co2CountryPreset ?? null,",
+     "    co2Factor: co2.co2Factor,\n    co2CountryPreset: co2.preset,", "    co2CountryPreset: co2.preset,"),
+])
+n7('src/lib/green/compute.ts', [
+    ("import { getCurrentTenantId, DEFAULT_TENANT_ID } from '@/lib/tenant'\n", "import { getCurrentTenantId, DEFAULT_TENANT_ID } from '@/lib/tenant'\nimport { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'\n", "import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'"),
+    ("  co2Factor: 0.4173, // France\n", "  co2Factor: 0.4173, // 대한민국 국가 전력 배출계수(2023년도, 2025-12 공표)\n", "// 대한민국 국가 전력 배출계수(2023년도, 2025-12 공표)"),
+    ("      co2Factor: parsed.co2Factor ?? DEFAULT_GREEN_CONFIG.co2Factor,",
+     "      co2Factor: normalizeKoreaCo2(parsed.co2Country, parsed.co2Factor ?? DEFAULT_GREEN_CONFIG.co2Factor).co2Factor,",
+     "normalizeKoreaCo2(parsed.co2Country, parsed.co2Factor"),
+])
+n7('src/lib/resources/overviewBuilder.ts', [
+    ("    defaultCo2Factor: dbSettings.co2Factor || DEFAULT_GREEN_CONFIG.defaultCo2Factor,",
+     "    defaultCo2Factor: normalizeKoreaCo2(dbSettings.co2Country, dbSettings.co2Factor || DEFAULT_GREEN_CONFIG.defaultCo2Factor).co2Factor,",
+     "normalizeKoreaCo2(dbSettings.co2Country"),
+])
+n7('src/lib/resources/overviewBuilder.ts', [
+    ('import { kstDayKey } from "@/lib/i18n/kst"\n', 'import { kstDayKey } from "@/lib/i18n/kst"\nimport { normalizeKoreaCo2 } from \'@/lib/green/koreaGrid\'\n', "import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'"),
+])
+n7('src/app/api/v1/settings/green/route.ts', [
+    ("import { withAudit } from '@/lib/audit/withAudit'\n", "import { withAudit } from '@/lib/audit/withAudit'\nimport { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'\n", "import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'"),
+    ("    return NextResponse.json({\n      data: { ...DEFAULT_GREEN_SETTINGS, ...(saved ?? {}) }\n    })",
+     "    const merged = { ...DEFAULT_GREEN_SETTINGS, ...(saved ?? {}) }\n    // MOAVI: 나라별 계수표는 늘 현재 값으로(예전에 통째로 저장된 표의 옛 고시값·south_korea 를 쓰지 않음),\n    // 대한민국 프리셋은 최신 국가 전력 배출계수로 — koreaGrid.ts\n    const co2 = normalizeKoreaCo2(merged.co2Country, merged.co2Factor)\n    const co2Factors = { ...DEFAULT_GREEN_SETTINGS.co2Factors, custom: saved?.co2Factors?.custom ?? DEFAULT_GREEN_SETTINGS.co2Factors.custom }\n\n    return NextResponse.json({\n      data: { ...merged, co2Country: co2.preset, co2Factor: co2.co2Factor, co2Factors }\n    })",
+     "const co2 = normalizeKoreaCo2(merged.co2Country, merged.co2Factor)"),
 ])
 
 print("변경된 파일:" if changed else "변경 사항 없음 (이미 적용됨)")
