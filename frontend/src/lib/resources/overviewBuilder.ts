@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma"
 import { hasInfraGrant, infraScopeKey, isNodeGranted, isStorageVisible, isWholeConnectionGranted, type RbacInfraScope } from "@/lib/rbac/infraScope"
 import { isUnlimited } from "@/lib/moavi/storage/unlimited" // MOAVI
 import { kstDayKey } from "@/lib/i18n/kst"
+import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'
 import { calculateImprovedPredictions } from "@/app/(dashboard)/infrastructure/resources/algorithms/improvedPrediction"
 import { calculateHealthScoreWithDetails } from "@/app/(dashboard)/infrastructure/resources/algorithms/healthScore"
 import { DEFAULT_HISTORY_WINDOW_DAYS } from "@/app/(dashboard)/infrastructure/resources/algorithms/historyWindow"
@@ -353,7 +354,7 @@ const DEFAULT_GREEN_CONFIG = {
   wattsPerGbRam: 0.375,
 
   // Overhead par serveur (disques, réseau, PSU inefficiency)
-  overheadPerNode: 50,
+  overheadPerNode: 150,
 
   // Nombre de cœurs moyens par serveur (pour estimer le nombre de serveurs)
   avgCoresPerServer: 64,
@@ -395,7 +396,7 @@ function buildGreenConfig(dbSettings: any) {
     avgCoresPerServer: dbSettings.serverSpecs?.avgCoresPerServer || DEFAULT_GREEN_CONFIG.avgCoresPerServer,
     pue: dbSettings.pue || DEFAULT_GREEN_CONFIG.pue,
     co2Factors: DEFAULT_GREEN_CONFIG.co2Factors,
-    defaultCo2Factor: dbSettings.co2Factor || DEFAULT_GREEN_CONFIG.defaultCo2Factor,
+    defaultCo2Factor: normalizeKoreaCo2(dbSettings.co2Country, dbSettings.co2Factor || DEFAULT_GREEN_CONFIG.defaultCo2Factor).co2Factor,
     electricityPrice: dbSettings.electricityPrice || DEFAULT_GREEN_CONFIG.electricityPrice,
     equivalences: DEFAULT_GREEN_CONFIG.equivalences,
     currency: dbSettings.currency || 'EUR',

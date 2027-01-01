@@ -33,7 +33,7 @@ const defaultSettings: GreenSettingsState = {
   electricityPrice: 180,
   currency: 'KRW',
   co2Country: 'korea_ets',
-  co2Factor: 0.4594,
+  co2Factor: 0.4173,
   serverSpecs: {
     mode: 'auto',
     avgCoresPerServer: 64,
@@ -42,7 +42,7 @@ const defaultSettings: GreenSettingsState = {
     wattsPerGbRam: 0.375,
     wattsPerTbStorage: 6,
     storageType: 'mixed',
-    overheadPerServer: 50,
+    overheadPerServer: 150,
   },
   display: {
     showCost: true,

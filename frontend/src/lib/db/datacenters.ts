@@ -10,6 +10,7 @@ import { randomUUID } from 'crypto'
 import { prisma } from './prisma'
 import { getSetting } from './settings'
 import { DEFAULT_TENANT_ID } from '@/lib/tenant'
+import { normalizeKoreaCo2 } from '@/lib/green/koreaGrid'
 
 export interface DatacenterRow {
   id: string
@@ -55,6 +56,8 @@ export interface DatacenterInput {
 }
 
 function rowToDatacenter(r: any, counts?: { clusterCount?: number; nodeCount?: number }): DatacenterRow {
+  // MOAVI: 대한민국 프리셋은 저장된 숫자 대신 최신 국가 전력 배출계수로 읽는다(koreaGrid.ts)
+  const co2 = normalizeKoreaCo2(r.co2CountryPreset ?? null, Number(r.co2Factor))
   return {
     id: r.id,
     tenantId: r.tenantId,
@@ -66,11 +69,11 @@ function rowToDatacenter(r: any, counts?: { clusterCount?: number; nodeCount?: n
     pue: Number(r.pue),
     electricityPrice: Number(r.electricityPrice),
     currency: r.currency,
-    co2Factor: Number(r.co2Factor),
-    co2CountryPreset: r.co2CountryPreset ?? null,
+    co2Factor: co2.co2Factor,
+    co2CountryPreset: co2.preset,
     tdpPerCoreW: Number(r.tdpPerCoreW ?? 10),
     wattsPerGbRam: Number(r.wattsPerGbRam ?? 0.375),
-    overheadPerNodeW: Number(r.overheadPerNodeW ?? 50),
+    overheadPerNodeW: Number(r.overheadPerNodeW ?? 150),
     comment: r.comment ?? null,
     isDefault: !!r.isDefault,
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
@@ -136,7 +139,7 @@ export async function insertDatacenter(input: DatacenterInput, tenantId: string 
         co2CountryPreset: input.co2CountryPreset ?? null,
         tdpPerCoreW: input.tdpPerCoreW ?? 10,
         wattsPerGbRam: input.wattsPerGbRam ?? 0.375,
-        overheadPerNodeW: input.overheadPerNodeW ?? 50,
+        overheadPerNodeW: input.overheadPerNodeW ?? 150,
         comment: input.comment ?? null,
         isDefault: !!input.isDefault,
         createdAt: now,
@@ -231,11 +234,11 @@ export async function ensureDefaultDatacenter(tenantId: string = DEFAULT_TENANT_
   let pue = 1.6
   let electricityPrice = 180
   let currency = 'KRW'
-  let co2Factor = 0.4594
+  let co2Factor = 0.4173
   let co2CountryPreset: string | null = null
   let tdpPerCoreW = 10
   let wattsPerGbRam = 0.375
-  let overheadPerNodeW = 50
+  let overheadPerNodeW = 150
 
   try {
     // Backfill from the legacy `settings.green` row if it still holds usable
