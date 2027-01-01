@@ -100,7 +100,7 @@ export default function PolicyDialog({ open, en, policy, vms, connectionId, onCl
 
   const lbl = (ko: string, eng: string) => (en ? eng : ko)
   const head = (text: string, sub?: string) => (
-    <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 0.75 }}>{text}{sub && <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}> · {sub}</Box>}</Typography>
+    <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 3 }}>{text}{sub && <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}> · {sub}</Box>}</Typography>
   )
 
   return (
@@ -183,7 +183,7 @@ export default function PolicyDialog({ open, en, policy, vms, connectionId, onCl
         <Box sx={{ mt: 2.5, p: 1.5, borderRadius: 1.5, bgcolor: 'action.hover' }} aria-live="polite">
           <Typography variant="caption" sx={{ fontWeight: 700 }}>{lbl('적용 미리 보기', 'Preview')} · {presetName(draft.preset, en)}</Typography>
           <Stack direction="row" gap={3} sx={{ mt: 0.5, flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
-            <span>{lbl('조정 대상', 'To resize')} {before.adjust} → <b>{after ? after.adjust : '…'}{lbl('대', '')}</b></span>
+            <span>{lbl('조정 대상', 'To resize')} {before.adjust} → <b>{after ? `${after.adjust}${lbl('대', '')}` : '…'}</b></span>
             <span>{lbl('메모리', 'Memory')} {before.saveMemGiB} → <b>{after ? `${after.saveMemGiB} GB` : '…'}</b></span>
             <span>vCPU {before.saveCpu} → <b>{after ? `${after.saveCpu}${lbl('개', '')}` : '…'}</b></span>
             {after && <span style={{ color: 'var(--mui-palette-text-secondary)' }}>{lbl('판단 보류', 'On hold')} {after.hold} · {lbl('제외됨', 'Excluded')} {after.excluded}</span>}
@@ -191,7 +191,7 @@ export default function PolicyDialog({ open, en, policy, vms, connectionId, onCl
         </Box>
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>
-      <DialogActions sx={{ px: 3 }}>
+      <DialogActions>
         <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>{lbl('저장하면 변경 내용이 감사 기록에 남습니다.', 'Saving is recorded in the audit log.')}</Typography>
         <Button onClick={onClose}>{lbl('취소', 'Cancel')}</Button>
         <Button variant="contained" onClick={save} disabled={saving}>{lbl('정책 저장', 'Save policy')}</Button>

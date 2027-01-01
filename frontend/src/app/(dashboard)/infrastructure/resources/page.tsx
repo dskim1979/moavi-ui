@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 
 import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { getDateLocale } from '@/lib/i18n/date'
 import EnterpriseGuard from '@/components/guards/EnterpriseGuard'
@@ -268,6 +269,11 @@ export default function ResourcesPage() {
                     </IconButton>
                   </span>
                 </Tooltip>
+                {/* MOAVI: 줄일 수 있는 VM 판단 정책 — 눈에 띄게 보고서 만들기 앞에, 누르면 정책 편집 창까지 열림 */}
+                <Button component={Link} href={`${rightsizingHref}${rightsizingHref.includes('?') ? '&' : '?'}edit=1`} variant="outlined"
+                  startIcon={<i className="ri-equalizer-line" />} title={locale === 'en' ? 'Policy that decides which VMs can be resized — reports use it too' : '줄일 수 있는 VM 을 판단하는 정책 — 보고서도 이 정책으로'}>
+                  {locale === 'en' ? 'Sizing policy' : '판단 정책'}
+                </Button>
                 <Button component="a" href={reportHref} download variant="outlined" disabled={loading || !kpis}
                   startIcon={<i className="ri-file-chart-line" />} aria-label={t('resources.exportPdf')} title={t('resources.rightsizing.reportHint')}>
                   {t('resources.overview.report')}

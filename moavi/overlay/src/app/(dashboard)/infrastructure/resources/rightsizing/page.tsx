@@ -58,7 +58,9 @@ export default function RightsizingPage() {
   }, [setPageInfo, en]) // eslint-disable-line react-hooks/exhaustive-deps
   const rbac = useRBAC()
   const canEdit = !rbac.loading && rbac.hasPermission('admin.settings')
-  const connectionId = useSearchParams().get('connectionId') || undefined
+  const sp = useSearchParams()
+  const connectionId = sp.get('connectionId') || undefined
+  const openEditParam = sp.get('edit') === '1'
   const q = connectionId ? `?connectionId=${encodeURIComponent(connectionId)}` : ''
 
   const [data, setData] = useState<RsResult | null>(null)
@@ -70,6 +72,7 @@ export default function RightsizingPage() {
   const [page, setPage] = useState(0)
   const [pick, setPick] = useState<string | null>(null)
   const [editOpen, setEditOpen] = useState(false)
+  const [editAutoOpened, setEditAutoOpened] = useState(false)
   const [drawerVm, setDrawerVm] = useState<VmIdentity | null>(null)
 
   // 판단 결과(빠름)와 할당 현황(리소스 개요 — 느림)을 따로 읽음: 판단 결과가 개요를 기다리지 않게
@@ -116,6 +119,10 @@ export default function RightsizingPage() {
   useEffect(() => { setPage(0) }, [tab, sort])
 
   const p = data?.policy
+  // 리소스 화면의 '판단 정책' 단추(?edit=1)로 왔으면 정책 편집 창을 한 번 바로 엶 (권한 없으면 정책 카드만 보여 줌)
+  useEffect(() => {
+    if (openEditParam && canEdit && p && !editAutoOpened) { setEditAutoOpened(true); setEditOpen(true) }
+  }, [openEditParam, canEdit, p, editAutoOpened])
   const history = data?.mode === 'history'
   const tabName: Record<RsStatus, string> = { adjust: lbl('조정 대상', 'To resize'), hold: lbl('판단 보류', 'On hold'), excluded: lbl('제외됨', 'Excluded'), keep: lbl('유지', 'Keep') }
   const reasonText = (v: RsVm) => v.reason === 'tag' ? lbl('제외 태그', 'excluded tag') : v.reason === 'vm' ? lbl('제외 VM', 'excluded VM')
