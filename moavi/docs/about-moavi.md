@@ -69,6 +69,7 @@
 | 하드웨어 감시 | 서버 BMC(Redfish — Dell iDRAC·HPE iLO·Lenovo XCC·Supermicro 등), UPS(SNMP), VM 상태 점검(예기치 않은 종료 감지) |
 | 한국형 보고서 | 공공기관 양식(운영 현황, 자원 사용·증설 검토, 가상서버 자원 대장), 한글(HWPX)·워드·엑셀 내려받기 |
 | 사이징 보고서 | VM·노드 1분 단위 실측(IOPS 5분), 최대 부하 시점과 원인 VM, 필요한 CPU·메모리·노드 수(N+1) |
+| 줄일 수 있는 VM | 할당만 하고 놀고 있는 메모리·vCPU 를 판단 정책(기간·평균/p95/최대·여유율·최소 절감량·제외)으로 찾고, VM 마다 판단 근거와 회수량, 보고서까지 |
 | Proxmox 로 복제·DR | VMware·Citrix XenServer VM 을 멈추지 않고 Proxmox 에 예약 복제(변경분만), 테스트 VM·예약 DR 훈련·운영으로 전환 |
 | AI·외부 연동 | MOAVI MCP 서버, 외부 MCP 연동, AI 정기 점검, Pure Storage(FlashArray·FlashBlade) 연동 |
 | 관제 화면 | 클러스터·서버·경보를 한눈에 보는 전체 화면 (지도 보기·서버 보기) |
