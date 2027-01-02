@@ -64,8 +64,8 @@ const vdcGuests = (vdcId: string): any[] => {
 const ADMIN_CONNECTIONS = [
   { id: PROD, tenantId: 'default', name: 'Production Cluster', type: 'pve', baseUrl: 'https://10.10.10.1:8006', hasCeph: true, sshEnabled: true, fingerprint: null, createdAt: '2026-03-03T12:07:47.325Z', inProviderPool: true },
   { id: DR, tenantId: 'default', name: 'DR Cluster (GRA)', type: 'pve', baseUrl: 'https://10.20.20.1:8006', hasCeph: true, sshEnabled: false, fingerprint: null, createdAt: '2026-02-15T10:00:00.000Z', inProviderPool: true },
-  { id: 'demo-pbs-paris-001', tenantId: 'default', name: 'Seoul DC1 PBS', type: 'pbs', baseUrl: 'https://10.10.10.70:8007', hasCeph: false, sshEnabled: false, fingerprint: '4E:1A:9C:22:D0:7B:63:AF:18:5E:C4:90:3B:77:E2:0D:A6:51:F8:2C:94:3E:B7:61:0A:D5:7C:E9:48:12:6F:B3', createdAt: '2026-01-10T09:00:00.000Z', inProviderPool: true },
-  { id: 'demo-pbs-frankfurt-001', tenantId: 'default', name: 'Daejeon DC2 PBS', type: 'pbs', baseUrl: 'https://10.30.30.60:8007', hasCeph: false, sshEnabled: false, fingerprint: '7B:03:E5:9A:41:C8:2F:66:D1:0E:B4:57:9C:23:F0:8A:65:1D:C7:3B:E2:94:58:AF:06:7E:D3:21:4C:B9:80:1F', createdAt: '2026-01-12T09:00:00.000Z', inProviderPool: true },
+  { id: 'demo-pbs-paris-001', tenantId: 'default', name: 'Paris North 1 PBS', type: 'pbs', baseUrl: 'https://10.10.10.70:8007', hasCeph: false, sshEnabled: false, fingerprint: '4E:1A:9C:22:D0:7B:63:AF:18:5E:C4:90:3B:77:E2:0D:A6:51:F8:2C:94:3E:B7:61:0A:D5:7C:E9:48:12:6F:B3', createdAt: '2026-01-10T09:00:00.000Z', inProviderPool: true },
+  { id: 'demo-pbs-frankfurt-001', tenantId: 'default', name: 'Frankfurt East 1 PBS', type: 'pbs', baseUrl: 'https://10.30.30.60:8007', hasCeph: false, sshEnabled: false, fingerprint: '7B:03:E5:9A:41:C8:2F:66:D1:0E:B4:57:9C:23:F0:8A:65:1D:C7:3B:E2:94:58:AF:06:7E:D3:21:4C:B9:80:1F', createdAt: '2026-01-12T09:00:00.000Z', inProviderPool: true },
   { id: 'demo-pbs-001', tenantId: 'default', name: 'PBS Master', type: 'pbs', baseUrl: 'https://10.10.10.50:8007', hasCeph: false, sshEnabled: false, fingerprint: '60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00:60:00', createdAt: '2026-02-23T08:53:24.099Z', inProviderPool: false },
   { id: 'demo-pbs-002', tenantId: 'default', name: 'PBS Replica', type: 'pbs', baseUrl: 'https://10.10.10.51:8007', hasCeph: false, sshEnabled: false, fingerprint: null, createdAt: '2026-02-23T08:53:41.732Z', inProviderPool: false },
   { id: 'demo-esxi-001', tenantId: 'default', name: 'ESXi Datacenter', type: 'vmware', baseUrl: 'https://10.10.10.60', hasCeph: false, sshEnabled: false, fingerprint: null, createdAt: '2026-03-07T18:06:36.529Z', inProviderPool: false },
@@ -99,7 +99,7 @@ function greenConfig(connId: string) {
 
   if (!nodes) return null
   const updatedAt = '2026-06-12T10:30:00.000Z'
-  // Matches /admin/datacenters/*/assignments: Seoul DC1 owns the prod cluster, Daejeon DC2 pins two of its nodes.
+  // Matches /admin/datacenters/*/assignments: Paris owns the prod cluster, Frankfurt pins two of its nodes.
   const pinned: Record<string, string> = connId === PROD ? { 'pve-node-04': 'demo-dc-frankfurt', 'pve-node-05': 'demo-dc-frankfurt' } : {}
 
   return {
@@ -329,10 +329,8 @@ function usageHistory(vdcId: string, url: URL) {
 
 // Shape of GET /vdcs/[id]/green (tenant view, no cost), read by MyGreenCard.
 function vdcGreen(vdc: any) {
-  // Seoul DC1 (PUE 1.6) and Daejeon DC2 (PUE 1.4, nodes 04/05), both on the Korean national grid factor.
-  const inDaejeon = vdc.nodes.some((n: string) => n === 'pve-node-04' || n === 'pve-node-05')
-  const pue = inDaejeon ? 1.4 : 1.6
-  const co2Factor = 0.4173
+  const pue = 1.4
+  const co2Factor = vdc.nodes.some((n: string) => n === 'pve-node-04' || n === 'pve-node-05') ? 0.338 : 0.052
   const vcpus = vdc.usage.usedVcpus
   const ramGb = vdc.usage.usedRamMb / 1024
   const watts = Math.round((vcpus * 10 * 0.35 + ramGb * 0.375) * pue)
@@ -353,7 +351,7 @@ function vdcGreen(vdc: any) {
         equivalentKmCar: Math.round(yearlyCo2 / 0.193),
         equivalentTrees: Math.round(yearlyCo2 / 25),
       },
-      efficiency: { pue, vmPerKw: Math.round((running / Math.max(watts / 1000, 0.1)) * 10) / 10, score: inDaejeon ? 78 : 70 },
+      efficiency: { pue, vmPerKw: Math.round((running / Math.max(watts / 1000, 0.1)) * 10) / 10, score: co2Factor < 0.1 ? 84 : 66 },
     },
     configured: true,
     vmCount: vdc.usage.usedVms,
@@ -740,7 +738,7 @@ function broadcasts() {
   const at = (days: number, hour: number) => new Date(today + days * DAY + hour * 3600000).toISOString()
 
   return [
-    { id: 'demo-bc-maintenance', message: 'Planned maintenance on the Seoul DC1 storage network, Saturday 22:00 to 02:00 UTC. Running guests are not affected.', bgColor: '#f59e0b', fgColor: '#111827', dismissible: true, enabled: true, startsAt: at(9, 8), endsAt: at(11, 2), targetKind: 'all', targetIds: [], createdBy: 'demo-user-002', createdAt: at(-2, 10), updatedAt: at(-2, 10) },
+    { id: 'demo-bc-maintenance', message: 'Planned maintenance on the Paris North 1 storage network, Saturday 22:00 to 02:00 UTC. Running guests are not affected.', bgColor: '#f59e0b', fgColor: '#111827', dismissible: true, enabled: true, startsAt: at(9, 8), endsAt: at(11, 2), targetKind: 'all', targetIds: [], createdBy: 'demo-user-002', createdAt: at(-2, 10), updatedAt: at(-2, 10) },
     { id: 'demo-bc-acme', message: 'Your DR test is scheduled for next Tuesday, replicas will be started in an isolated network.', bgColor: '#2563eb', fgColor: '#ffffff', dismissible: true, enabled: true, startsAt: at(5, 7), endsAt: at(7, 18), targetKind: 'tenants', targetIds: ['demo-tenant-acme'], createdBy: 'demo-user-001', createdAt: at(-1, 15), updatedAt: at(-1, 15) },
     { id: 'demo-bc-upgrade', message: 'MOAVI was upgraded, see What\'s New for the release notes.', bgColor: '#16a34a', fgColor: '#ffffff', dismissible: true, enabled: false, startsAt: at(-20, 6), endsAt: at(-13, 6), targetKind: 'roles', targetIds: ['role_super_admin', 'role_tenant_admin'], createdBy: 'demo-user-001', createdAt: at(-20, 6), updatedAt: at(-13, 6) },
   ]
@@ -928,10 +926,10 @@ export const SETTINGS_MOCKS: DemoMockMap = {
   // DatacenterAssignmentTree: direct assignments, as in /admin/datacenters/*/assignments.
   'GET:/api/v1/admin/green-assignments': {
     data: {
-      clusters: { [PROD]: { datacenterId: 'demo-dc-paris', datacenterName: 'Seoul DC1' } },
+      clusters: { [PROD]: { datacenterId: 'demo-dc-paris', datacenterName: 'Paris North 1' } },
       nodes: {
-        [`${PROD}|pve-node-04`]: { datacenterId: 'demo-dc-frankfurt', datacenterName: 'Daejeon DC2' },
-        [`${PROD}|pve-node-05`]: { datacenterId: 'demo-dc-frankfurt', datacenterName: 'Daejeon DC2' },
+        [`${PROD}|pve-node-04`]: { datacenterId: 'demo-dc-frankfurt', datacenterName: 'Frankfurt East 1' },
+        [`${PROD}|pve-node-05`]: { datacenterId: 'demo-dc-frankfurt', datacenterName: 'Frankfurt East 1' },
       },
     },
   },
