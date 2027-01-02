@@ -13,6 +13,8 @@ import { PagedTable, SectionCard } from '../cockpit/ui'
 // Allocation ratios past which a node is crowded (same scale as before the redesign).
 const RAM_RATIO_WARN = 1.3
 const CPU_RATIO_WARN = 4
+// 노드 8줄 남짓 (머리줄 포함)
+const NODE_LIST_MAX_H = 316
 
 function ratioColor(ratio: number, warn: number): string | undefined {
   if (ratio > warn) return 'error.main'
@@ -72,9 +74,10 @@ export default function AllocationCard({ data, recoverable, loading }: {
             </Box>
           )}
           {nodes.length > 0 && (
-            <Box sx={{ mx: '-16px', mb: '-16px' }}>
+            // MOAVI: 노드가 많으면 표 안에서만 스크롤 — 카드가 길어지면 옆 '줄일 수 있는 VM' 카드가 같이 늘어나 빈칸이 생김
+            <Box sx={{ mx: '-16px', mb: '-16px', maxHeight: NODE_LIST_MAX_H, overflowY: 'auto' }}>
               <PagedTable items={nodes}>{rows => (
-                <Table size="small">
+                <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
                       <TableCell>{t('resources.rightsizing.colNode')}</TableCell>
