@@ -329,8 +329,10 @@ function usageHistory(vdcId: string, url: URL) {
 
 // Shape of GET /vdcs/[id]/green (tenant view, no cost), read by MyGreenCard.
 function vdcGreen(vdc: any) {
-  const pue = 1.4
-  const co2Factor = vdc.nodes.some((n: string) => n === 'pve-node-04' || n === 'pve-node-05') ? 0.338 : 0.052
+  // MOAVI: 한국 기준 — 주센터(PUE 1.6)·백업센터(PUE 1.4, 노드 04/05), 둘 다 국가 전력 배출계수
+  const inSecondDc = vdc.nodes.some((n: string) => n === 'pve-node-04' || n === 'pve-node-05')
+  const pue = inSecondDc ? 1.4 : 1.6
+  const co2Factor = 0.4173
   const vcpus = vdc.usage.usedVcpus
   const ramGb = vdc.usage.usedRamMb / 1024
   const watts = Math.round((vcpus * 10 * 0.35 + ramGb * 0.375) * pue)
@@ -351,7 +353,7 @@ function vdcGreen(vdc: any) {
         equivalentKmCar: Math.round(yearlyCo2 / 0.193),
         equivalentTrees: Math.round(yearlyCo2 / 25),
       },
-      efficiency: { pue, vmPerKw: Math.round((running / Math.max(watts / 1000, 0.1)) * 10) / 10, score: co2Factor < 0.1 ? 84 : 66 },
+      efficiency: { pue, vmPerKw: Math.round((running / Math.max(watts / 1000, 0.1)) * 10) / 10, score: inSecondDc ? 78 : 70 },
     },
     configured: true,
     vmCount: vdc.usage.usedVms,

@@ -376,8 +376,8 @@ print(f"  설명 한국어: 표 {len(DEMO_DESC)}개 중 {len(_seen_desc)}개 적
 import json  # noqa: E402
 
 DC_KR = {
-    "demo-dc-paris": {"latitude": 37.5665, "longitude": 126.9780, "country": "KR", "co2CountryPreset": "KR"},     # 서울
-    "demo-dc-frankfurt": {"latitude": 36.3504, "longitude": 127.3845, "country": "KR", "co2CountryPreset": "KR"},  # 대전
+    "demo-dc-paris": {"latitude": 37.5665, "longitude": 126.9780, "country": "KR", "co2CountryPreset": "korea_ets", "pue": 1.6},  # 서울
+    "demo-dc-frankfurt": {"latitude": 36.3504, "longitude": 127.3845, "country": "KR", "co2CountryPreset": "korea_ets", "pue": 1.4},  # 대전
 }
 
 
@@ -394,11 +394,13 @@ def _korea(o):
             o.update(CONN_KR[o["id"]])
         if o.get("id") in DC_KR:
             o.update(DC_KR[o["id"]])
-            o["co2Factor"] = 0.4567  # 국내 전력 배출계수 (kgCO2/kWh, 대략)
+            o["co2Factor"] = 0.4173  # 국가 전력 배출계수 (kgCO2eq/kWh, 2023년도·2025-12 공표 — 제품 koreaGrid.ts 와 같게)
+            if "overheadPerNodeW" in o:
+                o["overheadPerNodeW"] = 150  # 서버당 기본 전력 (제품 기본값과 같게)
         if o.get("currency") == "EUR":
             o["currency"] = "KRW"
             if isinstance(o.get("electricityPrice"), (int, float)) and o["electricityPrice"] < 10:
-                o["electricityPrice"] = 150  # 원/kWh (대략, 산업용)
+                o["electricityPrice"] = 180  # 원/kWh (산업용 평균 수준, 제품 기본값과 같게)
         for v in o.values():
             _korea(v)
     elif isinstance(o, list):
