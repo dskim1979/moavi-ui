@@ -30,6 +30,8 @@ export async function api<T = any>(url: string, init?: RequestInit): Promise<T> 
   return j?.data as T
 }
 export const BASE = '/api/v1/moavi/kube/clusters'
+/** PVE 연결 목록. 다른 화면(DRS·사이트 복구)은 같은 주소를 {data} 째로 캐시하므로 키를 따로 둠 — 같은 키면 배열 대신 객체가 와서 .map 이 깨짐 */
+export const PVE_LIST = ['/api/v1/connections?type=pve', 'kube'] as const
 
 /** 자주 만나는 오류를 할 일로 바꿔 말함. 나머지는 클러스터가 한 말 그대로 */
 export function explain(e: unknown, t: (ko: string, en: string) => string): string {

@@ -46,6 +46,12 @@ const nodes = [{ name: 'prod-m1', role: 'server', host: 'pve1', vmid: 200, ip: '
 const build = (more: object = {}): any => ({ id: 'b1', status: 'running', stalled: false, step: 'vms', createdAt: new Date().toISOString(), log: [], nodes: { 'prod-m1': { state: 'vm' }, 'prod-w2': { state: 'wait' } }, input: { name: 'prod', connectionId: 'c1', image: 'ubuntu-2404', storage: 'ceph', bridge: 'vmbr0', gateway: '10.0.0.1', prefix: 24, dns: ['10.0.0.1'], vip: null, version: 'stable', serverSize: { cores: 2, memory: 4096, disk: 40 }, workerSize: { cores: 4, memory: 8192, disk: 60 }, nodes }, ...more })
 
 describe('wizard', () => {
+  it('opens even when another screen cached the same connection list as {data}', async () => {
+    // DRS·사이트 복구는 같은 주소를 {data:[...]} 째로 캐시함. 같은 키를 쓰면 .map 이 깨졌음
+    const cache = new Map<string, any>([['/api/v1/connections?type=pve', { data: { data: [{ id: 'x', name: 'Other' }] } }]])
+    render(<SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}><BuildWizard onClose={vi.fn()} onStarted={vi.fn()} /></SWRConfig>)
+    expect(await screen.findByText('Edge-DC')).toBeTruthy()
+  })
   it('goes from a name to a plan the server takes, spread over the servers', async () => {
     const onStarted = vi.fn()
     show(<BuildWizard onClose={vi.fn()} onStarted={onStarted} />)
