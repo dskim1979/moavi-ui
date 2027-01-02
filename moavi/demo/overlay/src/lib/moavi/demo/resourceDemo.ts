@@ -132,6 +132,9 @@ export async function resourceReportHtml(data: any, en: boolean, connectionId?: 
       vmsRunning: data.kpis.vms.running, vmsTotal: data.kpis.vms.total,
     },
     overprovisioning: data.overprovisioning ?? null,
+    // 판단 정책(데모는 표준) — 제품 보고서처럼 정책 설명과 사용률 열 이름
+    policyBasis: data.policyBasis,
+    useLabel: data.useLabel,
     largestStopped: data.largestStopped ?? [],
     trends: projectedTrends,
     actions,

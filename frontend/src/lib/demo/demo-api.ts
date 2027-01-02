@@ -4572,7 +4572,7 @@ const DEMO_OVERVIEW_CONNS = [
 ]
 
 /** Resources overview for the demo, same shape as the real builder, scoped to one cluster or both. */
-function demoResourcesOverview(connectionId?: string) {
+export function demoResourcesOverview(connectionId?: string) {
   const scope = DEMO_OVERVIEW_CONNS.filter(c => !connectionId || c.id === connectionId)
   const conns = scope.length ? scope : DEMO_OVERVIEW_CONNS.slice(0, 1)
   const demoThresholds = { cpu: { warning: 80, critical: 90 }, ram: { warning: 80, critical: 90 }, storage: { warning: 80, critical: 90 } }

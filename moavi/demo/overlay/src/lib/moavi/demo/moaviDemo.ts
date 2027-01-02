@@ -14,10 +14,12 @@ import { hvDemoAddresses, hvDemoConns } from './hvDemo' // Hyper-V · Nutanix ·
 import { guestNetworks } from './guestNet' // Proxmox VM 의 MAC·IP·네트워크
 import { resourceReport, resourceSavings } from './resourceDemo' // 리소스 화면 절감 자료 · PDF 보고서
 import { moavi12DemoResponse } from './moavi12Demo' // 1.2 화면(SDN 편집·컨테이너 이동·vMotion·cloud-init) 가짜 응답
+import { demoRightsizing, rightsizingDemo } from './rightsizingDemo' // 리소스 › 줄일 수 있는 VM 판단 정책
+import { overprovisioningFromPolicy, policyLine, usageColLabel } from '@/lib/moavi/rightsizing/model'
 
 import mockDataJson from '@/lib/demo/mock-data.json'
 import { DEFAULT_LAYOUT } from '@/components/dashboard/types'
-import { EXTRA_MOCKS } from '@/lib/demo/demo-api' // 서로 가져오지만 요청 처리 때만 씀
+import { EXTRA_MOCKS, demoResourcesOverview } from '@/lib/demo/demo-api' // 서로 가져오지만 요청 처리 때만 씀
 import { EDITION_FEATURES } from '@/lib/license/features' // 판 전환: 스탠다드 기능 목록
 import { basicForecastReading, buildForecastDigest, dataConfidence } from '@/lib/resources/forecastInsights'
 import { basicPlan, buildPlanLevers } from '@/lib/resources/optimizationPlan'
@@ -57,6 +59,15 @@ function demoNodes(): any[] {
 }
 function demoVms(): any[] {
   return MOCK[`/api/v1/connections/${CONN}/resources`]?.data || []
+}
+// 리소스 화면의 두 클러스터(운영·재해복구) — 재해복구 쪽 자료는 기존 데모 처리(EXTRA_MOCKS)에 있음
+const RESOURCE_CONNS = [CONN, 'demo-pve-dr-001']
+function connVms(id: string): any[] {
+  return MOCK[`/api/v1/connections/${id}/resources`]?.data || (EXTRA_MOCKS as any)[`GET:/api/v1/connections/${id}/resources`]?.data || []
+}
+function connNodes(id: string): any[] {
+  const list = MOCK[`/api/v1/connections/${id}/nodes`]?.data || (EXTRA_MOCKS as any)[`GET:/api/v1/connections/${id}/nodes`]?.data || []
+  return [...list].sort((a: any, b: any) => String(a.node).localeCompare(String(b.node)))
 }
 
 // ---------------------------------------------------------------- 하드웨어(BMC)
@@ -793,12 +804,13 @@ const READING_META = (en: boolean) => ({ provider: 'MOAVI', model: en ? 'demo sa
 // 리소스 화면 그린 IT 탭: 기존 데모 overview 에 green 이 없어 로딩 표시가 끝나지 않음
 //  실제 overview 와 같은 계산식(overviewBuilder 의 calculateGreenMetrics) + 제품 기본 설정값(settings/green)
 function greenMetrics(data: any) {
-  const pue = 1.6, co2Factor = 0.4594, pricePerKwh = 180
+  // 제품 기본값과 같게: 국가 전력 배출계수 0.4173(2023년도), 서버당 기본 전력 150W
+  const pue = 1.6, co2Factor = 0.4173, pricePerKwh = 180
   const cores = data.overprovisioning.cpu.physical
   const ramGb = data.overprovisioning.ram.physical
   const { cpu, vms, efficiency } = data.kpis
   const servers = Math.max(1, Math.ceil(cores / 64))
-  const baseWatts = 0.375 * ramGb + 50 * servers
+  const baseWatts = 0.375 * ramGb + 150 * servers
   const watts = (10 * cores * (cpu.used / 100) + baseWatts) * pue
   const maxWatts = (10 * cores + baseWatts) * pue
   const kw = watts / 1000
@@ -836,14 +848,41 @@ function greenMetrics(data: any) {
 }
 
 // 기본 overview 에 데모 VM 목록으로 계산한 절감 자료를 얹음 (화면·예측·계획·PDF 가 같은 자료를 씀)
-function overviewData(en = false) {
-  const data = (EXTRA_MOCKS['GET:/api/v1/resources/overview'] as any).data
-  const guests = demoVms().filter((v: any) => !v.template)
+/** 여러 클러스터의 절감 자료를 하나로 — 합계는 더하고 비율은 합계로 다시 계산 */
+function mergeSavings(parts: ReturnType<typeof resourceSavings>[]) {
+  if (parts.length === 1) return parts[0]
+  const r = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d
+  const sum = (f: (p: ReturnType<typeof resourceSavings>) => number) => parts.reduce((a, p) => a + (f(p) || 0), 0)
+  const cpu = { allocated: sum(p => p.overprovisioning.cpu.allocated), used: r(sum(p => p.overprovisioning.cpu.used)), physical: sum(p => p.overprovisioning.cpu.physical) }
+  const ram = { allocated: sum(p => p.overprovisioning.ram.allocated), used: sum(p => p.overprovisioning.ram.used), physical: sum(p => p.overprovisioning.ram.physical) }
+  const top = parts.flatMap(p => p.overprovisioning.topOverprovisioned)
+  return {
+    overprovisioning: {
+      cpu: { ...cpu, ratio: r(cpu.allocated / (cpu.physical || 1), 2), efficiency: r((cpu.used / (cpu.allocated || 1)) * 100) },
+      ram: { ...ram, ratio: r(ram.allocated / (ram.physical || 1), 2), efficiency: r((ram.used / (ram.allocated || 1)) * 100) },
+      perNode: parts.flatMap(p => p.overprovisioning.perNode),
+      recoverable: {
+        ramGB: sum(p => p.overprovisioning.recoverable.ramGB), cpu: sum(p => p.overprovisioning.recoverable.cpu), vms: sum(p => p.overprovisioning.recoverable.vms),
+      },
+      topOverprovisioned: top
+        .sort((a, b) => b.potentialSavings.ramGB - a.potentialSavings.ramGB || b.potentialSavings.cpu - a.potentialSavings.cpu)
+        .slice(0, 10),
+    },
+    largestStopped: parts.flatMap(p => p.largestStopped).sort((a, b) => (b.ramBytes || 0) - (a.ramBytes || 0)).slice(0, 10),
+  }
+}
+
+/** 리소스 개요 — 클러스터를 고르면(connectionId) 그 클러스터만, 아니면 두 클러스터 모두 */
+function overviewData(en = false, connectionId?: string | null) {
+  const data = demoResourcesOverview(connectionId || undefined).data as any
+  const ids = RESOURCE_CONNS.filter(id => !connectionId || id === connectionId)
+  const scope = ids.length ? ids : [CONN]
+  const guests = scope.flatMap(id => connVms(id)).filter((v: any) => v.vmid && !v.template)
   const running = guests.filter((v: any) => v.status === 'running').length
   const trends = data.trends ?? []
   return {
     ...data,
-    ...resourceSavings(CONN, clusterName(), demoVms(), demoNodes()),
+    ...mergeSavings(scope.map(id => resourceSavings(id, clusterName(id), connVms(id), connNodes(id)))),
     kpis: { ...data.kpis, vms: { total: guests.length, running, stopped: guests.length - running } },
     // 기본 자료는 하루치 시각이라 날짜가 이틀뿐 → 점마다 하루씩 (오늘까지)
     trends: trends.map((p: any, i: number) => {
@@ -851,17 +890,36 @@ function overviewData(en = false) {
       const at = new Date(Date.now() + 9 * H - (trends.length - 1 - i) * DAY)
       return { ...p, d: at.toISOString().slice(0, 10), t: at.toLocaleDateString(en ? 'en-US' : 'ko-KR', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }
     }),
+    // 네트워크 추이도 같은 날짜 이름으로
+    networkMetrics: data.networkMetrics ? {
+      ...data.networkMetrics,
+      trends: data.networkMetrics.trends.map((p: any) => ({ ...p, t: new Date(`${p.t}T00:00:00Z`).toLocaleDateString(en ? 'en-US' : 'ko-KR', { day: 'numeric', month: 'short', timeZone: 'UTC' }) })),
+    } : null,
+  }
+}
+
+const scopeOf = (req: Request) => new URL(req.url).searchParams.get('connectionId')
+
+/** 보고서 자료 — 줄일 수 있는 VM 은 화면과 같은 판단 정책 결과로 (제품 보고서와 같음) */
+function resourceReportData(en: boolean, connectionId?: string | null) {
+  const data = overviewData(en, connectionId)
+  const rs = demoRightsizing(RESOURCE_CONNS.map(id => ({ id, name: clusterName(id) })), connVms, connectionId)
+  return {
+    ...data,
+    overprovisioning: data.overprovisioning ? overprovisioningFromPolicy(data.overprovisioning, rs.results) : data.overprovisioning,
+    policyBasis: policyLine(rs.policy, rs.mode, en),
+    useLabel: usageColLabel(rs.policy, rs.mode, en),
   }
 }
 
 function resourcesOverview(req: Request) {
-  const data = overviewData(isEn(req))
+  const data = overviewData(isEn(req), scopeOf(req))
   return json({ data: { ...data, green: greenMetrics(data), greenConfigured: true } })
 }
 
 function forecastInsights(req: Request) {
   const en = isEn(req)
-  const data = overviewData(en)
+  const data = overviewData(en, scopeOf(req))
   const windowDays = DEFAULT_HISTORY_WINDOW_DAYS
   const trends = data.trends ?? []
   const { alerts } = calculateImprovedPredictions(data.kpis, trends.slice(-windowDays), data.thresholds, undefined, en ? 'en-US' : 'ko-KR')
@@ -892,7 +950,7 @@ function forecastInsights(req: Request) {
 
 function optimizationPlan(req: Request) {
   const en = isEn(req)
-  const data = overviewData(en)
+  const data = overviewData(en, scopeOf(req))
   const levers = buildPlanLevers({
     overprovisioning: data.overprovisioning,
     stopped: data.stoppedAllocation ?? null,
@@ -1685,7 +1743,10 @@ export function moaviDemoResponse(req: Request, path: string, method: string): R
   }
   if (method === 'POST' && path === '/api/v1/resources/analyze') return resourcesAnalyze(req)
   if (method === 'GET' && path === '/api/v1/resources/overview') return resourcesOverview(req)
-  if (method === 'GET' && path === '/api/v1/resources/report') return resourceReport(req, overviewData(isEn(req)), isEn(req))
+  if (path === '/api/v1/moavi/rightsizing') {
+    return rightsizingDemo(req, method, isEn(req), RESOURCE_CONNS.map(id => ({ id, name: clusterName(id) })), connVms)
+  }
+  if (method === 'GET' && path === '/api/v1/resources/report') return resourceReport(req, resourceReportData(isEn(req), scopeOf(req)), isEn(req))
   if (method === 'GET' && path === '/api/v1/resources/forecast-insights') return forecastInsights(req)
   if (method === 'GET' && path === '/api/v1/resources/optimization-plan') return optimizationPlan(req)
   if (method === 'GET' && /^\/api\/v1\/pbs\/[^/]+\/backups\/trends$/.test(path)) return json(pbsTrends(new URL(req.url)))
